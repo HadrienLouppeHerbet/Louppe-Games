@@ -1,4 +1,4 @@
-import { isAdmin } from "@/lib/auth";
+import { currentStudent, isAdmin } from "@/lib/auth";
 import { body, fail, handle, ok } from "@/lib/http";
 import {
   backToLobby,
@@ -39,7 +39,13 @@ export async function POST(req: Request, { params }: Ctx) {
     const action = String(b.action ?? "");
 
     if (action === "join") {
-      const { room, result } = await mutateRoom(id, (r) => joinRoom(r, String(b.name ?? "")));
+      const student = await currentStudent();
+      if (!student) return fail("Connecte-toi d'abord avec ton prénom et ton nom.", 401);
+      const { room, result } = await mutateRoom(id, (r) => {
+        // Same student coming back (closed tab, other device…): give back their seat.
+        const existing = r.players.find((p) => p.name.toLowerCase() === student.name.toLowerCase());
+        return existing ?? joinRoom(r, student.name);
+      });
       const p = result as Player;
       return ok({ pid: p.id, token: p.token, room: viewFor(room, p.id, false) });
     }
@@ -48,7 +54,7 @@ export async function POST(req: Request, { params }: Ctx) {
       const pid = String(b.pid ?? "");
       const { room } = await mutateRoom(id, (r) => {
         const me = r.players.find((p) => p.id === pid && p.token === b.token);
-        if (!me) throw new GameError("You are not in this room.");
+        if (!me) throw new GameError("Tu ne fais pas partie de cette salle.");
         if (action === "leave") leaveRoom(r, pid);
         else if (action === "clue") submitClue(r, pid, b.text ?? null);
         else if (action === "vote") castVote(r, pid, String(b.target ?? ""));
@@ -57,7 +63,7 @@ export async function POST(req: Request, { params }: Ctx) {
     }
 
     if (ADMIN_ACTIONS.has(action)) {
-      if (!(await isAdmin())) return fail("Accès réservé au professeur.", 401);
+      if (!(await isAdmin())) return fail("Accès réservé au formateur.", 401);
       const { room } = await mutateRoom(id, (r) => {
         if (action === "start") startGame(r);
         else if (action === "skip") skipTurn(r);
@@ -69,6 +75,6 @@ export async function POST(req: Request, { params }: Ctx) {
       return ok({ room: viewFor(room, null, true) });
     }
 
-    return fail("Unknown action.");
+    return fail("Action inconnue.");
   });
 }

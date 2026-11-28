@@ -57,7 +57,43 @@ export function usePoll<T>(fn: (() => Promise<T>) | null, ms: number) {
   return { data, error, refresh, setData };
 }
 
-export type Creds = { pid: string; token: string; name?: string };
+export type Session = {
+  student: { prenom: string; nom: string; name: string } | null;
+  admin: boolean;
+  configured: boolean;
+  totp: boolean;
+  memoryStore: boolean;
+  production: boolean;
+};
+
+export function useSession() {
+  const [session, setSession] = useState<Session | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const reload = useCallback(
+    () =>
+      api<Session>("/api/session")
+        .then((s) => {
+          setSession(s);
+          return s;
+        })
+        .catch((e) => {
+          setError(e.message);
+          return null;
+        }),
+    [],
+  );
+  useEffect(() => {
+    reload();
+  }, [reload]);
+  return { session, error, reload };
+}
+
+export async function logout(kind: "eleve" | "formateur") {
+  await api(kind === "eleve" ? "/api/session/eleve" : "/api/admin/session", { method: "DELETE" });
+  window.location.href = kind === "eleve" ? "/" : "/?formateur=1";
+}
+
+export type Creds ={ pid: string; token: string; name?: string };
 
 export const credsKey = (game: string, roomId: string) => `lg:${game}:${roomId}`;
 
@@ -74,18 +110,5 @@ export function saveCreds(game: string, roomId: string, c: Creds | null) {
   try {
     if (c) localStorage.setItem(credsKey(game, roomId), JSON.stringify(c));
     else localStorage.removeItem(credsKey(game, roomId));
-  } catch {}
-}
-
-export function lastName(): string {
-  try {
-    return localStorage.getItem("lg:name") ?? "";
-  } catch {
-    return "";
-  }
-}
-export function rememberName(n: string) {
-  try {
-    localStorage.setItem("lg:name", n);
   } catch {}
 }

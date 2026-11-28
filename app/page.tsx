@@ -1,30 +1,146 @@
-import Link from "next/link";
-import TopBar from "@/components/TopBar";
-import { GAMES } from "@/lib/games";
+"use client";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
+import { api, useSession } from "@/lib/client";
 
-export default function Home() {
+export default function Page() {
   return (
-    <>
-      <TopBar right={<Link className="btn ghost small" href="/admin">Espace professeur</Link>} />
-      <main className="container">
-        <section className="center" style={{ margin: "24px 0 32px" }}>
-          <h1>Choose a game</h1>
-          <p className="muted">Pick the game your teacher opened, then join a room with your nickname.</p>
-        </section>
-        <div className="grid">
-          {GAMES.map((g) => (
-            <Link key={g.slug} href={`/${g.slug}`} className="card game-card">
-              <div className="emoji">{g.emoji}</div>
-              <div className="row between">
-                <h2 style={{ margin: 0 }}>{g.name}</h2>
-                <span className="badge gold">{g.subject}</span>
-              </div>
-              <p className="muted" style={{ margin: 0 }}>{g.description}</p>
-              <span className="btn" style={{ alignSelf: "flex-start" }}>Play →</span>
-            </Link>
-          ))}
+    <Suspense>
+      <Login />
+    </Suspense>
+  );
+}
+
+function Login() {
+  const router = useRouter();
+  const params = useSearchParams();
+  const { session } = useSession();
+  const [tab, setTab] = useState<"eleve" | "formateur">(params.get("formateur") ? "formateur" : "eleve");
+
+  // Déjà connecté : on va directement au bon endroit.
+  useEffect(() => {
+    if (!session) return;
+    if (tab === "eleve" && session.student) router.replace("/jeux");
+    if (tab === "formateur" && session.admin) router.replace("/admin");
+  }, [session, tab, router]);
+
+  return (
+    <main className="container narrow" style={{ paddingTop: 40 }}>
+      <div className="center" style={{ marginBottom: 24 }}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/icone.png" alt="" style={{ width: 110, height: 110, borderRadius: 24, boxShadow: "var(--shadow)" }} />
+        <h1 style={{ marginTop: 16 }}>
+          Louppe <span className="gold">Games</span>
+        </h1>
+        <p className="muted" style={{ margin: 0 }}>Les jeux de la classe</p>
+      </div>
+
+      <div className="card">
+        <div className="tabs">
+          <button className={tab === "eleve" ? "active" : ""} onClick={() => setTab("eleve")}>🎒 Élève</button>
+          <button className={tab === "formateur" ? "active" : ""} onClick={() => setTab("formateur")}>🎓 Formateur</button>
         </div>
-      </main>
-    </>
+        {tab === "eleve" ? <StudentLogin /> : <TeacherLogin totp={!!session?.totp} configured={session?.configured ?? true} />}
+      </div>
+
+      {session?.memoryStore && !session.production && (
+        <p className="notice small" style={{ marginTop: 16 }}>Mode local : mot de passe formateur par défaut « admin ».</p>
+      )}
+    </main>
+  );
+}
+
+function StudentLogin() {
+  const [prenom, setPrenom] = useState("");
+  const [nom, setNom] = useState("");
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setErr(null);
+    setBusy(true);
+    try {
+      await api("/api/session/eleve", { body: { prenom, nom } });
+      window.location.href = "/jeux";
+    } catch (e) {
+      setErr((e as Error).message);
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form onSubmit={submit}>
+      <div className="field">
+        <label htmlFor="prenom">Prénom</label>
+        <input id="prenom" value={prenom} maxLength={25} autoComplete="given-name" autoFocus onChange={(e) => setPrenom(e.target.value)} />
+      </div>
+      <div className="field">
+        <label htmlFor="nom">Nom</label>
+        <input id="nom" value={nom} maxLength={25} autoComplete="family-name" onChange={(e) => setNom(e.target.value)} />
+      </div>
+      {err && <div className="error" style={{ marginTop: 14 }}>{err}</div>}
+      <button className="btn block" style={{ marginTop: 18 }} disabled={busy || prenom.trim().length < 2 || !nom.trim()}>
+        {busy ? "Connexion…" : "Entrer"}
+      </button>
+    </form>
+  );
+}
+
+function TeacherLogin({ totp, configured }: { totp: boolean; configured: boolean }) {
+  const [mode, setMode] = useState<"code" | "password">("password");
+  const [value, setValue] = useState("");
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  // Si l'authentificateur est activé, on le propose en premier.
+  useEffect(() => setMode(totp ? "code" : "password"), [totp]);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setErr(null);
+    setBusy(true);
+    try {
+      await api("/api/admin/session", { body: mode === "code" ? { code: value } : { password: value } });
+      window.location.href = "/admin";
+    } catch (e) {
+      setErr((e as Error).message);
+      setValue("");
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form onSubmit={submit}>
+      {!configured && <div className="error" style={{ marginBottom: 14 }}>La variable ADMIN_PASSWORD n'est pas définie sur Vercel.</div>}
+      {mode === "code" ? (
+        <div className="field">
+          <label htmlFor="code">Code de l'application d'authentification</label>
+          <input
+            id="code"
+            value={value}
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            maxLength={7}
+            placeholder="123 456"
+            autoFocus
+            style={{ fontSize: "1.6rem", letterSpacing: ".3em", textAlign: "center" }}
+            onChange={(e) => setValue(e.target.value.replace(/[^\d ]/g, ""))}
+          />
+        </div>
+      ) : (
+        <div className="field">
+          <label htmlFor="pw">Mot de passe</label>
+          <input id="pw" type="password" value={value} autoComplete="current-password" autoFocus onChange={(e) => setValue(e.target.value)} />
+        </div>
+      )}
+      {err && <div className="error" style={{ marginTop: 14 }}>{err}</div>}
+      <button className="btn block" style={{ marginTop: 18 }} disabled={busy || !value}>{busy ? "Connexion…" : "Se connecter"}</button>
+      {totp && (
+        <button type="button" className="btn ghost small block" style={{ marginTop: 10 }} onClick={() => { setMode(mode === "code" ? "password" : "code"); setValue(""); setErr(null); }}>
+          {mode === "code" ? "Utiliser le mot de passe" : "Utiliser l'application d'authentification"}
+        </button>
+      )}
+    </form>
   );
 }

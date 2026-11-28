@@ -2,8 +2,12 @@
 
 Plateforme de jeux de classe en ligne (Next.js, hébergée sur Vercel).
 
-- **Élèves** : `/` → choisissent un jeu → rejoignent une salle avec un pseudo.
-- **Professeur** : `/admin` (mot de passe) → crée et pilote les salles.
+La page d'accueil est une page de connexion à deux onglets :
+- **Élève** : prénom + nom → choisit un jeu → rejoint une salle (son nom sert de pseudo ;
+  s'il ferme l'onglet, il retrouve sa place en rejoignant à nouveau).
+- **Formateur** : mot de passe (`ADMIN_PASSWORD`) ou code à 6 chiffres d'une appli
+  d'authentification (Google/Microsoft Authenticator…), à activer dans **Espace formateur → Sécurité**.
+  Protection anti-force brute : 8 essais ratés par IP / 30 au total par 15 min.
 
 ## Jeux
 

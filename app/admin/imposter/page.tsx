@@ -35,7 +35,7 @@ function Manager() {
   return (
     <>
       <div className="row between">
-        <h1 style={{ margin: 0 }}>🕵️ The Imposter</h1>
+        <h1 style={{ margin: 0 }}>🕵️ L'Imposteur</h1>
         <div className="row">
           <button className={`btn small ${tab === "overview" ? "" : "ghost"}`} onClick={() => setTab("overview")}>Vue d'ensemble</button>
           <button className={`btn small ${tab === "detail" ? "" : "ghost"}`} onClick={() => setTab("detail")}>Pilotage d'une salle</button>

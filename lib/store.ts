@@ -15,6 +15,8 @@ interface KV {
   smembers(key: string): Promise<string[]>;
   /** SET key value NX PX ms — returns true if the key was set. */
   setnx(key: string, value: string, ttlMs: number): Promise<boolean>;
+  /** Increment a counter; the TTL is set when the counter is created. */
+  incr(key: string, ttlSeconds: number): Promise<number>;
 }
 
 const url = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
@@ -47,6 +49,11 @@ function redisKV(): KV {
     async setnx(key, value, ttlMs) {
       const res = await r.set(key, value, { nx: true, px: ttlMs });
       return res === "OK";
+    },
+    async incr(key, ttlSeconds) {
+      const n = await r.incr(key);
+      if (n === 1) await r.expire(key, ttlSeconds);
+      return n;
     },
   };
 }
@@ -98,6 +105,12 @@ function memoryKV(): KV {
       if (read(key)) return false;
       m.set(key, { value, expiresAt: Date.now() + ttlMs });
       return true;
+    },
+    async incr(key, ttlSeconds) {
+      const e = read(key);
+      const n = ((e?.value as number) ?? 0) + 1;
+      m.set(key, { value: n, expiresAt: e?.expiresAt ?? Date.now() + ttlSeconds * 1000 });
+      return n;
     },
   };
 }

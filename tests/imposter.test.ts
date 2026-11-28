@@ -4,6 +4,7 @@ import {
   castVote, createRoom, currentSpeaker, joinRoom, kickPlayer, roundOrder, submitClue, viewFor,
   advanceIfDue, startGame, type Room,
 } from "../lib/imposter/logic.ts";
+import { base32Encode, hotp, verifyTotp } from "../lib/totp.ts";
 
 function fullRoom(n: number, opts: Partial<Parameters<typeof createRoom>[0]> = {}) {
   const r = createRoom({ name: "Test", maxPlayers: n, ...opts });
@@ -22,6 +23,14 @@ function voteAllFor(r: Room, target: string) {
     if (r.phase === "voting") castVote(r, p.id, t);
   }
 }
+
+test("TOTP matches RFC 6238 test vector", () => {
+  const secret = base32Encode(Buffer.from("12345678901234567890"));
+  assert.equal(hotp(secret, Math.floor(59 / 30)), "287082");
+  assert.equal(hotp(secret, Math.floor(1111111109 / 30)), "081804");
+  assert.notEqual(verifyTotp(secret, "081804", 1111111109 * 1000), null);
+  assert.equal(verifyTotp(secret, "000000", 1111111109 * 1000), null);
+});
 
 test("room auto-starts when full and only one imposter", () => {
   const r = fullRoom(5);

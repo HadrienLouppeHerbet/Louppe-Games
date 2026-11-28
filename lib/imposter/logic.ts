@@ -150,12 +150,12 @@ export function currentSpeaker(r: Room): string | null {
 }
 
 export function joinRoom(r: Room, rawName: string, rng: Rng = Math.random): Player {
-  const name = rawName.replace(/\s+/g, " ").trim().slice(0, 20);
-  if (name.length < 2) throw new GameError("Your nickname must have at least 2 characters.");
-  if (r.phase !== "lobby") throw new GameError("This game has already started.");
-  if (r.players.length >= r.maxPlayers) throw new GameError("This room is full.");
+  const name = rawName.replace(/\s+/g, " ").trim().slice(0, 40);
+  if (name.length < 2) throw new GameError("Ton nom doit contenir au moins 2 caractères.");
+  if (r.phase !== "lobby") throw new GameError("Cette partie a déjà commencé.");
+  if (r.players.length >= r.maxPlayers) throw new GameError("Cette salle est complète.");
   if (r.players.some((p) => p.name.toLowerCase() === name.toLowerCase()))
-    throw new GameError("This nickname is already taken in this room.");
+    throw new GameError("Ce nom est déjà utilisé dans cette salle.");
   const player: Player = {
     id: randomId(10, rng),
     token: randomId(24, rng),
@@ -169,7 +169,7 @@ export function joinRoom(r: Room, rawName: string, rng: Rng = Math.random): Play
 }
 
 export function leaveRoom(r: Room, playerId: string) {
-  if (r.phase !== "lobby") throw new GameError("You can't leave a game in progress.");
+  if (r.phase !== "lobby") throw new GameError("Tu ne peux pas quitter une partie en cours.");
   r.players = r.players.filter((p) => p.id !== playerId);
 }
 
@@ -234,12 +234,12 @@ function nextTurn(r: Room) {
 }
 
 export function submitClue(r: Room, playerId: string, rawText: string | null) {
-  if (r.phase !== "clues") throw new GameError("It's not time to give clues.");
-  if (currentSpeaker(r) !== playerId) throw new GameError("It's not your turn.");
+  if (r.phase !== "clues") throw new GameError("Ce n'est pas le moment de donner un indice.");
+  if (currentSpeaker(r) !== playerId) throw new GameError("Ce n'est pas ton tour.");
   let text: string | null = null;
   if (r.clueMode === "written") {
     text = (rawText ?? "").replace(/\s+/g, " ").trim().slice(0, 40);
-    if (!text) throw new GameError("Write a clue first.");
+    if (!text) throw new GameError("Écris d'abord ton indice.");
     // Only forbid the word this player can see (never leak the other one).
     const own =
       playerId !== r.imposterId ? r.word : r.gameImposterMode === "decoy" ? r.decoy : null;
@@ -247,7 +247,7 @@ export function submitClue(r: Room, playerId: string, rawText: string | null) {
       const w = own;
       const esc = w.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
       if (new RegExp(`(^|[^a-z])${esc}(s|es)?($|[^a-z])`).test(text.toLowerCase()))
-        throw new GameError("You can't write the secret word!");
+        throw new GameError("Tu ne peux pas écrire le mot secret !");
     }
   }
   r.clues.push({ round: r.round, playerId, text });
@@ -258,17 +258,17 @@ export function submitClue(r: Room, playerId: string, rawText: string | null) {
 export function skipTurn(r: Room) {
   const speaker = currentSpeaker(r);
   if (!speaker) throw new GameError("Aucun tour à passer.");
-  r.clues.push({ round: r.round, playerId: speaker, text: r.clueMode === "written" ? "(skipped)" : null });
+  r.clues.push({ round: r.round, playerId: speaker, text: r.clueMode === "written" ? "(passé)" : null });
   nextTurn(r);
 }
 
 export function castVote(r: Room, voterId: string, targetId: string) {
-  if (r.phase !== "voting") throw new GameError("It's not time to vote.");
+  if (r.phase !== "voting") throw new GameError("Ce n'est pas le moment de voter.");
   const voter = findPlayer(r, voterId);
   const target = findPlayer(r, targetId);
-  if (!voter?.alive) throw new GameError("You are eliminated, you can't vote.");
-  if (!target?.alive) throw new GameError("Invalid vote.");
-  if (voterId === targetId) throw new GameError("You can't vote for yourself.");
+  if (!voter?.alive) throw new GameError("Tu es éliminé·e, tu ne peux plus voter.");
+  if (!target?.alive) throw new GameError("Vote invalide.");
+  if (voterId === targetId) throw new GameError("Tu ne peux pas voter pour toi.");
   r.votes[voterId] = targetId;
   if (alivePlayers(r).every((p) => r.votes[p.id])) resolveVotes(r);
 }
@@ -299,11 +299,11 @@ function checkEnd(r: Room, now: number) {
   const imposterAlive = !!(r.imposterId && findPlayer(r, r.imposterId)?.alive);
   if (!imposterAlive) {
     r.winner = "crew";
-    r.endReason = last?.kicked ? "The imposter left the game." : "The imposter was found!";
+    r.endReason = last?.kicked ? "L'imposteur a quitté la partie." : "L'imposteur a été démasqué !";
     r.phase = "end";
   } else if (alivePlayers(r).length <= 3) {
     r.winner = "imposter";
-    r.endReason = "Only 3 players left: the imposter survived!";
+    r.endReason = "Il ne reste que 3 joueurs : l'imposteur a survécu !";
     r.phase = "end";
   } else {
     r.phase = "reveal";

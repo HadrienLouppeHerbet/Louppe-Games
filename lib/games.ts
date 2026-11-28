@@ -1,4 +1,4 @@
-/** Catalogue of the games available on the platform. Add new games here. */
+/** Catalogue des jeux de la plateforme. Ajouter les nouveaux jeux ici. */
 export type GameInfo = {
   slug: string;
   name: string;
@@ -10,10 +10,10 @@ export type GameInfo = {
 export const GAMES: GameInfo[] = [
   {
     slug: "imposter",
-    name: "The Imposter",
+    name: "L'Imposteur",
     subject: "Anglais",
     description:
-      "Everyone gets the same secret word… except one. Give clues in English, then vote to find the imposter!",
+      "Tout le monde reçoit le même mot secret en anglais… sauf un joueur. Donnez des indices en anglais, puis votez pour démasquer l'imposteur !",
     emoji: "🕵️",
   },
 ];

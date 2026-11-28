@@ -12,7 +12,7 @@ export async function GET(req: Request, { params }: Ctx) {
   return handle(async () => {
     const { id } = await params;
     const room = await readRoom(id);
-    if (!room) return fail("Room not found.", 404);
+    if (!room) return fail("Salle introuvable.", 404);
     const u = new URL(req.url);
     const pid = u.searchParams.get("pid");
     const token = u.searchParams.get("token");
@@ -24,7 +24,7 @@ export async function GET(req: Request, { params }: Ctx) {
 
 export async function DELETE(_req: Request, { params }: Ctx) {
   return handle(async () => {
-    if (!(await isAdmin())) return fail("Accès réservé au professeur.", 401);
+    if (!(await isAdmin())) return fail("Accès réservé au formateur.", 401);
     const { id } = await params;
     await deleteRoom(id);
     return ok({ deleted: true });

@@ -1,9 +1,9 @@
 import Link from "next/link";
 
-export default function TopBar({ right }: { right?: React.ReactNode }) {
+export default function TopBar({ right, home = "/" }: { right?: React.ReactNode; home?: string }) {
   return (
     <header className="topbar">
-      <Link href="/" className="brand">
+      <Link href={home} className="brand">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/icone.png" alt="" />
         <span>

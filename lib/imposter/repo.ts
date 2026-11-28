@@ -58,6 +58,6 @@ export async function readRoom(id: string): Promise<Room | null> {
 
 export class NotFound extends Error {
   constructor() {
-    super("Room not found.");
+    super("Salle introuvable.");
   }
 }

@@ -24,7 +24,7 @@ const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 /** Teacher creates one or several rooms. */
 export async function POST(req: Request) {
   return handle(async () => {
-    if (!(await isAdmin())) return fail("Accès réservé au professeur.", 401);
+    if (!(await isAdmin())) return fail("Accès réservé au formateur.", 401);
     const b = await body<{
       name?: string;
       count?: number;

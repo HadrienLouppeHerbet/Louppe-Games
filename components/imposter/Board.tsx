@@ -5,7 +5,7 @@ import type { RoomView } from "@/lib/imposter/logic";
 export const nameOf = (room: RoomView, id: string | null | undefined) =>
   room.players.find((p) => p.id === id)?.name ?? "?";
 
-/** Speaking order for the current round, with the clues already given. */
+/** Ordre de passage de la manche en cours, avec les indices déjà donnés. */
 export function OrderPanel({ room }: { room: RoomView }) {
   const clues = room.clues.filter((c) => c.round === room.round);
   const idx = room.currentSpeaker ? room.order.indexOf(room.currentSpeaker) : room.order.length;
@@ -18,10 +18,10 @@ export function OrderPanel({ room }: { room: RoomView }) {
           <li key={id} className={cls}>
             <span style={{ fontWeight: 700 }}>
               {nameOf(room, id)}
-              {room.me?.id === id && <span className="muted small"> (you)</span>}
+              {room.me?.id === id && <span className="muted small"> (toi)</span>}
             </span>
             {clue && <span className="clue">{clue.text ?? "✓"}</span>}
-            {!clue && id === room.currentSpeaker && <span className="clue pulse">speaking…</span>}
+            {!clue && id === room.currentSpeaker && <span className="clue pulse">en train de jouer…</span>}
           </li>
         );
       })}
@@ -29,7 +29,7 @@ export function OrderPanel({ room }: { room: RoomView }) {
   );
 }
 
-/** Clues from previous rounds + vote results. */
+/** Indices des manches précédentes + résultats des votes. */
 export function History({ room }: { room: RoomView }) {
   const rounds = Array.from({ length: Math.max(0, room.round) }, (_, i) => i + 1).reverse();
   const past = rounds.filter((r) => r < room.round || room.phase === "end" || room.phase === "reveal");
@@ -41,12 +41,12 @@ export function History({ room }: { room: RoomView }) {
         const elim = room.history.find((h) => h.round === r && !h.kicked);
         return (
           <div key={r}>
-            <h3>Round {r}</h3>
+            <h3>Manche {r}</h3>
             {room.clueMode === "written" && (
               <div className="players" style={{ marginBottom: 8 }}>
                 {clues.map((c) => (
                   <span key={c.playerId} className="chip">
-                    <span className="muted small">{nameOf(room, c.playerId)}:</span> {c.text}
+                    <span className="muted small">{nameOf(room, c.playerId)} :</span> {c.text}
                   </span>
                 ))}
               </div>
@@ -54,8 +54,8 @@ export function History({ room }: { room: RoomView }) {
             {elim && (
               <div className="small muted">
                 {elim.tie
-                  ? "Tie — nobody was eliminated."
-                  : `${nameOf(room, elim.playerId)} was voted out (${elim.wasImposter ? "the imposter!" : "not the imposter"}).`}
+                  ? "Égalité — personne n'a été éliminé."
+                  : `${nameOf(room, elim.playerId)} a été éliminé·e (${elim.wasImposter ? "c'était l'imposteur !" : "ce n'était pas l'imposteur"}).`}
               </div>
             )}
           </div>
@@ -67,14 +67,14 @@ export function History({ room }: { room: RoomView }) {
 
 export function Tally({ room, votes }: { room: RoomView; votes: Record<string, string> }) {
   const entries = Object.entries(votes);
-  if (!entries.length) return <p className="muted small">No votes.</p>;
+  if (!entries.length) return <p className="muted small">Aucun vote.</p>;
   return (
     <table className="tally small">
       <tbody>
         {entries.map(([v, t]) => (
           <tr key={v}>
             <td>{nameOf(room, v)}</td>
-            <td className="muted">voted for</td>
+            <td className="muted">a voté contre</td>
             <td style={{ fontWeight: 800 }}>{nameOf(room, t)}</td>
           </tr>
         ))}
@@ -90,30 +90,30 @@ export function Countdown({ room }: { room: RoomView }) {
     return () => clearInterval(t);
   }, []);
   if (!room.phaseEndsAt) return null;
-  // compensate clock difference between server and device
+  // compense le décalage d'horloge entre le serveur et l'appareil
   const offset = room.serverNow - Date.now();
   const left = Math.max(0, Math.ceil((room.phaseEndsAt - (now + offset)) / 1000));
-  return <span>{left}s</span>;
+  return <span>{left} s</span>;
 }
 
-/** Result of the last vote (reveal phase). */
+/** Résultat du dernier vote. */
 export function RevealPanel({ room }: { room: RoomView }) {
   const last = room.history[room.history.length - 1];
   if (!last) return null;
   return (
     <div className="card center stack">
-      <div className="muted">Round {last.round} — vote result</div>
+      <div className="muted">Manche {last.round} — résultat du vote</div>
       {last.tie ? (
-        <div className="big-result">It's a tie! Nobody is eliminated.</div>
+        <div className="big-result">Égalité ! Personne n'est éliminé.</div>
       ) : (
         <>
-          <div className="big-result">{nameOf(room, last.playerId)} is eliminated…</div>
-          <div className="big-result" style={{ color: "var(--red)" }}>…and was NOT the imposter 😱</div>
+          <div className="big-result">{nameOf(room, last.playerId)} est éliminé·e…</div>
+          <div className="big-result" style={{ color: "var(--red)" }}>…et ce n'était PAS l'imposteur 😱</div>
         </>
       )}
       <Tally room={room} votes={last.votes} />
       <div className="muted">
-        Next round in <Countdown room={room} />
+        Manche suivante dans <Countdown room={room} />
       </div>
     </div>
   );
@@ -127,18 +127,18 @@ export function EndPanel({ room }: { room: RoomView }) {
     <div className="card center stack">
       <div style={{ fontSize: "3rem" }}>{crew ? "🎉" : "🕵️"}</div>
       <div className="big-result" style={{ color: crew ? "var(--green)" : "var(--red)" }}>
-        {crew ? "The players win!" : "The imposter wins!"}
+        {crew ? "Les joueurs ont gagné !" : "L'imposteur a gagné !"}
       </div>
       <div className="muted">{room.endReason}</div>
       <div>
-        The imposter was <b className="gold">{imposter}</b>.
+        L'imposteur était <b className="gold">{imposter}</b>.
       </div>
       <div>
-        The secret word was <b className="gold">{room.reveal?.word}</b>
+        Le mot secret était <b className="gold">{room.reveal?.word}</b>
         {room.reveal?.decoy && (
           <>
             {" "}
-            (the imposter had <b className="gold">{room.reveal.decoy}</b>)
+            (l'imposteur avait <b className="gold">{room.reveal.decoy}</b>)
           </>
         )}
         .
