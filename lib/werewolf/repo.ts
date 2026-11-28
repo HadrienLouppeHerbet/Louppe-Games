@@ -1,0 +1,41 @@
+import { kv, withLock } from "../store.ts";
+import { NotFound } from "../imposter/repo.ts";
+import type { Room } from "./logic.ts";
+
+const INDEX = "werewolf:rooms";
+const key = (id: string) => `werewolf:room:${id}`;
+const TTL = 60 * 60 * 24;
+
+export const getRoom = (id: string) => kv.get<Room>(key(id));
+
+export async function saveRoom(room: Room) {
+  room.updatedAt = Date.now();
+  await kv.set(key(room.id), room, TTL);
+  await kv.sadd(INDEX, room.id);
+}
+
+export async function deleteRoom(id: string) {
+  await kv.del(key(id));
+  await kv.srem(INDEX, id);
+}
+
+export async function listRooms(): Promise<Room[]> {
+  const ids = await kv.smembers(INDEX);
+  const rooms = await Promise.all(ids.map(async (id) => [id, await getRoom(id)] as const));
+  const out: Room[] = [];
+  for (const [id, r] of rooms) {
+    if (r) out.push(r);
+    else await kv.srem(INDEX, id);
+  }
+  return out.sort((a, b) => a.createdAt - b.createdAt);
+}
+
+export async function mutateRoom<T>(id: string, fn: (room: Room) => T): Promise<{ room: Room; result: T }> {
+  return withLock(`werewolf:${id}`, async () => {
+    const room = await getRoom(id);
+    if (!room) throw new NotFound();
+    const result = fn(room);
+    await saveRoom(room);
+    return { room, result };
+  });
+}

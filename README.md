@@ -27,6 +27,18 @@ Options : indices écrits ou oraux ; l'imposteur reçoit rien / la catégorie / 
 Côté prof : voir le mot et l'imposteur, passer le tour d'un élève absent, clore le vote,
 éliminer / retirer un joueur, rejouer avec un nouveau mot, **vue projection** (`?tv=1`).
 
+### 🐺 Loup-Garou
+1. Le formateur crée un ou plusieurs villages (5 à 20 joueurs + 1 maître du jeu), choisit le nombre
+   de loups et les rôles spéciaux (Voyante, Sorcière, Chasseur, Petite fille).
+2. Tant qu'il n'y a pas de maître du jeu (MJ), chaque élève qui rejoint voit « Es-tu le maître du jeu ? ».
+   Le premier qui répond oui devient MJ ; les suivants rejoignent directement comme joueurs.
+3. Quand le village est complet et qu'un MJ est là, les rôles sont distribués (carte secrète sur chaque téléphone).
+4. Le MJ suit sa console : texte à lire à voix haute, puis il enregistre les choix de la nuit
+   (voyante → loups → sorcière). La voyante reçoit sa vision en privé, la sorcière voit la victime.
+5. Le jour : annonce des morts, vote de chaque joueur sur son téléphone, le MJ valide l'élimination.
+   Le Chasseur tire en mourant. Fin : plus de loups → village ; loups ≥ autres → loups.
+Le formateur peut agir à la place du MJ, le retirer, ou mener lui-même la partie depuis son espace.
+
 ## Déployer sur Vercel
 
 1. Pousser ce dossier sur GitHub, puis **Add New → Project** sur vercel.com et l'importer.

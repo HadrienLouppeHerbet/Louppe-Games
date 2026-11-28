@@ -19,4 +19,13 @@ export const GAMES: GameInfo[] = [
     short: "Un mot secret… et un imposteur parmi vous !",
     emoji: "🕵️",
   },
+  {
+    slug: "werewolf",
+    name: "Loup-Garou",
+    subject: "Jeu de rôle",
+    description:
+      "La nuit, les loups-garous dévorent un villageois. Le jour, le village débat et vote pour les démasquer. Un élève est le maître du jeu.",
+    short: "Le village contre la meute : qui survivra ?",
+    emoji: "🐺",
+  },
 ];

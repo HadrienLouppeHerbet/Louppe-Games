@@ -1,0 +1,63 @@
+import { currentStudent, isAdmin } from "@/lib/auth";
+import { body, fail, handle, ok } from "@/lib/http";
+import { GameError } from "@/lib/imposter/logic";
+import {
+  backToLobby, dawn, hunterShoot, join, kick, leave, lynch, seerLook, skipStep, startGame, viewFor, vote, witchAct, wolvesKill,
+  type Room,
+} from "@/lib/werewolf/logic";
+import { mutateRoom } from "@/lib/werewolf/repo";
+
+export const dynamic = "force-dynamic";
+
+type Ctx = { params: Promise<{ id: string }> };
+type Body = { action?: string; pid?: string; token?: string; wantGm?: boolean; target?: string | null; save?: boolean; poison?: string | null };
+
+/** Actions du maître du jeu (aussi autorisées au formateur). */
+const GM_ACTIONS: Record<string, (r: Room, b: Body) => void> = {
+  start: (r) => startGame(r),
+  seer: (r, b) => seerLook(r, String(b.target ?? "")),
+  wolves: (r, b) => wolvesKill(r, String(b.target ?? "")),
+  witch: (r, b) => witchAct(r, !!b.save, b.poison || null),
+  skip: (r) => skipStep(r),
+  dawn: (r) => dawn(r),
+  lynch: (r, b) => lynch(r, b.target || null),
+  hunter: (r, b) => hunterShoot(r, b.target || null),
+  kick: (r, b) => kick(r, String(b.target ?? "")),
+  lobby: (r) => backToLobby(r),
+};
+
+export async function POST(req: Request, { params }: Ctx) {
+  return handle(async () => {
+    const { id } = await params;
+    const b = await body<Body>(req);
+    const action = String(b.action ?? "");
+
+    if (action === "join") {
+      const student = await currentStudent();
+      if (!student) return fail("Connecte-toi d'abord avec ton prénom et ton nom.", 401);
+      const wantGm = typeof b.wantGm === "boolean" ? b.wantGm : undefined;
+      const { room, result } = await mutateRoom(id, (r) => join(r, student.name, wantGm));
+      if (result.kind === "ask") return ok({ askGm: true });
+      return ok({ pid: result.id, token: result.token, room: viewFor(room, result.id, false) });
+    }
+
+    const admin = await isAdmin();
+    const { room } = await mutateRoom(id, (r) => {
+      const isGm = !!r.gm && r.gm.id === b.pid && r.gm.token === b.token;
+      const player = r.players.find((p) => p.id === b.pid && p.token === b.token);
+      if (action === "leave") {
+        if (!isGm && !player) throw new GameError("Tu ne fais pas partie de cette salle.");
+        return leave(r, String(b.pid));
+      }
+      if (action === "vote") {
+        if (!player) throw new GameError("Tu ne fais pas partie de cette salle.");
+        return vote(r, player.id, String(b.target ?? ""));
+      }
+      const fn = GM_ACTIONS[action];
+      if (!fn) throw new GameError("Action inconnue.");
+      if (!isGm && !admin) throw new GameError("Action réservée au maître du jeu.");
+      fn(r, b);
+    });
+    return ok({ room: viewFor(room, admin && !b.pid ? null : b.pid ?? null, admin && !b.pid) });
+  });
+}

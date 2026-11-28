@@ -39,7 +39,7 @@ html, body {
   line-height: 1.5;
 }
 /* le contenu passe au-dessus du paysage */
-body > :not(.winter) { position: relative; z-index: 1; }
+:where(body > :not(.winter)) { position: relative; z-index: 1; }
 
 a { color: var(--glow); }
 
@@ -166,9 +166,9 @@ table.tally td { padding: 4px 6px; border-bottom: 1px solid var(--glass-line); }
 
 /* ---------- village de jeux ---------- */
 .village-page { min-height: calc(100svh - 76px); display: flex; flex-direction: column; padding-bottom: 4vh; }
-.village { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: clamp(16px, 5vw, 64px); margin-top: auto; padding-top: 24px; }
+.village { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: clamp(16px, 4vw, 40px); margin-top: auto; padding-top: 24px; }
 .village-page h1 { font-size: clamp(2.8rem, 9vw, 5rem); margin-top: clamp(8px, 4vh, 48px); }
-.chalet { width: min(420px, calc(50% - 12px)); display: flex; flex-direction: column; align-items: center; text-decoration: none; color: var(--snow); }
+.chalet { width: min(300px, calc(50% - 12px)); display: flex; flex-direction: column; align-items: center; text-decoration: none; color: var(--snow); }
 .chalet svg { width: 100%; height: auto; overflow: visible; transition: transform .25s cubic-bezier(.3, 1.6, .5, 1); }
 .chalet.lit:hover svg, .chalet.lit:focus-visible svg { transform: translateY(-8px) scale(1.04); }
 .chalet .win { filter: drop-shadow(0 0 10px rgba(255, 200, 90, 0.9)); transition: filter .25s; }
@@ -203,3 +203,28 @@ table.tally td { padding: 4px 6px; border-bottom: 1px solid var(--glass-line); }
 .pulse { animation: pulse 1.6s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: .55; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* ---------- Loup-Garou ---------- */
+.role-card { display: block; appearance: none; width: 100%; font: inherit; color: var(--snow); cursor: pointer; text-align: center; padding: 22px 18px; border-radius: 22px;
+  background: radial-gradient(120% 90% at 50% 0%, rgba(156, 195, 255, 0.25), var(--glass)); border: 2px solid var(--ice); box-shadow: var(--shadow), 0 0 30px rgba(156, 195, 255, 0.25); }
+.role-card.wolves { background: radial-gradient(120% 90% at 50% 0%, rgba(255, 93, 115, 0.35), rgba(40, 6, 20, 0.85)); border-color: var(--holly); box-shadow: var(--shadow), 0 0 30px rgba(255, 93, 115, 0.35); }
+.role-card .role-emoji { font-size: 4.2rem; line-height: 1.1; margin: 6px 0; animation: float 3s ease-in-out infinite; }
+.role-card .role-name { font-family: var(--type); font-size: 2.4rem; line-height: 1.05; }
+.role-card .role-text { max-width: 46ch; margin: 8px auto 0; color: var(--muted); }
+.role-card.hidden .role-emoji { animation: none; }
+.role-card.dead { filter: grayscale(.8); opacity: .8; }
+@keyframes float { 50% { transform: translateY(-6px); } }
+.vote-grid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+.vote-btn { padding: 14px 10px; border-radius: 14px; background: rgba(156, 195, 255, 0.14); border: 2px solid transparent; color: var(--snow); font: inherit; font-weight: 800; cursor: pointer; }
+.vote-btn:hover { border-color: var(--ice); }
+.vote-btn.chosen { border-color: var(--glow); background: rgba(255, 213, 107, 0.2); }
+.vote-bar { height: 8px; border-radius: 99px; background: rgba(156, 195, 255, 0.15); overflow: hidden; margin: 4px 0; }
+.vote-bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--glow), var(--holly)); transition: width .4s; }
+.gm-script { border-color: rgba(255, 213, 107, 0.6); }
+.gm-text { font-size: 1.2rem; line-height: 1.5; margin: 6px 0 0; }
+.chip.out-soft { opacity: .7; }
+.night-mode .night-card { background: rgba(2, 6, 18, 0.85); }
+.night-mode::before { content: ""; position: fixed; inset: 0; background: rgba(0, 3, 12, 0.55); pointer-events: none; z-index: 0; }
+.night-mode > * { position: relative; z-index: 1; }
+.selected-card { border-color: var(--glow) !important; box-shadow: 0 0 18px rgba(255, 213, 107, 0.35); }
+.modal { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 16px; background: rgba(0, 4, 16, 0.7); backdrop-filter: blur(3px); }
