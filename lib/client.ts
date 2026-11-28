@@ -1,0 +1,91 @@
+"use client";
+import { useCallback, useEffect, useRef, useState } from "react";
+
+export async function api<T = any>(url: string, init?: { method?: string; body?: unknown }): Promise<T> {
+  const res = await fetch(url, {
+    method: init?.method ?? (init?.body ? "POST" : "GET"),
+    headers: init?.body ? { "Content-Type": "application/json" } : undefined,
+    body: init?.body ? JSON.stringify(init.body) : undefined,
+    cache: "no-store",
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw Object.assign(new Error(data.error || `Error ${res.status}`), { status: res.status });
+  return data as T;
+}
+
+/**
+ * Poll `fn` every `ms` milliseconds (paused while the tab is hidden).
+ * Returns the latest data, the last error, and a `refresh` function.
+ */
+export function usePoll<T>(fn: (() => Promise<T>) | null, ms: number) {
+  const [data, setData] = useState<T | null>(null);
+  const [error, setError] = useState<Error | null>(null);
+  const fnRef = useRef(fn);
+  fnRef.current = fn;
+  const seq = useRef(0);
+
+  const refresh = useCallback(async () => {
+    const f = fnRef.current;
+    if (!f) return;
+    const n = ++seq.current;
+    try {
+      const d = await f();
+      if (n === seq.current) {
+        setData(d);
+        setError(null);
+      }
+    } catch (e) {
+      if (n === seq.current) setError(e as Error);
+    }
+  }, []);
+
+  const enabled = !!fn;
+  useEffect(() => {
+    if (!enabled) return;
+    refresh();
+    const t = setInterval(() => {
+      if (document.visibilityState === "visible") refresh();
+    }, ms);
+    const onVis = () => document.visibilityState === "visible" && refresh();
+    document.addEventListener("visibilitychange", onVis);
+    return () => {
+      clearInterval(t);
+      document.removeEventListener("visibilitychange", onVis);
+    };
+  }, [enabled, ms, refresh]);
+
+  return { data, error, refresh, setData };
+}
+
+export type Creds = { pid: string; token: string; name?: string };
+
+export const credsKey = (game: string, roomId: string) => `lg:${game}:${roomId}`;
+
+export function loadCreds(game: string, roomId: string): Creds | null {
+  try {
+    const raw = localStorage.getItem(credsKey(game, roomId));
+    return raw ? (JSON.parse(raw) as Creds) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveCreds(game: string, roomId: string, c: Creds | null) {
+  try {
+    if (c) localStorage.setItem(credsKey(game, roomId), JSON.stringify(c));
+    else localStorage.removeItem(credsKey(game, roomId));
+  } catch {}
+}
+
+export function lastName(): string {
+  try {
+    return localStorage.getItem("lg:name") ?? "";
+  } catch {
+    return "";
+  }
+}
+export function rememberName(n: string) {
+  try {
+    localStorage.setItem("lg:name", n);
+  } catch {}
+}

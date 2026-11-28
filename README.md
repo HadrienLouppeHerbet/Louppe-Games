@@ -1,0 +1,54 @@
+# Louppe Games
+
+Plateforme de jeux de classe en ligne (Next.js, hébergée sur Vercel).
+
+- **Élèves** : `/` → choisissent un jeu → rejoignent une salle avec un pseudo.
+- **Professeur** : `/admin` (mot de passe) → crée et pilote les salles.
+
+## Jeux
+
+### 🕵️ The Imposter (anglais)
+1. Le prof crée une salle (nom, nombre de places, options).
+2. Les élèves la rejoignent avec un pseudo. Quand la salle est pleine, la partie démarre
+   (ou le prof la lance à la main, 4 joueurs minimum).
+3. Tous les joueurs reçoivent le même mot, sauf l'imposteur.
+4. Chacun donne un indice dans l'ordre imposé par l'appli (écrit ou à l'oral).
+5. Vote : si l'imposteur est éliminé, les joueurs gagnent. Sinon, on continue.
+   S'il ne reste que 3 joueurs, l'imposteur gagne. En cas d'égalité, personne n'est éliminé.
+
+Options : indices écrits ou oraux ; l'imposteur reçoit rien / la catégorie / un mot proche
+(dans ce dernier cas, il ne sait pas qu'il est l'imposteur) ; liste de mots personnalisée
+(`mot ; mot proche ; catégorie`, une ligne par mot).
+
+Côté prof : voir le mot et l'imposteur, passer le tour d'un élève absent, clore le vote,
+éliminer / retirer un joueur, rejouer avec un nouveau mot, **vue projection** (`?tv=1`).
+
+## Déployer sur Vercel
+
+1. Pousser ce dossier sur GitHub, puis **Add New → Project** sur vercel.com et l'importer.
+2. Dans le projet Vercel : **Storage → Create / Marketplace → Upstash for Redis** (offre gratuite),
+   le connecter au projet. Les variables `KV_REST_API_URL` / `KV_REST_API_TOKEN`
+   (ou `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN`) sont ajoutées automatiquement.
+3. **Settings → Environment Variables** : ajouter `ADMIN_PASSWORD` = ton mot de passe prof.
+4. Redéployer (Deployments → Redeploy).
+
+> Sans Redis, l'appli utilise une mémoire locale : OK sur ton PC, mais **pas** en ligne.
+
+Les salles s'effacent automatiquement 24 h après leur dernière activité.
+Les élèves interrogent le serveur toutes les 1,5 s (pause quand l'onglet est caché).
+Avec l'offre gratuite d'Upstash (~500 000 requêtes/mois), compte environ 40 000 requêtes
+par heure de jeu pour une classe de 25.
+
+## En local
+
+```bash
+npm install
+npm run dev        # http://localhost:3000 — mot de passe prof : admin
+npm test           # tests des règles du jeu
+```
+
+## Ajouter un jeu
+
+1. Déclarer le jeu dans `lib/games.ts`.
+2. Logique pure dans `lib/<jeu>/logic.ts` (voir `lib/imposter/` comme modèle).
+3. API dans `app/api/<jeu>/…`, pages élève dans `app/<jeu>/`, page prof dans `app/admin/<jeu>/`.

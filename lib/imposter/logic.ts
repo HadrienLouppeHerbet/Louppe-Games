@@ -1,0 +1,438 @@
+/**
+ * Pure game logic for "The Imposter" (no I/O, easy to test).
+ *
+ * Flow:
+ *   lobby → (room full or teacher starts) → clues → voting → reveal → clues → …
+ *   - Vote finds the imposter                  → crew wins
+ *   - Wrong vote and only 3 players remain     → imposter wins
+ *   - Tie                                      → nobody is eliminated, next round
+ */
+import { BUILTIN_WORDS, type WordEntry } from "./words.ts";
+
+export type Phase = "lobby" | "clues" | "voting" | "reveal" | "end";
+export type ImposterMode = "nothing" | "category" | "decoy";
+export type ClueMode = "written" | "oral";
+
+export const MIN_PLAYERS = 4;
+export const MAX_PLAYERS = 35;
+export const REVEAL_MS = 8000;
+
+export type Player = {
+  id: string;
+  token: string;
+  name: string;
+  alive: boolean;
+  joinedAt: number;
+};
+
+export type Clue = { round: number; playerId: string; text: string | null };
+
+export type Elimination = {
+  round: number;
+  playerId: string | null; // null = tie, nobody out
+  wasImposter: boolean;
+  tie: boolean;
+  tally: Record<string, number>;
+  votes: Record<string, string>;
+  kicked?: boolean;
+};
+
+export type Room = {
+  id: string;
+  name: string;
+  maxPlayers: number;
+  autoStart: boolean;
+  clueMode: ClueMode;
+  imposterMode: ImposterMode;
+  customWords: WordEntry[];
+  usedWords: string[];
+  phase: Phase;
+  players: Player[];
+  seating: string[]; // shuffled player ids, fixed for one game
+  round: number;
+  turnIndex: number;
+  word: string | null;
+  decoy: string | null;
+  category: string | null;
+  imposterId: string | null;
+  /** effective mode for the current game (decoy falls back if no decoy word) */
+  gameImposterMode: ImposterMode;
+  clues: Clue[];
+  votes: Record<string, string>;
+  history: Elimination[];
+  winner: "crew" | "imposter" | null;
+  endReason: string | null;
+  phaseEndsAt: number | null;
+  gamesPlayed: number;
+  createdAt: number;
+  updatedAt: number;
+};
+
+export class GameError extends Error {}
+
+type Rng = () => number;
+
+export function shuffle<T>(arr: T[], rng: Rng = Math.random): T[] {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+export function randomId(len = 10, rng: Rng = Math.random) {
+  const chars = "abcdefghjkmnpqrstuvwxyz23456789";
+  let s = "";
+  for (let i = 0; i < len; i++) s += chars[Math.floor(rng() * chars.length)];
+  return s;
+}
+
+export function createRoom(opts: {
+  name: string;
+  maxPlayers: number;
+  autoStart?: boolean;
+  clueMode?: ClueMode;
+  imposterMode?: ImposterMode;
+  customWords?: WordEntry[];
+}): Room {
+  const name = opts.name.trim().slice(0, 40);
+  if (!name) throw new GameError("Donne un nom à la salle.");
+  const maxPlayers = Math.floor(opts.maxPlayers);
+  if (!(maxPlayers >= MIN_PLAYERS && maxPlayers <= MAX_PLAYERS))
+    throw new GameError(`Le nombre de places doit être entre ${MIN_PLAYERS} et ${MAX_PLAYERS}.`);
+  const now = Date.now();
+  return {
+    id: randomId(8),
+    name,
+    maxPlayers,
+    autoStart: opts.autoStart ?? true,
+    clueMode: opts.clueMode ?? "written",
+    imposterMode: opts.imposterMode ?? "nothing",
+    customWords: opts.customWords ?? [],
+    usedWords: [],
+    phase: "lobby",
+    players: [],
+    seating: [],
+    round: 0,
+    turnIndex: 0,
+    word: null,
+    decoy: null,
+    category: null,
+    imposterId: null,
+    gameImposterMode: opts.imposterMode ?? "nothing",
+    clues: [],
+    votes: {},
+    history: [],
+    winner: null,
+    endReason: null,
+    phaseEndsAt: null,
+    gamesPlayed: 0,
+    createdAt: now,
+    updatedAt: now,
+  };
+}
+
+export const alivePlayers = (r: Room) => r.players.filter((p) => p.alive);
+const findPlayer = (r: Room, id: string) => r.players.find((p) => p.id === id);
+
+/** Speaking order for the current round: alive players, rotated each round. */
+export function roundOrder(r: Room): string[] {
+  const alive = r.seating.filter((id) => findPlayer(r, id)?.alive);
+  if (alive.length === 0) return [];
+  const shift = (r.round - 1) % alive.length;
+  return [...alive.slice(shift), ...alive.slice(0, shift)];
+}
+
+export function currentSpeaker(r: Room): string | null {
+  if (r.phase !== "clues") return null;
+  return roundOrder(r)[r.turnIndex] ?? null;
+}
+
+export function joinRoom(r: Room, rawName: string, rng: Rng = Math.random): Player {
+  const name = rawName.replace(/\s+/g, " ").trim().slice(0, 20);
+  if (name.length < 2) throw new GameError("Your nickname must have at least 2 characters.");
+  if (r.phase !== "lobby") throw new GameError("This game has already started.");
+  if (r.players.length >= r.maxPlayers) throw new GameError("This room is full.");
+  if (r.players.some((p) => p.name.toLowerCase() === name.toLowerCase()))
+    throw new GameError("This nickname is already taken in this room.");
+  const player: Player = {
+    id: randomId(10, rng),
+    token: randomId(24, rng),
+    name,
+    alive: true,
+    joinedAt: Date.now(),
+  };
+  r.players.push(player);
+  if (r.autoStart && r.players.length === r.maxPlayers) startGame(r, rng);
+  return player;
+}
+
+export function leaveRoom(r: Room, playerId: string) {
+  if (r.phase !== "lobby") throw new GameError("You can't leave a game in progress.");
+  r.players = r.players.filter((p) => p.id !== playerId);
+}
+
+function pickWord(r: Room, rng: Rng): WordEntry {
+  const pool = r.customWords.length ? r.customWords : BUILTIN_WORDS;
+  let fresh = pool.filter((w) => !r.usedWords.includes(w.word.toLowerCase()));
+  if (fresh.length === 0) {
+    r.usedWords = [];
+    fresh = pool;
+  }
+  const entry = fresh[Math.floor(rng() * fresh.length)];
+  r.usedWords.push(entry.word.toLowerCase());
+  return entry;
+}
+
+export function startGame(r: Room, rng: Rng = Math.random) {
+  if (r.phase !== "lobby" && r.phase !== "end") throw new GameError("La partie est déjà en cours.");
+  if (r.players.length < MIN_PLAYERS)
+    throw new GameError(`Il faut au moins ${MIN_PLAYERS} joueurs pour lancer la partie.`);
+  const entry = pickWord(r, rng);
+  r.players.forEach((p) => (p.alive = true));
+  r.word = entry.word;
+  r.decoy = entry.decoy ?? null;
+  r.category = entry.category ?? null;
+  r.gameImposterMode = r.imposterMode === "decoy" && !r.decoy ? "nothing" : r.imposterMode;
+  r.imposterId = r.players[Math.floor(rng() * r.players.length)].id;
+  r.seating = shuffle(r.players.map((p) => p.id), rng);
+  r.round = 1;
+  r.turnIndex = 0;
+  r.clues = [];
+  r.votes = {};
+  r.history = [];
+  r.winner = null;
+  r.endReason = null;
+  r.phaseEndsAt = null;
+  r.phase = "clues";
+  r.gamesPlayed += 1;
+}
+
+/** Back to the lobby with the same players (teacher can then restart). */
+export function backToLobby(r: Room) {
+  r.phase = "lobby";
+  r.players.forEach((p) => (p.alive = true));
+  r.word = r.decoy = r.category = r.imposterId = null;
+  r.seating = [];
+  r.round = 0;
+  r.turnIndex = 0;
+  r.clues = [];
+  r.votes = {};
+  r.history = [];
+  r.winner = null;
+  r.endReason = null;
+  r.phaseEndsAt = null;
+}
+
+function nextTurn(r: Room) {
+  r.turnIndex += 1;
+  if (r.turnIndex >= roundOrder(r).length) {
+    r.phase = "voting";
+    r.votes = {};
+  }
+}
+
+export function submitClue(r: Room, playerId: string, rawText: string | null) {
+  if (r.phase !== "clues") throw new GameError("It's not time to give clues.");
+  if (currentSpeaker(r) !== playerId) throw new GameError("It's not your turn.");
+  let text: string | null = null;
+  if (r.clueMode === "written") {
+    text = (rawText ?? "").replace(/\s+/g, " ").trim().slice(0, 40);
+    if (!text) throw new GameError("Write a clue first.");
+    // Only forbid the word this player can see (never leak the other one).
+    const own =
+      playerId !== r.imposterId ? r.word : r.gameImposterMode === "decoy" ? r.decoy : null;
+    if (own) {
+      const w = own;
+      const esc = w.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      if (new RegExp(`(^|[^a-z])${esc}(s|es)?($|[^a-z])`).test(text.toLowerCase()))
+        throw new GameError("You can't write the secret word!");
+    }
+  }
+  r.clues.push({ round: r.round, playerId, text });
+  nextTurn(r);
+}
+
+/** Teacher skips the current speaker (absent student…). */
+export function skipTurn(r: Room) {
+  const speaker = currentSpeaker(r);
+  if (!speaker) throw new GameError("Aucun tour à passer.");
+  r.clues.push({ round: r.round, playerId: speaker, text: r.clueMode === "written" ? "(skipped)" : null });
+  nextTurn(r);
+}
+
+export function castVote(r: Room, voterId: string, targetId: string) {
+  if (r.phase !== "voting") throw new GameError("It's not time to vote.");
+  const voter = findPlayer(r, voterId);
+  const target = findPlayer(r, targetId);
+  if (!voter?.alive) throw new GameError("You are eliminated, you can't vote.");
+  if (!target?.alive) throw new GameError("Invalid vote.");
+  if (voterId === targetId) throw new GameError("You can't vote for yourself.");
+  r.votes[voterId] = targetId;
+  if (alivePlayers(r).every((p) => r.votes[p.id])) resolveVotes(r);
+}
+
+export function resolveVotes(r: Room, now = Date.now()) {
+  if (r.phase !== "voting") throw new GameError("Ce n'est pas la phase de vote.");
+  const tally: Record<string, number> = {};
+  for (const target of Object.values(r.votes)) tally[target] = (tally[target] ?? 0) + 1;
+  const max = Math.max(0, ...Object.values(tally));
+  const top = Object.keys(tally).filter((id) => tally[id] === max);
+  const tie = top.length !== 1;
+  const eliminatedId = tie ? null : top[0];
+  const wasImposter = eliminatedId !== null && eliminatedId === r.imposterId;
+  r.history.push({
+    round: r.round,
+    playerId: eliminatedId,
+    wasImposter,
+    tie,
+    tally,
+    votes: { ...r.votes },
+  });
+  if (eliminatedId) findPlayer(r, eliminatedId)!.alive = false;
+  checkEnd(r, now);
+}
+
+function checkEnd(r: Room, now: number) {
+  const last = r.history[r.history.length - 1];
+  const imposterAlive = !!(r.imposterId && findPlayer(r, r.imposterId)?.alive);
+  if (!imposterAlive) {
+    r.winner = "crew";
+    r.endReason = last?.kicked ? "The imposter left the game." : "The imposter was found!";
+    r.phase = "end";
+  } else if (alivePlayers(r).length <= 3) {
+    r.winner = "imposter";
+    r.endReason = "Only 3 players left: the imposter survived!";
+    r.phase = "end";
+  } else {
+    r.phase = "reveal";
+  }
+  r.phaseEndsAt = r.phase === "reveal" ? now + REVEAL_MS : null;
+}
+
+/** After the reveal screen, start the next round. Returns true if state changed. */
+export function advanceIfDue(r: Room, now = Date.now()): boolean {
+  if (r.phase === "reveal" && r.phaseEndsAt !== null && now >= r.phaseEndsAt) {
+    nextRound(r);
+    return true;
+  }
+  return false;
+}
+
+export function nextRound(r: Room) {
+  if (r.phase !== "reveal") throw new GameError("Pas de manche suivante possible maintenant.");
+  r.round += 1;
+  r.turnIndex = 0;
+  r.votes = {};
+  r.phaseEndsAt = null;
+  r.phase = "clues";
+}
+
+/** Teacher removes a player. In lobby: removed. In game: eliminated. */
+export function kickPlayer(r: Room, playerId: string, now = Date.now()) {
+  const p = findPlayer(r, playerId);
+  if (!p) throw new GameError("Joueur introuvable.");
+  if (r.phase === "lobby" || r.phase === "end") {
+    r.players = r.players.filter((x) => x.id !== playerId);
+    if (r.phase === "end") r.seating = r.seating.filter((id) => id !== playerId);
+    return;
+  }
+  if (!p.alive) return;
+  const orderBefore = roundOrder(r);
+  p.alive = false;
+  delete r.votes[playerId];
+  for (const [v, t] of Object.entries(r.votes)) if (t === playerId) delete r.votes[v];
+
+  if (playerId === r.imposterId || alivePlayers(r).length <= 3) {
+    r.history.push({ round: r.round, playerId, wasImposter: playerId === r.imposterId, tie: false, tally: {}, votes: {}, kicked: true });
+    checkEnd(r, now); // always ends the game in this branch
+    return;
+  }
+  if (r.phase === "clues") {
+    // keep the turn pointer on the right person
+    const kickedIdx = orderBefore.indexOf(playerId);
+    if (kickedIdx !== -1 && kickedIdx < r.turnIndex) r.turnIndex -= 1;
+    if (r.turnIndex >= roundOrder(r).length) {
+      r.phase = "voting";
+      r.votes = {};
+    }
+  } else if (r.phase === "voting") {
+    if (alivePlayers(r).every((x) => r.votes[x.id])) resolveVotes(r, now);
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Views sent to clients (never leak the word / imposter to others)    */
+/* ------------------------------------------------------------------ */
+
+export type PublicPlayer = { id: string; name: string; alive: boolean; voted: boolean };
+
+export type RoomSummary = {
+  id: string;
+  name: string;
+  players: number;
+  maxPlayers: number;
+  phase: Phase;
+};
+
+export const summarize = (r: Room): RoomSummary => ({
+  id: r.id,
+  name: r.name,
+  players: r.players.length,
+  maxPlayers: r.maxPlayers,
+  phase: r.phase,
+});
+
+export function viewFor(r: Room, playerId: string | null, admin: boolean) {
+  const me = playerId ? findPlayer(r, playerId) ?? null : null;
+  const revealAll = admin || r.phase === "end";
+  const imImposter = !!me && me.id === r.imposterId;
+
+  let secret: { word: string | null; isImposter: boolean | null; hint: string | null } | null = null;
+  if (me && r.phase !== "lobby") {
+    if (!imImposter) secret = { word: r.word, isImposter: r.gameImposterMode === "decoy" ? null : false, hint: null };
+    else if (r.gameImposterMode === "decoy") secret = { word: r.decoy, isImposter: null, hint: null };
+    else
+      secret = {
+        word: null,
+        isImposter: true,
+        hint: r.gameImposterMode === "category" ? r.category ?? null : null,
+      };
+    if (r.phase === "end") secret.isImposter = imImposter;
+  }
+
+  return {
+    id: r.id,
+    name: r.name,
+    phase: r.phase,
+    maxPlayers: r.maxPlayers,
+    clueMode: r.clueMode,
+    imposterMode: r.imposterMode,
+    autoStart: r.autoStart,
+    round: r.round,
+    order: roundOrder(r),
+    currentSpeaker: currentSpeaker(r),
+    players: r.players.map<PublicPlayer>((p) => ({
+      id: p.id,
+      name: p.name,
+      alive: p.alive,
+      voted: r.phase === "voting" && !!r.votes[p.id],
+    })),
+    clues: r.clues,
+    history: r.history,
+    myVote: me ? r.votes[me.id] ?? null : null,
+    winner: r.winner,
+    endReason: r.endReason,
+    phaseEndsAt: r.phaseEndsAt,
+    serverNow: Date.now(),
+    me: me ? { id: me.id, name: me.name, alive: me.alive } : null,
+    secret,
+    reveal: revealAll
+      ? { word: r.word, decoy: r.gameImposterMode === "decoy" ? r.decoy : null, category: r.category, imposterId: r.imposterId }
+      : null,
+    admin: admin ? { votes: r.votes, customWordsCount: r.customWords.length, gamesPlayed: r.gamesPlayed } : null,
+  };
+}
+
+export type RoomView = ReturnType<typeof viewFor>;

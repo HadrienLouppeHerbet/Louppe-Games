@@ -1,0 +1,74 @@
+import { isAdmin } from "@/lib/auth";
+import { body, fail, handle, ok } from "@/lib/http";
+import {
+  backToLobby,
+  castVote,
+  GameError,
+  joinRoom,
+  kickPlayer,
+  leaveRoom,
+  nextRound,
+  resolveVotes,
+  skipTurn,
+  startGame,
+  submitClue,
+  viewFor,
+  type Player,
+} from "@/lib/imposter/logic";
+import { mutateRoom } from "@/lib/imposter/repo";
+
+export const dynamic = "force-dynamic";
+
+type Ctx = { params: Promise<{ id: string }> };
+type Body = {
+  action?: string;
+  pid?: string;
+  token?: string;
+  name?: string;
+  text?: string;
+  target?: string;
+};
+
+const PLAYER_ACTIONS = new Set(["leave", "clue", "vote"]);
+const ADMIN_ACTIONS = new Set(["start", "skip", "forceVote", "nextRound", "kick", "lobby"]);
+
+export async function POST(req: Request, { params }: Ctx) {
+  return handle(async () => {
+    const { id } = await params;
+    const b = await body<Body>(req);
+    const action = String(b.action ?? "");
+
+    if (action === "join") {
+      const { room, result } = await mutateRoom(id, (r) => joinRoom(r, String(b.name ?? "")));
+      const p = result as Player;
+      return ok({ pid: p.id, token: p.token, room: viewFor(room, p.id, false) });
+    }
+
+    if (PLAYER_ACTIONS.has(action)) {
+      const pid = String(b.pid ?? "");
+      const { room } = await mutateRoom(id, (r) => {
+        const me = r.players.find((p) => p.id === pid && p.token === b.token);
+        if (!me) throw new GameError("You are not in this room.");
+        if (action === "leave") leaveRoom(r, pid);
+        else if (action === "clue") submitClue(r, pid, b.text ?? null);
+        else if (action === "vote") castVote(r, pid, String(b.target ?? ""));
+      });
+      return ok({ room: viewFor(room, action === "leave" ? null : pid, false) });
+    }
+
+    if (ADMIN_ACTIONS.has(action)) {
+      if (!(await isAdmin())) return fail("Accès réservé au professeur.", 401);
+      const { room } = await mutateRoom(id, (r) => {
+        if (action === "start") startGame(r);
+        else if (action === "skip") skipTurn(r);
+        else if (action === "forceVote") resolveVotes(r);
+        else if (action === "nextRound") nextRound(r);
+        else if (action === "kick") kickPlayer(r, String(b.target ?? ""));
+        else if (action === "lobby") backToLobby(r);
+      });
+      return ok({ room: viewFor(room, null, true) });
+    }
+
+    return fail("Unknown action.");
+  });
+}

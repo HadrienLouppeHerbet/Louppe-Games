@@ -1,0 +1,124 @@
+import { Redis } from "@upstash/redis";
+
+/**
+ * Small key/value abstraction.
+ * - In production (Vercel) : Upstash Redis (env vars added automatically by the
+ *   Vercel "Upstash for Redis" integration).
+ * - In local dev without env vars : in-memory store (single process only).
+ */
+interface KV {
+  get<T>(key: string): Promise<T | null>;
+  set(key: string, value: unknown, ttlSeconds?: number): Promise<void>;
+  del(key: string): Promise<void>;
+  sadd(key: string, member: string): Promise<void>;
+  srem(key: string, member: string): Promise<void>;
+  smembers(key: string): Promise<string[]>;
+  /** SET key value NX PX ms — returns true if the key was set. */
+  setnx(key: string, value: string, ttlMs: number): Promise<boolean>;
+}
+
+const url = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
+const token = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
+
+export const usingMemoryStore = !(url && token);
+
+function redisKV(): KV {
+  const r = new Redis({ url: url!, token: token! });
+  return {
+    async get<T>(key: string) {
+      return (await r.get<T>(key)) ?? null;
+    },
+    async set(key, value, ttlSeconds) {
+      if (ttlSeconds) await r.set(key, value, { ex: ttlSeconds });
+      else await r.set(key, value);
+    },
+    async del(key) {
+      await r.del(key);
+    },
+    async sadd(key, member) {
+      await r.sadd(key, member);
+    },
+    async srem(key, member) {
+      await r.srem(key, member);
+    },
+    async smembers(key) {
+      return (await r.smembers(key)) as string[];
+    },
+    async setnx(key, value, ttlMs) {
+      const res = await r.set(key, value, { nx: true, px: ttlMs });
+      return res === "OK";
+    },
+  };
+}
+
+type MemEntry = { value: unknown; expiresAt: number | null };
+const g = globalThis as unknown as { __memkv?: Map<string, MemEntry> };
+
+function memoryKV(): KV {
+  const m = (g.__memkv ??= new Map<string, MemEntry>());
+  const read = (key: string) => {
+    const e = m.get(key);
+    if (!e) return undefined;
+    if (e.expiresAt && e.expiresAt < Date.now()) {
+      m.delete(key);
+      return undefined;
+    }
+    return e;
+  };
+  return {
+    async get<T>(key: string) {
+      const e = read(key);
+      return e ? (structuredClone(e.value) as T) : null;
+    },
+    async set(key, value, ttlSeconds) {
+      m.set(key, {
+        value: structuredClone(value),
+        expiresAt: ttlSeconds ? Date.now() + ttlSeconds * 1000 : null,
+      });
+    },
+    async del(key) {
+      m.delete(key);
+    },
+    async sadd(key, member) {
+      const e = read(key);
+      const s = new Set<string>((e?.value as string[]) ?? []);
+      s.add(member);
+      m.set(key, { value: [...s], expiresAt: null });
+    },
+    async srem(key, member) {
+      const e = read(key);
+      const s = new Set<string>((e?.value as string[]) ?? []);
+      s.delete(member);
+      m.set(key, { value: [...s], expiresAt: null });
+    },
+    async smembers(key) {
+      return [...((read(key)?.value as string[]) ?? [])];
+    },
+    async setnx(key, value, ttlMs) {
+      if (read(key)) return false;
+      m.set(key, { value, expiresAt: Date.now() + ttlMs });
+      return true;
+    },
+  };
+}
+
+export const kv: KV = usingMemoryStore ? memoryKV() : redisKV();
+
+/**
+ * Run `fn` while holding a short lock on `name`, so that concurrent requests
+ * (e.g. 20 students joining at the same time) don't overwrite each other.
+ */
+export async function withLock<T>(name: string, fn: () => Promise<T>): Promise<T> {
+  const key = `lock:${name}`;
+  const id = Math.random().toString(36).slice(2);
+  const deadline = Date.now() + 8000;
+  while (!(await kv.setnx(key, id, 5000))) {
+    if (Date.now() > deadline) throw new Error("Serveur occupé, réessaie.");
+    await new Promise((r) => setTimeout(r, 40 + Math.random() * 60));
+  }
+  try {
+    return await fn();
+  } finally {
+    if ((await kv.get<string>(key)) === id) await kv.del(key);
+  }
+}
