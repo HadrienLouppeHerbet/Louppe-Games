@@ -125,7 +125,22 @@ export function EndPanel({ room }: { room: RoomView }) {
   const last = room.history[room.history.length - 1];
   return (
     <div className="card center stack">
-      <div style={{ fontSize: "3rem" }}>{crew ? "🎉" : "🕵️"}</div>
+      <div>
+        <span
+          className="stamp-in"
+          style={{
+            fontFamily: "var(--type)",
+            fontSize: "1.6rem",
+            letterSpacing: ".12em",
+            color: crew ? "var(--green)" : "var(--red)",
+            border: `3px solid ${crew ? "var(--green)" : "var(--red)"}`,
+            padding: "4px 16px",
+            rotate: "-6deg",
+          }}
+        >
+          {crew ? "AFFAIRE RÉSOLUE" : "AFFAIRE NON RÉSOLUE"}
+        </span>
+      </div>
       <div className="big-result" style={{ color: crew ? "var(--green)" : "var(--red)" }}>
         {crew ? "Les joueurs ont gagné !" : "L'imposteur a gagné !"}
       </div>
