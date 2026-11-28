@@ -4,6 +4,8 @@ export type GameInfo = {
   name: string;
   subject: string;
   description: string;
+  /** phrase courte affichée sur le panneau du chalet */
+  short: string;
   emoji: string;
 };
 
@@ -14,6 +16,7 @@ export const GAMES: GameInfo[] = [
     subject: "Anglais",
     description:
       "Tout le monde reçoit le même mot secret en anglais… sauf un joueur. Donnez des indices en anglais, puis votez pour démasquer l'imposteur !",
+    short: "Un mot secret… et un imposteur parmi vous !",
     emoji: "🕵️",
   },
 ];

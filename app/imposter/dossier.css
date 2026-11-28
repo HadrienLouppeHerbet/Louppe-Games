@@ -237,3 +237,5 @@
 .theme-dossier .room-item.selected { border-color: var(--rule); border-left-color: var(--red); }
 .theme-dossier .big-result, .theme-dossier label, .theme-dossier .tabs button { font-weight: 400; }
 .theme-dossier input:focus, .theme-dossier select:focus, .theme-dossier textarea:focus { border-color: var(--ink); }
+/* passe devant le paysage d'hiver du site */
+.theme-dossier { position: relative; z-index: 2; }

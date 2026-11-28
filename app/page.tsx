@@ -32,10 +32,10 @@ function Login() {
         <h1 style={{ marginTop: 16 }}>
           Louppe <span className="gold">Games</span>
         </h1>
-        <p className="muted" style={{ margin: 0 }}>Les jeux de la classe</p>
+        <p className="muted" style={{ margin: 0, fontSize: "1.05rem" }}>Les jeux de la classe ❄️</p>
       </div>
 
-      <div className="card">
+      <div className="card snowcap">
         <div className="tabs">
           <button className={tab === "eleve" ? "active" : ""} onClick={() => setTab("eleve")}>🎒 Élève</button>
           <button className={tab === "formateur" ? "active" : ""} onClick={() => setTab("formateur")}>🎓 Formateur</button>

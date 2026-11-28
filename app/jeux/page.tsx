@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import { GameChalet, SoonChalet } from "@/components/Chalet";
 import StudentBar from "@/components/StudentBar";
 import { useSession } from "@/lib/client";
 import { GAMES } from "@/lib/games";
@@ -9,23 +9,18 @@ export default function Games() {
   return (
     <>
       <StudentBar session={session} />
-      <main className="container">
-        <section className="center" style={{ margin: "24px 0 32px" }}>
-          <h1>{session?.student ? `Bonjour ${session.student.prenom} !` : "Choisis un jeu"}</h1>
-          <p className="muted">Choisis le jeu ouvert par ton formateur, puis rejoins une salle.</p>
+      <main className="container village-page">
+        <section className="center" style={{ margin: "12px 0 8px" }}>
+          <h1>{session?.student ? `Bonjour ${session.student.prenom} !` : "Bienvenue !"}</h1>
+          <p className="muted" style={{ margin: 0, fontSize: "1.05rem" }}>
+            Entre dans le chalet du jeu ouvert par ton formateur.
+          </p>
         </section>
-        <div className="grid">
+        <div className="village">
           {GAMES.map((g) => (
-            <Link key={g.slug} href={`/${g.slug}`} className="card game-card">
-              <div className="emoji">{g.emoji}</div>
-              <div className="row between">
-                <h2 style={{ margin: 0 }}>{g.name}</h2>
-                <span className="badge gold">{g.subject}</span>
-              </div>
-              <p className="muted" style={{ margin: 0 }}>{g.description}</p>
-              <span className="btn" style={{ alignSelf: "flex-start" }}>Jouer →</span>
-            </Link>
+            <GameChalet key={g.slug} href={`/${g.slug}`} emoji={g.emoji} name={g.name} subject={g.subject} description={g.short} />
           ))}
+          <SoonChalet />
         </div>
       </main>
     </>
