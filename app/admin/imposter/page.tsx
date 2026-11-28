@@ -23,43 +23,150 @@ const PHASE_FR: Record<string, string> = {
 };
 
 function Manager() {
-  const rooms = usePoll(() => api<{ rooms: RoomSummary[] }>("/api/imposter/rooms").then((d) => d.rooms), 2500);
+  const rooms = usePoll(() => api<{ rooms: RoomView[] }>("/api/imposter/rooms?admin=1").then((d) => d.rooms), 2000);
   const [selected, setSelected] = useState<string | null>(null);
+  const [tab, setTab] = useState<"overview" | "detail">("overview");
+
+  const open = (id: string) => {
+    setSelected(id);
+    setTab("detail");
+  };
 
   return (
     <>
-      <h1>🕵️ The Imposter — salles</h1>
-      <div className="split">
-        <div className="stack">
-          <CreateRoom onCreated={(id) => { rooms.refresh(); setSelected(id); }} />
+      <div className="row between">
+        <h1 style={{ margin: 0 }}>🕵️ The Imposter</h1>
+        <div className="row">
+          <button className={`btn small ${tab === "overview" ? "" : "ghost"}`} onClick={() => setTab("overview")}>Vue d'ensemble</button>
+          <button className={`btn small ${tab === "detail" ? "" : "ghost"}`} onClick={() => setTab("detail")}>Pilotage d'une salle</button>
+        </div>
+      </div>
+
+      {tab === "overview" ? (
+        <div className="split">
+          <CreateRoom onCreated={() => rooms.refresh()} />
+          <Overview rooms={rooms.data} onOpen={open} onChanged={rooms.refresh} />
+        </div>
+      ) : (
+        <div className="split">
           <div className="card">
-            <h2>Salles ouvertes</h2>
+            <h2>Salles</h2>
             {rooms.data?.length === 0 && <p className="muted">Aucune salle pour l'instant.</p>}
             {rooms.data?.map((r) => (
               <div key={r.id} className={`room-item ${selected === r.id ? "selected" : ""}`} style={{ cursor: "pointer" }} onClick={() => setSelected(r.id)}>
                 <div>
                   <div style={{ fontWeight: 800 }}>{r.name}</div>
-                  <div className="small muted">{r.players}/{r.maxPlayers} joueurs</div>
+                  <div className="small muted">{r.players.length}/{r.maxPlayers} joueurs</div>
                 </div>
-                <span className={`badge ${r.phase === "lobby" ? "gold" : r.phase === "end" ? "" : "green"}`}>{PHASE_FR[r.phase]}</span>
+                <PhaseBadge room={r} />
               </div>
             ))}
           </div>
+          <div>
+            {selected ? (
+              <RoomPanel key={selected} id={selected} onDeleted={() => { setSelected(null); setTab("overview"); rooms.refresh(); }} />
+            ) : (
+              <div className="card muted center">Sélectionne une salle pour la piloter.</div>
+            )}
+          </div>
         </div>
-        <div>
-          {selected ? (
-            <RoomPanel key={selected} id={selected} onDeleted={() => { setSelected(null); rooms.refresh(); }} />
-          ) : (
-            <div className="card muted center">Sélectionne ou crée une salle pour la piloter.</div>
-          )}
-        </div>
-      </div>
+      )}
     </>
   );
 }
 
-function CreateRoom({ onCreated }: { onCreated: (id: string) => void }) {
+function PhaseBadge({ room }: { room: RoomView }) {
+  const cls = room.phase === "lobby" ? "gold" : room.phase === "end" ? (room.winner === "crew" ? "green" : "red") : "green";
+  const label =
+    room.phase === "end" ? (room.winner === "crew" ? "Joueurs gagnants" : "Imposteur gagnant") : PHASE_FR[room.phase];
+  return <span className={`badge ${cls}`}>{label}{room.round && room.phase !== "lobby" && room.phase !== "end" ? ` · M${room.round}` : ""}</span>;
+}
+
+/** Every room on one screen, with the secret info and quick actions. */
+function Overview({ rooms, onOpen, onChanged }: { rooms: RoomView[] | null; onOpen: (id: string) => void; onChanged: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+
+  if (!rooms) return <div className="card muted pulse">Chargement…</div>;
+  if (rooms.length === 0) return <div className="card muted center">Aucune salle. Crée-en à gauche (tu peux en créer plusieurs d'un coup).</div>;
+
+  const startable = rooms.filter((r) => (r.phase === "lobby" || r.phase === "end") && r.players.length >= MIN_PLAYERS);
+  const waiting = rooms.filter((r) => r.phase === "lobby");
+  const totalPlayers = rooms.reduce((n, r) => n + r.players.length, 0);
+
+  async function startAll() {
+    setBusy(true);
+    setMsg(null);
+    const res = await Promise.allSettled(
+      startable.map((r) => api(`/api/imposter/rooms/${r.id}/action`, { body: { action: "start" } })),
+    );
+    const failed = res.filter((x) => x.status === "rejected").length;
+    setMsg(`${res.length - failed} partie(s) lancée(s)${failed ? `, ${failed} échec(s)` : ""}.`);
+    setBusy(false);
+    onChanged();
+  }
+
+  return (
+    <div className="stack">
+      <div className="card row between">
+        <div className="small muted">
+          {rooms.length} salle(s) · {totalPlayers} élève(s) connecté(s) · {waiting.length} en attente
+        </div>
+        <button className="btn small" disabled={busy || startable.length === 0} onClick={startAll}>
+          ▶ Lancer / relancer tout ({startable.length})
+        </button>
+      </div>
+      {msg && <div className="notice small">{msg}</div>}
+      <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(230px, 1fr))" }}>
+        {rooms.map((r) => (
+          <OverviewCard key={r.id} room={r} onOpen={() => onOpen(r.id)} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function OverviewCard({ room, onOpen }: { room: RoomView; onOpen: () => void }) {
+  const alive = room.players.filter((p) => p.alive);
+  const voted = room.players.filter((p) => p.voted).length;
+  const imposter = room.reveal?.imposterId;
+  let status: React.ReactNode = null;
+  if (room.phase === "lobby") status = <>{room.players.length}/{room.maxPlayers} joueurs{room.players.length < MIN_PLAYERS ? " (min. 4)" : ""}</>;
+  else if (room.phase === "clues") status = <>Au tour de <b>{nameOf(room, room.currentSpeaker)}</b></>;
+  else if (room.phase === "voting") status = <>Votes : {voted}/{alive.length}</>;
+  else if (room.phase === "reveal") status = <>Résultat du vote affiché</>;
+  else if (room.phase === "end") status = <>{room.endReason}</>;
+
+  return (
+    <div className="card stack" style={{ cursor: "pointer", padding: 16 }} onClick={onOpen}>
+      <div className="row between">
+        <b>{room.name}</b>
+        <PhaseBadge room={room} />
+      </div>
+      {room.reveal?.word && (
+        <div className="small">
+          Mot : <b className="gold">{room.reveal.word}</b>
+          {room.reveal.decoy && <> / <span className="gold">{room.reveal.decoy}</span></>}
+          <br />
+          Imposteur : <b style={{ color: "var(--red)" }}>{nameOf(room, imposter)}</b>
+        </div>
+      )}
+      <div className="small muted">{status}</div>
+      <div className="players">
+        {room.players.map((p) => (
+          <span key={p.id} className={`chip small ${!p.alive ? "out" : ""} ${room.currentSpeaker === p.id ? "speaking" : ""}`} style={{ padding: "3px 8px" }}>
+            {p.name}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function CreateRoom({ onCreated }: { onCreated: () => void }) {
   const [name, setName] = useState("");
+  const [count, setCount] = useState(1);
+  const [done, setDone] = useState<string | null>(null);
   const [maxPlayers, setMax] = useState(6);
   const [autoStart, setAuto] = useState(true);
   const [clueMode, setClue] = useState<"written" | "oral">("written");
@@ -72,13 +179,15 @@ function CreateRoom({ onCreated }: { onCreated: (id: string) => void }) {
   async function create(e: React.FormEvent) {
     e.preventDefault();
     setErr(null);
+    setDone(null);
     setBusy(true);
     try {
-      const res = await api<{ room: RoomSummary }>("/api/imposter/rooms", {
-        body: { name, maxPlayers, autoStart, clueMode, imposterMode, words },
+      const res = await api<{ rooms: RoomSummary[] }>("/api/imposter/rooms", {
+        body: { name, count, maxPlayers, autoStart, clueMode, imposterMode, words },
       });
       setName("");
-      onCreated(res.room.id);
+      setDone(`Créé : ${res.rooms.map((r) => r.name).join(", ")}`);
+      onCreated();
     } catch (e) {
       setErr((e as Error).message);
     } finally {
@@ -88,13 +197,18 @@ function CreateRoom({ onCreated }: { onCreated: (id: string) => void }) {
 
   return (
     <form className="card" onSubmit={create}>
-      <h2>Nouvelle salle</h2>
+      <h2>Nouvelles salles</h2>
       <div className="field">
-        <label>Nom de la salle</label>
-        <input value={name} maxLength={40} placeholder="ex. Groupe A" onChange={(e) => setName(e.target.value)} />
+        <label>Nombre de salles ({count})</label>
+        <input type="range" min={1} max={10} value={count} onChange={(e) => setCount(Number(e.target.value))} style={{ padding: 0 }} />
       </div>
       <div className="field">
-        <label>Nombre de places ({maxPlayers})</label>
+        <label>{count > 1 ? "Nom de base" : "Nom de la salle"}</label>
+        <input value={name} maxLength={30} placeholder="Groupe" onChange={(e) => setName(e.target.value)} />
+        {count > 1 && <p className="small muted" style={{ margin: "4px 0 0" }}>Numérotées automatiquement : {name.trim() || "Groupe"} 1, {name.trim() || "Groupe"} 2…</p>}
+      </div>
+      <div className="field">
+        <label>Places par salle ({maxPlayers})</label>
         <input type="range" min={MIN_PLAYERS} max={MAX_PLAYERS} value={maxPlayers} onChange={(e) => setMax(Number(e.target.value))} style={{ padding: 0 }} />
       </div>
       <div className="field">
@@ -132,7 +246,10 @@ function CreateRoom({ onCreated }: { onCreated: (id: string) => void }) {
         )}
       </div>
       {err && <div className="error" style={{ marginTop: 12 }}>{err}</div>}
-      <button className="btn block" style={{ marginTop: 16 }} disabled={busy}>{busy ? "Création…" : "Créer la salle"}</button>
+      {done && <div className="notice small" style={{ marginTop: 12 }}>{done}</div>}
+      <button className="btn block" style={{ marginTop: 16 }} disabled={busy}>
+        {busy ? "Création…" : count > 1 ? `Créer ${count} salles` : "Créer la salle"}
+      </button>
     </form>
   );
 }
