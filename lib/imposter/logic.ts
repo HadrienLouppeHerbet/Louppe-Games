@@ -14,7 +14,7 @@ export type ImposterMode = "nothing" | "category" | "decoy";
 export type ClueMode = "written" | "oral";
 
 export const MIN_PLAYERS = 4;
-export const MAX_PLAYERS = 35;
+export const MAX_PLAYERS = 8;
 export const REVEAL_MS = 8000;
 
 export type Player = {
