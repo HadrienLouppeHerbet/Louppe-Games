@@ -7,6 +7,8 @@ export type GameInfo = {
   /** phrase courte affichée sur le panneau du chalet */
   short: string;
   emoji: string;
+  /** image PNG facultative (dans /public), affichée à la place de l'emoji */
+  image?: string;
 };
 
 export const GAMES: GameInfo[] = [
