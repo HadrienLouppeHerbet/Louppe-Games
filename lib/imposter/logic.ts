@@ -45,6 +45,8 @@ export type Room = {
   clueMode: ClueMode;
   imposterMode: ImposterMode;
   customWords: WordEntry[];
+  /** nom de la configuration utilisée pour créer la salle */
+  presetName?: string | null;
   usedWords: string[];
   phase: Phase;
   players: Player[];
@@ -95,6 +97,7 @@ export function createRoom(opts: {
   clueMode?: ClueMode;
   imposterMode?: ImposterMode;
   customWords?: WordEntry[];
+  presetName?: string | null;
 }): Room {
   const name = opts.name.trim().slice(0, 40);
   if (!name) throw new GameError("Donne un nom à la salle.");
@@ -110,6 +113,7 @@ export function createRoom(opts: {
     clueMode: opts.clueMode ?? "written",
     imposterMode: opts.imposterMode ?? "nothing",
     customWords: opts.customWords ?? [],
+    presetName: opts.presetName?.slice(0, 50) || null,
     usedWords: [],
     phase: "lobby",
     players: [],
@@ -410,6 +414,7 @@ export function viewFor(r: Room, playerId: string | null, admin: boolean) {
     clueMode: r.clueMode,
     imposterMode: r.imposterMode,
     autoStart: r.autoStart,
+    presetName: r.presetName ?? null,
     round: r.round,
     order: roundOrder(r),
     currentSpeaker: currentSpeaker(r),

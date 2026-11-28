@@ -33,6 +33,7 @@ export async function POST(req: Request) {
       clueMode?: ClueMode;
       imposterMode?: ImposterMode;
       words?: string;
+      presetName?: string | null;
     }>(req);
     const count = Math.min(10, Math.max(1, Math.floor(Number(b.count) || 1)));
     const base = String(b.name ?? "").trim() || "Groupe";
@@ -55,6 +56,7 @@ export async function POST(req: Request) {
         clueMode: b.clueMode === "oral" ? "oral" : "written",
         imposterMode: b.imposterMode === "category" || b.imposterMode === "decoy" ? b.imposterMode : "nothing",
         customWords,
+        presetName: b.presetName ? String(b.presetName) : null,
       }),
     );
     for (const r of rooms) await saveRoom(r);

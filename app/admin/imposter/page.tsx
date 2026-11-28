@@ -4,6 +4,7 @@ import AdminGate from "@/components/AdminGate";
 import { EndPanel, History, nameOf, OrderPanel, RevealPanel, Tally } from "@/components/imposter/Board";
 import { api, usePoll } from "@/lib/client";
 import { MAX_PLAYERS, MIN_PLAYERS, type RoomSummary, type RoomView } from "@/lib/imposter/logic";
+import type { Preset } from "@/lib/imposter/presets";
 import { BUILTIN_WORDS, CATEGORIES } from "@/lib/imposter/words";
 
 export default function AdminImposter() {
@@ -143,9 +144,10 @@ function OverviewCard({ room, onOpen }: { room: RoomView; onOpen: () => void }) 
         <b>{room.name}</b>
         <PhaseBadge room={room} />
       </div>
+      {room.presetName && <div className="small muted">⚙️ {room.presetName}</div>}
       {room.reveal?.word && (
         <div className="small">
-          Mot : <b className="gold">{room.reveal.word}</b>
+          Mot :<b className="gold">{room.reveal.word}</b>
           {room.reveal.decoy && <> / <span className="gold">{room.reveal.decoy}</span></>}
           <br />
           Imposteur : <b style={{ color: "var(--red)" }}>{nameOf(room, imposter)}</b>
@@ -163,31 +165,58 @@ function OverviewCard({ room, onOpen }: { room: RoomView; onOpen: () => void }) 
   );
 }
 
+type Settings = {
+  maxPlayers: number;
+  autoStart: boolean;
+  clueMode: "written" | "oral";
+  imposterMode: "nothing" | "category" | "decoy";
+  words: string;
+};
+
+const DEFAULTS: Settings = { maxPlayers: 6, autoStart: true, clueMode: "written", imposterMode: "nothing", words: "" };
+
+const countWords = (w: string) => w.split("\n").filter((l) => l.trim()).length;
+
 function CreateRoom({ onCreated }: { onCreated: () => void }) {
+  const presets = usePoll(() => api<{ presets: Preset[] }>("/api/imposter/presets").then((d) => d.presets), 60000);
+  const [presetId, setPresetId] = useState<string>("");
+  const [s, setS] = useState<Settings>(DEFAULTS);
   const [name, setName] = useState("");
   const [count, setCount] = useState(1);
-  const [done, setDone] = useState<string | null>(null);
-  const [maxPlayers, setMax] = useState(6);
-  const [autoStart, setAuto] = useState(true);
-  const [clueMode, setClue] = useState<"written" | "oral">("written");
-  const [imposterMode, setImp] = useState<"nothing" | "category" | "decoy">("nothing");
-  const [words, setWords] = useState("");
   const [showWords, setShowWords] = useState(false);
+  const [saveAs, setSaveAs] = useState<string | null>(null); // nom de la nouvelle config en cours de saisie
+  const [confirmDel, setConfirmDel] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [done, setDone] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  async function create(e: React.FormEvent) {
-    e.preventDefault();
+  const preset = presets.data?.find((p) => p.id === presetId) ?? null;
+  const modified =
+    !!preset &&
+    (preset.maxPlayers !== s.maxPlayers ||
+      preset.autoStart !== s.autoStart ||
+      preset.clueMode !== s.clueMode ||
+      preset.imposterMode !== s.imposterMode ||
+      preset.words.trim() !== s.words.trim());
+
+  const set = <K extends keyof Settings>(k: K, v: Settings[K]) => setS((x) => ({ ...x, [k]: v }));
+
+  function choose(id: string) {
+    setPresetId(id);
+    setErr(null);
+    setDone(null);
+    setConfirmDel(false);
+    setSaveAs(null);
+    const p = presets.data?.find((x) => x.id === id);
+    setS(p ? { maxPlayers: p.maxPlayers, autoStart: p.autoStart, clueMode: p.clueMode, imposterMode: p.imposterMode, words: p.words } : DEFAULTS);
+  }
+
+  async function run(fn: () => Promise<void>) {
     setErr(null);
     setDone(null);
     setBusy(true);
     try {
-      const res = await api<{ rooms: RoomSummary[] }>("/api/imposter/rooms", {
-        body: { name, count, maxPlayers, autoStart, clueMode, imposterMode, words },
-      });
-      setName("");
-      setDone(`Créé : ${res.rooms.map((r) => r.name).join(", ")}`);
-      onCreated();
+      await fn();
     } catch (e) {
       setErr((e as Error).message);
     } finally {
@@ -195,9 +224,55 @@ function CreateRoom({ onCreated }: { onCreated: () => void }) {
     }
   }
 
+  const create = (e: React.FormEvent) => {
+    e.preventDefault();
+    run(async () => {
+      const res = await api<{ rooms: RoomSummary[] }>("/api/imposter/rooms", {
+        body: { name, count, ...s, presetName: preset && !modified ? preset.name : null },
+      });
+      setName("");
+      setDone(`Créé : ${res.rooms.map((r) => r.name).join(", ")}`);
+      onCreated();
+    });
+  };
+
+  const savePreset = (asNew: boolean) =>
+    run(async () => {
+      const body = asNew ? { name: saveAs, ...s } : { id: preset!.id, name: preset!.name, ...s };
+      const res = await api<{ preset: Preset }>("/api/imposter/presets", { body });
+      await presets.refresh();
+      setPresetId(res.preset.id);
+      setS((x) => ({ ...x, words: res.preset.words }));
+      setSaveAs(null);
+      setDone(asNew ? `Configuration « ${res.preset.name} » enregistrée.` : `Configuration « ${res.preset.name} » mise à jour.`);
+    });
+
+  const removePreset = () =>
+    run(async () => {
+      await api(`/api/imposter/presets?id=${presetId}`, { method: "DELETE" });
+      await presets.refresh();
+      setDone(`Configuration « ${preset?.name} » supprimée.`);
+      setConfirmDel(false);
+      setPresetId("");
+    });
+
   return (
     <form className="card" onSubmit={create}>
       <h2>Nouvelles salles</h2>
+
+      <div className="field">
+        <label>Configuration</label>
+        <select value={presetId} onChange={(e) => choose(e.target.value)}>
+          <option value="">Réglages manuels</option>
+          {presets.data?.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.name} — {countWords(p.words) || "mots intégrés"}{countWords(p.words) ? " mots" : ""}
+            </option>
+          ))}
+        </select>
+        {preset && modified && <p className="small gold" style={{ margin: "4px 0 0" }}>Réglages modifiés par rapport à « {preset.name} ».</p>}
+      </div>
+
       <div className="field">
         <label>Nombre de salles ({count})</label>
         <input type="range" min={1} max={10} value={count} onChange={(e) => setCount(Number(e.target.value))} style={{ padding: 0 }} />
@@ -208,19 +283,19 @@ function CreateRoom({ onCreated }: { onCreated: () => void }) {
         {count > 1 && <p className="small muted" style={{ margin: "4px 0 0" }}>Numérotées automatiquement : {name.trim() || "Groupe"} 1, {name.trim() || "Groupe"} 2…</p>}
       </div>
       <div className="field">
-        <label>Places par salle ({maxPlayers})</label>
-        <input type="range" min={MIN_PLAYERS} max={MAX_PLAYERS} value={maxPlayers} onChange={(e) => setMax(Number(e.target.value))} style={{ padding: 0 }} />
+        <label>Places par salle ({s.maxPlayers})</label>
+        <input type="range" min={MIN_PLAYERS} max={MAX_PLAYERS} value={s.maxPlayers} onChange={(e) => set("maxPlayers", Number(e.target.value))} style={{ padding: 0 }} />
       </div>
       <div className="field">
         <label>Indices</label>
-        <select value={clueMode} onChange={(e) => setClue(e.target.value as "written" | "oral")}>
+        <select value={s.clueMode} onChange={(e) => set("clueMode", e.target.value as Settings["clueMode"])}>
           <option value="written">Écrits dans l'appli</option>
           <option value="oral">À l'oral (l'élève valide son tour)</option>
         </select>
       </div>
       <div className="field">
         <label>Ce que reçoit l'imposteur</label>
-        <select value={imposterMode} onChange={(e) => setImp(e.target.value as typeof imposterMode)}>
+        <select value={s.imposterMode} onChange={(e) => set("imposterMode", e.target.value as Settings["imposterMode"])}>
           <option value="nothing">Rien (il sait qu'il est l'imposteur)</option>
           <option value="category">La catégorie du mot (il sait qu'il est l'imposteur)</option>
           <option value="decoy">Un mot proche (il ne sait pas qu'il est l'imposteur)</option>
@@ -228,31 +303,63 @@ function CreateRoom({ onCreated }: { onCreated: () => void }) {
       </div>
       <div className="field">
         <label className="check">
-          <input type="checkbox" checked={autoStart} onChange={(e) => setAuto(e.target.checked)} />
+          <input type="checkbox" checked={s.autoStart} onChange={(e) => set("autoStart", e.target.checked)} />
           Lancer automatiquement quand la salle est pleine
         </label>
       </div>
       <div className="field">
         <button type="button" className="btn ghost small" onClick={() => setShowWords(!showWords)}>
-          {showWords ? "▾" : "▸"} Liste de mots personnalisée {words.trim() ? `(${words.trim().split("\n").length})` : "(optionnel)"}
+          {showWords ? "▾" : "▸"} Liste de mots {countWords(s.words) ? `(${countWords(s.words)})` : "(liste intégrée)"}
         </button>
         {showWords && (
           <div style={{ marginTop: 10 }}>
-            <textarea rows={6} value={words} onChange={(e) => setWords(e.target.value)} placeholder={"Un mot par ligne :\nmot\nmot ; mot proche ; catégorie\n\nex.\nlibrary ; bookshop ; Places"} />
+            <textarea rows={10} value={s.words} onChange={(e) => set("words", e.target.value)} placeholder={"Un mot par ligne :\nmot\nmot ; mot proche ; catégorie\n\nex.\nlibrary ; bookshop ; Places"} />
             <p className="small muted">
+              Format : <code>mot ; mot proche ; catégorie</code> (le mot proche et la catégorie sont facultatifs).
               Vide = liste intégrée ({BUILTIN_WORDS.length} mots : {CATEGORIES.join(", ")}).
             </p>
           </div>
         )}
       </div>
+
       {err && <div className="error" style={{ marginTop: 12 }}>{err}</div>}
       {done && <div className="notice small" style={{ marginTop: 12 }}>{done}</div>}
       <button className="btn block" style={{ marginTop: 16 }} disabled={busy}>
-        {busy ? "Création…" : count > 1 ? `Créer ${count} salles` : "Créer la salle"}
+        {busy ? "…" : count > 1 ? `Créer ${count} salles` : "Créer la salle"}
       </button>
+
+      {/* Gestion des configurations */}
+      <div style={{ marginTop: 16, paddingTop: 14, borderTop: "1px solid var(--navy-600)" }} className="stack">
+        {saveAs !== null ? (
+          <div className="row">
+            <input style={{ flex: 1, minWidth: 160 }} autoFocus value={saveAs} maxLength={50} placeholder="ex. Imposteur 1re Commerce" onChange={(e) => setSaveAs(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (saveAs.trim()) savePreset(true); } }} />
+            <button type="button" className="btn small" disabled={busy || !saveAs.trim()} onClick={() => savePreset(true)}>Enregistrer</button>
+            <button type="button" className="btn ghost small" onClick={() => setSaveAs(null)}>Annuler</button>
+          </div>
+        ) : (
+          <div className="row">
+            {preset && modified && (
+              <button type="button" className="btn secondary small" disabled={busy} onClick={() => savePreset(false)}>💾 Mettre à jour « {preset.name} »</button>
+            )}
+            <button type="button" className="btn ghost small" onClick={() => setSaveAs(preset ? `${preset.name} (copie)` : "")}>
+              ＋ Enregistrer comme nouvelle configuration
+            </button>
+            {preset &&
+              (confirmDel ? (
+                <>
+                  <button type="button" className="btn danger small" disabled={busy} onClick={removePreset}>Confirmer la suppression</button>
+                  <button type="button" className="btn ghost small" onClick={() => setConfirmDel(false)}>Annuler</button>
+                </>
+              ) : (
+                <button type="button" className="btn ghost small" onClick={() => setConfirmDel(true)}>🗑 Supprimer « {preset.name} »</button>
+              ))}
+          </div>
+        )}
+      </div>
     </form>
   );
 }
+
 
 function RoomPanel({ id, onDeleted }: { id: string; onDeleted: () => void }) {
   const { data: room, error, setData } = usePoll(
@@ -295,6 +402,7 @@ function RoomPanel({ id, onDeleted }: { id: string; onDeleted: () => void }) {
           <span className="badge gold">{PHASE_FR[room.phase]}{room.round ? ` · manche ${room.round}` : ""}</span>
         </div>
         <div className="small muted">
+          {room.presetName && <>⚙️ {room.presetName} · </>}
           Lien direct : <a href={link} target="_blank" rel="noreferrer">{link}</a> ·{" "}
           <a href={`/imposter/${room.id}?tv=1`} target="_blank" rel="noreferrer">Vue projection 📺</a>
         </div>
