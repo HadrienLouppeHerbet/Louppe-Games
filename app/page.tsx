@@ -28,7 +28,7 @@ function Login() {
     <main className="container narrow" style={{ paddingTop: 40 }}>
       <div className="center" style={{ marginBottom: 24 }}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/icone.png" alt="" style={{ width: 110, height: 110, borderRadius: 8, boxShadow: "4px 4px 0 var(--ink)", rotate: "-3deg" }} />
+        <img src="/icone.png" alt="" style={{ width: 110, height: 110, borderRadius: 24, boxShadow: "var(--shadow)" }} />
         <h1 style={{ marginTop: 16 }}>
           Louppe <span className="gold">Games</span>
         </h1>

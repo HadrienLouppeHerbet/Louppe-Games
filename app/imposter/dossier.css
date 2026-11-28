@@ -1,0 +1,239 @@
+/* Style « Dossier secret » : papier kraft, machine à écrire, tampons rouges. */
+.theme-dossier {
+  --kraft: #d9c39c;
+  --kraft-dark: #c8ad80;
+  --paper: #f3ead7;
+  --paper-2: #faf5e9;
+  --ink: #2b2118;
+  --muted: #6e5b45;
+  --rule: #b9a177;
+  --red: #b3261e;
+  --green: #3f6b3a;
+  --type: "Special Elite", "Courier New", monospace;
+  --text: "Courier Prime", "Courier New", monospace;
+  --shadow: 0 6px 16px rgba(43, 33, 24, 0.22);
+  /* anciens noms gardés pour les styles en ligne */
+  --navy-600: var(--rule);
+  --gold-soft: var(--red);
+  color-scheme: light;
+}
+
+.theme-dossier * { box-sizing: border-box; }
+
+.theme-dossier {
+  margin: 0;
+  min-height: 100%;
+  color: var(--ink);
+  background-color: var(--kraft);
+  background-image:
+    radial-gradient(rgba(43, 33, 24, 0.06) 1px, transparent 1.2px),
+    radial-gradient(rgba(255, 255, 255, 0.12) 1px, transparent 1.2px),
+    radial-gradient(1200px 500px at 50% -150px, #e4d1ae, transparent);
+  background-size: 5px 5px, 7px 7px, 100% 100%;
+  background-position: 0 0, 2px 3px, 0 0;
+  background-attachment: fixed;
+  font-family: var(--text);
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+.theme-dossier a { color: var(--red); }
+.theme-dossier code { font-family: var(--text); }
+
+.theme-dossier h1, .theme-dossier h2, .theme-dossier h3 { font-family: var(--type); font-weight: 400; line-height: 1.15; margin: 0 0 .5em; letter-spacing: .01em; }
+.theme-dossier h1 { font-size: clamp(1.8rem, 5vw, 2.5rem); }
+.theme-dossier h2 { font-size: 1.45rem; }
+.theme-dossier h3 { font-size: 1.15rem; }
+
+.theme-dossier .container { width: 100%; max-width: 1040px; margin: 0 auto; padding: 0 16px 64px; }
+.theme-dossier .narrow { max-width: 560px; }
+
+/* ---------- barre du haut : étiquette de dossier ---------- */
+.theme-dossier .topbar {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  max-width: 1040px; margin: 0 auto; padding: 14px 16px;
+}
+.theme-dossier .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--ink); font-family: var(--type); font-size: 1.15rem; }
+.theme-dossier .brand img { width: 42px; height: 42px; border-radius: 6px; box-shadow: 2px 2px 0 var(--ink); }
+.theme-dossier .brand span b { font-weight: 400; color: var(--red); }
+
+/* ---------- feuilles de papier ---------- */
+.theme-dossier .card {
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: 2px;
+  padding: 20px;
+  box-shadow: var(--shadow);
+  position: relative;
+}
+.theme-dossier .card + .card { margin-top: 16px; }
+.theme-dossier .stack > * + * { margin-top: 16px; }
+.theme-dossier .grid { display: grid; gap: 20px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); }
+.theme-dossier .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.theme-dossier .between { justify-content: space-between; }
+.theme-dossier .muted { color: var(--muted); }
+.theme-dossier .small { font-size: .875rem; }
+.theme-dossier .center { text-align: center; }
+.theme-dossier .gold { color: var(--red); }
+
+/* ---------- boutons : touches de machine à écrire ---------- */
+.theme-dossier .btn {
+  appearance: none; border: 2px solid var(--ink); cursor: pointer;
+  background: var(--red); color: var(--paper);
+  font-family: var(--type); font-size: 1rem; letter-spacing: .06em;
+  padding: 11px 18px; border-radius: 2px;
+  box-shadow: 3px 3px 0 var(--ink);
+  transition: transform .08s ease, box-shadow .08s ease, filter .15s;
+  text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+}
+.theme-dossier .btn:hover { filter: brightness(1.08); }
+.theme-dossier .btn:active { transform: translate(3px, 3px); box-shadow: 0 0 0 var(--ink); }
+.theme-dossier .btn:disabled { opacity: .45; cursor: not-allowed; transform: none; box-shadow: 3px 3px 0 var(--ink); }
+.theme-dossier .btn.secondary { background: var(--ink); color: var(--paper); }
+.theme-dossier .btn.ghost { background: var(--paper-2); color: var(--ink); }
+.theme-dossier .btn.danger { background: var(--red); color: var(--paper); }
+.theme-dossier .btn.small { padding: 6px 11px; font-size: .85rem; box-shadow: 2px 2px 0 var(--ink); }
+.theme-dossier .btn.small:active { transform: translate(2px, 2px); }
+.theme-dossier .btn.block { width: 100%; }
+
+.theme-dossier input, .theme-dossier select, .theme-dossier textarea {
+  width: 100%; font-family: var(--text); font-size: 16px; color: var(--ink);
+  background: var(--paper-2); border: 2px solid var(--ink);
+  border-radius: 2px; padding: 11px 13px; outline: none;
+}
+.theme-dossier input:focus, .theme-dossier select:focus, .theme-dossier textarea:focus { box-shadow: 3px 3px 0 var(--red); }
+.theme-dossier input[type="range"] { accent-color: var(--red); border: 0; background: transparent; padding: 0; box-shadow: none; }
+.theme-dossier input::placeholder, .theme-dossier textarea::placeholder { color: #a08a6c; }
+.theme-dossier label { display: block; font-family: var(--type); margin-bottom: 6px; }
+.theme-dossier .field + .field { margin-top: 14px; }
+.theme-dossier .check { display: flex; gap: 10px; align-items: center; font-family: var(--text); font-weight: 700; }
+.theme-dossier .check input { width: auto; accent-color: var(--red); }
+
+/* ---------- tampons ---------- */
+.theme-dossier .badge {
+  display: inline-block; padding: 2px 9px; font-family: var(--type); font-size: .82rem; letter-spacing: .06em;
+  border: 2px solid var(--ink); color: var(--ink); background: transparent; border-radius: 3px;
+  transform: rotate(-2deg); text-transform: uppercase;
+}
+.theme-dossier .badge.gold { border-color: var(--red); color: var(--red); }
+.theme-dossier .badge.green { border-color: var(--green); color: var(--green); }
+.theme-dossier .badge.red { border-color: var(--red); color: var(--paper); background: var(--red); }
+
+.theme-dossier .error { background: #f6dcd6; border: 2px solid var(--red); color: #7d1a14; padding: 10px 14px; border-radius: 2px; }
+.theme-dossier .notice { background: #fff6c9; border: 1px solid #d9c27a; padding: 10px 14px; border-radius: 2px; box-shadow: 2px 3px 6px rgba(43,33,24,.15); }
+
+/* ---------- pages ---------- */
+.theme-dossier .game-card { display: flex; flex-direction: column; gap: 10px; text-decoration: none; color: inherit; transition: transform .2s; }
+.theme-dossier .game-card:hover { transform: rotate(-1deg) translateY(-3px); }
+.theme-dossier .game-card .emoji { font-size: 2.4rem; }
+
+.theme-dossier .room-item {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px;
+  background: var(--paper-2); border: 1px solid var(--rule); border-left: 6px solid var(--kraft-dark); border-radius: 2px;
+}
+.theme-dossier .room-item + .room-item { margin-top: 10px; }
+.theme-dossier .room-item.selected { border-left-color: var(--red); box-shadow: 2px 2px 0 var(--ink); }
+
+/* onglets de chemise cartonnée */
+.theme-dossier .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: -20px -20px 20px; border-bottom: 2px solid var(--ink); }
+.theme-dossier .tabs button {
+  appearance: none; cursor: pointer; font-family: var(--type); font-size: 1.05rem; padding: 12px;
+  background: var(--kraft-dark); color: var(--muted); border: 2px solid var(--ink); border-bottom: 0;
+  border-radius: 10px 10px 0 0; margin-top: 8px;
+}
+.theme-dossier .tabs button:first-child { margin-left: 8px; }
+.theme-dossier .tabs button:last-child { margin-right: 8px; }
+.theme-dossier .tabs button.active { background: var(--paper); color: var(--ink); margin-top: 0; padding-top: 16px; margin-bottom: -2px; }
+
+/* ---------- carte du mot secret ---------- */
+.theme-dossier .secret {
+  text-align: center; padding: 30px 20px 34px; border-radius: 2px; position: relative;
+  background: var(--paper-2); border: 1px solid var(--rule); box-shadow: var(--shadow);
+  cursor: pointer; user-select: none; transform: rotate(-.6deg);
+  animation: slidein .5s ease-out;
+}
+.theme-dossier .secret::before { /* trombone */
+  content: ""; position: absolute; top: -14px; right: 28px; width: 14px; height: 44px;
+  border: 3px solid #8a8f96; border-radius: 8px;
+}
+.theme-dossier .secret::after { /* tampon */
+  content: "CONFIDENTIEL"; position: absolute; left: 12px; bottom: 8px;
+  font-family: var(--type); font-size: .8rem; letter-spacing: .12em; color: var(--red);
+  border: 2px solid var(--red); padding: 1px 8px; transform: rotate(-10deg); opacity: .8;
+  animation: stamp .45s .35s cubic-bezier(.2,1.6,.4,1) both;
+}
+.theme-dossier .secret.imposter::after { content: "SUSPECT"; font-size: .95rem; }
+.theme-dossier .secret .label { font-family: var(--type); text-transform: uppercase; letter-spacing: .15em; font-size: .8rem; color: var(--muted); }
+.theme-dossier .secret .word {
+  font-family: var(--type); font-size: clamp(2rem, 9vw, 3.1rem); margin: 8px auto; word-break: break-word;
+  display: inline-block; padding: 0 10px; transition: background .3s, color .3s;
+}
+.theme-dossier .secret.imposter .word { color: var(--red); }
+.theme-dossier .secret.hidden .word { background: var(--ink); color: transparent; }
+
+.theme-dossier .players { display: flex; flex-wrap: wrap; gap: 8px; }
+.theme-dossier .chip {
+  padding: 6px 11px; background: var(--paper-2); border: 1px solid var(--rule); border-radius: 2px;
+  box-shadow: 1px 2px 3px rgba(43,33,24,.18); display: inline-flex; gap: 6px; align-items: center;
+}
+.theme-dossier .chip.me { border: 2px solid var(--ink); }
+.theme-dossier .chip.out { opacity: .55; text-decoration: line-through; text-decoration-color: var(--red); text-decoration-thickness: 2px; }
+.theme-dossier .chip.speaking { background: var(--red); color: var(--paper); border-color: var(--ink); }
+
+/* ordre de passage : fiches numérotées */
+.theme-dossier .order { list-style: none; padding: 0; margin: 0; counter-reset: o; }
+.theme-dossier .order li {
+  counter-increment: o; display: flex; gap: 10px; align-items: center; padding: 8px 10px;
+  border-bottom: 1px dashed var(--rule);
+}
+.theme-dossier .order li::before {
+  content: counter(o); width: 26px; height: 26px; display: grid; place-items: center; flex-shrink: 0;
+  background: var(--ink); color: var(--paper); font-family: var(--type); font-size: .85rem;
+}
+.theme-dossier .order li.current { background: #fff; outline: 2px solid var(--red); }
+.theme-dossier .order li.current::before { background: var(--red); }
+.theme-dossier .order li.done { color: var(--muted); }
+.theme-dossier .order .clue { margin-left: auto; font-style: italic; color: var(--ink); text-align: right; }
+
+.theme-dossier .vote-grid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+.theme-dossier .vote-btn {
+  padding: 16px 10px; background: var(--paper-2); border: 2px solid var(--ink); border-radius: 2px;
+  color: var(--ink); font-family: var(--type); font-size: 1rem; cursor: pointer; box-shadow: 3px 3px 0 var(--ink);
+  transition: transform .08s, box-shadow .08s;
+}
+.theme-dossier .vote-btn:hover { background: #fff; }
+.theme-dossier .vote-btn:active { transform: translate(3px, 3px); box-shadow: none; }
+.theme-dossier .vote-btn.chosen { background: var(--red); color: var(--paper); }
+
+.theme-dossier .big-result { font-size: clamp(1.5rem, 6vw, 2.4rem); font-family: var(--type); }
+.theme-dossier .split { display: grid; gap: 18px; grid-template-columns: 1fr; }
+@media (min-width: 820px) { .theme-dossier .split { grid-template-columns: 340px 1fr; } }
+.theme-dossier .split > * { min-width: 0; }
+
+.theme-dossier table.tally { width: 100%; border-collapse: collapse; }
+.theme-dossier table.tally td { padding: 4px 6px; border-bottom: 1px dashed var(--rule); }
+
+.theme-dossier .tv { font-size: 1.25rem; }
+.theme-dossier .tv .container { max-width: 1300px; }
+
+.theme-dossier .pulse { animation: pulse 1.6s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: .5; } }
+@keyframes slidein { from { transform: translateY(18px) rotate(2deg); opacity: 0; } }
+@keyframes stamp { from { transform: scale(2.4) rotate(-10deg); opacity: 0; } }
+.theme-dossier .stamp-in { animation: stamp .45s cubic-bezier(.2,1.6,.4,1) both; display: inline-block; }
+@media (prefers-reduced-motion: reduce) { .theme-dossier *, .theme-dossier *::before, .theme-dossier *::after { animation: none !important; transition: none !important; } }
+
+/* Le wrapper remplace html/body */
+.theme-dossier { min-height: 100vh; }
+
+/* Neutralise les règles du style du site qui ne sont pas redéfinies ici */
+.theme-dossier .secret.imposter { background: var(--paper-2); border-color: var(--rule); }
+.theme-dossier .secret.hidden .word { filter: none; }
+.theme-dossier .order li::before { border-radius: 0; }
+.theme-dossier .order li.current::before { color: var(--paper); }
+.theme-dossier .vote-btn.chosen { border-color: var(--ink); }
+.theme-dossier .btn.ghost, .theme-dossier .btn.secondary { border: 2px solid var(--ink); }
+.theme-dossier .badge.gold, .theme-dossier .badge.green { background: transparent; }
+.theme-dossier .room-item.selected { border-color: var(--rule); border-left-color: var(--red); }
+.theme-dossier .big-result, .theme-dossier label, .theme-dossier .tabs button { font-weight: 400; }
+.theme-dossier input:focus, .theme-dossier select:focus, .theme-dossier textarea:focus { border-color: var(--ink); }
