@@ -151,7 +151,7 @@ table.tally td { padding: 4px 6px; border-bottom: 1px solid var(--glass-line); }
 /* ---------- paysage d'hiver (fond fixe) ---------- */
 .winter { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
 .winter .sky { position: absolute; inset: 0; width: 100%; height: 100%; }
-.winter .land { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: min(52vh, 440px); }
+.winter .land { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: min(40vh, 400px); }
 .winter .moon { position: absolute; top: max(9vh, 90px); right: 9vw; width: clamp(60px, 9vw, 110px); aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle at 38% 35%, #fffdf3, #f3e7c0 70%); box-shadow: 0 0 60px 18px rgba(255, 244, 205, 0.25); }
 .twinkle { animation: twinkle 3s ease-in-out infinite; }
 @keyframes twinkle { 50% { opacity: .2; } }
@@ -167,13 +167,13 @@ table.tally td { padding: 4px 6px; border-bottom: 1px solid var(--glass-line); }
 /* ---------- accueil : les jeux en grand ---------- */
 .village-page { min-height: calc(100svh - 76px); display: flex; flex-direction: column; padding-bottom: 4vh; }
 .village-page h1 { font-size: clamp(2.8rem, 9vw, 5rem); margin-top: clamp(8px, 4vh, 48px); }
-.heroes { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: clamp(24px, 8vw, 110px); margin: auto 0; padding: 24px 0 18vh; }
+.heroes { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: clamp(24px, 8vw, 110px); margin: auto 0; padding: 16px 0 16vh; }
 .game-hero { display: flex; flex-direction: column; align-items: center; gap: 6px; text-decoration: none; color: var(--snow); text-align: center; width: min(280px, 42vw); animation: bob 4s ease-in-out infinite; }
 .game-hero .art { font-size: clamp(6.5rem, 22vw, 11rem); line-height: 1; filter: drop-shadow(0 0 28px rgba(156, 195, 255, 0.55)) drop-shadow(0 14px 18px rgba(0, 6, 25, 0.6)); transition: transform .3s cubic-bezier(.3, 1.6, .5, 1), filter .3s; }
-.game-hero .art img { width: clamp(120px, 34vw, 220px); height: auto; display: block; }
+.game-hero .art img { width: clamp(140px, 40vw, 270px); height: auto; display: block; }
 .game-hero:hover .art, .game-hero:focus-visible .art { transform: scale(1.12) rotate(-4deg); filter: drop-shadow(0 0 40px rgba(255, 213, 107, 0.8)) drop-shadow(0 14px 18px rgba(0, 6, 25, 0.6)); }
 .game-hero .name { font-family: var(--type); font-size: clamp(1.7rem, 6vw, 2.8rem); line-height: 1.05; margin-top: 10px; text-shadow: 0 0 18px rgba(156, 195, 255, 0.7), 0 2px 6px rgba(0, 6, 25, 0.9); }
-.game-hero .tagline { color: var(--muted); font-size: .95rem; max-width: 26ch; text-shadow: 0 1px 4px rgba(0, 6, 25, 0.95), 0 0 12px rgba(0, 6, 25, 0.8); }
+.game-hero .tagline { color: #dfe8f7; font-size: .95rem; max-width: 30ch; background: rgba(7, 20, 49, 0.72); padding: 3px 12px; border-radius: 12px; text-shadow: 0 1px 4px rgba(0, 6, 25, 0.95), 0 0 12px rgba(0, 6, 25, 0.8); }
 .game-hero:hover .name { color: var(--glow); }
 @keyframes bob { 50% { transform: translateY(-10px); } }
 @media (max-width: 600px) {

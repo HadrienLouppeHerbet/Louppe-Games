@@ -20,6 +20,7 @@ export const GAMES: GameInfo[] = [
       "Tout le monde reçoit le même mot secret en anglais… sauf un joueur. Donnez des indices en anglais, puis votez pour démasquer l'imposteur !",
     short: "Un mot secret… et un imposteur parmi vous !",
     emoji: "🕵️",
+    image: "/games/imposter.webp",
   },
   {
     slug: "werewolf",
@@ -29,5 +30,6 @@ export const GAMES: GameInfo[] = [
       "La nuit, les loups-garous dévorent un villageois. Le jour, le village débat et vote pour les démasquer. Un élève est le maître du jeu.",
     short: "Le village contre la meute : qui survivra ?",
     emoji: "🐺",
+    image: "/games/werewolf.webp",
   },
 ];
