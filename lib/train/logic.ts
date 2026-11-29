@@ -17,6 +17,7 @@
 import { GameError, randomId, shuffle } from "../imposter/logic.ts";
 import { CHARACTERS } from "./sprites.ts";
 import { phraseFor } from "./phrases.ts";
+import type { AvatarConfig } from "../avatar/avatar.ts";
 
 export const AVATARS: string[] = CHARACTERS.map((c) => c.id);
 
@@ -43,6 +44,8 @@ export const CARDS: Record<Card, { name: string; en: string; emoji: string; text
 };
 
 export type Player = {
+  /** avatar personnalisé de l'élève inscrit (copié en rejoignant la salle) */
+  look?: AvatarConfig | null;
   id: string;
   token: string;
   name: string;
@@ -658,6 +661,7 @@ export function viewFor(r: Room, viewerId: string | null, admin: boolean) {
     players: r.players.map((p) => ({
       id: p.id,
       name: p.name,
+      look: p.look ?? null,
       car: p.car,
       floor: p.floor,
       dir: p.dir,

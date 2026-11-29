@@ -2,6 +2,7 @@
 import { useState } from "react";
 import AdminGate from "@/components/AdminGate";
 import { api, usePoll } from "@/lib/client";
+import { Who } from "@/components/AvatarView";
 
 type BaseView = { id: string; name: string; phase: string; maxPlayers: number; players: { id: string; name: string }[] };
 
@@ -48,7 +49,7 @@ function Manager<V extends BaseView, S extends Record<string, unknown>>({ def }:
                   <span className={`badge ${r.phase === "lobby" ? "gold" : "green"}`}>{def.phaseLabel(r)}</span>
                 </div>
                 <div className="small muted">{def.summary(r)}</div>
-                <div className="players">{r.players.map((p) => <span key={p.id} className="chip small" style={{ padding: "3px 8px" }}>{p.name}</span>)}</div>
+                <div className="players">{r.players.map((p) => <span key={p.id} className="chip small" style={{ padding: "3px 8px" }}><Who p={p} /></span>)}</div>
               </div>
             ))}
           </div>
@@ -163,7 +164,7 @@ function Panel<V extends BaseView, S>({ def, id, onDeleted }: { def: AdminDef<V,
         <div>
           {room.players.map((p) => (
             <div key={p.id} className="row between" style={{ padding: "5px 0", borderBottom: "1px solid var(--navy-600)" }}>
-              <b>{p.name}</b>
+              <b><Who p={p} /></b>
               <button className="btn ghost small" disabled={busy} onClick={() => act({ action: "kick", target: p.id })}>
                 {room.phase === "lobby" || room.phase === "end" ? "Retirer" : "Exclure"}
               </button>

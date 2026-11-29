@@ -8,6 +8,7 @@ import StudentBar from "@/components/StudentBar";
 import { useSession } from "@/lib/client";
 import { card, type RoomView } from "@/lib/rummy/logic";
 import { useLang } from "@/lib/i18n";
+import { Who } from "@/components/AvatarView";
 
 export default function RummyGame() {
   const { id } = useParams<{ id: string }>();
@@ -71,7 +72,7 @@ function ScoreTable({ room }: { room: RoomView }) {
         <tbody>
           {sorted.map((p, i) => (
             <tr key={p.id} className={p.id === room.me?.id ? "me" : ""}>
-              <td style={{ whiteSpace: "nowrap" }}>{i === 0 ? "🥇" : i === 1 ? "🥈" : i === 2 ? "🥉" : `${i + 1}.`} {p.name}</td>
+              <td style={{ whiteSpace: "nowrap" }}>{i === 0 ? "🥇" : i === 1 ? "🥈" : i === 2 ? "🥉" : `${i + 1}.`} <Who p={p} /></td>
               {Array.from({ length: room.rounds }, (_, k) => <td key={k} className="num">{p.scores[k] ?? ""}</td>)}
               <td className="num"><b>{p.total}</b></td>
             </tr>
@@ -213,7 +214,7 @@ function Table({ room, act }: { room: RoomView; act: (b: Record<string, unknown>
           return (
             <div key={id} className={`row between seat ${room.current === id ? "turn" : ""}`}>
               <span>
-                {room.current === id ? "▶ " : ""}<b>{p.name}</b>
+                {room.current === id ? "▶ " : ""}<b><Who p={p} /></b>
                 {room.outPlayer === id && " 👑"}
                 {room.lastTurns.includes(id) && <span className="small muted"> · {t("dernier tour", "last turn")}</span>}
               </span>

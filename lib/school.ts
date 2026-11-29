@@ -30,7 +30,9 @@ type StoredStudent = Omit<Registered, "prenom" | "nom" | "name" | "locked"> & { 
 type Stored = { classes: Classe[]; students: StoredStudent[] };
 
 function decode(st: StoredStudent): Registered {
-  const { enc, prenom, nom, name, ...rest } = st;
+  const { enc, prenom, nom, name, ...fields } = st;
+  // un avatar de l'ancien pack (ou devenu invalide) est simplement oublié : l'élève en recrée un
+  const rest = { ...fields, avatar: cleanAvatar(fields.avatar) };
   if (enc) {
     const plain = decrypt(enc);
     if (plain) return { ...rest, ...(JSON.parse(plain) as { prenom: string; nom: string; name: string }) };

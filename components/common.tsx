@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import StudentBar from "@/components/StudentBar";
 import { api, loadCreds, saveCreds, usePoll, useSession } from "@/lib/client";
 import { useLang } from "@/lib/i18n";
+import { Who } from "@/components/AvatarView";
 
 type Summary = { id: string; name: string; players: number; maxPlayers: number; phase: string };
 
@@ -183,7 +184,7 @@ export function Lobby({ players, maxPlayers, autoStart, meId, canJoin, onJoin, o
             : t("En attente des joueurs… Le formateur lancera la partie.", "Waiting for players… Your teacher will start the game.")}
       </p>
       <div className="players" style={{ justifyContent: "center" }}>
-        {players.map((p) => <span key={p.id} className={`chip ${meId === p.id ? "me" : ""}`}>{p.name}</span>)}
+        {players.map((p) => <span key={p.id} className={`chip ${meId === p.id ? "me" : ""}`}><Who p={p} /></span>)}
       </div>
       {extra}
       {meId ? (

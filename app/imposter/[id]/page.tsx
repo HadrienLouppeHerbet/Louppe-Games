@@ -8,6 +8,7 @@ import { EndPanel, History, nameOf, OrderPanel, RevealPanel } from "@/components
 import { api, loadCreds, saveCreds, usePoll, useSession, type Creds } from "@/lib/client";
 import type { RoomView } from "@/lib/imposter/logic";
 import { useLang } from "@/lib/i18n";
+import { Who } from "@/components/AvatarView";
 
 export default function Page() {
   return (
@@ -142,7 +143,7 @@ function Lobby({
       </p>
       <div className="players" style={{ justifyContent: "center" }}>
         {room.players.map((p) => (
-          <span key={p.id} className={`chip ${room.me?.id === p.id ? "me" : ""}`}>{p.name}</span>
+          <span key={p.id} className={`chip ${room.me?.id === p.id ? "me" : ""}`}><Who p={p} /></span>
         ))}
       </div>
       {room.me ? (
@@ -282,7 +283,7 @@ function InGame({ room, act, tv }: { room: RoomView; act: (b: Record<string, unk
                   .filter((p) => p.alive && p.id !== me.id)
                   .map((p) => (
                     <button key={p.id} className={`vote-btn ${room.myVote === p.id ? "chosen" : ""}`} disabled={busy} onClick={() => run({ action: "vote", target: p.id })}>
-                      {p.name}
+                      <Who p={p} />
                     </button>
                   ))}
               </div>
@@ -303,7 +304,7 @@ function InGame({ room, act, tv }: { room: RoomView; act: (b: Record<string, unk
               key={p.id}
               className={`chip ${me?.id === p.id ? "me" : ""} ${!p.alive ? "out" : ""} ${room.currentSpeaker === p.id ? "speaking" : ""}`}
             >
-              {p.name} <span className="small muted">· {p.score}</span> {room.phase === "voting" && p.alive && (p.voted ? "✅" : "⏳")}
+              <Who p={p} /> <span className="small muted">· {p.score}</span> {room.phase === "voting" && p.alive && (p.voted ? "✅" : "⏳")}
             </span>
           ))}
         </div>

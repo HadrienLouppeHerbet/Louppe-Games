@@ -1,9 +1,14 @@
 "use client";
 import { useEffect, useState } from "react";
-import AvatarView from "@/components/AvatarView";
+import AvatarView, { LayerStack, type View } from "@/components/AvatarView";
 import StudentBar from "@/components/StudentBar";
 import { Modal } from "@/components/common";
-import { choices, euros, partUrl, priceOf, randomAvatar, SLOTS, type AvatarConfig, type Price, type SlotName } from "@/lib/avatar/avatar";
+import {
+  conflictWith, DEFAULT_AVATAR, euros, findItem, priceOf, randomAvatar, skinLayer, slotDef, SLOTS,
+  type AvatarConfig, type Price, type Slot, type SlotName,
+} from "@/lib/avatar/avatar";
+import { HAT_MASK, ITEMS, type Box, type PackItem } from "@/lib/avatar/pack";
+import { downloadAvatar } from "@/lib/avatar/render";
 import { GAMES } from "@/lib/games";
 import type { HistoryEntry } from "@/lib/history";
 import { api, usePoll, useSession } from "@/lib/client";
@@ -17,7 +22,7 @@ export default function Profil() {
   return (
     <>
       <StudentBar session={session} back={{ href: "/jeux", label: t("← Jeux", "← Games") }} />
-      <main className="container stack" style={{ maxWidth: 1000 }}>
+      <main className="container stack" style={{ maxWidth: 1100 }}>
         {!session && <p className="muted pulse center">{t("Chargement…", "Loading…")}</p>}
         {session && !student?.id && (
           <div className="card center stack">
@@ -47,16 +52,30 @@ export default function Profil() {
   );
 }
 
+const GROUP_LABEL: Record<string, [string, string]> = {
+  hair_m: ["Style garçon", "Boys' styles"],
+  hair_f: ["Style fille", "Girls' styles"],
+  torso_m: ["Garçon", "Boys"],
+  torso_f: ["Fille", "Girls"],
+  garcon: ["Garçon", "Boys"],
+  fille: ["Fille", "Girls"],
+};
+
 function Editor({ initial }: { initial: AvatarConfig | null }) {
   const { t, lang } = useLang();
-  const [av, setAv] = useState<AvatarConfig>(() => initial ?? randomAvatar());
-  /** dernier avatar enregistré : ses pièces « payantes » sont déjà « achetées » */
+  const [av, setAv] = useState<AvatarConfig>(() => initial ?? { ...DEFAULT_AVATAR });
+  /** dernier avatar enregistré : ses éléments « payants » sont déjà « achetés » */
   const [owned, setOwned] = useState<AvatarConfig>(() => initial ?? {});
   const [receipt, setReceipt] = useState<CartLine[] | null>(null);
-  const [slot, setSlot] = useState<SlotName>("visage");
+  const [slot, setSlot] = useState<SlotName>("face");
   const [saved, setSaved] = useState<boolean>(!!initial);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  // premier passage : un avatar au hasard plutôt que toujours le même (après l'hydratation)
+  useEffect(() => {
+    if (!initial) setAv(randomAvatar());
+  }, [initial]);
 
   const set = (patch: AvatarConfig) => {
     setAv((a) => ({ ...a, ...patch }));
@@ -72,11 +91,11 @@ function Editor({ initial }: { initial: AvatarConfig | null }) {
     return () => window.removeEventListener("beforeunload", h);
   }, [saved]);
 
-  // panier : les pièces « payantes » choisies depuis le dernier enregistrement
+  // panier : les éléments « payants » choisis depuis le dernier enregistrement
   const cart: CartLine[] = SLOTS.flatMap((s) => {
-    const key = av[s.name];
-    const price = key ? priceOf(key) : null;
-    return key && price && owned[s.name] !== key ? [{ slot: s, price }] : [];
+    const id = av[s.name];
+    const price = id ? priceOf(id) : null;
+    return id && price && owned[s.name] !== id ? [{ slot: s, price }] : [];
   });
   const total = cart.reduce((a, l) => a + (l.price.kind === "euros" ? l.price.amount : 0), 0);
   const gages = cart.filter((l) => l.price.kind === "gage").length;
@@ -90,7 +109,7 @@ function Editor({ initial }: { initial: AvatarConfig | null }) {
       setOwned(av);
       // c'est seulement à la validation qu'on « encaisse »… et que tout devient offert
       if (cart.length) setReceipt(cart);
-      else setMsg({ ok: true, text: t("Avatar enregistré !", "Avatar saved!") });
+      else setMsg({ ok: true, text: t("Avatar enregistré ! Il te suivra dans tous les jeux.", "Avatar saved! It will follow you in every game.") });
     } catch (e) {
       setMsg({ ok: false, text: (e as Error).message });
     } finally {
@@ -98,19 +117,37 @@ function Editor({ initial }: { initial: AvatarConfig | null }) {
     }
   }
 
-  const def = SLOTS.find((s) => s.name === slot)!;
-  const list = choices(slot);
+  async function exportPng() {
+    try {
+      await downloadAvatar(av);
+    } catch (e) {
+      setMsg({ ok: false, text: (e as Error).message });
+    }
+  }
+
+  const def = slotDef(slot);
+  // sections : par catégorie (coiffures / tenues garçon-fille) ou par groupe du pack (visages, yeux…)
+  const sections: { key: string; items: PackItem[] }[] = def.cats.length > 1
+    ? def.cats.map((c) => ({ key: c, items: ITEMS[c] }))
+    : (() => {
+        const all = ITEMS[def.cats[0]];
+        const groups = [...new Set(all.map((i) => i.group ?? ""))];
+        return groups.map((g) => ({ key: g, items: all.filter((i) => (i.group ?? "") === g) }));
+      })();
+  const hatMaskable = !!(av.hat && HAT_MASK[av.hat]);
 
   return (
     <div className="avatar-editor">
       <div className="card stack center avatar-preview">
-        <AvatarView avatar={av} size={230} />
-        <div className="row" style={{ justifyContent: "center" }}>
-          <button className="btn secondary small" onClick={() => set(randomAvatar())}>🎲 {t("Au hasard", "Random")}</button>
-          <button className="btn" disabled={busy || saved} onClick={save}>
-            {saved ? `✓ ${t("Enregistré", "Saved")}` : busy ? "…" : cart.length ? `💳 ${t("Valider", "Checkout")}` : `💾 ${t("Enregistrer", "Save")}`}
-          </button>
+        <AvatarView avatar={av} size="min(100%, 340px)" className="avatar-big" />
+        <div className="row avatar-actions">
+          <button className="btn secondary small" onClick={() => set(randomAvatar())}>🎲 {t("Aléatoire", "Random")}</button>
+          <button className="btn secondary small" onClick={() => set({ ...DEFAULT_AVATAR, tuck: true })}>↺ {t("Réinitialiser", "Reset")}</button>
+          <button className="btn secondary small" onClick={exportPng}>⬇️ PNG</button>
         </div>
+        <button className="btn" disabled={busy || saved} onClick={save}>
+          {saved ? `✓ ${t("Enregistré", "Saved")}` : busy ? "…" : cart.length ? `💳 ${t("Valider", "Checkout")}` : `💾 ${t("Enregistrer", "Save")}`}
+        </button>
         {cart.length > 0 && (
           <div className="cart">
             <div className="row between">
@@ -133,44 +170,103 @@ function Editor({ initial }: { initial: AvatarConfig | null }) {
         )}
         {msg && <div className={msg.ok ? "notice small" : "error"}>{msg.text}</div>}
       </div>
-      <div className="card stack">
+      <div className="card stack avatar-parts">
         <div className="slot-tabs" role="tablist">
           {SLOTS.map((s) => (
-            <button key={s.name} role="tab" aria-selected={slot === s.name} className={slot === s.name ? "active" : ""} onClick={() => setSlot(s.name)}>
-              {t(s.fr, s.en)}
+            <button key={s.name} role="tab" aria-selected={slot === s.name} className={`${slot === s.name ? "active" : ""} ${s.optional && av[s.name] ? "filled" : ""}`} onClick={() => setSlot(s.name)}>
+              <span aria-hidden>{s.icon}</span> {t(s.fr, s.en)}
             </button>
           ))}
         </div>
-        <div className="part-grid">
-          {def.optional && (
-            <button className={`part ${!av[slot] ? "active" : ""}`} onClick={() => set({ [slot]: null })} title={t("Aucun", "None")}>
-              <span className="muted">∅</span>
-            </button>
-          )}
-          {list.map((key) => (
-            <PartButton
-              key={key}
-              k={key}
-              active={av[slot] === key}
-              onPick={() => set({ [slot]: key })}
-            />
-          ))}
-        </div>
+        {slot === "hat" && hatMaskable && (
+          <label className="row small tuck">
+            <input type="checkbox" checked={av.tuck !== false} onChange={(e) => set({ tuck: e.target.checked })} />
+            {t("Cacher les mèches qui dépassent du chapeau", "Hide hair sticking out of the hat")}
+          </label>
+        )}
+        {(slot === "hand_left" || slot === "hand_right") && (
+          <p className="small muted" style={{ margin: 0 }}>
+            {t("Gauche et droite comme tu les vois à l'écran. Chaque main peut tenir un objet différent.", "Left and right as seen on screen. Each hand can hold a different item.")}
+          </p>
+        )}
+        {sections.map((sec) => (
+          <div key={sec.key} className="stack" style={{ gap: 6 }}>
+            {sections.length > 1 && GROUP_LABEL[sec.key] && <div className="small muted part-group">{t(...GROUP_LABEL[sec.key])}</div>}
+            <div className="part-grid">
+              {def.optional && sec === sections[0] && (
+                <button className={`part ${!av[slot] ? "active" : ""}`} onClick={() => set({ [slot]: null })} title={t("Retirer", "Remove")}>
+                  <span className="muted">∅</span>
+                </button>
+              )}
+              {sec.items.map((item) => {
+                const clash = conflictWith(av, slot, item.id);
+                return (
+                  <PartButton
+                    key={item.id}
+                    item={item}
+                    slot={def}
+                    av={av}
+                    active={av[slot] === item.id}
+                    clash={clash ? t(`Ne va pas avec : ${slotDef(clash).fr.toLowerCase()}`, `Doesn't fit with: ${slotDef(clash).en.toLowerCase()}`) : null}
+                    onPick={() => set({ [slot]: item.id })}
+                  />
+                );
+              })}
+            </div>
+          </div>
+        ))}
       </div>
       {receipt && <Receipt lines={receipt} onClose={() => setReceipt(null)} />}
     </div>
   );
 }
 
-function PartButton({ k, active, onPick }: { k: string; active: boolean; onPick: () => void }) {
+/** Cadre carré autour d'une zone du canevas (avec une marge), pour les vignettes. */
+function focus(boxes: (Box | undefined)[], min = 96): View {
+  const bs = boxes.filter(Boolean) as Box[];
+  const x0 = Math.min(...bs.map((b) => b[0])), y0 = Math.min(...bs.map((b) => b[1]));
+  const x1 = Math.max(...bs.map((b) => b[2])), y1 = Math.max(...bs.map((b) => b[3]));
+  const side = Math.max(min, x1 - x0, y1 - y0) * 1.12;
+  return [(x0 + x1) / 2 - side / 2, (y0 + y1) / 2 - side / 2, side];
+}
+
+/** Vignette d'un élément, posé sur le visage actuel quand c'est utile (yeux, nez, lunettes…). */
+function thumb(slot: SlotName, item: PackItem, av: AvatarConfig): { layers: { src: string }[]; view: View } {
+  const face = findItem(av.face)?.item;
+  const faceL = face?.layers.face ? [{ src: face.layers.face }] : [];
+  const L = item.layers;
+  const B = item.boxes;
+  switch (slot) {
+    case "face":
+      return { layers: [{ src: L.face! }], view: focus([B.face]) };
+    case "hair":
+      return { layers: [L.hair_back, face?.layers.face, L.hair_front].filter(Boolean).map((src) => ({ src: src! })), view: focus([B.hair_back, B.hair_front, face?.boxes.face]) };
+    case "torso": {
+      const skin = skinLayer({ ...av, torso: item.id });
+      return { layers: [...(skin ? [{ src: skin }] : []), { src: L.torso! }], view: focus([B.torso]) };
+    }
+    case "hat":
+      return { layers: [...faceL, { src: L.hat! }], view: focus([B.hat, face?.boxes.face]) };
+    case "hand_left":
+    case "hand_right":
+      return { layers: [{ src: L[slot]! }], view: focus([B[slot]], 80) };
+    default: {
+      const layer = (Object.keys(L) as (keyof typeof L)[])[0];
+      return { layers: [...faceL, { src: L[layer]! }], view: focus([B[layer]], slot === "glasses" || slot === "face_accessory" ? 170 : 120) };
+    }
+  }
+}
+
+function PartButton({ item, slot, av, active, clash, onPick }: { item: PackItem; slot: Slot; av: AvatarConfig; active: boolean; clash: string | null; onPick: () => void }) {
   const { t, lang } = useLang();
-  const price = priceOf(k);
-  const label = price ? (price.kind === "euros" ? euros(price.amount, lang) : t(`Gage : ${price.fr}`, `Dare: ${price.en}`)) : undefined;
+  const price = priceOf(item.id);
+  const { layers, view } = thumb(slot.name, item, av);
+  const label = [item.label, clash, price ? (price.kind === "euros" ? euros(price.amount, lang) : t(`Gage : ${price.fr}`, `Dare: ${price.en}`)) : null].filter(Boolean).join(" · ");
   return (
-    <button className={`part ${active ? "active" : ""}`} onClick={onPick} title={label}>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={partUrl(k)} alt="" loading="lazy" />
-      {price && <span className={`price-tag ${price.kind}`}>{price.kind === "euros" ? euros(price.amount, lang) : `🎯 ${t("Gage", "Dare")}`}</span>}
+    <button className={`part ${active ? "active" : ""} ${clash ? "clash" : ""}`} onClick={onPick} disabled={!!clash} title={label} aria-label={label}>
+      <LayerStack layers={layers} view={view} />
+      {clash && <span className="clash-tag">⚠</span>}
+      {price && !clash && <span className={`price-tag ${price.kind}`}>{price.kind === "euros" ? euros(price.amount, lang) : `🎯 ${t("Gage", "Dare")}`}</span>}
     </button>
   );
 }

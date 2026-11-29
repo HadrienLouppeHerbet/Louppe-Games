@@ -9,6 +9,7 @@
  * Victoire : plus de loups → village ; loups ≥ autres vivants → loups.
  */
 import { GameError, randomId, shuffle } from "../imposter/logic.ts";
+import type { AvatarConfig } from "../avatar/avatar.ts";
 
 export type Role = "wolf" | "villager" | "seer" | "witch" | "hunter" | "girl";
 export type Phase = "lobby" | "night" | "day" | "hunter" | "end";
@@ -27,7 +28,7 @@ export const ROLES: Record<Role, { name: string; en: string; emoji: string; team
   girl: { name: "Petite fille", en: "Little Girl", emoji: "👧", team: "village", text: "La nuit, tu peux entrouvrir les yeux pour espionner les loups… sans te faire prendre !", textEn: "At night, you may peek to spy on the werewolves… without getting caught!" },
 };
 
-export type Player = { id: string; token: string; name: string; alive: boolean; role: Role | null; joinedAt: number };
+export type Player = { id: string; token: string; name: string; alive: boolean; role: Role | null; joinedAt: number; look?: AvatarConfig | null };
 export type Gm = { id: string; token: string; name: string };
 export type Death = { round: number; playerId: string; role: Role; cause: DeathCause };
 export type Vision = { round: number; target: string; role: Role };
@@ -435,6 +436,7 @@ export function viewFor(r: Room, viewerId: string | null, admin: boolean) {
     players: r.players.map((p) => ({
       id: p.id,
       name: p.name,
+      look: p.look ?? null,
       alive: p.alive,
       role: all || !p.alive || p.id === me?.id || (knowsWolves && p.role === "wolf") ? p.role : null,
       voted: r.phase === "day" && !!r.votes[p.id],

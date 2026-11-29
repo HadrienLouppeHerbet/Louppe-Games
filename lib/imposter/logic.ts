@@ -8,6 +8,7 @@
  *   - Tie                                      → nobody is eliminated, next round
  */
 import { BUILTIN_WORDS, type WordEntry } from "./words.ts";
+import type { AvatarConfig } from "../avatar/avatar.ts";
 
 export type Phase = "lobby" | "clues" | "voting" | "reveal" | "end";
 export type ImposterMode = "nothing" | "category" | "decoy";
@@ -18,6 +19,8 @@ export const MAX_PLAYERS = 8;
 export const REVEAL_MS = 8000;
 
 export type Player = {
+  /** avatar personnalisé de l'élève inscrit (copié en rejoignant la salle) */
+  look?: AvatarConfig | null;
   id: string;
   token: string;
   name: string;
@@ -407,7 +410,7 @@ export function kickPlayer(r: Room, playerId: string, now = Date.now()) {
 /* Views sent to clients (never leak the word / imposter to others)    */
 /* ------------------------------------------------------------------ */
 
-export type PublicPlayer = { id: string; name: string; alive: boolean; voted: boolean; score: number };
+export type PublicPlayer = { id: string; name: string; look: AvatarConfig | null; alive: boolean; voted: boolean; score: number };
 
 export type RoomSummary = {
   id: string;
@@ -458,6 +461,7 @@ export function viewFor(r: Room, playerId: string | null, admin: boolean) {
     players: r.players.map<PublicPlayer>((p) => ({
       id: p.id,
       name: p.name,
+      look: p.look ?? null,
       alive: p.alive,
       voted: r.phase === "voting" && !!r.votes[p.id],
       score: p.score ?? 0,

@@ -8,6 +8,7 @@ import { DeathNews, Graveyard, nameOf, RoleCard, roleLabel, roleName, VoteBoard,
 import { api, loadCreds, saveCreds, usePoll, useSession, type Creds } from "@/lib/client";
 import { ROLES, type RoomView } from "@/lib/werewolf/logic";
 import { useLang } from "@/lib/i18n";
+import { Who } from "@/components/AvatarView";
 
 export default function WerewolfGame() {
   const { id } = useParams<{ id: string }>();
@@ -105,7 +106,7 @@ function PlayerScreen({ room, act, onLeft }: { room: RoomView; act: (b: Record<s
           {room.autoStart ? t("La partie démarre quand le village est complet.", "The game starts when the village is full.") : t("Le formateur lancera la partie.", "Your teacher will start the game.")}
         </p>
         <div className="players" style={{ justifyContent: "center" }}>
-          {room.players.map((p) => <span key={p.id} className={`chip ${me?.id === p.id ? "me" : ""}`}>{p.name}</span>)}
+          {room.players.map((p) => <span key={p.id} className={`chip ${me?.id === p.id ? "me" : ""}`}><Who p={p} /></span>)}
         </div>
         <div className="small muted">{t("Rôles en jeu", "Roles in play")} : {room.composition.map((r) => ROLES[r].emoji).join(" ")}</div>
         {me && <LeaveButton act={act} onLeft={onLeft} />}
@@ -170,7 +171,7 @@ function PlayerScreen({ room, act, onLeft }: { room: RoomView; act: (b: Record<s
               <div className="vote-grid">
                 {room.players.filter((p) => p.alive && p.id !== me.id).map((p) => (
                   <button key={p.id} className={`vote-btn ${room.myVote === p.id ? "chosen" : ""}`} disabled={busy} onClick={() => run({ action: "vote", target: p.id })}>
-                    {p.name}
+                    <Who p={p} />
                   </button>
                 ))}
               </div>
@@ -187,7 +188,7 @@ function PlayerScreen({ room, act, onLeft }: { room: RoomView; act: (b: Record<s
           <div className="players">
             {room.players.map((p) => (
               <span key={p.id} className={`chip ${me?.id === p.id ? "me" : ""} ${p.alive ? "" : "out"}`}>
-                {p.name} {p.role && p.id !== me?.id ? ROLES[p.role].emoji : ""}
+                <Who p={p} /> {p.role && p.id !== me?.id ? ROLES[p.role].emoji : ""}
               </span>
             ))}
           </div>

@@ -8,6 +8,7 @@
  * égalité finale → victoire partagée.
  */
 import { GameError, randomId, shuffle } from "../imposter/logic.ts";
+import type { AvatarConfig } from "../avatar/avatar.ts";
 
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 7;
@@ -126,6 +127,8 @@ export function bestArrangement(hand: number[], wildRank: number): Arrangement {
 /* --------------------------------- salle --------------------------------- */
 
 export type Player = {
+  /** avatar personnalisé de l'élève inscrit (copié en rejoignant la salle) */
+  look?: AvatarConfig | null;
   id: string;
   token: string;
   name: string;
@@ -400,6 +403,7 @@ export function viewFor(r: Room, viewerId: string | null, admin: boolean) {
     players: r.players.map((p) => ({
       id: p.id,
       name: p.name,
+      look: p.look ?? null,
       cards: p.hand.length,
       total: p.total,
       scores: p.scores,

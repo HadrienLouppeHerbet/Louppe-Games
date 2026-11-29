@@ -7,6 +7,7 @@ import { api, usePoll } from "@/lib/client";
 import { MAX_PLAYERS, MIN_PLAYERS, type RoomSummary, type RoomView } from "@/lib/imposter/logic";
 import type { Preset } from "@/lib/imposter/presets";
 import { BUILTIN_WORDS, CATEGORIES } from "@/lib/imposter/words";
+import { Who } from "@/components/AvatarView";
 
 export default function AdminImposter() {
   return (
@@ -161,7 +162,7 @@ function OverviewCard({ room, onOpen }: { room: RoomView; onOpen: () => void }) 
       <div className="players">
         {room.players.map((p) => (
           <span key={p.id} className={`chip small ${!p.alive ? "out" : ""} ${room.currentSpeaker === p.id ? "speaking" : ""}`} style={{ padding: "3px 8px" }}>
-            {p.name}
+            <Who p={p} />
           </span>
         ))}
       </div>
@@ -455,7 +456,7 @@ function RoomPanel({ id, onDeleted }: { id: string; onDeleted: () => void }) {
         {room.players.map((p) => (
           <div key={p.id} className="row between" style={{ padding: "6px 0", borderBottom: "1px solid var(--navy-600)" }}>
             <span className={!p.alive ? "muted" : ""} style={{ fontWeight: 700, textDecoration: p.alive ? "none" : "line-through" }}>
-              {p.name} <span className="badge gold">⭐ {p.score}</span> {p.id === imposter && <span className="badge red">imposteur</span>}{" "}
+              <Who p={p} /> <span className="badge gold">⭐ {p.score}</span> {p.id === imposter && <span className="badge red">imposteur</span>}{" "}
               {room.phase === "voting" && p.alive && (p.voted ? "✅" : "⏳")}
             </span>
             {p.alive && (

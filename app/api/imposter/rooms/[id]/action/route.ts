@@ -45,7 +45,9 @@ export async function POST(req: Request, { params }: Ctx) {
       const { room, result } = await mutateRoom(id, (r) => {
         // Same student coming back (closed tab, other device…): give back their seat.
         const existing = r.players.find((p) => p.name.toLowerCase() === student.name.toLowerCase());
-        return existing ?? joinRoom(r, student.name);
+        const p = existing ?? joinRoom(r, student.name);
+        p.look = student.avatar ?? null;
+        return p;
       });
       const p = result as Player;
       return ok({ pid: p.id, token: p.token, room: viewFor(room, p.id, false) });

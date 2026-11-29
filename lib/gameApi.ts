@@ -91,7 +91,11 @@ export function actionRoute<R extends BaseRoom & { name: string; players: P[] }>
       if (action === "join") {
         const student = await currentStudent();
         if (!student) return fail("Connecte-toi d'abord avec ton prénom et ton nom.", 401);
-        const { room, result } = await g.repo.mutateRoom(id, (r) => g.join(r, student.name));
+        const { room, result } = await g.repo.mutateRoom(id, (r) => {
+          const p = g.join(r, student.name);
+          (p as P & { look?: unknown }).look = student.avatar ?? null;
+          return p;
+        });
         return ok({ pid: result.id, token: result.token, room: g.view(room, result.id, false) });
       }
 

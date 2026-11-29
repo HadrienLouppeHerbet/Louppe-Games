@@ -36,7 +36,14 @@ export async function POST(req: Request, { params }: Ctx) {
       const student = await currentStudent();
       if (!student) return fail("Connecte-toi d'abord avec ton prénom et ton nom.", 401);
       const wantGm = typeof b.wantGm === "boolean" ? b.wantGm : undefined;
-      const { room, result } = await mutateRoom(id, (r) => join(r, student.name, wantGm));
+      const { room, result } = await mutateRoom(id, (r) => {
+        const res = join(r, student.name, wantGm);
+        if (res.kind !== "ask") {
+          const p = r.players.find((x) => x.id === res.id);
+          if (p) p.look = student.avatar ?? null;
+        }
+        return res;
+      });
       if (result.kind === "ask") return ok({ askGm: true });
       return ok({ pid: result.id, token: result.token, room: viewFor(room, result.id, false) });
     }

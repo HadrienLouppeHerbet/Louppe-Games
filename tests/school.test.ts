@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { cleanAvatar, choices, placement, randomAvatar, SLOTS } from "../lib/avatar/avatar.ts";
+import { cleanAvatar, choices, conflictWith, DEFAULT_AVATAR, layersOf, randomAvatar, skinLayer, SLOTS } from "../lib/avatar/avatar.ts";
+import { HAT_MASK, LAYER_ORDER } from "../lib/avatar/pack.ts";
+import { existsSync } from "node:fs";
 import { changePassword, checkStudentPassword, rawSchool, createClass, deleteClass, findStudent, publicList, register, resetPassword, setAvatar } from "../lib/school.ts";
 
 test("classes, registration, passwords", async () => {
@@ -25,15 +27,46 @@ test("classes, registration, passwords", async () => {
   await changePassword(st.id, pw, "nouveau");
   assert.ok(checkStudentPassword((await findStudent(st.id))!, "nouveau"));
   await assert.rejects(() => deleteClass(c.id)); // still has a student
-  await assert.rejects(() => setAvatar(st.id, { visage: "../../etc" }));
+  await assert.rejects(() => setAvatar(st.id, { ...DEFAULT_AVATAR, face: "../../etc" }));
   const a = randomAvatar();
   assert.deepEqual(await setAvatar(st.id, a), cleanAvatar(a));
 });
 
-test("avatar: every part has a size and a place, random avatars are valid", () => {
-  for (const s of SLOTS) for (const k of choices(s.name)) assert.ok(placement(s.name, k), k);
-  for (let i = 0; i < 50; i++) assert.ok(cleanAvatar(randomAvatar()));
+test("avatar: pack files exist, random avatars are valid, old format is dropped", () => {
+  for (const s of SLOTS) for (const it of choices(s.name)) for (const p of Object.values(it.layers)) assert.ok(existsSync(`public/avatar/${p}`), p);
+  for (const m of Object.values(HAT_MASK)) assert.ok(existsSync(`public/avatar/${m}`), m);
+  for (let i = 0; i < 200; i++) assert.ok(cleanAvatar(randomAvatar()));
+  assert.ok(cleanAvatar(DEFAULT_AVATAR));
   assert.equal(cleanAvatar({}), null);
+  assert.equal(cleanAvatar({ visage: "visages/01", yeux: "yeux/01" }), null); // ancien pack
+  // une seule coiffure / un seul torse : les deux catégories partagent l'emplacement
+  assert.ok(cleanAvatar({ ...DEFAULT_AVATAR, hair: "hair_f_03", torso: "torso_f_02" }));
+  assert.equal(cleanAvatar({ ...DEFAULT_AVATAR, hair: "torso_f_02" }), null);
+});
+
+test("avatar: layer order, two-layer hair, skin follows the face, independent hands", () => {
+  const av = { ...DEFAULT_AVATAR, hair: "hair_f_01", hat: "hat_01", hand_left: "hand_item_01", hand_right: "hand_item_05", face: "face_40" };
+  const ls = layersOf(av);
+  const order = ls.map((l) => LAYER_ORDER.indexOf(l.layer));
+  assert.deepEqual(order, [...order].sort((a, b) => a - b));
+  assert.ok(ls.some((l) => l.layer === "hair_back") && ls.some((l) => l.layer === "hair_front"));
+  assert.ok(ls.filter((l) => l.layer.startsWith("hair")).every((l) => l.mask === HAT_MASK.hat_01));
+  assert.ok(layersOf({ ...av, tuck: false }).every((l) => !l.mask));
+  assert.match(ls.find((l) => l.layer === "hand_left")!.src, /gauche\/01_/);
+  assert.match(ls.find((l) => l.layer === "hand_right")!.src, /droite\/05_/);
+  // carnation : le calque peau suit le visage, et vient du torse choisi
+  assert.notEqual(skinLayer({ ...av, face: "face_01" }), skinLayer({ ...av, face: "face_40" }));
+  assert.match(skinLayer({ ...av, torso: "torso_f_01" })!, /^torso_f\//);
+  // une coiffure dont le calque arrière est vide n'en dessine qu'un
+  assert.equal(layersOf({ ...av, hair: "hair_f_08" }).filter((l) => l.layer.startsWith("hair")).length, 1);
+});
+
+test("avatar: incompatibilities from verification.json are refused", () => {
+  const av = { ...DEFAULT_AVATAR, mouth: "mouth_13" };
+  assert.equal(conflictWith(av, "nose", "nose_17"), "mouth");
+  assert.equal(conflictWith({ ...DEFAULT_AVATAR, nose: "nose_17" }, "mouth", "mouth_13"), "nose");
+  assert.equal(cleanAvatar({ ...av, nose: "nose_17" }), null);
+  assert.equal(conflictWith({ ...DEFAULT_AVATAR, glasses: "glasses_01" }, "face_accessory", "face_accessory_18"), "glasses");
 });
 
 test("old plain-text records are encrypted on first read", async () => {
@@ -65,9 +98,9 @@ test("history: a finished game is logged once for registered students only", asy
 
 test("shop: some parts show a price or a dare, faces never", async () => {
   const { priceOf, choices } = await import("../lib/avatar/avatar.ts");
-  const all = ["cheveux", "yeux", "chapeau", "vetements", "main"].flatMap((s) => choices(s as never));
+  const all = (["hair", "eyes", "hat", "torso", "hand_left", "face_accessory"] as const).flatMap((s) => choices(s).map((i) => i.id));
   const priced = all.filter((k) => priceOf(k));
   assert.ok(priced.length > 10 && priced.length < all.length * 0.6);
   assert.ok(priced.some((k) => priceOf(k)!.kind === "gage") && priced.some((k) => priceOf(k)!.kind === "euros"));
-  assert.ok(choices("visage").every((k) => !priceOf(k)));
+  assert.ok(choices("face").every((i) => !priceOf(i.id)));
 });
