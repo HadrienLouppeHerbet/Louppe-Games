@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import AvatarView from "@/components/AvatarView";
 import TopBar from "@/components/TopBar";
 import { logout, type Session } from "@/lib/client";
 import { LangSwitch, useLang } from "@/lib/i18n";
@@ -13,7 +14,13 @@ export default function StudentBar({ session, back }: { session: Session | null;
       right={
         <>
           {back && <Link className="btn ghost small" href={back.href}>{back.label}</Link>}
-          {session?.student && <span className="badge gold">{session.student.name}</span>}
+          {session?.student?.id ? (
+            <Link className="badge gold me-avatar" href="/profil" title={t("Mon avatar", "My avatar")}>
+              {session.student.avatar ? <AvatarView avatar={session.student.avatar} size={26} crop="tete" /> : "🎨"} {session.student.name}
+            </Link>
+          ) : (
+            session?.student && <span className="badge gold">{session.student.name}</span>
+          )}
           {session?.student && (
             <button className="btn secondary small" onClick={() => logout("eleve")}>{t("Déconnexion", "Log out")}</button>
           )}

@@ -67,7 +67,7 @@ export function usePoll<T>(fn: (() => Promise<T>) | null, ms: number) {
 }
 
 export type Session = {
-  student: { prenom: string; nom: string; name: string } | null;
+  student: { prenom: string; nom: string; name: string; id?: string; classe?: string; avatar?: import("@/lib/avatar/avatar").AvatarConfig | null } | null;
   admin: boolean;
   configured: boolean;
   totp: boolean;

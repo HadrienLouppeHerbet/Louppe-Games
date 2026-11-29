@@ -1,0 +1,43 @@
+import { isAdmin } from "@/lib/auth";
+import { body, fail, handle, ok } from "@/lib/http";
+import { adminList, createClass, deleteClass, deleteStudent, moveStudent, renameClass, resetPassword } from "@/lib/school";
+
+export const dynamic = "force-dynamic";
+
+export async function GET() {
+  return handle(async () => {
+    if (!(await isAdmin())) return fail("Accès réservé au formateur.", 401);
+    return ok(await adminList());
+  });
+}
+
+/** Actions du formateur sur les classes et les élèves inscrits. */
+export async function POST(req: Request) {
+  return handle(async () => {
+    if (!(await isAdmin())) return fail("Accès réservé au formateur.", 401);
+    const b = await body<{ action?: string; id?: string; name?: string; classId?: string }>(req);
+    const id = String(b.id ?? "");
+    switch (b.action) {
+      case "createClass":
+        await createClass(String(b.name ?? ""));
+        break;
+      case "renameClass":
+        await renameClass(id, String(b.name ?? ""));
+        break;
+      case "deleteClass":
+        await deleteClass(id);
+        break;
+      case "resetPassword":
+        return ok({ ...(await adminList()), password: await resetPassword(id) });
+      case "moveStudent":
+        await moveStudent(id, String(b.classId ?? ""));
+        break;
+      case "deleteStudent":
+        await deleteStudent(id);
+        break;
+      default:
+        return fail("Action inconnue.");
+    }
+    return ok(await adminList());
+  });
+}

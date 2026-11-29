@@ -125,6 +125,9 @@ label { display: block; font-weight: 700; margin-bottom: 6px; }
 
 .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 5px; margin-bottom: 20px; background: rgba(4, 14, 38, 0.6); border-radius: 14px; }
 .tabs button { appearance: none; border: 0; cursor: pointer; font: inherit; font-weight: 800; padding: 11px; border-radius: 10px; background: transparent; color: var(--muted); }
+.seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; margin: -6px 0 18px; border: 1px solid var(--glass-line, rgba(255,255,255,.15)); border-radius: 12px; }
+.seg button { appearance: none; border: 0; cursor: pointer; font: inherit; font-size: .92rem; font-weight: 700; padding: 8px; border-radius: 9px; background: transparent; color: var(--muted); }
+.seg button.active { background: rgba(255, 213, 107, .16); color: var(--glow); }
 .tabs button.active { background: var(--glow); color: #2a1a05; box-shadow: 0 0 14px rgba(255, 213, 107, 0.5); }
 
 /* éléments de jeu affichés côté formateur */
@@ -236,3 +239,25 @@ table.tally td { padding: 4px 6px; border-bottom: 1px solid var(--glass-line); }
 .rules h3 { margin: 14px 0 4px; }
 .rules ol, .rules ul { padding-left: 20px; margin: 4px 0; }
 .chip.gain b { margin-left: 4px; }
+
+/* ---------- Avatar personnalisé ---------- */
+.avatar-editor { display: grid; grid-template-columns: 280px 1fr; gap: 16px; align-items: start; }
+.avatar-preview { position: sticky; top: 12px; }
+.avatar-preview svg { background: radial-gradient(circle at 50% 40%, rgba(255, 213, 107, .18), transparent 70%); border-radius: 18px; }
+.slot-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.slot-tabs button { appearance: none; border: 1px solid var(--glass-line); cursor: pointer; font: inherit; font-size: .88rem; font-weight: 700; padding: 6px 11px; border-radius: 999px; background: transparent; color: var(--muted); }
+.slot-tabs button.active { background: var(--glow); border-color: var(--glow); color: #2a1a05; }
+.part-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 8px; }
+.part { appearance: none; cursor: pointer; aspect-ratio: 1; display: grid; place-items: center; padding: 6px; border-radius: 12px; border: 2px solid transparent; background: rgba(4, 14, 38, .45); font-size: 1.6rem; }
+.part img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.part:hover { border-color: var(--glass-line); }
+.part.active { border-color: var(--glow); background: rgba(255, 213, 107, .14); }
+.narrow-card { max-width: 460px; width: 100%; margin: 0 auto; }
+.me-avatar { display: inline-flex; align-items: center; gap: 6px; }
+.me-avatar svg { border-radius: 50%; background: rgba(255, 213, 107, .2); }
+@media (max-width: 720px) {
+  .avatar-editor { grid-template-columns: 1fr; }
+  .avatar-preview { position: static; }
+}
+.student-row { padding: 8px 0; border-top: 1px solid var(--navy-600, rgba(255,255,255,.1)); flex-wrap: wrap; gap: 8px; }
+.avatar-empty { width: 40px; height: 40px; display: inline-grid; place-items: center; border-radius: 50%; background: rgba(4, 14, 38, .45); }

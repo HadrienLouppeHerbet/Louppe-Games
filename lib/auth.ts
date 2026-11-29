@@ -1,10 +1,14 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
+import type { AvatarConfig } from "./avatar/avatar.ts";
+import { getSchool } from "./school.ts";
 import { kv } from "./store.ts";
 import { verifyTotp } from "./totp.ts";
 
 export const ADMIN_COOKIE = "lg_admin";
 export const STUDENT_COOKIE = "lg_eleve";
+/** Élève inscrit : identifiant signé (impossible à fabriquer sans le secret du serveur). */
+export const REGISTERED_COOKIE = "lg_inscrit";
 
 /* ------------------------------ Formateur ------------------------------ */
 
@@ -83,7 +87,15 @@ export const clientIp = (req: Request) =>
 
 /* -------------------------------- Élève -------------------------------- */
 
-export type Student = { prenom: string; nom: string; name: string };
+export type Student = {
+  prenom: string;
+  nom: string;
+  name: string;
+  /** élève inscrit uniquement */
+  id?: string;
+  classe?: string;
+  avatar?: AvatarConfig | null;
+};
 
 const cleanPart = (s: string) =>
   s
@@ -101,8 +113,31 @@ export function makeStudent(prenom: string, nom: string): Student | null {
   return { prenom: p, nom: n, name: `${p} ${n.toUpperCase()}` };
 }
 
+const sessionSecret = () => process.env.SESSION_SECRET || adminPassword() || "louppe-dev";
+const signId = (id: string) => createHmac("sha256", sessionSecret()).update(`eleve-inscrit:${id}`).digest("hex");
+export const registeredCookieValue = (id: string) => `${id}.${signId(id)}`;
+
+function verifyRegistered(raw: string | undefined): string | null {
+  if (!raw) return null;
+  const [id, sig] = raw.split(".");
+  if (!id || !sig) return null;
+  const a = Buffer.from(sig);
+  const b = Buffer.from(signId(id));
+  return a.length === b.length && timingSafeEqual(a, b) ? id : null;
+}
+
 export async function currentStudent(): Promise<Student | null> {
-  const raw = (await cookies()).get(STUDENT_COOKIE)?.value;
+  const jar = await cookies();
+  const regId = verifyRegistered(jar.get(REGISTERED_COOKIE)?.value);
+  if (regId) {
+    const school = await getSchool();
+    const st = school.students.find((x) => x.id === regId);
+    if (st) {
+      const classe = school.classes.find((c) => c.id === st.classId)?.name;
+      return { prenom: st.prenom, nom: st.nom, name: st.name, id: st.id, classe, avatar: st.avatar };
+    }
+  }
+  const raw = jar.get(STUDENT_COOKIE)?.value;
   if (!raw) return null;
   try {
     const { prenom, nom } = JSON.parse(decodeURIComponent(raw));
@@ -110,4 +145,21 @@ export async function currentStudent(): Promise<Student | null> {
   } catch {
     return null;
   }
+}
+
+const cookieOpts = (maxAge: number) => ({ httpOnly: true, sameSite: "lax" as const, secure: process.env.NODE_ENV === "production", path: "/", maxAge });
+
+/** Ouvre la session élève (invité : prénom + nom ; inscrit : en plus l'identifiant signé). */
+export async function setStudentSession(s: { prenom: string; nom: string }, registeredId?: string) {
+  const jar = await cookies();
+  const age = registeredId ? 60 * 60 * 24 * 30 : 60 * 60 * 12;
+  jar.set(STUDENT_COOKIE, encodeURIComponent(JSON.stringify({ prenom: s.prenom, nom: s.nom })), cookieOpts(age));
+  if (registeredId) jar.set(REGISTERED_COOKIE, registeredCookieValue(registeredId), cookieOpts(age));
+  else jar.delete(REGISTERED_COOKIE);
+}
+
+export async function clearStudentSession() {
+  const jar = await cookies();
+  jar.delete(STUDENT_COOKIE);
+  jar.delete(REGISTERED_COOKIE);
 }

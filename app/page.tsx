@@ -45,13 +45,156 @@ function Login() {
           <button className={tab === "eleve" ? "active" : ""} onClick={() => setTab("eleve")}>🎒 {t("Élève", "Student")}</button>
           <button className={tab === "formateur" ? "active" : ""} onClick={() => setTab("formateur")}>🎓 {t("Formateur", "Teacher")}</button>
         </div>
-        {tab === "eleve" ? <StudentLogin /> : <TeacherLogin totp={!!session?.totp} configured={session?.configured ?? true} />}
+        {tab === "eleve" ? <StudentArea /> : <TeacherLogin totp={!!session?.totp} configured={session?.configured ?? true} />}
       </div>
 
       {session?.memoryStore && !session.production && (
         <p className="notice small" style={{ marginTop: 16 }}>{t("Mode local : mot de passe formateur par défaut « admin ».", "Local mode: default teacher password is \"admin\".")}</p>
       )}
     </main>
+  );
+}
+
+function StudentArea() {
+  const { t } = useLang();
+  const [mode, setMode] = useState<"invite" | "inscrit">("invite");
+  useEffect(() => {
+    try {
+      if (localStorage.getItem("lg:mode-eleve") === "inscrit") setMode("inscrit");
+    } catch {}
+  }, []);
+  const choose = (m: "invite" | "inscrit") => {
+    setMode(m);
+    try {
+      localStorage.setItem("lg:mode-eleve", m);
+    } catch {}
+  };
+  return (
+    <>
+      <div className="seg" role="tablist">
+        <button type="button" className={mode === "invite" ? "active" : ""} onClick={() => choose("invite")}>👋 {t("Élève invité", "Guest student")}</button>
+        <button type="button" className={mode === "inscrit" ? "active" : ""} onClick={() => choose("inscrit")}>🪪 {t("Élève inscrit", "Registered student")}</button>
+      </div>
+      {mode === "invite" ? <StudentLogin /> : <RegisteredLogin />}
+    </>
+  );
+}
+
+type SchoolList = { classes: { id: string; name: string; students: { id: string; name: string }[] }[] };
+
+function RegisteredLogin() {
+  const { t } = useLang();
+  const [school, setSchool] = useState<SchoolList | null>(null);
+  const [loadErr, setLoadErr] = useState<string | null>(null);
+  const [creating, setCreating] = useState(false);
+  const [classId, setClassId] = useState("");
+  const [studentId, setStudentId] = useState("");
+  const [password, setPassword] = useState("");
+  const [password2, setPassword2] = useState("");
+  const [prenom, setPrenom] = useState("");
+  const [nom, setNom] = useState("");
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    api<SchoolList>("/api/school")
+      .then((s) => {
+        setSchool(s);
+        let last: { classId?: string; studentId?: string } = {};
+        try {
+          last = JSON.parse(localStorage.getItem("lg:inscrit") ?? "{}");
+        } catch {}
+        const c = s.classes.find((x) => x.id === last.classId);
+        if (c) {
+          setClassId(c.id);
+          if (c.students.some((x) => x.id === last.studentId)) setStudentId(last.studentId!);
+        }
+      })
+      .catch((e) => setLoadErr((e as Error).message));
+  }, []);
+
+  const classe = school?.classes.find((c) => c.id === classId);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setErr(null);
+    if (creating && password !== password2) return setErr(t("Les deux mots de passe ne sont pas identiques.", "The two passwords don't match."));
+    setBusy(true);
+    try {
+      await api(
+        "/api/session/inscrit",
+        { body: creating ? { action: "register", prenom, nom, classId, password } : { action: "login", studentId, password } },
+      );
+      try {
+        localStorage.setItem("lg:inscrit", JSON.stringify({ classId, studentId }));
+      } catch {}
+      window.location.href = creating ? "/profil" : "/jeux";
+    } catch (e) {
+      setErr((e as Error).message);
+      setPassword("");
+      setBusy(false);
+    }
+  }
+
+  if (loadErr) return <div className="error">{loadErr}</div>;
+  if (!school) return <p className="muted pulse center">{t("Chargement…", "Loading…")}</p>;
+  if (school.classes.length === 0)
+    return <p className="muted center">{t("Aucune classe n'a encore été créée. Demande à ton formateur, ou connecte-toi en invité.", "No class has been created yet. Ask your teacher, or log in as a guest.")}</p>;
+
+  return (
+    <form onSubmit={submit}>
+      <div className="field">
+        <label htmlFor="classe">{t("Ta classe", "Your class")}</label>
+        <select id="classe" value={classId} onChange={(e) => { setClassId(e.target.value); setStudentId(""); }}>
+          <option value="">{t("— Choisis ta classe —", "— Pick your class —")}</option>
+          {school.classes.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+        </select>
+      </div>
+      {creating ? (
+        <>
+          <div className="field">
+            <label htmlFor="rprenom">{t("Prénom", "First name")}</label>
+            <input id="rprenom" value={prenom} maxLength={25} autoComplete="given-name" onChange={(e) => setPrenom(e.target.value)} />
+          </div>
+          <div className="field">
+            <label htmlFor="rnom">{t("Nom", "Last name")}</label>
+            <input id="rnom" value={nom} maxLength={25} autoComplete="family-name" onChange={(e) => setNom(e.target.value)} />
+          </div>
+        </>
+      ) : (
+        classe && (
+          <div className="field">
+            <label htmlFor="eleve">{t("Ton nom", "Your name")}</label>
+            <select id="eleve" value={studentId} onChange={(e) => setStudentId(e.target.value)}>
+              <option value="">{classe.students.length ? t("— Choisis ton nom —", "— Pick your name —") : t("Personne n'est encore inscrit dans cette classe", "Nobody is registered in this class yet")}</option>
+              {classe.students.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+            </select>
+          </div>
+        )
+      )}
+      <div className="field">
+        <label htmlFor="rpw">{creating ? t("Choisis un mot de passe (4 caractères minimum)", "Choose a password (at least 4 characters)") : t("Mot de passe", "Password")}</label>
+        <input id="rpw" type="password" value={password} autoComplete={creating ? "new-password" : "current-password"} onChange={(e) => setPassword(e.target.value)} />
+      </div>
+      {creating && (
+        <div className="field">
+          <label htmlFor="rpw2">{t("Recopie le mot de passe", "Type the password again")}</label>
+          <input id="rpw2" type="password" value={password2} autoComplete="new-password" onChange={(e) => setPassword2(e.target.value)} />
+        </div>
+      )}
+      {err && <div className="error" style={{ marginTop: 14 }}>{err}</div>}
+      <button
+        className="btn block"
+        style={{ marginTop: 18 }}
+        disabled={busy || !classId || !password || (creating ? prenom.trim().length < 2 || !nom.trim() || !password2 : !studentId)}
+      >
+        {busy ? t("Connexion…", "Logging in…") : creating ? t("Créer mon compte", "Create my account") : t("Entrer", "Enter")}
+      </button>
+      <button type="button" className="btn ghost small block" style={{ marginTop: 10 }} onClick={() => { setCreating(!creating); setErr(null); setPassword(""); setPassword2(""); }}>
+        {creating ? t("J'ai déjà un compte", "I already have an account") : t("✨ Nouveau ? Créer mon compte", "✨ New? Create my account")}
+      </button>
+      {!creating && <p className="small muted center" style={{ margin: "10px 0 0" }}>{t("Mot de passe oublié ? Ton formateur peut t'en donner un nouveau.", "Forgot your password? Your teacher can give you a new one.")}</p>}
+    </form>
   );
 }
 
