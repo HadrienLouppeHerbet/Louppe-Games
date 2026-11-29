@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { advance, createRoom, doStep, findTarget, join, program, reveal, startGame, viewFor, type Card, type Room } from "../lib/train/logic.ts";
+import { advance, createRoom, doStep, findTarget, join, program, reveal, startGame, startWithBots, BOT_MS, viewFor, type Card, type Room } from "../lib/train/logic.ts";
 
 function room(n: number, ext: { reflex?: boolean; horse?: boolean } = {}) {
   const r = createRoom({ name: "T", maxPlayers: n, autoStart: false, ...ext });
@@ -241,4 +241,27 @@ test("car values stay secret for students until the car is detached", () => {
   assert.ok(v.cars.slice(1).every((c) => c === null));
   assert.ok(viewFor(r, null, true).cars.slice(1).every((c) => typeof c === "number"));
   assert.equal(v.detached, null);
+});
+
+test("test game: one real player, the rest are bots that play alone", () => {
+  const r = createRoom({ name: "T", maxPlayers: 6, autoStart: false, level: "4e", reflex: true, horse: true });
+  assert.throws(() => startWithBots(r));
+  const me = join(r, "Hadrien");
+  startWithBots(r);
+  assert.equal(r.players.length, 6);
+  assert.equal(r.players.filter((p) => p.bot).length, 5);
+  assert.equal(r.phase, "planning");
+  let t = 1_000;
+  advance(r, t);
+  assert.ok(r.players.filter((p) => p.bot).every((p) => p.plan?.length === 4));
+  assert.equal(r.phase, "planning"); // waits for the real player
+  program(r, me.id, ["move", "floor", "turn", "shoot"], t);
+  assert.equal(r.phase, "resolving");
+  // only the real player's turns need a reveal by hand
+  for (let i = 0; i < 400 && r.phase === "resolving"; i++) {
+    t += BOT_MS;
+    if (r.steps[r.stepIndex]?.playerId === me.id) reveal(r, null, t);
+    advance(r, t);
+  }
+  assert.notEqual(r.phase, "resolving");
 });

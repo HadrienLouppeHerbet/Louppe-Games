@@ -21,6 +21,7 @@ const EXACT: Record<string, string> = {
   "Il n'y a pas de carte à révéler.": "There is no card to reveal.",
   "Ce n'est pas ton tour de révéler.": "It's not your turn to reveal.",
   "Ce n'est pas le bon verbe : essaie encore !": "That's not the right verb: try again!",
+  "Il faut au moins un vrai joueur dans la salle.": "At least one real player must be in the room.",
   "Connecte-toi d'abord avec ton prénom et ton nom.": "Log in first with your first and last name.",
   "Connecte-toi pour voir le classement.": "Log in to see the leaderboard.",
   "Donne un nom à la salle.": "Give the room a name.",

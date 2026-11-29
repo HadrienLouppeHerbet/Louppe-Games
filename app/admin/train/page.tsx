@@ -48,6 +48,14 @@ const def: AdminDef<RoomView, { reflex: boolean; horse: boolean; level: string }
         <span className="small">Pour projeter la partie au tableau pendant que les élèves jouent sur leur téléphone :</span>
         <Link className="btn" href={`/admin/train/${r.id}/ecran`} target="_blank">📺 Écran de classe</Link>
       </div>
+      {(r.phase === "lobby" || r.phase === "end") && (
+        <div className="card row between">
+          <span className="small">
+            🧪 Partie de test : dès qu'un joueur est dans la salle, les places libres ({Math.max(0, r.maxPlayers - r.players.length)}) sont prises par des IA qui jouent toutes seules.
+          </span>
+          <button className="btn secondary" disabled={busy || !r.players.some((p) => !p.bot)} onClick={() => act({ action: "startBots" })}>🤖 Lancer avec des IA</button>
+        </div>
+      )}
       {r.phase !== "lobby" && <TrainBoard room={r} />}
       {r.phase === "planning" && (
         <div className="card row between">

@@ -28,6 +28,9 @@ export type Level = "2nd" | "4e";
 export const MIN_PLAYERS = 3;
 export const MAX_PLAYERS = 20;
 export const STEP_MS = 2600;
+/** délai entre deux révélations d'un joueur virtuel (laisse l'animation se jouer) */
+export const BOT_MS = 3200;
+const BOT_NAMES = ["Billy", "Calamity", "Butch", "Dolly", "Jesse", "Belle", "Wyatt", "Annie", "Doc", "Pearl", "Cody", "Rosie", "Hank", "Lou", "Duke", "Daisy", "Clint", "Kitty", "Buck", "Sadie"];
 export const ROUND_END_MS = 9000;
 
 export const CARDS: Record<Card, { name: string; en: string; emoji: string; text: string; textEn: string }> = {
@@ -54,6 +57,8 @@ export type Player = {
   wins: number;
   /** personnage choisi (voir lib/train/sprites.ts) */
   avatar?: string;
+  /** joueur virtuel (partie de test du formateur) */
+  bot?: boolean;
 };
 
 export type Step = { playerId: string; pass: number };
@@ -228,7 +233,27 @@ export function startGame(r: Room, rng: Rng = Math.random) {
   say(r, [`🚂 Le train démarre ! ${find(r, r.order[0])!.name} est premier joueur.`, `🚂 The train is leaving! ${find(r, r.order[0])!.name} plays first.`]);
 }
 
+/** Partie de test : complète la salle avec des joueurs virtuels puis lance la partie. */
+export function startWithBots(r: Room, rng: Rng = Math.random) {
+  if (r.phase !== "lobby" && r.phase !== "end") throw new GameError("La partie est déjà en cours.");
+  if (!r.players.some((p) => !p.bot)) throw new GameError("Il faut au moins un vrai joueur dans la salle.");
+  const target = Math.max(MIN_PLAYERS, r.maxPlayers);
+  const names = BOT_NAMES.filter((n) => !r.players.some((p) => p.name.toLowerCase().startsWith(n.toLowerCase())));
+  while (r.players.length < target && names.length) {
+    const phase: Phase = r.phase;
+    r.phase = "lobby"; // join n'accepte que le salon
+    const auto = r.autoStart;
+    r.autoStart = false;
+    const p = join(r, `${names.shift()} (IA)`, rng);
+    r.autoStart = auto;
+    r.phase = phase;
+    p.bot = true;
+  }
+  startGame(r, rng);
+}
+
 export function backToLobby(r: Room) {
+  r.players = r.players.filter((p) => !p.bot);
   r.phase = "lobby";
   r.cars = [];
   r.detached = null;
@@ -553,6 +578,18 @@ export function advance(r: Room, now = Date.now()): boolean {
       changed = true;
       continue;
     }
+    // joueurs virtuels : programment tout de suite, révèlent à leur tour après l'animation précédente
+    if (r.phase === "planning" && inGame(r).some((p) => p.bot && !p.plan)) {
+      for (const p of inGame(r)) if (p.bot && !p.plan) p.plan = shuffle(hand(r), Math.random).slice(0, planSize(r));
+      maybeResolve(r, now);
+      changed = true;
+      continue;
+    }
+    if (r.phase === "resolving" && r.stepIndex < r.steps.length && find(r, r.steps[r.stepIndex].playerId)?.bot && now >= (r.revealedAt ?? 0) + BOT_MS) {
+      reveal(r, null, now);
+      changed = true;
+      continue;
+    }
     if (r.phase === "roundEnd" && r.phaseEndsAt !== null && now >= r.phaseEndsAt) {
       r.phase = "planning";
       r.phaseEndsAt = null;
@@ -618,6 +655,7 @@ export function viewFor(r: Room, viewerId: string | null, admin: boolean) {
       status: p.status,
       loot: p.loot,
       wins: p.wins,
+      bot: !!p.bot,
       avatar: p.avatar ?? AVATARS[Math.max(0, r.players.indexOf(p)) % AVATARS.length],
       ready: !!p.plan,
       // cartes déjà révélées pendant la résolution (tout pour le formateur) ; son propre programme est dans `me.plan`

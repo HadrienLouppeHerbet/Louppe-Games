@@ -1,6 +1,6 @@
 import type { GameDef } from "../gameApi.ts";
 import { createRepo } from "../rooms.ts";
-import { advance, autoPlan, reveal, backToLobby, chooseAvatar, createRoom, join, kick, leave, program, startGame, summarize, viewFor, type Card, type Room } from "./logic.ts";
+import { advance, autoPlan, reveal, backToLobby, startWithBots, chooseAvatar, createRoom, join, kick, leave, program, startGame, summarize, viewFor, type Card, type Room } from "./logic.ts";
 
 export const repo = createRepo<Room>("train", (r, now) => advance(r, now));
 
@@ -20,6 +20,7 @@ export const trainGame: GameDef<Room> = {
   },
   adminActions: {
     start: (r) => startGame(r),
+    startBots: (r) => startWithBots(r),
     autoPlan: (r) => autoPlan(r),
     reveal: (r) => reveal(r, null),
     kick: (r, b) => kick(r, String(b.target ?? "")),

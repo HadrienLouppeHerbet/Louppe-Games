@@ -95,7 +95,8 @@ export function actionRoute<R extends BaseRoom & { name: string; players: P[] }>
         return ok({ pid: result.id, token: result.token, room: g.view(room, result.id, false) });
       }
 
-      if (action === "leave" || g.playerActions[action]) {
+      // une action qui existe des deux côtés (ex. « reveal ») : sans identifiant joueur, c'est le formateur
+      if (action === "leave" || (g.playerActions[action] && (b.pid || !g.adminActions[action]))) {
         const pid = String(b.pid ?? "");
         const { room } = await g.repo.mutateRoom(id, (r) => {
           const me = r.players.find((p) => p.id === pid && p.token === b.token);
