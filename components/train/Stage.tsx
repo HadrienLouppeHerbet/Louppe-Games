@@ -111,7 +111,7 @@ function Effect({ fx }: { fx: Fx }) {
   return <img className="fx" src={effectUrl(fx.kind, dirKey, frame)} alt="" style={{ left: fx.x, top: fx.y }} />;
 }
 
-export default function TrainStage({ room, meId, maxScale = 1 }: { room: RoomView; meId?: string | null; maxScale?: number }) {
+export default function TrainStage({ room, meId, maxScale = 1, minScale = 0.45 }: { room: RoomView; meId?: string | null; maxScale?: number; minScale?: number }) {
   const { t } = useLang();
   const nCars = room.cars.length;
   const width = nCars * CAR_W + (nCars - 1) * GAP;
@@ -185,14 +185,26 @@ export default function TrainStage({ room, meId, maxScale = 1 }: { room: RoomVie
   useEffect(() => {
     const el = wrapRef.current;
     if (!el) return;
-    const ro = new ResizeObserver(() => setScale(Math.min(maxScale, (el.clientWidth - 8) / width)));
+    // long train (beaucoup de joueurs) : taille minimale lisible + défilement horizontal
+    const ro = new ResizeObserver(() => setScale(Math.max(Math.min(minScale, maxScale), Math.min(maxScale, (el.clientWidth - 8) / width))));
     ro.observe(el);
     return () => ro.disconnect();
-  }, [width, maxScale]);
+  }, [width, maxScale, minScale]);
+  const scrolls = (wrapRef.current?.clientWidth ?? Infinity) < width * scale;
+
+  // le train défile pour suivre l'action (sinon son propre bandit)
+  const focusId = room.phase === "resolving" && room.current ? room.current.playerId : meId;
+  const focusLeft = focusId ? pos[focusId]?.left : undefined;
+  useEffect(() => {
+    const el = wrapRef.current;
+    if (!el || focusLeft === undefined || el.scrollWidth <= el.clientWidth) return;
+    el.scrollTo({ left: Math.max(0, (focusLeft + S / 2) * scale - el.clientWidth / 2), behavior: "smooth" });
+  }, [focusLeft, scale, room.stepIndex]);
 
   return (
-    <div className="stage-wrap" ref={wrapRef} style={{ height: height * scale + 10 }}>
-      <div className="stage" style={{ width, height, transform: `scale(${scale})`, transformOrigin: "top left", marginLeft: Math.max(0, ((wrapRef.current?.clientWidth ?? width) - width * scale) / 2) }}>
+    <div className="stage-wrap" ref={wrapRef} style={{ height: height * scale + (scrolls ? 22 : 10), overflowX: scrolls ? "auto" : "hidden" }}>
+      <div style={{ width: width * scale, height: height * scale, overflow: "hidden", marginLeft: scrolls ? 0 : Math.max(0, ((wrapRef.current?.clientWidth ?? width) - width * scale) / 2) }}>
+      <div className="stage" style={{ width, height, transform: `scale(${scale})`, transformOrigin: "top left" }}>
         {/* le train */}
         {room.cars.map((loot, c) => (
           <div key={c} className={`stage-car ${c === nCars - 1 && c > 0 ? "tail" : ""}`} style={{ left: c * (CAR_W + GAP), width: CAR_W, top: 0, height }}>
@@ -230,6 +242,7 @@ export default function TrainStage({ room, meId, maxScale = 1 }: { room: RoomVie
         {fxs.map((fx) => (
           <Effect key={fx.key} fx={fx} />
         ))}
+      </div>
       </div>
     </div>
   );

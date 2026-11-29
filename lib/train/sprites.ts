@@ -45,6 +45,46 @@ export const CHARACTERS = [
   {
     "id": "oscar",
     "name": "Oscar"
+  },
+  {
+    "id": "amos",
+    "name": "Amos"
+  },
+  {
+    "id": "ruth",
+    "name": "Ruth"
+  },
+  {
+    "id": "silas-cendre",
+    "name": "Silas Cendre"
+  },
+  {
+    "id": "celeste",
+    "name": "Céleste"
+  },
+  {
+    "id": "nora",
+    "name": "Nora"
+  },
+  {
+    "id": "eli-rivers",
+    "name": "Eli Rivers"
+  },
+  {
+    "id": "agnes",
+    "name": "Agnès"
+  },
+  {
+    "id": "julian",
+    "name": "Julián"
+  },
+  {
+    "id": "mei-lin",
+    "name": "Mei Lin"
+  },
+  {
+    "id": "gaspard",
+    "name": "Gaspard"
   }
 ] as const;
 export type CharacterId = (typeof CHARACTERS)[number]["id"];

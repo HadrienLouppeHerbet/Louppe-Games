@@ -96,7 +96,7 @@ function Screen() {
             ) : (
               <div className="screen-big">🚃 Fin de la manche…</div>
             )}
-            <div className="screen-reveal">
+            <div className={`screen-reveal ${room.players.length > 8 ? "many" : ""}`}>
               {room.order.map((pid) => {
                 const p = player(pid)!;
                 if (p.status === "eliminated" && !p.shown) return null;

@@ -31,7 +31,7 @@ export default function TrainGame() {
             <div className="row between">
               <h1 style={{ margin: 0, fontSize: "clamp(2rem, 6vw, 3rem)" }}>{room.name}</h1>
               <div className="row">
-                {room.level === "4e" && <span className="badge">🇬🇧 {t("Niveau 4e", "Year 8 level")}</span>}
+                {room.level === "4e" && <span className="badge">💬 {t("Niveau 4e", "Year 8 level")}</span>}
                 {room.phase !== "lobby" && room.phase !== "end" && <span className="badge gold">{t("Manche", "Round")} {room.round}</span>}
                 <RulesButton><TrainRules /></RulesButton>
               </div>

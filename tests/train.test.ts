@@ -226,3 +226,9 @@ test("level 4e: the right verb is needed to reveal", () => {
   reveal(r, null, 0); // the teacher can skip the sentence
   assert.equal(r.stepIndex, 2);
 });
+
+test("20 players: 21 cars plus loco, each with a different character", () => {
+  const r = room(20);
+  assert.equal(r.cars.length, 22);
+  assert.equal(new Set(r.players.map((p) => p.avatar)).size, 20);
+});
