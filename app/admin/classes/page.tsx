@@ -7,7 +7,7 @@ import { api } from "@/lib/client";
 
 type Classe = { id: string; name: string };
 type Eleve = { id: string; prenom: string; nom: string; name: string; classId: string; avatar: AvatarConfig | null; createdAt: number };
-type Data = { classes: Classe[]; students: Eleve[]; password?: string };
+type Data = { classes: Classe[]; students: Eleve[]; password?: string; dedicatedKey?: boolean };
 
 export default function AdminClasses() {
   return (
@@ -73,6 +73,10 @@ function Classes() {
       </form>
 
       {err && <div className="error">{err}</div>}
+      <p className="small muted center" style={{ margin: 0 }}>
+        🔒 Les prénoms et noms des élèves sont chiffrés dans la base de données.
+        {!data.dedicatedKey && " Pour l'instant, la clé de chiffrement dépend de ton mot de passe formateur : ajoute la variable STUDENT_DATA_KEY sur Vercel pour pouvoir changer ce mot de passe sans perdre les noms."}
+      </p>
       {reset && (
         <div className="card stack center" style={{ borderColor: "var(--glow)" }}>
           <div>Nouveau mot de passe de <b>{reset.name}</b> :</div>

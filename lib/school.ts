@@ -1,9 +1,11 @@
 /**
  * Classes et élèves inscrits (avec mot de passe et avatar).
  * Tout tient dans une seule clé du stockage, modifiée sous verrou.
+ * Le prénom et le nom des élèves sont chiffrés dans la base (voir crypto.ts) : jamais stockés en clair.
  */
 import { randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { cleanAvatar, type AvatarConfig } from "./avatar/avatar.ts";
+import { decrypt, dedicatedKey, encrypt } from "./crypto.ts";
 import { GameError } from "./imposter/logic.ts";
 import { kv, withLock } from "./store.ts";
 
@@ -18,21 +20,48 @@ export type Registered = {
   hash: string;
   avatar: AvatarConfig | null;
   createdAt: number;
+  /** nom chiffré illisible avec les clés actuelles : on le conserve tel quel */
+  locked?: string;
 };
 type School = { classes: Classe[]; students: Registered[] };
+
+/** Forme stockée : identité chiffrée dans `enc` (les anciennes fiches en clair sont converties au prochain enregistrement). */
+type StoredStudent = Omit<Registered, "prenom" | "nom" | "name" | "locked"> & { enc?: string; prenom?: string; nom?: string; name?: string };
+type Stored = { classes: Classe[]; students: StoredStudent[] };
+
+function decode(st: StoredStudent): Registered {
+  const { enc, prenom, nom, name, ...rest } = st;
+  if (enc) {
+    const plain = decrypt(enc);
+    if (plain) return { ...rest, ...(JSON.parse(plain) as { prenom: string; nom: string; name: string }) };
+    return { ...rest, prenom: "?", nom: "?", name: `(nom illisible ${st.id.slice(0, 4)})`, locked: enc };
+  }
+  return { ...rest, prenom: prenom ?? "?", nom: nom ?? "?", name: name ?? "?" };
+}
+
+function encode(st: Registered): StoredStudent {
+  const { prenom, nom, name, locked, ...rest } = st;
+  return { ...rest, enc: locked ?? encrypt(JSON.stringify({ prenom, nom, name })) };
+}
 
 const KEY = "school:v1";
 const newId = () => randomBytes(6).toString("hex");
 
-export async function getSchool(): Promise<School> {
-  return (await kv.get<School>(KEY)) ?? { classes: [], students: [] };
+export async function getSchool(migrate = true): Promise<School> {
+  const raw = (await kv.get<Stored>(KEY)) ?? { classes: [], students: [] };
+  // anciennes fiches encore en clair : on les chiffre tout de suite
+  if (migrate && raw.students.some((x) => !x.enc)) return mutate((s) => s);
+  return { classes: raw.classes, students: raw.students.map(decode) };
 }
+
+/** Pour vérifier que rien n'est en clair (tests, page formateur). */
+export const rawSchool = () => kv.get<Stored>(KEY);
 
 async function mutate<T>(fn: (s: School) => T): Promise<T> {
   return withLock("school", async () => {
-    const s = await getSchool();
+    const s = await getSchool(false);
     const res = fn(s);
-    await kv.set(KEY, s);
+    await kv.set(KEY, { classes: s.classes, students: s.students.map(encode) } satisfies Stored);
     return res;
   });
 }
@@ -82,6 +111,8 @@ export async function publicList() {
 export async function adminList() {
   const s = await getSchool();
   return {
+    /** false : les noms sont chiffrés avec une clé tirée du mot de passe formateur (le changer les rendrait illisibles) */
+    dedicatedKey: dedicatedKey(),
     classes: [...s.classes].sort((a, b) => a.name.localeCompare(b.name, "fr")),
     students: s.students
       .map(({ id, prenom, nom, name, classId, avatar, createdAt }) => ({ id, prenom, nom, name, classId, avatar, createdAt }))
