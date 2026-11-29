@@ -1,6 +1,12 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 
+/** Langue des messages d'erreur renvoyés par le serveur (mise à jour par LangProvider). */
+let apiLang: "en" | "fr" = "en";
+export const setApiLang = (l: "en" | "fr") => {
+  apiLang = l;
+};
+
 export async function api<T = any>(url: string, init?: { method?: string; body?: unknown }): Promise<T> {
   const res = await fetch(url, {
     method: init?.method ?? (init?.body ? "POST" : "GET"),
@@ -9,7 +15,10 @@ export async function api<T = any>(url: string, init?: { method?: string; body?:
     cache: "no-store",
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw Object.assign(new Error(data.error || `Error ${res.status}`), { status: res.status });
+  if (!res.ok) {
+    const msg = (apiLang === "en" && data.errorEn) || data.error || `Error ${res.status}`;
+    throw Object.assign(new Error(msg), { status: res.status });
+  }
   return data as T;
 }
 

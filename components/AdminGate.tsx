@@ -3,9 +3,18 @@ import Link from "next/link";
 import { useEffect } from "react";
 import TopBar from "@/components/TopBar";
 import { logout, useSession } from "@/lib/client";
+import { LangProvider } from "@/lib/i18n";
 
-/** Réservé au formateur : sinon renvoie vers la page de connexion. */
+/** Réservé au formateur : sinon renvoie vers la page de connexion. L'espace formateur reste en français. */
 export default function AdminGate({ children }: { children: React.ReactNode }) {
+  return (
+    <LangProvider forced="fr">
+      <Gate>{children}</Gate>
+    </LangProvider>
+  );
+}
+
+function Gate({ children }: { children: React.ReactNode }) {
   const { session, error } = useSession();
 
   useEffect(() => {

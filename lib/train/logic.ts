@@ -24,13 +24,13 @@ export const MAX_PLAYERS = 7;
 export const STEP_MS = 2600;
 export const ROUND_END_MS = 9000;
 
-export const CARDS: Record<Card, { name: string; emoji: string; text: string }> = {
-  move: { name: "Avancer", emoji: "👣", text: "Avance d'un wagon dans la direction où tu regardes. Attention à ne pas tomber du train !" },
-  floor: { name: "Étage", emoji: "🪜", text: "Monte sur le toit ou redescends à l'intérieur, sans te retourner." },
-  turn: { name: "Demi-tour", emoji: "🔄", text: "Retourne-toi : tu regardes dans l'autre sens, sans bouger." },
-  shoot: { name: "Tir", emoji: "💥", text: "Touche le premier adversaire debout devant toi au même niveau : il recule d'un wagon et tombe à terre." },
-  reflex: { name: "Réflexe", emoji: "⚡", text: "À terre : tu te relèves et tires aussitôt. Debout : tu te jettes au sol pour esquiver." },
-  horse: { name: "Cheval", emoji: "🐎", text: "Tu sautes dans la locomotive, à l'intérieur, tout devant. Te sauve aussi si tu viens d'être éjecté !" },
+export const CARDS: Record<Card, { name: string; en: string; emoji: string; text: string; textEn: string }> = {
+  move: { name: "Avancer", en: "Move", emoji: "👣", text: "Avance d'un wagon dans la direction où tu regardes. Attention à ne pas tomber du train !", textEn: "Move one car in the direction you are facing. Careful not to fall off the train!" },
+  floor: { name: "Étage", en: "Climb", emoji: "🪜", text: "Monte sur le toit ou redescends à l'intérieur, sans te retourner.", textEn: "Climb onto the roof or go back inside, without turning around." },
+  turn: { name: "Demi-tour", en: "Turn", emoji: "🔄", text: "Retourne-toi : tu regardes dans l'autre sens, sans bouger.", textEn: "Turn around: you now face the other way, without moving." },
+  shoot: { name: "Tir", en: "Shoot", emoji: "💥", text: "Touche le premier adversaire debout devant toi au même niveau : il recule d'un wagon et tombe à terre.", textEn: "Hit the first standing opponent in front of you on your level: they are pushed back one car and knocked down." },
+  reflex: { name: "Réflexe", en: "Reflex", emoji: "⚡", text: "À terre : tu te relèves et tires aussitôt. Debout : tu te jettes au sol pour esquiver.", textEn: "Knocked down: you get up and shoot at once. Standing: you dive to the floor to dodge." },
+  horse: { name: "Cheval", en: "Horse", emoji: "🐎", text: "Tu sautes dans la locomotive, à l'intérieur, tout devant. Te sauve aussi si tu viens d'être éjecté !", textEn: "Jump into the locomotive, inside, at the very front. Also saves you if you were just thrown off!" },
 };
 
 export type Player = {
@@ -49,7 +49,7 @@ export type Player = {
 };
 
 export type Step = { playerId: string; pass: number };
-export type LogEntry = { round: number; text: string; playerId?: string; card?: Card };
+export type LogEntry = { round: number; text: string; textEn: string; playerId?: string; card?: Card };
 
 export type Room = {
   id: string;
@@ -124,8 +124,9 @@ const zk = (car: number, floor: number) => `${car}-${floor}`;
 export const aboard = (r: Room) => r.players.filter((p) => p.status === "active");
 const inGame = (r: Room) => r.players.filter((p) => p.status !== "eliminated");
 
-function say(r: Room, text: string, extra: Partial<LogEntry> = {}) {
-  r.log.push({ round: r.round, text, ...extra });
+/** Ajoute une ligne au journal, en français et en anglais. */
+function say(r: Room, [text, textEn]: [string, string], extra: Partial<LogEntry> = {}) {
+  r.log.push({ round: r.round, text, textEn, ...extra });
   if (r.log.length > 200) r.log.splice(0, r.log.length - 200);
 }
 
@@ -189,7 +190,7 @@ export function startGame(r: Room, rng: Rng = Math.random) {
   r.phaseEndsAt = null;
   r.gamesPlayed += 1;
   r.phase = "planning";
-  say(r, `🚂 Le train démarre ! ${find(r, r.order[0])!.name} est premier joueur.`);
+  say(r, [`🚂 Le train démarre ! ${find(r, r.order[0])!.name} est premier joueur.`, `🚂 The train is leaving! ${find(r, r.order[0])!.name} plays first.`]);
 }
 
 export function backToLobby(r: Room) {
@@ -241,7 +242,7 @@ function maybeResolve(r: Room, now: number) {
   r.stepIndex = 0;
   r.phase = "resolving";
   r.nextAt = now + 1200;
-  say(r, `🃏 Manche ${r.round} : les cartes sont révélées une à une…`);
+  say(r, [`🃏 Manche ${r.round} : les cartes sont révélées une à une…`, `🃏 Round ${r.round}: cards are revealed one by one…`]);
 }
 
 /* ------------------------------ déplacements ------------------------------ */
@@ -266,10 +267,10 @@ function eject(r: Room, p: Player) {
   p.stunned = false;
   if (r.ext.horse && r.phase === "resolving") {
     p.status = "ejected";
-    say(r, `🌵 ${p.name} est éjecté·e du train !`, { playerId: p.id });
+    say(r, [`🌵 ${p.name} est éjecté·e du train !`, `🌵 ${p.name} is thrown off the train!`], { playerId: p.id });
   } else {
     p.status = "eliminated";
-    say(r, `🌵 ${p.name} est éjecté·e du train et éliminé·e !`, { playerId: p.id });
+    say(r, [`🌵 ${p.name} est éjecté·e du train et éliminé·e !`, `🌵 ${p.name} is thrown off the train and eliminated!`], { playerId: p.id });
   }
 }
 
@@ -295,11 +296,11 @@ export function findTarget(r: Room, p: Player): Player | null {
 function shoot(r: Room, p: Player) {
   const t = findTarget(r, p);
   if (!t) {
-    say(r, `💥 ${p.name} tire… dans le vide.`, { playerId: p.id, card: "shoot" });
+    say(r, [`💥 ${p.name} tire… dans le vide.`, `💥 ${p.name} shoots… and misses everyone.`], { playerId: p.id, card: "shoot" });
     return;
   }
   const dest = t.car + p.dir;
-  say(r, `💥 ${p.name} touche ${t.name} !`, { playerId: p.id, card: "shoot" });
+  say(r, [`💥 ${p.name} touche ${t.name} !`, `💥 ${p.name} hits ${t.name}!`], { playerId: p.id, card: "shoot" });
   removeFromZone(r, t);
   if (dest < 0 || dest > lastCar(r)) {
     eject(r, t);
@@ -316,20 +317,20 @@ function applyCard(r: Room, p: Player, card: Card) {
       p.status = "active";
       placeIn(r, p, 0, 0, true);
       p.dir = -1;
-      say(r, `🐎 ${p.name} rattrape le train à cheval et saute dans la locomotive !`, { playerId: p.id, card });
+      say(r, [`🐎 ${p.name} rattrape le train à cheval et saute dans la locomotive !`, `🐎 ${p.name} catches the train on horseback and jumps into the locomotive!`], { playerId: p.id, card });
     } else {
       p.status = "eliminated";
-      say(r, `☠️ ${p.name} n'a pas pu remonter : éliminé·e.`, { playerId: p.id, card });
+      say(r, [`☠️ ${p.name} n'a pas pu remonter : éliminé·e.`, `☠️ ${p.name} couldn't get back on: eliminated.`], { playerId: p.id, card });
     }
     return;
   }
   if (p.stunned) {
     p.stunned = false;
     if (card === "reflex") {
-      say(r, `⚡ ${p.name} se relève d'un bond…`, { playerId: p.id, card });
+      say(r, [`⚡ ${p.name} se relève d'un bond…`, `⚡ ${p.name} jumps back up…`], { playerId: p.id, card });
       shoot(r, p);
     } else {
-      say(r, `😵 ${p.name} se relève (sa carte « ${CARDS[card].name} » est perdue).`, { playerId: p.id, card });
+      say(r, [`😵 ${p.name} se relève (sa carte « ${CARDS[card].name} » est perdue).`, `😵 ${p.name} gets back up (the "${CARDS[card].en}" card is lost).`], { playerId: p.id, card });
     }
     return;
   }
@@ -338,11 +339,11 @@ function applyCard(r: Room, p: Player, card: Card) {
       const dest = p.car + p.dir;
       removeFromZone(r, p);
       if (dest < 0 || dest > lastCar(r)) {
-        say(r, `${label} avance… et saute dans le vide !`, { playerId: p.id, card });
+        say(r, [`${label} avance… et saute dans le vide !`, `${label} moves… and jumps into the void!`], { playerId: p.id, card });
         eject(r, p);
       } else {
         placeIn(r, p, dest, p.floor, p.dir === 1);
-        say(r, `${label} avance ${dest === 0 ? "dans la locomotive" : `au wagon ${dest}`}.`, { playerId: p.id, card });
+        say(r, [`${label} avance ${dest === 0 ? "dans la locomotive" : `au wagon ${dest}`}.`, `${label} moves ${dest === 0 ? "into the locomotive" : `to car ${dest}`}.`], { playerId: p.id, card });
       }
       break;
     }
@@ -350,25 +351,25 @@ function applyCard(r: Room, p: Player, card: Card) {
       removeFromZone(r, p);
       const f = (1 - p.floor) as 0 | 1;
       placeIn(r, p, p.car, f, p.dir === 1);
-      say(r, `${label} ${f === 1 ? "grimpe sur le toit" : "redescend à l'intérieur"}.`, { playerId: p.id, card });
+      say(r, [`${label} ${f === 1 ? "grimpe sur le toit" : "redescend à l'intérieur"}.`, `${label} ${f === 1 ? "climbs onto the roof" : "goes back inside"}.`], { playerId: p.id, card });
       break;
     }
     case "turn":
       p.dir = (p.dir === 1 ? -1 : 1) as -1 | 1;
-      say(r, `${label} fait demi-tour.`, { playerId: p.id, card });
+      say(r, [`${label} fait demi-tour.`, `${label} turns around.`], { playerId: p.id, card });
       break;
     case "shoot":
       shoot(r, p);
       break;
     case "reflex":
       p.stunned = true;
-      say(r, `${label} se jette au sol pour esquiver.`, { playerId: p.id, card });
+      say(r, [`${label} se jette au sol pour esquiver.`, `${label} dives to the floor to dodge.`], { playerId: p.id, card });
       break;
     case "horse":
       removeFromZone(r, p);
       placeIn(r, p, 0, 0, true);
       p.dir = -1;
-      say(r, `${label} saute à cheval jusqu'à la locomotive.`, { playerId: p.id, card });
+      say(r, [`${label} saute à cheval jusqu'à la locomotive.`, `${label} rides a horse to the locomotive.`], { playerId: p.id, card });
       break;
   }
 }
@@ -399,8 +400,8 @@ function finish(r: Room, winners: string[]) {
   r.winners = winners;
   r.draw = winners.length === 0;
   for (const id of winners) find(r, id)!.wins += 1;
-  if (r.draw) say(r, "🏜️ Plus personne à bord… partie nulle !");
-  else say(r, `🏆 ${winners.map((id) => find(r, id)!.name).join(" et ")} ${winners.length > 1 ? "gagnent" : "gagne"} la partie !`);
+  if (r.draw) say(r, ["🏜️ Plus personne à bord… partie nulle !", "🏜️ Nobody left on board… it's a draw!"]);
+  else say(r, [`🏆 ${winners.map((id) => find(r, id)!.name).join(" et ")} ${winners.length > 1 ? "gagnent" : "gagne"} la partie !`, `🏆 ${winners.map((id) => find(r, id)!.name).join(" and ")} ${winners.length > 1 ? "win" : "wins"} the game!`]);
 }
 
 export function doStep(r: Room) {
@@ -415,7 +416,7 @@ function endRound(r: Room, now: number) {
   for (const p of r.players)
     if (p.status === "ejected") {
       p.status = "eliminated";
-      say(r, `☠️ ${p.name} reste au bord des rails : éliminé·e.`, { playerId: p.id });
+      say(r, [`☠️ ${p.name} reste au bord des rails : éliminé·e.`, `☠️ ${p.name} is left by the tracks: eliminated.`], { playerId: p.id });
     }
   // détachement du wagon de queue
   const tail = lastCar(r);
@@ -424,7 +425,7 @@ function endRound(r: Room, now: number) {
       for (const id of r.zones[zk(tail, f)] ?? []) {
         const p = find(r, id)!;
         p.status = "eliminated";
-        say(r, `🪝 ${p.name} part avec le wagon détaché : éliminé·e.`, { playerId: p.id });
+        say(r, [`🪝 ${p.name} part avec le wagon détaché : éliminé·e.`, `🪝 ${p.name} goes away with the detached car: eliminated.`], { playerId: p.id });
       }
     delete r.zones[zk(tail, 0)];
     delete r.zones[zk(tail, 1)];
@@ -437,9 +438,9 @@ function endRound(r: Room, now: number) {
     const best = aboard(r).sort((a, b) => rank(b) - rank(a))[0];
     if (best && loot) {
       best.loot.push(loot);
-      say(r, `💰 ${best.name} récupère le butin du wagon (${loot} $).`, { playerId: best.id });
+      say(r, [`💰 ${best.name} récupère le butin du wagon (${loot} $).`, `💰 ${best.name} grabs the loot of the car ($${loot}).`], { playerId: best.id });
     }
-    say(r, `🚃 Le wagon ${tail} est détaché du train.`);
+    say(r, [`🚃 Le wagon ${tail} est détaché du train.`, `🚃 Car ${tail} is detached from the train.`]);
   }
   if (checkWinner(r)) return;
   if (r.cars.length === 1) {
@@ -467,7 +468,7 @@ function endRound(r: Room, now: number) {
   r.phase = "roundEnd";
   r.nextAt = null;
   r.phaseEndsAt = now + ROUND_END_MS;
-  say(r, `➡️ Manche ${r.round} : ${find(r, r.order[r.firstIdx])!.name} devient premier joueur.`);
+  say(r, [`➡️ Manche ${r.round} : ${find(r, r.order[r.firstIdx])!.name} devient premier joueur.`, `➡️ Round ${r.round}: ${find(r, r.order[r.firstIdx])!.name} plays first.`]);
 }
 
 /** Avance le temps : révèle les cartes dues, passe à la manche suivante. */
@@ -506,7 +507,7 @@ export function kick(r: Room, id: string, now = Date.now()) {
   }
   removeFromZone(r, p);
   p.status = "eliminated";
-  say(r, `🚪 ${p.name} quitte la partie.`, { playerId: p.id });
+  say(r, [`🚪 ${p.name} quitte la partie.`, `🚪 ${p.name} leaves the game.`], { playerId: p.id });
   if (!checkWinner(r) && r.phase === "planning") maybeResolve(r, now);
 }
 

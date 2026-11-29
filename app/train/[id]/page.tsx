@@ -7,6 +7,7 @@ import StudentBar from "@/components/StudentBar";
 import { CardChip, colorOf, nameOf, TrainBoard, TrainRules } from "@/components/train/Train";
 import { useSession } from "@/lib/client";
 import { CARDS, type Card, type RoomView } from "@/lib/train/logic";
+import { useLang } from "@/lib/i18n";
 
 export default function TrainGame() {
   const { id } = useParams<{ id: string }>();
@@ -53,6 +54,7 @@ export default function TrainGame() {
 }
 
 function Playing({ room, act }: { room: RoomView; act: (b: Record<string, unknown>) => Promise<void> }) {
+  const { lang } = useLang();
   const me = room.me;
   const myPlayer = room.players.find((p) => p.id === me?.id);
   return (

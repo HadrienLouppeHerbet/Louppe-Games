@@ -15,11 +15,11 @@ export const ROUND_END_MS = 14000;
 export const TOTAL_ROUNDS = 11;
 
 export const SUITS = [
-  { symbol: "♠", name: "pique", color: "black" },
-  { symbol: "♥", name: "cœur", color: "red" },
-  { symbol: "♣", name: "trèfle", color: "green" },
-  { symbol: "♦", name: "carreau", color: "orange" },
-  { symbol: "☾", name: "lune", color: "blue" },
+  { symbol: "♠", name: "pique", en: "spades", color: "black" },
+  { symbol: "♥", name: "cœur", en: "hearts", color: "red" },
+  { symbol: "♣", name: "trèfle", en: "clubs", color: "green" },
+  { symbol: "♦", name: "carreau", en: "diamonds", color: "orange" },
+  { symbol: "☾", name: "lune", en: "moons", color: "blue" },
 ] as const;
 
 export type CardInfo = { id: number; suit: number; rank: number; joker: boolean };
@@ -33,6 +33,7 @@ export function card(id: number): CardInfo {
 }
 
 export const rankLabel = (rank: number) => (rank === 11 ? "V" : rank === 12 ? "D" : rank === 13 ? "R" : String(rank));
+export const rankLabelEn = (rank: number) => (rank === 11 ? "J" : rank === 12 ? "Q" : rank === 13 ? "K" : String(rank));
 export const cardsForRound = (round: number) => round + 2;
 export const wildRankForRound = (round: number) => round + 2;
 
@@ -158,7 +159,8 @@ export type Room = {
   lastTurns: string[];
   results: RoundResult[];
   phaseEndsAt: number | null;
-  log: string[];
+  /** journal [français, anglais] */
+  log: [string, string][];
   winners: string[];
   gamesPlayed: number;
   createdAt: number;
@@ -185,7 +187,7 @@ export function createRoom(opts: { name: string; maxPlayers: number; autoStart?:
 
 const find = (r: Room, id: string | null | undefined) => r.players.find((p) => p.id === id);
 export const currentId = (r: Room) => r.order[r.turnIdx] ?? null;
-const say = (r: Room, t: string) => {
+const say = (r: Room, t: [string, string]) => {
   r.log.push(t);
   if (r.log.length > 60) r.log.shift();
 };
@@ -236,7 +238,7 @@ function deal(r: Room, rng: Rng = Math.random) {
   r.results = [];
   r.phase = "draw";
   r.phaseEndsAt = null;
-  say(r, `🃏 Manche ${r.round} : ${n} cartes chacun, les ${rankLabel(wildRankForRound(r.round))} sont jokers.`);
+  say(r, [`🃏 Manche ${r.round} : ${n} cartes chacun, les ${rankLabel(wildRankForRound(r.round))} sont jokers.`, `🃏 Round ${r.round}: ${n} cards each, ${rankLabelEn(wildRankForRound(r.round))}s are wild.`]);
 }
 
 function requireTurn(r: Room, playerId: string, phase: Phase) {
@@ -251,17 +253,17 @@ export function draw(r: Room, playerId: string, from: "deck" | "discard", rng: R
   if (from === "discard") {
     if (!r.discard.length) throw new GameError("La défausse est vide.");
     p.hand.push(r.discard.pop()!);
-    say(r, `${p.name} prend la carte de la défausse.`);
+    say(r, [`${p.name} prend la carte de la défausse.`, `${p.name} takes the discarded card.`]);
   } else {
     if (!r.deck.length) {
       const top = r.discard.pop()!;
       r.deck = shuffle(r.discard, rng);
       r.discard = [top];
-      say(r, "🔀 La pioche est vide : la défausse est remélangée.");
+      say(r, ["🔀 La pioche est vide : la défausse est remélangée.", "🔀 The deck is empty: the discard pile is reshuffled."]);
     }
     if (!r.deck.length) throw new GameError("Plus aucune carte à piocher.");
     p.hand.push(r.deck.shift()!);
-    say(r, `${p.name} pioche une carte.`);
+    say(r, [`${p.name} pioche une carte.`, `${p.name} draws a card.`]);
   }
   r.phase = "discard";
 }
@@ -281,12 +283,12 @@ export function discard(r: Room, playerId: string, cardId: number, goOut = false
   p.hand = rest;
   r.discard.push(cardId);
   const c = card(cardId);
-  if (!goOut) say(r, `${p.name} défausse ${c.joker ? "un joker 🃏" : `${rankLabel(c.rank)} ${SUITS[c.suit].symbol}`}.`);
+  if (!goOut) say(r, [`${p.name} défausse ${c.joker ? "un joker 🃏" : `${rankLabel(c.rank)} ${SUITS[c.suit].symbol}`}.`, `${p.name} discards ${c.joker ? "a joker 🃏" : `${rankLabelEn(c.rank)} ${SUITS[c.suit].symbol}`}.`]);
   if (goOut) {
     r.outPlayer = p.id;
     const n = r.order.length;
     r.lastTurns = Array.from({ length: n - 1 }, (_, k) => r.order[(r.turnIdx + 1 + k) % n]);
-    say(r, `👑 ${p.name} sort ! Chacun joue un dernier tour.`);
+    say(r, [`👑 ${p.name} sort ! Chacun joue un dernier tour.`, `👑 ${p.name} goes out! Everyone plays one last turn.`]);
   }
   if (r.outPlayer && !goOut) r.lastTurns = r.lastTurns.filter((id) => id !== p.id);
   if (r.outPlayer && r.lastTurns.length === 0) return scoreRound(r, now);
@@ -304,14 +306,14 @@ function scoreRound(r: Room, now: number) {
     p.total += pen;
     return { playerId: id, penalty: pen, melds: a.melds, leftover: a.leftover };
   });
-  say(r, `📊 Fin de la manche ${r.round}.`);
+  say(r, [`📊 Fin de la manche ${r.round}.`, `📊 End of round ${r.round}.`]);
   if (r.round >= r.rounds) {
     const min = Math.min(...r.players.map((p) => p.total));
     r.winners = r.players.filter((p) => p.total === min).map((p) => p.id);
     r.winners.forEach((id) => (find(r, id)!.wins += 1));
     r.phase = "end";
     r.phaseEndsAt = null;
-    say(r, `🏆 ${r.winners.map((id) => find(r, id)!.name).join(" et ")} ${r.winners.length > 1 ? "gagnent" : "gagne"} avec ${min} points.`);
+    say(r, [`🏆 ${r.winners.map((id) => find(r, id)!.name).join(" et ")} ${r.winners.length > 1 ? "gagnent" : "gagne"} avec ${min} points.`, `🏆 ${r.winners.map((id) => find(r, id)!.name).join(" and ")} ${r.winners.length > 1 ? "win" : "wins"} with ${min} points.`]);
     return;
   }
   r.phase = "roundEnd";

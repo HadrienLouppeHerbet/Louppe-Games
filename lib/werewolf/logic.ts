@@ -18,13 +18,13 @@ export type DeathCause = "wolves" | "poison" | "vote" | "hunter" | "kicked";
 export const MIN_PLAYERS = 5;
 export const MAX_PLAYERS = 20;
 
-export const ROLES: Record<Role, { name: string; emoji: string; team: "wolves" | "village"; text: string }> = {
-  wolf: { name: "Loup-Garou", emoji: "🐺", team: "wolves", text: "Chaque nuit, avec les autres loups, tu choisis une victime. Le jour, fais-toi passer pour un villageois !" },
-  villager: { name: "Villageois", emoji: "🧑‍🌾", team: "village", text: "Tu n'as pas de pouvoir, mais ton vote compte : démasque les loups-garous !" },
-  seer: { name: "Voyante", emoji: "🔮", team: "village", text: "Chaque nuit, tu découvres le vrai rôle d'un joueur. Sers-t'en sans te faire repérer." },
-  witch: { name: "Sorcière", emoji: "🧪", team: "village", text: "Tu as une potion de vie et une potion de mort, utilisables une seule fois chacune." },
-  hunter: { name: "Chasseur", emoji: "🏹", team: "village", text: "Si tu meurs, tu tires une dernière flèche et emportes un joueur avec toi." },
-  girl: { name: "Petite fille", emoji: "👧", team: "village", text: "La nuit, tu peux entrouvrir les yeux pour espionner les loups… sans te faire prendre !" },
+export const ROLES: Record<Role, { name: string; en: string; emoji: string; team: "wolves" | "village"; text: string; textEn: string }> = {
+  wolf: { name: "Loup-Garou", en: "Werewolf", emoji: "🐺", team: "wolves", text: "Chaque nuit, avec les autres loups, tu choisis une victime. Le jour, fais-toi passer pour un villageois !", textEn: "Every night, with the other werewolves, you choose a victim. During the day, pretend to be a villager!" },
+  villager: { name: "Villageois", en: "Villager", emoji: "🧑‍🌾", team: "village", text: "Tu n'as pas de pouvoir, mais ton vote compte : démasque les loups-garous !", textEn: "You have no special power, but your vote counts: unmask the werewolves!" },
+  seer: { name: "Voyante", en: "Seer", emoji: "🔮", team: "village", text: "Chaque nuit, tu découvres le vrai rôle d'un joueur. Sers-t'en sans te faire repérer.", textEn: "Every night, you discover the true role of one player. Use it without getting caught." },
+  witch: { name: "Sorcière", en: "Witch", emoji: "🧪", team: "village", text: "Tu as une potion de vie et une potion de mort, utilisables une seule fois chacune.", textEn: "You have a healing potion and a death potion, each usable only once." },
+  hunter: { name: "Chasseur", en: "Hunter", emoji: "🏹", team: "village", text: "Si tu meurs, tu tires une dernière flèche et emportes un joueur avec toi.", textEn: "If you die, you shoot one last arrow and take a player down with you." },
+  girl: { name: "Petite fille", en: "Little Girl", emoji: "👧", team: "village", text: "La nuit, tu peux entrouvrir les yeux pour espionner les loups… sans te faire prendre !", textEn: "At night, you may peek to spy on the werewolves… without getting caught!" },
 };
 
 export type Player = { id: string; token: string; name: string; alive: boolean; role: Role | null; joinedAt: number };

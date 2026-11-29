@@ -9,6 +9,8 @@ export type GameInfo = {
   emoji: string;
   /** image PNG facultative (dans /public), affichée à la place de l'emoji */
   image?: string;
+  /** textes anglais (l'interface élève est en anglais par défaut) */
+  en: { name: string; subject: string; description: string; short: string };
 };
 
 export const GAMES: GameInfo[] = [
@@ -21,6 +23,12 @@ export const GAMES: GameInfo[] = [
     short: "Un mot secret… et un imposteur parmi vous !",
     emoji: "🕵️",
     image: "/games/imposter.webp",
+    en: {
+      name: "The Imposter",
+      subject: "English",
+      description: "Everyone gets the same secret word in English… except one player. Give clues in English, then vote to unmask the imposter!",
+      short: "One secret word… and an imposter among you!",
+    },
   },
   {
     slug: "werewolf",
@@ -31,6 +39,12 @@ export const GAMES: GameInfo[] = [
     short: "Le village contre la meute : qui survivra ?",
     emoji: "🐺",
     image: "/games/werewolf.webp",
+    en: {
+      name: "Werewolf",
+      subject: "Role play",
+      description: "At night, the werewolves eat a villager. During the day, the village debates and votes to unmask them. One student is the game master.",
+      short: "The village against the pack: who will survive?",
+    },
   },
   {
     slug: "train",
@@ -41,6 +55,12 @@ export const GAMES: GameInfo[] = [
     short: "Reste à bord… le dernier wagon se détache !",
     emoji: "🤠",
     image: "/games/train.webp",
+    en: {
+      name: "The Last Car",
+      subject: "Strategy",
+      description: "A railway western: secretly program 3 actions, shoot the other bandits and stay on board a train that loses a car every round.",
+      short: "Stay on board… the last car comes loose!",
+    },
   },
   {
     slug: "rummy",
@@ -51,5 +71,11 @@ export const GAMES: GameInfo[] = [
     short: "Combine tes cartes, le joker change à chaque manche !",
     emoji: "👑",
     image: "/games/rummy.webp",
+    en: {
+      name: "Royal Rummy",
+      subject: "Maths",
+      description: "Rummy in 11 rounds: make sets and runs with a wild card that changes every round, and finish with the fewest points.",
+      short: "Combine your cards, the wild card changes every round!",
+    },
   },
 ];

@@ -3,11 +3,13 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import StudentBar from "@/components/StudentBar";
 import { api, loadCreds, saveCreds, usePoll, useSession } from "@/lib/client";
+import { useLang } from "@/lib/i18n";
 
 type Summary = { id: string; name: string; players: number; maxPlayers: number; phase: string };
 
 /** Fenêtre modale simple (Échap / clic dehors pour fermer). */
 export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
+  const { t } = useLang();
   useEffect(() => {
     const k = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", k);
@@ -18,7 +20,7 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
       <div className="card stack modal-box">
         <div className="row between">
           <h2 style={{ margin: 0 }}>{title}</h2>
-          <button className="btn ghost small" onClick={onClose} aria-label="Fermer">✕</button>
+          <button className="btn ghost small" onClick={onClose} aria-label={t("Fermer", "Close")}>✕</button>
         </div>
         {children}
       </div>
@@ -27,19 +29,21 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
 }
 
 export function RulesButton({ children }: { children: React.ReactNode }) {
+  const { t } = useLang();
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button className="btn ghost small" onClick={() => setOpen(true)}>📜 Règles</button>
-      {open && <Modal title="📜 Règles du jeu" onClose={() => setOpen(false)}><div className="rules">{children}</div></Modal>}
+      <button className="btn ghost small" onClick={() => setOpen(true)}>📜 {t("Règles", "Rules")}</button>
+      {open && <Modal title={`📜 ${t("Règles du jeu", "Game rules")}`} onClose={() => setOpen(false)}><div className="rules">{children}</div></Modal>}
     </>
   );
 }
 
-/** Page « liste des salles » d'un jeu. */
-export function RoomList({ slug, title, intro, rules, waitingLabel = "en attente" }: { slug: string; title: React.ReactNode; intro: React.ReactNode; rules: React.ReactNode; waitingLabel?: string }) {
+/** Page « liste des salles » d'un jeu. `tools` remplace le bouton Règles si fourni. */
+export function RoomList({ slug, title, intro, rules, tools }: { slug: string; title: React.ReactNode; intro: React.ReactNode; rules?: React.ReactNode; tools?: React.ReactNode }) {
   const router = useRouter();
   const { session } = useSession();
+  const { t } = useLang();
   const { data, error } = usePoll(() => api<{ rooms: Summary[] }>(`/api/${slug}/rooms`), 3000);
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -60,19 +64,19 @@ export function RoomList({ slug, title, intro, rules, waitingLabel = "en attente
   const rooms = data?.rooms ?? [];
   return (
     <>
-      <StudentBar session={session} back={{ href: "/jeux", label: "← Jeux" }} />
+      <StudentBar session={session} back={{ href: "/jeux", label: t("← Jeux", "← Games") }} />
       <main className="container narrow stack">
         <div className="center">
           <h1>{title}</h1>
           <p className="muted" style={{ margin: "0 0 10px" }}>{intro}</p>
-          <RulesButton>{rules}</RulesButton>
+          <div className="row" style={{ justifyContent: "center" }}>{tools ?? <RulesButton>{rules}</RulesButton>}</div>
         </div>
         {err && <div className="error">{err}</div>}
         <div className="card">
-          <h2>Salles</h2>
+          <h2>{t("Salles", "Rooms")}</h2>
           {error && <div className="error">{error.message}</div>}
-          {!data && !error && <p className="muted pulse">Chargement…</p>}
-          {data && rooms.length === 0 && <p className="muted">Aucune salle n'est ouverte pour l'instant. Attends ton formateur !</p>}
+          {!data && !error && <p className="muted pulse">{t("Chargement…", "Loading…")}</p>}
+          {data && rooms.length === 0 && <p className="muted">{t("Aucune salle n'est ouverte pour l'instant. Attends ton formateur !", "No room is open yet. Wait for your teacher!")}</p>}
           {rooms.map((r) => {
             const mine = !!loadCreds(slug, r.id);
             const full = r.players >= r.maxPlayers;
@@ -82,14 +86,15 @@ export function RoomList({ slug, title, intro, rules, waitingLabel = "en attente
                 <div>
                   <div style={{ fontWeight: 800 }}>{r.name}</div>
                   <div className="small muted">
-                    {r.players}/{r.maxPlayers} joueurs · {r.phase === "lobby" ? (full ? "complète" : waitingLabel) : r.phase === "end" ? "terminée" : "en cours"}
+                    {r.players}/{r.maxPlayers} {t("joueurs", "players")} ·{" "}
+                    {r.phase === "lobby" ? (full ? t("complète", "full") : t("en attente", "waiting")) : r.phase === "end" ? t("terminée", "finished") : t("en cours", "in progress")}
                   </div>
                 </div>
                 {mine ? (
-                  <button className="btn small" onClick={() => router.push(`/${slug}/${r.id}`)}>Revenir</button>
+                  <button className="btn small" onClick={() => router.push(`/${slug}/${r.id}`)}>{t("Revenir", "Go back")}</button>
                 ) : (
                   <button className="btn small" disabled={!open || busy !== null} onClick={() => join(r)}>
-                    {busy === r.id ? "…" : open ? "Rejoindre" : full && r.phase === "lobby" ? "Complète" : "En cours"}
+                    {busy === r.id ? "…" : open ? t("Rejoindre", "Join") : full && r.phase === "lobby" ? t("Complète", "Full") : t("En cours", "Started")}
                   </button>
                 )}
               </div>
@@ -143,6 +148,7 @@ export function Lobby({ players, maxPlayers, autoStart, meId, canJoin, onJoin, o
   players: { id: string; name: string }[]; maxPlayers: number; autoStart: boolean; meId: string | null;
   canJoin: boolean; onJoin: () => Promise<void>; onLeave: () => Promise<void>; extra?: React.ReactNode;
 }) {
+  const { t } = useLang();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const run = async (fn: () => Promise<void>) => {
@@ -161,16 +167,20 @@ export function Lobby({ players, maxPlayers, autoStart, meId, canJoin, onJoin, o
     <div className="card stack center">
       <div className="big-result">{players.length} / {maxPlayers}</div>
       <p className="muted pulse" style={{ margin: 0 }}>
-        {full ? "La salle est complète — le formateur va lancer la partie…" : autoStart ? "En attente des joueurs… La partie démarre quand la salle est complète." : "En attente des joueurs… Le formateur lancera la partie."}
+        {full
+          ? t("La salle est complète — le formateur va lancer la partie…", "The room is full — your teacher will start the game…")
+          : autoStart
+            ? t("En attente des joueurs… La partie démarre quand la salle est complète.", "Waiting for players… The game starts when the room is full.")
+            : t("En attente des joueurs… Le formateur lancera la partie.", "Waiting for players… Your teacher will start the game.")}
       </p>
       <div className="players" style={{ justifyContent: "center" }}>
         {players.map((p) => <span key={p.id} className={`chip ${meId === p.id ? "me" : ""}`}>{p.name}</span>)}
       </div>
       {extra}
       {meId ? (
-        <button className="btn ghost small" style={{ alignSelf: "center" }} disabled={busy} onClick={() => run(onLeave)}>Quitter la salle</button>
+        <button className="btn ghost small" style={{ alignSelf: "center" }} disabled={busy} onClick={() => run(onLeave)}>{t("Quitter la salle", "Leave the room")}</button>
       ) : canJoin && !full ? (
-        <button className="btn" style={{ alignSelf: "center" }} disabled={busy} onClick={() => run(onJoin)}>Rejoindre cette salle</button>
+        <button className="btn" style={{ alignSelf: "center" }} disabled={busy} onClick={() => run(onJoin)}>{t("Rejoindre cette salle", "Join this room")}</button>
       ) : null}
       {err && <div className="error">{err}</div>}
     </div>

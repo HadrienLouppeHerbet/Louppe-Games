@@ -1,11 +1,12 @@
 import type { Metadata, Viewport } from "next";
 import WinterScene from "@/components/WinterScene";
+import { LangProvider } from "@/lib/i18n";
 import "./globals.css";
 import "./games.css";
 
 export const metadata: Metadata = {
   title: "Louppe Games",
-  description: "Jeux de classe en ligne",
+  description: "Class games online / Jeux de classe en ligne",
   icons: { icon: "/icone.png", apple: "/icone.png" },
 };
 
@@ -17,7 +18,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="fr">
+    <html lang="en">
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
@@ -28,7 +29,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body>
         <WinterScene />
-        {children}
+        <LangProvider>{children}</LangProvider>
       </body>
     </html>
   );

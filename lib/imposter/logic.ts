@@ -291,7 +291,7 @@ export function submitClue(r: Room, playerId: string, rawText: string | null) {
 export function skipTurn(r: Room) {
   const speaker = currentSpeaker(r);
   if (!speaker) throw new GameError("Aucun tour à passer.");
-  r.clues.push({ round: r.round, playerId: speaker, text: r.clueMode === "written" ? "(passé)" : null });
+  r.clues.push({ round: r.round, playerId: speaker, text: r.clueMode === "written" ? "—" : null });
   nextTurn(r);
 }
 

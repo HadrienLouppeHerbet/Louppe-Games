@@ -1,11 +1,13 @@
 import { NextResponse } from "next/server";
+import { errorEn } from "./errors-en.ts";
 import { GameError } from "./imposter/logic.ts";
 import { NotFound } from "./imposter/repo.ts";
 
 export const ok = (data: unknown, init?: ResponseInit) =>
   NextResponse.json(data, { ...init, headers: { "Cache-Control": "no-store", ...(init?.headers ?? {}) } });
 
-export const fail = (message: string, status = 400) => ok({ error: message }, { status });
+/** Erreur JSON : `error` en français, `errorEn` en anglais quand une traduction existe. */
+export const fail = (message: string, status = 400) => ok({ error: message, errorEn: errorEn(message) }, { status });
 
 export async function handle(fn: () => Promise<Response>): Promise<Response> {
   try {

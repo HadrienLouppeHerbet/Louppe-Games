@@ -3,16 +3,18 @@ import GameHero from "@/components/GameHero";
 import StudentBar from "@/components/StudentBar";
 import { useSession } from "@/lib/client";
 import { GAMES } from "@/lib/games";
+import { useLang } from "@/lib/i18n";
 
 export default function Games() {
   const { session } = useSession();
+  const { t } = useLang();
   return (
     <>
       <StudentBar session={session} />
       <main className="container village-page" style={{ maxWidth: 1240 }}>
         <section className="center" style={{ margin: "12px 0 8px" }}>
-          <h1>{session?.student ? `Bonjour ${session.student.prenom} !` : "Bienvenue !"}</h1>
-          <p className="muted" style={{ margin: 0, fontSize: "1.05rem" }}>Choisis le jeu ouvert par ton formateur.</p>
+          <h1>{session?.student ? t(`Bonjour ${session.student.prenom} !`, `Hello ${session.student.prenom}!`) : t("Bienvenue !", "Welcome!")}</h1>
+          <p className="muted" style={{ margin: 0, fontSize: "1.05rem" }}>{t("Choisis le jeu ouvert par ton formateur.", "Pick the game your teacher opened.")}</p>
         </section>
         <div className="heroes">
           {GAMES.map((g, i) => (

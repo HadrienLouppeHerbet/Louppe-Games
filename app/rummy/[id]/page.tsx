@@ -7,6 +7,7 @@ import { CardBack, nameOf, PlayingCard, RummyRules } from "@/components/rummy/Ca
 import StudentBar from "@/components/StudentBar";
 import { useSession } from "@/lib/client";
 import { card, rankLabel, type RoomView } from "@/lib/rummy/logic";
+import { useLang } from "@/lib/i18n";
 
 export default function RummyGame() {
   const { id } = useParams<{ id: string }>();
@@ -80,6 +81,7 @@ function ScoreTable({ room }: { room: RoomView }) {
 }
 
 function Table({ room, act }: { room: RoomView; act: (b: Record<string, unknown>) => Promise<void> }) {
+  const { lang } = useLang();
   const me = room.me;
   const myTurn = !!me && room.current === me.id;
   const [selected, setSelected] = useState<number | null>(null);
@@ -218,7 +220,7 @@ function Table({ room, act }: { room: RoomView; act: (b: Record<string, unknown>
           );
         })}
         <ol className="log" style={{ marginTop: 10 }}>
-          {[...room.log].reverse().slice(0, 6).map((l, i) => <li key={i}>{l}</li>)}
+          {[...room.log].reverse().slice(0, 6).map((l, i) => <li key={i}>{lang === "fr" ? l[0] : l[1]}</li>)}
         </ol>
       </div>
     </>
