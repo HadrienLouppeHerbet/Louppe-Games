@@ -1,13 +1,14 @@
 "use client";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Countdown, Lobby, RulesButton, useGameRoom } from "@/components/common";
 import StudentBar from "@/components/StudentBar";
 import { Avatar, CARD_IMG, CardChip, cardName, cardText, LootTokens, nameOf, TrainBoard, TrainRules } from "@/components/train/Train";
 import { CHARACTERS, cardUrl } from "@/lib/train/sprites";
 import { useSession } from "@/lib/client";
-import { CARDS, type Card, type RoomView } from "@/lib/train/logic";
+import { type Card, type RoomView } from "@/lib/train/logic";
+import { phraseFor } from "@/lib/train/phrases";
 import { useLang } from "@/lib/i18n";
 
 export default function TrainGame() {
@@ -30,6 +31,7 @@ export default function TrainGame() {
             <div className="row between">
               <h1 style={{ margin: 0, fontSize: "clamp(2rem, 6vw, 3rem)" }}>{room.name}</h1>
               <div className="row">
+                {room.level === "4e" && <span className="badge">🇬🇧 {t("Niveau 4e", "Year 8 level")}</span>}
                 {room.phase !== "lobby" && room.phase !== "end" && <span className="badge gold">{t("Manche", "Round")} {room.round}</span>}
                 <RulesButton><TrainRules /></RulesButton>
               </div>
@@ -85,9 +87,9 @@ function Playing({ room, act }: { room: RoomView; act: (b: Record<string, unknow
         </div>
       )}
 
-      {room.phase === "resolving" && <Reveal room={room} />}
+      {room.phase === "resolving" && <Reveal room={room} act={act} />}
       {room.phase === "roundEnd" && (
-        <div className="notice center">{t("Prochaine manche dans", "Next round in")} <Countdown endsAt={room.phaseEndsAt} serverNow={room.serverNow} /> — {t("programme tes 3 cartes dès qu'elle commence.", "program your 3 cards as soon as it starts.")}</div>
+        <div className="notice center">{t("Prochaine manche dans", "Next round in")} <Countdown endsAt={room.phaseEndsAt} serverNow={room.serverNow} /> — {t(`programme tes ${room.planSize} cartes dès qu'elle commence.`, `program your ${room.planSize} cards as soon as it starts.`)}</div>
       )}
 
       <div className="split-even">
@@ -126,6 +128,7 @@ function Planner({ room, act }: { room: RoomView; act: (b: Record<string, unknow
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const locked = room.me?.plan;
+  const n = room.planSize;
 
   if (locked)
     return (
@@ -136,7 +139,7 @@ function Planner({ room, act }: { room: RoomView; act: (b: Record<string, unknow
       </div>
     );
 
-  const toggle = (c: Card) => setPlan((p) => (p.includes(c) ? p.filter((x) => x !== c) : p.length < 3 ? [...p, c] : p));
+  const toggle = (c: Card) => setPlan((p) => (p.includes(c) ? p.filter((x) => x !== c) : p.length < n ? [...p, c] : p));
   async function submit() {
     setErr(null);
     setBusy(true);
@@ -150,8 +153,8 @@ function Planner({ room, act }: { room: RoomView; act: (b: Record<string, unknow
   }
   return (
     <div className="card stack">
-      <h2 style={{ margin: 0 }}>🃏 {t("Programme tes 3 actions", "Program your 3 actions")}</h2>
-      <p className="muted small" style={{ margin: 0 }}>{t("Touche 3 cartes différentes dans l'ordre où tu veux les jouer. Touche une carte choisie pour la retirer.", "Tap 3 different cards in the order you want to play them. Tap a chosen card to remove it.")}</p>
+      <h2 style={{ margin: 0 }}>🃏 {t(`Programme tes ${n} actions`, `Program your ${n} actions`)}</h2>
+      <p className="muted small" style={{ margin: 0 }}>{t(`Touche ${n} cartes différentes dans l'ordre où tu veux les jouer. Touche une carte choisie pour la retirer.`, `Tap ${n} different cards in the order you want to play them. Tap a chosen card to remove it.`)}</p>
       <div className="hand-row">
         {room.hand.map((c) => {
           const pos = plan.indexOf(c);
@@ -165,39 +168,133 @@ function Planner({ room, act }: { room: RoomView; act: (b: Record<string, unknow
         })}
       </div>
       <div className="row" style={{ justifyContent: "center" }}>
-        {[0, 1, 2].map((i) => <span key={i} className="slot-wrap"><b>{i + 1}</b><CardChip card={plan[i] ?? null} /></span>)}
+        {Array.from({ length: n }, (_, i) => <span key={i} className="slot-wrap"><b>{i + 1}</b><CardChip card={plan[i] ?? null} /></span>)}
       </div>
       {err && <div className="error">{err}</div>}
-      <button className="btn" disabled={plan.length !== 3 || busy} onClick={submit}>🔒 {t("Valider mon programme", "Lock my program")}</button>
+      <button className="btn" disabled={plan.length !== n || busy} onClick={submit}>🔒 {t("Valider mon programme", "Lock my program")}</button>
     </div>
   );
 }
 
-function Reveal({ room }: { room: RoomView }) {
+function Reveal({ room, act }: { room: RoomView; act: (b: Record<string, unknown>) => Promise<void> }) {
   const { t } = useLang();
   const cur = room.current;
+  const turn = room.turn;
+  const myTurn = !!turn && turn.playerId === room.me?.id;
   return (
     <div className="card stack">
       <div className="row between">
         <h2 style={{ margin: 0 }}>🎬 {t("Révélation", "Reveal")}</h2>
-        {room.phase === "resolving" && <span className="small muted">{t("Carte", "Card")} {room.stepIndex} / {room.stepCount}</span>}
+        <span className="small muted">{t("Carte", "Card")} {Math.min(room.stepIndex + (turn ? 1 : 0), room.stepCount)} / {room.stepCount}</span>
       </div>
-      {cur && (
-        <div className="center big-result" style={{ fontSize: "1.4rem" }}>
-          <Avatar char={room.players.find((p) => p.id === cur.playerId)?.avatar ?? "luz"} size={40} /> {nameOf(room, cur.playerId)} {t(`joue sa carte ${cur.pass + 1}`, `plays card ${cur.pass + 1}`)}
+      {myTurn ? (
+        <MyReveal key={room.stepIndex} room={room} act={act} />
+      ) : turn ? (
+        <div className="center big-result pulse" style={{ fontSize: "1.3rem" }}>
+          <Avatar char={room.players.find((p) => p.id === turn.playerId)?.avatar ?? "luz"} size={40} />{" "}
+          {t(`${nameOf(room, turn.playerId)} va révéler sa carte ${turn.pass + 1}…`, `${nameOf(room, turn.playerId)} is about to reveal card ${turn.pass + 1}…`)}
         </div>
+      ) : (
+        <div className="center muted pulse">{t("Fin de la manche…", "End of the round…")}</div>
       )}
       <div className="reveal-grid">
         {room.order.map((id) => {
           const p = room.players.find((x) => x.id === id)!;
+          if (p.status === "eliminated" && !p.shown) return null;
           return (
-            <div key={id} className="reveal-row">
+            <div key={id} className="reveal-row" style={{ opacity: p.status === "eliminated" ? 0.5 : 1 }}>
               <span className="who"><Avatar char={p.avatar} size={30} /> {p.name}</span>
-              {[0, 1, 2].map((i) => <CardChip key={i} card={p.shown?.[i] ?? null} dim={cur?.playerId !== id || cur?.pass !== i} />)}
+              {Array.from({ length: room.planSize }, (_, i) => {
+                const isTurn = turn?.playerId === id && turn.pass === i;
+                const isCur = cur?.playerId === id && cur.pass === i;
+                const card = p.shown?.[i] ?? null;
+                return (
+                  <span key={i} className={isTurn ? "turn-slot" : ""}>
+                    <CardChip card={card} dim={!isCur && !isTurn} />
+                  </span>
+                );
+              })}
             </div>
           );
         })}
       </div>
+    </div>
+  );
+}
+
+/** C'est mon tour : je révèle ma carte (en 4e, après avoir complété la phrase). */
+function MyReveal({ room, act }: { room: RoomView; act: (b: Record<string, unknown>) => Promise<void> }) {
+  const { t, lang } = useLang();
+  const turn = room.turn!;
+  const me = room.players.find((p) => p.id === room.me?.id)!;
+  const card = (room.me?.plan?.[turn.pass] ?? null) as Card | null;
+  const [picked, setPicked] = useState<string | null>(null);
+  const [wrong, setWrong] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  // petite pause pour laisser l'animation précédente se terminer
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    const h = setTimeout(() => setReady(true), 1400);
+    return () => clearTimeout(h);
+  }, []);
+  const phrase = useMemo(
+    () => (card && room.level === "4e" ? phraseFor(card, me, room.cars.length - 1, room.round * 10 + turn.pass + me.name.length) : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [card, room.level, room.round, turn.pass],
+  );
+  const solved = !phrase || picked === phrase.answer;
+
+  async function doReveal() {
+    setBusy(true);
+    setErr(null);
+    try {
+      await act({ action: "reveal" });
+    } catch (e) {
+      setErr((e as Error).message);
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="my-reveal stack center">
+      <div className="big-result" style={{ fontSize: "1.4rem" }}>👉 {t(`À toi ! Ta carte ${turn.pass + 1} :`, `Your turn! Your card ${turn.pass + 1}:`)}</div>
+      {card && <CardChip card={card} big />}
+      {phrase && (
+        <div className="phrase-box stack">
+          <div className="phrase" lang="en">
+            {phrase.before}{" "}
+            <span className={`blank ${solved ? "ok" : ""}`}>{solved ? phrase.answer : "____"}</span>{" "}
+            {phrase.after}
+          </div>
+          {!solved ? (
+            <>
+              <div className="small muted">{t("Choisis le bon verbe :", "Choose the right verb:")}</div>
+              <div className="row" style={{ justifyContent: "center" }}>
+                {phrase.options.map((o) => (
+                  <button
+                    key={o}
+                    lang="en"
+                    className={`btn secondary verb ${wrong.includes(o) ? "wrong" : ""}`}
+                    disabled={wrong.includes(o)}
+                    onClick={() => (o === phrase.answer ? setPicked(o) : setWrong((w) => [...w, o]))}
+                  >
+                    {o}
+                  </button>
+                ))}
+              </div>
+              {wrong.length > 0 && <div className="small" style={{ color: "#ffb3bd" }}>❌ {t("Essaie encore !", "Try again!")}</div>}
+            </>
+          ) : (
+            <div className="gold">🗣️ {t("Bravo ! Dis la phrase à voix haute, puis révèle ta carte.", "Well done! Say the sentence out loud, then reveal your card.")}</div>
+          )}
+        </div>
+      )}
+      {err && <div className="error">{err}</div>}
+      <button className="btn" disabled={!solved || busy || !ready} onClick={doReveal}>
+        🎴 {phrase ? t("J'ai dit la phrase : je révèle !", "I said it: reveal my card!") : t("Révéler ma carte", "Reveal my card")}
+      </button>
+      {card && <div className="small muted">{cardName(card, lang)} — {cardText(card, lang)}</div>}
     </div>
   );
 }

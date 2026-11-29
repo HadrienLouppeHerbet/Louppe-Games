@@ -21,6 +21,8 @@ export const AVATARS: string[] = CHARACTERS.map((c) => c.id);
 
 export type Card = "move" | "floor" | "turn" | "shoot" | "reflex" | "horse";
 export type Phase = "lobby" | "planning" | "resolving" | "roundEnd" | "end";
+/** Niveau de la classe : en 4e, le joueur complète une phrase en anglais avant de révéler sa carte. */
+export type Level = "2nd" | "4e";
 
 export const MIN_PLAYERS = 3;
 export const MAX_PLAYERS = 7;
@@ -62,6 +64,7 @@ export type Room = {
   maxPlayers: number;
   autoStart: boolean;
   ext: { reflex: boolean; horse: boolean };
+  level?: Level;
   phase: Phase;
   players: Player[];
   order: string[];
@@ -73,6 +76,10 @@ export type Room = {
   steps: Step[];
   stepIndex: number;
   nextAt: number | null;
+  /** heure de la dernière révélation */
+  revealedAt?: number;
+  /** index de la dernière étape révélée */
+  lastIdx?: number;
   phaseEndsAt: number | null;
   log: LogEntry[];
   winners: string[];
@@ -91,7 +98,10 @@ export function hand(r: Room): Card[] {
   return h;
 }
 
-export function createRoom(opts: { name: string; maxPlayers: number; autoStart?: boolean; reflex?: boolean; horse?: boolean }): Room {
+/** Nombre de cartes à programmer : 4 avec les deux cartes bonus, sinon 3. */
+export const planSize = (r: Room) => (r.ext.reflex && r.ext.horse ? 4 : 3);
+
+export function createRoom(opts: { name: string; maxPlayers: number; autoStart?: boolean; reflex?: boolean; horse?: boolean; level?: string }): Room {
   const name = opts.name.trim().slice(0, 40);
   if (!name) throw new GameError("Donne un nom à la salle.");
   const maxPlayers = Math.floor(opts.maxPlayers);
@@ -104,6 +114,7 @@ export function createRoom(opts: { name: string; maxPlayers: number; autoStart?:
     maxPlayers,
     autoStart: opts.autoStart ?? true,
     ext: { reflex: !!opts.reflex, horse: !!opts.horse },
+    level: opts.level === "4e" ? "4e" : "2nd",
     phase: "lobby",
     players: [],
     order: [],
@@ -235,8 +246,9 @@ export function program(r: Room, playerId: string, plan: Card[], now = Date.now(
   const p = find(r, playerId);
   if (!p || p.status === "eliminated") throw new GameError("Tu es éliminé·e de cette partie.");
   const h = hand(r);
-  if (!Array.isArray(plan) || plan.length !== 3) throw new GameError("Choisis exactement 3 cartes.");
-  if (new Set(plan).size !== 3) throw new GameError("Les 3 cartes doivent être différentes.");
+  const n = planSize(r);
+  if (!Array.isArray(plan) || plan.length !== n) throw new GameError(`Choisis exactement ${n} cartes.`);
+  if (new Set(plan).size !== n) throw new GameError(`Les ${n} cartes doivent être différentes.`);
   if (!plan.every((c) => h.includes(c))) throw new GameError("Carte invalide.");
   p.plan = [...plan];
   maybeResolve(r, now);
@@ -245,7 +257,7 @@ export function program(r: Room, playerId: string, plan: Card[], now = Date.now(
 /** Le formateur complète au hasard les programmes manquants. */
 export function autoPlan(r: Room, rng: Rng = Math.random, now = Date.now()) {
   if (r.phase !== "planning") throw new GameError("Ce n'est pas la phase de programmation.");
-  for (const p of inGame(r)) if (!p.plan) p.plan = shuffle(hand(r), rng).slice(0, 3);
+  for (const p of inGame(r)) if (!p.plan) p.plan = shuffle(hand(r), rng).slice(0, planSize(r));
   maybeResolve(r, now);
 }
 
@@ -253,15 +265,37 @@ function maybeResolve(r: Room, now: number) {
   if (!inGame(r).every((p) => p.plan)) return;
   const n = r.order.length;
   r.steps = [];
-  for (let pass = 0; pass < 3; pass++)
+  for (let pass = 0; pass < planSize(r); pass++)
     for (let i = 0; i < n; i++) {
       const id = r.order[(r.firstIdx + i) % n];
       if (find(r, id)?.status !== "eliminated") r.steps.push({ playerId: id, pass });
     }
   r.stepIndex = 0;
   r.phase = "resolving";
-  r.nextAt = now + 1200;
-  say(r, [`🃏 Manche ${r.round} : les cartes sont révélées une à une…`, `🃏 Round ${r.round}: cards are revealed one by one…`]);
+  r.nextAt = null;
+  r.revealedAt = now;
+  r.lastIdx = -1;
+  skipEliminated(r);
+  say(r, [`🃏 Manche ${r.round} : chacun révèle sa carte à son tour…`, `🃏 Round ${r.round}: everyone reveals their card in turn…`]);
+}
+
+/** Saute les étapes des joueurs éliminés (ils n'ont plus rien à révéler). */
+function skipEliminated(r: Room) {
+  while (r.stepIndex < r.steps.length && find(r, r.steps[r.stepIndex].playerId)?.status === "eliminated") r.stepIndex++;
+}
+
+/** Le joueur dont c'est le tour révèle sa carte (ou le formateur à sa place : playerId null). */
+export function reveal(r: Room, playerId: string | null, now = Date.now()) {
+  if (r.phase !== "resolving" || r.stepIndex >= r.steps.length) throw new GameError("Il n'y a pas de carte à révéler.");
+  const step = r.steps[r.stepIndex];
+  if (playerId !== null && step.playerId !== playerId) throw new GameError("Ce n'est pas ton tour de révéler.");
+  r.lastIdx = r.stepIndex;
+  doStep(r);
+  r.revealedAt = now;
+  if (checkWinner(r)) return;
+  skipEliminated(r);
+  // dernière carte : on laisse l'animation se jouer avant de détacher le wagon
+  if (r.stepIndex >= r.steps.length) r.nextAt = now + STEP_MS;
 }
 
 /* ------------------------------ déplacements ------------------------------ */
@@ -495,13 +529,10 @@ export function advance(r: Room, now = Date.now()): boolean {
   let changed = false;
   let guard = 0;
   while (guard++ < 100) {
-    if (r.phase === "resolving" && r.nextAt !== null && now >= r.nextAt) {
-      const at = r.nextAt;
-      doStep(r);
+    // toutes les cartes révélées : fin de manche une fois la dernière animation jouée
+    if (r.phase === "resolving" && r.stepIndex >= r.steps.length && r.nextAt !== null && now >= r.nextAt) {
+      endRound(r, r.nextAt);
       changed = true;
-      if (checkWinner(r)) break;
-      if (r.stepIndex >= r.steps.length) endRound(r, at + STEP_MS);
-      else r.nextAt = at + STEP_MS;
       continue;
     }
     if (r.phase === "roundEnd" && r.phaseEndsAt !== null && now >= r.phaseEndsAt) {
@@ -527,7 +558,12 @@ export function kick(r: Room, id: string, now = Date.now()) {
   removeFromZone(r, p);
   p.status = "eliminated";
   say(r, [`🚪 ${p.name} quitte la partie.`, `🚪 ${p.name} leaves the game.`], { playerId: p.id });
-  if (!checkWinner(r) && r.phase === "planning") maybeResolve(r, now);
+  if (checkWinner(r)) return;
+  if (r.phase === "planning") maybeResolve(r, now);
+  else if (r.phase === "resolving") {
+    skipEliminated(r);
+    if (r.stepIndex >= r.steps.length && r.nextAt === null) r.nextAt = now + STEP_MS;
+  }
 }
 
 /* -------------------------------- vues -------------------------------- */
@@ -544,6 +580,8 @@ export function viewFor(r: Room, viewerId: string | null, admin: boolean) {
     maxPlayers: r.maxPlayers,
     autoStart: r.autoStart,
     ext: r.ext,
+    level: r.level ?? "2nd",
+    planSize: planSize(r),
     phase: r.phase,
     round: r.round,
     cars: r.cars,
@@ -562,10 +600,12 @@ export function viewFor(r: Room, viewerId: string | null, admin: boolean) {
       wins: p.wins,
       avatar: p.avatar ?? AVATARS[Math.max(0, r.players.indexOf(p)) % AVATARS.length],
       ready: !!p.plan,
-      // cartes déjà révélées pendant la résolution (ou tout pour le formateur / en fin)
-      shown: admin || p.id === me?.id ? p.plan : p.plan ? p.plan.map((c, i) => (revealed.some((s) => s.playerId === p.id && s.pass === i) ? c : null)) : null,
+      // cartes déjà révélées pendant la résolution (tout pour le formateur) ; son propre programme est dans `me.plan`
+      shown: admin ? p.plan : p.plan ? p.plan.map((c, i) => (revealed.some((s) => s.playerId === p.id && s.pass === i) ? c : null)) : null,
     })),
-    current: r.phase === "resolving" ? r.steps[r.stepIndex - 1] ?? null : null,
+    current: r.phase === "resolving" ? r.steps[r.lastIdx ?? r.stepIndex - 1] ?? null : null,
+    /** la prochaine carte à révéler (et qui doit la révéler) */
+    turn: r.phase === "resolving" ? r.steps[r.stepIndex] ?? null : null,
     stepIndex: r.stepIndex,
     stepCount: r.steps.length,
     nextAt: r.nextAt,

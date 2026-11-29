@@ -114,19 +114,28 @@ export function useGameRoom<V extends { me: unknown }>(slug: string, id: string)
   const poll = usePoll(creds === undefined ? null : () => api<{ room: V }>(url).then((d) => d.room), 1200);
   useEffect(() => {
     if (poll.data && creds && !poll.data.me) {
-      saveCreds(slug, id, null);
-      setCreds(null);
+      // la réponse peut dater d'avant l'inscription : on revérifie avec les identifiants avant de les oublier
+      api<{ room: V }>(`/api/${slug}/rooms/${id}?pid=${creds.pid}&token=${creds.token}`)
+        .then((d) => {
+          if (!d.room.me) {
+            saveCreds(slug, id, null);
+            setCreds(null);
+          } else poll.setData(d.room);
+        })
+        .catch(() => {});
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [poll.data, creds, slug, id]);
   async function act(body: Record<string, unknown>) {
     const res = await api<{ room: V }>(`/api/${slug}/rooms/${id}/action`, { body: { ...body, pid: creds?.pid, token: creds?.token } });
     poll.setData(res.room);
   }
   async function join() {
-    const res = await api<{ pid: string; token: string }>(`/api/${slug}/rooms/${id}/action`, { body: { action: "join" } });
+    const res = await api<{ pid: string; token: string; room?: V }>(`/api/${slug}/rooms/${id}/action`, { body: { action: "join" } });
     const c = { pid: res.pid, token: res.token };
     saveCreds(slug, id, c);
     setCreds(c);
+    if (res.room) poll.setData(res.room);
   }
   return { room: poll.data, error: poll.error, act, join, forget: () => saveCreds(slug, id, null) };
 }

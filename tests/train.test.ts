@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { advance, createRoom, doStep, findTarget, join, program, startGame, type Card, type Room } from "../lib/train/logic.ts";
+import { advance, createRoom, doStep, findTarget, join, program, reveal, startGame, type Card, type Room } from "../lib/train/logic.ts";
 
 function room(n: number, ext: { reflex?: boolean; horse?: boolean } = {}) {
   const r = createRoom({ name: "T", maxPlayers: n, autoStart: false, ...ext });
@@ -10,12 +10,17 @@ function room(n: number, ext: { reflex?: boolean; horse?: boolean } = {}) {
 }
 const P = (r: Room, i: number) => r.players.find((p) => p.id === r.order[i])!;
 const zone = (r: Room, c: number, f: number) => r.zones[`${c}-${f}`].map((id) => r.players.find((p) => p.id === id)!.name);
+/** Chaque joueur révèle sa carte à son tour. */
+function revealAll(r: Room) {
+  while (r.phase === "resolving" && r.stepIndex < r.steps.length) reveal(r, r.steps[r.stepIndex].playerId, 0);
+}
 /** Programme tout le monde puis résout toute la manche. */
 function playRound(r: Room, plans: Card[][]) {
   r.order.forEach((id, i) => {
     const p = r.players.find((x) => x.id === id)!;
     if (p.status !== "eliminated") program(r, id, plans[i] ?? ["turn", "floor", "move"], 0);
   });
+  revealAll(r);
   advance(r, Number.MAX_SAFE_INTEGER);
 }
 
@@ -171,4 +176,38 @@ test("full rounds run until the locomotive is alone", () => {
     if (r.phase === "roundEnd") advance(r, Number.MAX_SAFE_INTEGER);
   }
   assert.equal(r.phase, "end");
+});
+
+test("with both bonus cards, players program 4 cards", () => {
+  const r = room(3, { reflex: true, horse: true });
+  assert.throws(() => program(r, P(r, 0).id, ["move", "turn", "shoot"]));
+  program(r, P(r, 0).id, ["move", "turn", "shoot", "horse"]);
+  program(r, P(r, 1).id, ["reflex", "turn", "shoot", "floor"]);
+  program(r, P(r, 2).id, ["floor", "turn", "move", "shoot"]);
+  assert.equal(r.phase, "resolving");
+  assert.equal(r.steps.length, 12);
+});
+
+test("cards are only revealed by the player whose turn it is", () => {
+  const r = room(3);
+  r.order.forEach((id) => program(r, id, ["turn", "floor", "move"], 0));
+  assert.equal(r.phase, "resolving");
+  advance(r, Number.MAX_SAFE_INTEGER); // time alone reveals nothing
+  assert.equal(r.stepIndex, 0);
+  const first = r.steps[0].playerId;
+  const other = r.order.find((id) => id !== first)!;
+  assert.throws(() => reveal(r, other, 0));
+  reveal(r, first, 0);
+  assert.equal(r.stepIndex, 1);
+  reveal(r, null, 0); // the teacher can reveal for a player
+  assert.equal(r.stepIndex, 2);
+  revealAll(r);
+  assert.equal(r.phase, "resolving"); // last animation still playing
+  advance(r, Number.MAX_SAFE_INTEGER);
+  assert.notEqual(r.phase, "resolving");
+});
+
+test("level defaults to 2nd", () => {
+  assert.equal(createRoom({ name: "A", maxPlayers: 3 }).level, "2nd");
+  assert.equal(createRoom({ name: "A", maxPlayers: 3, level: "4e" }).level, "4e");
 });

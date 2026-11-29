@@ -18,7 +18,8 @@ const EXACT: Record<string, string> = {
   "Cette carte n'est pas dans ta main.": "This card is not in your hand.",
   "Cette partie a déjà commencé.": "This game has already started.",
   "Cette salle est complète.": "This room is full.",
-  "Choisis exactement 3 cartes.": "Pick exactly 3 cards.",
+  "Il n'y a pas de carte à révéler.": "There is no card to reveal.",
+  "Ce n'est pas ton tour de révéler.": "It's not your turn to reveal.",
   "Connecte-toi d'abord avec ton prénom et ton nom.": "Log in first with your first and last name.",
   "Connecte-toi pour voir le classement.": "Log in to see the leaderboard.",
   "Donne un nom à la salle.": "Give the room a name.",
@@ -32,7 +33,6 @@ const EXACT: Record<string, string> = {
   "La voyante ne peut pas se choisir elle-même.": "The seer can't pick herself.",
   "Le chasseur n'a pas à tirer.": "The hunter has nothing to shoot.",
   "Le chasseur ne peut pas se viser.": "The hunter can't shoot himself.",
-  "Les 3 cartes doivent être différentes.": "The 3 cards must be different.",
   "Les loups ne peuvent pas dévorer un loup.": "Werewolves can't eat a werewolf.",
   "Nombre de loups invalide pour cette taille de salle.": "Invalid number of werewolves for this room size.",
   "Pas de manche suivante possible maintenant.": "No next round right now.",
@@ -65,6 +65,8 @@ const EXACT: Record<string, string> = {
 };
 
 const PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
+  [/^Choisis exactement (\d+) cartes\.$/, (m) => `Pick exactly ${m[1]} cards.`],
+  [/^Les (\d+) cartes doivent être différentes\.$/, (m) => `The ${m[1]} cards must be different.`],
   [/^Il faut au moins (\d+) joueurs \(sans compter le MJ\)\.$/, (m) => `At least ${m[1]} players are needed (not counting the game master).`],
   [/^Il faut au moins (\d+) joueurs pour lancer la partie\.$/, (m) => `At least ${m[1]} players are needed to start.`],
   [/^Il faut au moins (\d+) joueurs\.$/, (m) => `At least ${m[1]} players are needed.`],
