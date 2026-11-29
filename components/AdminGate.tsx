@@ -26,7 +26,7 @@ export default function AdminGate({ children }: { children: React.ReactNode }) {
           )
         }
       />
-      <main className="container stack">
+      <main className="container stack" style={{ maxWidth: 1240 }}>
         {session?.memoryStore && session.production && (
           <div className="error">
             ⚠️ Aucune base Redis n'est connectée : les parties ne fonctionneront pas correctement en ligne. Ajoute

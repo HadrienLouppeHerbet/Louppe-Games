@@ -1,22 +1,18 @@
 "use client";
-import Link from "next/link";
 import AdminGate from "@/components/AdminGate";
+import GameHero from "@/components/GameHero";
 import { GAMES } from "@/lib/games";
 
 export default function AdminHome() {
   return (
     <AdminGate>
-      <h1>Mes jeux</h1>
-      <div className="grid">
-        {GAMES.map((g) => (
-          <Link key={g.slug} href={`/admin/${g.slug}`} className="card game-card">
-            <div className="emoji">{g.emoji}</div>
-            <div className="row between">
-              <h2 style={{ margin: 0 }}>{g.name}</h2>
-              <span className="badge gold">{g.subject}</span>
-            </div>
-            <span className="btn" style={{ alignSelf: "flex-start" }}>Gérer les salles →</span>
-          </Link>
+      <section className="center" style={{ margin: "4px 0 8px" }}>
+        <h1>Mes jeux</h1>
+        <p className="muted" style={{ margin: 0, fontSize: "1.05rem" }}>Choisis un jeu pour créer et piloter ses salles.</p>
+      </section>
+      <div className="heroes" style={{ paddingBottom: "16vh" }}>
+        {GAMES.map((g, i) => (
+          <GameHero key={g.slug} game={g} index={i} href={`/admin/${g.slug}`} action="Gérer les salles →" />
         ))}
       </div>
     </AdminGate>
