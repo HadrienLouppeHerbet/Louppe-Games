@@ -1,0 +1,85 @@
+/* Styles du Dernier Wagon et de Rami Royal (thème du site). */
+
+/* ---------- commun ---------- */
+.split-even { display: grid; gap: 16px; grid-template-columns: 1fr; }
+@media (min-width: 820px) { .split-even { grid-template-columns: 1fr 1fr; } }
+.split-even > * { min-width: 0; }
+.log { list-style: none; margin: 0; padding: 0; max-height: 280px; overflow-y: auto; font-size: .9rem; }
+.log li { padding: 5px 0; border-bottom: 1px solid var(--glass-line); }
+.log li:first-child { color: var(--glow); font-weight: 700; }
+.dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; vertical-align: middle; box-shadow: 0 0 0 2px rgba(0, 0, 0, .3); }
+.scroll { overflow-x: auto; }
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* ---------- Le Dernier Wagon ---------- */
+.train-wrap { overflow-x: auto; padding-bottom: 6px; }
+.train { display: flex; gap: 10px; min-width: max-content; padding: 10px 2px 4px; }
+.car { width: 150px; flex-shrink: 0; display: grid; grid-template-rows: 64px 74px auto; border-radius: 14px; overflow: hidden;
+  background: linear-gradient(180deg, #6b3b23, #4a2716); border: 2px solid #2a1408; box-shadow: var(--shadow); }
+.car.loco { background: linear-gradient(180deg, #3a3f4a, #1f232b); border-color: #0d0f14; }
+.car.tail { outline: 2px dashed var(--holly); outline-offset: 3px; }
+.car .roof { background: rgba(255, 213, 107, 0.12); border-bottom: 3px solid #2a1408; display: flex; flex-wrap: wrap; align-content: center; gap: 4px; padding: 6px; }
+.car .inside { background: repeating-linear-gradient(90deg, rgba(0, 0, 0, .18) 0 22px, transparent 22px 26px); display: flex; flex-wrap: wrap; align-content: center; gap: 4px; padding: 6px; }
+.car-label { font-size: .78rem; padding: 5px 8px; background: rgba(0, 0, 0, .35); display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.car-label .loot { color: var(--glow); }
+.car-label .tail-tag { color: #ffb3bd; margin-left: auto; }
+.bandit { position: relative; display: inline-flex; align-items: center; gap: 2px; padding: 4px 7px; border-radius: 999px; font-weight: 800; font-size: .8rem; color: #1b1205; box-shadow: 0 2px 0 rgba(0, 0, 0, .4); transition: transform .3s; }
+.bandit .arrow { font-style: normal; font-size: .7rem; }
+.bandit.me { outline: 3px solid #fff; }
+.bandit.acting { animation: bump .6s ease-in-out infinite; }
+.bandit.stunned { transform: rotate(-90deg) scale(.85); opacity: .85; }
+.bandit .ko { position: absolute; top: -10px; right: -8px; font-size: .85rem; }
+@keyframes bump { 50% { transform: translateY(-5px) scale(1.08); } }
+.tcard { display: inline-flex; align-items: center; gap: 6px; padding: 7px 10px; border-radius: 10px; background: #f5e6c8; color: #3a220f; font-weight: 800; font-size: .85rem; border: 2px solid #8a5a2b; box-shadow: 0 3px 0 #5a3517; font-family: inherit; }
+.tcard .e { font-size: 1.1rem; }
+.tcard.back { background: repeating-linear-gradient(45deg, #8a5a2b 0 6px, #6b4320 6px 12px); color: #f5e6c8; justify-content: center; min-width: 44px; }
+.tcard.dim { opacity: .55; }
+button.tcard { cursor: pointer; }
+.tcard.big { flex-direction: column; padding: 12px 14px; min-width: 92px; position: relative; }
+.tcard.big .e { font-size: 1.8rem; }
+.tcard.picked { background: var(--glow); border-color: #b9741c; transform: translateY(-4px); }
+.order-badge { position: absolute; top: -10px; right: -8px; width: 24px; height: 24px; border-radius: 50%; background: var(--holly); color: #fff; display: grid; place-items: center; font-size: .8rem; }
+.hand-row { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+.slot-wrap { display: inline-flex; align-items: center; gap: 6px; }
+.reveal-grid { display: grid; gap: 8px; }
+.reveal-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.reveal-row .who { width: 150px; font-weight: 700; overflow-wrap: anywhere; }
+
+/* ---------- Rami Royal ---------- */
+.pcard { position: relative; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; width: 58px; height: 84px; border-radius: 9px;
+  background: #fffdf7; color: #1d1d1d; border: 2px solid #d9cfb8; box-shadow: 0 3px 8px rgba(0, 0, 0, .35); font-family: inherit; font-weight: 800; padding: 0; flex-shrink: 0; }
+button.pcard { cursor: pointer; transition: transform .12s; }
+button.pcard:hover:not(:disabled) { transform: translateY(-4px); }
+.pcard .rk { font-size: 1.35rem; line-height: 1; }
+.pcard .st { font-size: 1.35rem; line-height: 1.1; }
+.pcard.s0 { color: #1d1d1d; }
+.pcard.s1 { color: #d1263b; }
+.pcard.s2 { color: #1f7a3f; }
+.pcard.s3 { color: #e07b00; }
+.pcard.s4 { color: #2c58c7; }
+.pcard.joker { background: linear-gradient(135deg, #fff1c9, #ffd1e8); color: #8a2b6d; }
+.pcard.wild::after { content: "★"; position: absolute; top: 3px; right: 5px; font-size: .75rem; color: #c98a00; }
+.pcard.selected { transform: translateY(-12px); border-color: var(--glow); box-shadow: 0 0 0 3px var(--glow), 0 8px 14px rgba(0, 0, 0, .4); }
+.pcard.hint { border-color: #6ec8ff; box-shadow: 0 0 0 3px rgba(110, 200, 255, .7), 0 3px 8px rgba(0, 0, 0, .35); }
+.pcard.small { width: 38px; height: 54px; border-radius: 7px; }
+.pcard.small .rk, .pcard.small .st { font-size: .95rem; }
+.pcard.back { background: repeating-linear-gradient(45deg, #2c58c7 0 7px, #2347a3 7px 14px); color: #fff; border-color: #fff; }
+.pcard.back .cnt { font-size: .8rem; background: rgba(0, 0, 0, .4); padding: 0 6px; border-radius: 99px; }
+.pcard.empty { background: transparent; border: 2px dashed var(--glass-line); box-shadow: none; }
+.hand { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; padding-top: 12px; }
+.help-box { background: rgba(4, 14, 38, 0.5); border: 1px solid var(--glass-line); border-radius: 12px; padding: 10px 12px; }
+.melds { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; }
+.meld { display: inline-flex; gap: 3px; padding: 4px; border-radius: 10px; background: rgba(79, 214, 154, 0.18); border: 1px solid rgba(79, 214, 154, 0.5); }
+.meld.loose { background: rgba(255, 93, 115, 0.15); border-color: rgba(255, 93, 115, 0.5); }
+.seat { padding: 6px 8px; border-radius: 10px; }
+.seat.turn { background: rgba(255, 213, 107, 0.16); }
+.result-row { padding: 8px 0; border-bottom: 1px solid var(--glass-line); }
+.score-table th { font-size: .8rem; color: var(--muted); padding: 4px; }
+.score-table tr.me td { color: var(--glow); }
+
+@media (max-width: 600px) {
+  .car { width: 122px; }
+  .pcard { width: 48px; height: 70px; }
+  .reveal-row .who { width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) { .bandit.acting { animation: none; } }

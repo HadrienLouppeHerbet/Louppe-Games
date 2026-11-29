@@ -39,6 +39,21 @@ Côté prof : voir le mot et l'imposteur, passer le tour d'un élève absent, cl
    Le Chasseur tire en mourant. Fin : plus de loups → village ; loups ≥ autres → loups.
 Le formateur peut agir à la place du MJ, le retirer, ou mener lui-même la partie depuis son espace.
 
+### 🤠 Le Dernier Wagon (3 à 7 joueurs)
+Jeu de programmation : chaque manche, chaque bandit choisit en secret 3 cartes (Avancer, Étage,
+Demi-tour, Tir, + options Réflexe et Cheval), puis les cartes sont révélées une à une (une toutes
+les 2,6 s, synchronisé pour tous). En fin de manche, le dernier wagon se détache. Dernier bandit à
+bord = vainqueur ; sinon, à la locomotive, le plus de butins. Conventions de règles documentées en
+tête de `lib/train/logic.ts`. Le formateur peut programmer au hasard pour les retardataires.
+
+### 👑 Rami Royal (2 à 7 joueurs)
+Rami en 11 manches (3 → 13 cartes), 5 familles (♠ ♥ ♣ ♦ ☾), 6 jokers + joker tournant
+(la valeur distribuée). Les joueurs piochent / défaussent ; le serveur calcule automatiquement
+la meilleure combinaison de chaque main (aide affichée, conseil de défausse, sortie validée).
+Pénalités : valeur faciale, V/D/R = 11/12/13, joker de manche 20, joker 50. Nombre de manches réglable.
+
+Ces deux jeux reprennent des mécaniques de jeux du commerce avec un nom et un habillage originaux.
+
 ## Déployer sur Vercel
 
 1. Pousser ce dossier sur GitHub, puis **Add New → Project** sur vercel.com et l'importer.

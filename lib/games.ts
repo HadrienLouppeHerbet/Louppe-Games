@@ -32,4 +32,24 @@ export const GAMES: GameInfo[] = [
     emoji: "🐺",
     image: "/games/werewolf.webp",
   },
+  {
+    slug: "train",
+    name: "Le Dernier Wagon",
+    subject: "Stratégie",
+    description:
+      "Western ferroviaire : programme 3 actions en secret, tire sur les autres bandits et reste à bord d'un train qui perd un wagon à chaque manche.",
+    short: "Reste à bord… le dernier wagon se détache !",
+    emoji: "🤠",
+    image: "/games/train.webp",
+  },
+  {
+    slug: "rummy",
+    name: "Rami Royal",
+    subject: "Calcul",
+    description:
+      "Rami en 11 manches : forme des groupes et des suites avec un joker qui change à chaque manche, et termine avec le moins de points.",
+    short: "Combine tes cartes, le joker change à chaque manche !",
+    emoji: "👑",
+    image: "/games/rummy.webp",
+  },
 ];

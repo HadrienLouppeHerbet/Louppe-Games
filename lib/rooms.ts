@@ -1,0 +1,65 @@
+/**
+ * Stockage générique des salles d'un jeu (Redis / mémoire), avec verrou
+ * et transitions temporelles appliquées à la lecture.
+ */
+import { NotFound } from "./imposter/repo.ts";
+import { kv, withLock } from "./store.ts";
+
+export type BaseRoom = { id: string; createdAt: number; updatedAt: number };
+
+const TTL = 60 * 60 * 24;
+
+export function createRepo<R extends BaseRoom>(prefix: string, advance?: (r: R, now: number) => boolean) {
+  const INDEX = `${prefix}:rooms`;
+  const key = (id: string) => `${prefix}:room:${id}`;
+
+  const getRoom = (id: string) => kv.get<R>(key(id));
+
+  async function saveRoom(room: R) {
+    room.updatedAt = Date.now();
+    await kv.set(key(room.id), room, TTL);
+    await kv.sadd(INDEX, room.id);
+  }
+
+  async function deleteRoom(id: string) {
+    await kv.del(key(id));
+    await kv.srem(INDEX, id);
+  }
+
+  async function mutateRoom<T>(id: string, fn: (room: R) => T): Promise<{ room: R; result: T }> {
+    return withLock(`${prefix}:${id}`, async () => {
+      const room = await getRoom(id);
+      if (!room) throw new NotFound();
+      advance?.(room, Date.now());
+      const result = fn(room);
+      await saveRoom(room);
+      return { room, result };
+    });
+  }
+
+  /** Lecture avec application des étapes dues (ex. résolution pas à pas). */
+  async function readRoom(id: string): Promise<R | null> {
+    const room = await getRoom(id);
+    if (!room || !advance) return room;
+    const probe = structuredClone(room);
+    if (!advance(probe, Date.now())) return room;
+    try {
+      return (await mutateRoom(id, () => undefined)).room;
+    } catch {
+      return getRoom(id);
+    }
+  }
+
+  async function listRooms(): Promise<R[]> {
+    const ids = await kv.smembers(INDEX);
+    const rooms = await Promise.all(ids.map(async (id) => [id, await readRoom(id)] as const));
+    const out: R[] = [];
+    for (const [id, r] of rooms) {
+      if (r) out.push(r);
+      else await kv.srem(INDEX, id);
+    }
+    return out.sort((a, b) => a.createdAt - b.createdAt);
+  }
+
+  return { getRoom, saveRoom, deleteRoom, mutateRoom, readRoom, listRooms };
+}

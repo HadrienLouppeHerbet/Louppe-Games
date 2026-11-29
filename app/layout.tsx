@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import WinterScene from "@/components/WinterScene";
 import "./globals.css";
+import "./games.css";
 
 export const metadata: Metadata = {
   title: "Louppe Games",

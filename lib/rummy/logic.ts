@@ -1,0 +1,437 @@
+/**
+ * « Rami Royal » — rami en manches, joker tournant, 5 familles.
+ * Mécaniques inspirées de la fiche fournie ; nom et habillage originaux.
+ *
+ * Le serveur calcule automatiquement la meilleure façon de combiner une main
+ * (partition optimale par masque de bits), les joueurs n'ont qu'à piocher / défausser.
+ * Conventions : pioche épuisée → la défausse (sauf sa carte du dessus) est remélangée ;
+ * égalité finale → victoire partagée.
+ */
+import { GameError, randomId, shuffle } from "../imposter/logic.ts";
+
+export const MIN_PLAYERS = 2;
+export const MAX_PLAYERS = 7;
+export const ROUND_END_MS = 14000;
+export const TOTAL_ROUNDS = 11;
+
+export const SUITS = [
+  { symbol: "♠", name: "pique", color: "black" },
+  { symbol: "♥", name: "cœur", color: "red" },
+  { symbol: "♣", name: "trèfle", color: "green" },
+  { symbol: "♦", name: "carreau", color: "orange" },
+  { symbol: "☾", name: "lune", color: "blue" },
+] as const;
+
+export type CardInfo = { id: number; suit: number; rank: number; joker: boolean };
+
+/** 2 × (5 familles × rangs 3..13) + 6 jokers = 116 cartes. */
+export const DECK_SIZE = 116;
+export function card(id: number): CardInfo {
+  if (id >= 110) return { id, suit: -1, rank: 0, joker: true };
+  const k = id % 55;
+  return { id, suit: Math.floor(k / 11), rank: 3 + (k % 11), joker: false };
+}
+
+export const rankLabel = (rank: number) => (rank === 11 ? "V" : rank === 12 ? "D" : rank === 13 ? "R" : String(rank));
+export const cardsForRound = (round: number) => round + 2;
+export const wildRankForRound = (round: number) => round + 2;
+
+export function isWild(id: number, wildRank: number) {
+  const c = card(id);
+  return c.joker || c.rank === wildRank;
+}
+
+export function penalty(id: number, wildRank: number) {
+  const c = card(id);
+  if (c.joker) return 50;
+  if (c.rank === wildRank) return 20;
+  return c.rank;
+}
+
+/** Ces cartes forment-elles un groupe ou une suite valide ? */
+export function isMeld(ids: number[], wildRank: number): boolean {
+  if (ids.length < 3) return false;
+  const naturals = ids.filter((id) => !isWild(id, wildRank)).map(card);
+  if (naturals.length === 0) return true;
+  // groupe : même valeur
+  if (naturals.every((c) => c.rank === naturals[0].rank)) return true;
+  // suite : même famille, valeurs distinctes, trous comblés par les jokers
+  if (!naturals.every((c) => c.suit === naturals[0].suit)) return false;
+  const ranks = naturals.map((c) => c.rank);
+  if (new Set(ranks).size !== ranks.length) return false;
+  const span = Math.max(...ranks) - Math.min(...ranks) + 1;
+  return span <= ids.length && ids.length <= 11;
+}
+
+export type Arrangement = { penalty: number; melds: number[][]; leftover: number[] };
+
+const cache = new Map<string, Arrangement>();
+
+/** Meilleure façon de combiner une main (pénalité minimale). */
+export function bestArrangement(hand: number[], wildRank: number): Arrangement {
+  const key = `${wildRank}:${[...hand].sort((a, b) => a - b).join(",")}`;
+  const hit = cache.get(key);
+  if (hit) return hit;
+  const n = hand.length;
+  const full = (1 << n) - 1;
+  const valid = new Uint8Array(1 << n);
+  for (let m = 1; m <= full; m++) {
+    let bits = 0;
+    for (let x = m; x; x &= x - 1) bits++;
+    if (bits < 3) continue;
+    const ids: number[] = [];
+    for (let i = 0; i < n; i++) if (m & (1 << i)) ids.push(hand[i]);
+    valid[m] = isMeld(ids, wildRank) ? 1 : 0;
+  }
+  const dp = new Int32Array(1 << n).fill(-1);
+  const choice = new Int32Array(1 << n);
+  dp[0] = 0;
+  const pen = hand.map((id) => penalty(id, wildRank));
+  // ordre croissant des masques : les sous-masques sont déjà calculés
+  for (let m = 1; m <= full; m++) {
+    const low = m & -m;
+    const li = 31 - Math.clz32(low);
+    let best = pen[li] + dp[m ^ low];
+    let pick = low; // carte laissée seule
+    for (let s = m; s; s = (s - 1) & m) {
+      if (!(s & low) || !valid[s]) continue;
+      const v = dp[m ^ s];
+      if (v < best) {
+        best = v;
+        pick = s | (1 << 30); // marqueur « combinaison »
+      }
+    }
+    dp[m] = best;
+    choice[m] = pick;
+  }
+  const melds: number[][] = [];
+  const leftover: number[] = [];
+  for (let m = full; m; ) {
+    const c = choice[m];
+    const isCombo = (c & (1 << 30)) !== 0;
+    const s = c & ~(1 << 30);
+    const ids: number[] = [];
+    for (let i = 0; i < n; i++) if (s & (1 << i)) ids.push(hand[i]);
+    if (isCombo) melds.push(ids);
+    else leftover.push(...ids);
+    m ^= s;
+  }
+  const res = { penalty: dp[full], melds, leftover };
+  if (cache.size > 2000) cache.clear();
+  cache.set(key, res);
+  return res;
+}
+
+/* --------------------------------- salle --------------------------------- */
+
+export type Player = {
+  id: string;
+  token: string;
+  name: string;
+  joinedAt: number;
+  hand: number[];
+  total: number;
+  scores: number[];
+  wins: number;
+};
+
+export type Phase = "lobby" | "draw" | "discard" | "roundEnd" | "end";
+
+export type RoundResult = { playerId: string; penalty: number; melds: number[][]; leftover: number[] };
+
+export type Room = {
+  id: string;
+  name: string;
+  maxPlayers: number;
+  autoStart: boolean;
+  rounds: number;
+  phase: Phase;
+  players: Player[];
+  order: string[];
+  dealerIdx: number;
+  round: number;
+  deck: number[];
+  discard: number[];
+  turnIdx: number;
+  outPlayer: string | null;
+  /** joueurs qui doivent encore jouer leur dernier tour */
+  lastTurns: string[];
+  results: RoundResult[];
+  phaseEndsAt: number | null;
+  log: string[];
+  winners: string[];
+  gamesPlayed: number;
+  createdAt: number;
+  updatedAt: number;
+};
+
+type Rng = () => number;
+
+export function createRoom(opts: { name: string; maxPlayers: number; autoStart?: boolean; rounds?: number }): Room {
+  const name = opts.name.trim().slice(0, 40);
+  if (!name) throw new GameError("Donne un nom à la salle.");
+  const maxPlayers = Math.floor(opts.maxPlayers);
+  if (!(maxPlayers >= MIN_PLAYERS && maxPlayers <= MAX_PLAYERS))
+    throw new GameError(`Le nombre de joueurs doit être entre ${MIN_PLAYERS} et ${MAX_PLAYERS}.`);
+  const rounds = Math.min(TOTAL_ROUNDS, Math.max(1, Math.floor(opts.rounds ?? TOTAL_ROUNDS)));
+  const now = Date.now();
+  return {
+    id: randomId(8), name, maxPlayers, autoStart: opts.autoStart ?? true, rounds,
+    phase: "lobby", players: [], order: [], dealerIdx: 0, round: 0, deck: [], discard: [],
+    turnIdx: 0, outPlayer: null, lastTurns: [], results: [], phaseEndsAt: null, log: [], winners: [],
+    gamesPlayed: 0, createdAt: now, updatedAt: now,
+  };
+}
+
+const find = (r: Room, id: string | null | undefined) => r.players.find((p) => p.id === id);
+export const currentId = (r: Room) => r.order[r.turnIdx] ?? null;
+const say = (r: Room, t: string) => {
+  r.log.push(t);
+  if (r.log.length > 60) r.log.shift();
+};
+
+export function join(r: Room, rawName: string, rng: Rng = Math.random) {
+  const name = rawName.replace(/\s+/g, " ").trim().slice(0, 40);
+  if (name.length < 2) throw new GameError("Ton nom doit contenir au moins 2 caractères.");
+  const existing = r.players.find((p) => p.name.toLowerCase() === name.toLowerCase());
+  if (existing) return existing;
+  if (r.phase !== "lobby") throw new GameError("Cette partie a déjà commencé.");
+  if (r.players.length >= r.maxPlayers) throw new GameError("Cette salle est complète.");
+  const p: Player = { id: randomId(10, rng), token: randomId(24, rng), name, joinedAt: Date.now(), hand: [], total: 0, scores: [], wins: 0 };
+  r.players.push(p);
+  if (r.autoStart && r.players.length === r.maxPlayers) startGame(r, rng);
+  return p;
+}
+
+export function leave(r: Room, id: string) {
+  if (r.phase !== "lobby") throw new GameError("Tu ne peux pas quitter une partie en cours.");
+  r.players = r.players.filter((p) => p.id !== id);
+}
+
+export function startGame(r: Room, rng: Rng = Math.random) {
+  if (r.phase !== "lobby" && r.phase !== "end") throw new GameError("La partie est déjà en cours.");
+  if (r.players.length < MIN_PLAYERS) throw new GameError(`Il faut au moins ${MIN_PLAYERS} joueurs.`);
+  r.order = shuffle(r.players.map((p) => p.id), rng);
+  r.players.forEach((p) => {
+    p.total = 0;
+    p.scores = [];
+  });
+  r.dealerIdx = r.order.length - 1; // le 1er de la liste commence
+  r.round = 0;
+  r.log = [];
+  r.winners = [];
+  r.gamesPlayed += 1;
+  deal(r, rng);
+}
+
+function deal(r: Room, rng: Rng = Math.random) {
+  r.round += 1;
+  const n = cardsForRound(r.round);
+  r.deck = shuffle(Array.from({ length: DECK_SIZE }, (_, i) => i), rng);
+  for (const p of r.players) p.hand = r.deck.splice(0, n);
+  r.discard = [r.deck.shift()!];
+  r.turnIdx = (r.dealerIdx + 1) % r.order.length;
+  r.outPlayer = null;
+  r.lastTurns = [];
+  r.results = [];
+  r.phase = "draw";
+  r.phaseEndsAt = null;
+  say(r, `🃏 Manche ${r.round} : ${n} cartes chacun, les ${rankLabel(wildRankForRound(r.round))} sont jokers.`);
+}
+
+function requireTurn(r: Room, playerId: string, phase: Phase) {
+  if (r.phase !== phase) throw new GameError(phase === "draw" ? "Tu as déjà pioché." : "Pioche d'abord une carte.");
+  if (currentId(r) !== playerId) throw new GameError("Ce n'est pas ton tour.");
+}
+
+export function draw(r: Room, playerId: string, from: "deck" | "discard", rng: Rng = Math.random) {
+  if (r.phase !== "draw" && r.phase !== "discard") throw new GameError("Ce n'est pas le moment de piocher.");
+  requireTurn(r, playerId, "draw");
+  const p = find(r, playerId)!;
+  if (from === "discard") {
+    if (!r.discard.length) throw new GameError("La défausse est vide.");
+    p.hand.push(r.discard.pop()!);
+    say(r, `${p.name} prend la carte de la défausse.`);
+  } else {
+    if (!r.deck.length) {
+      const top = r.discard.pop()!;
+      r.deck = shuffle(r.discard, rng);
+      r.discard = [top];
+      say(r, "🔀 La pioche est vide : la défausse est remélangée.");
+    }
+    if (!r.deck.length) throw new GameError("Plus aucune carte à piocher.");
+    p.hand.push(r.deck.shift()!);
+    say(r, `${p.name} pioche une carte.`);
+  }
+  r.phase = "discard";
+}
+
+/** Défausser une carte ; `goOut` = annoncer sa sortie (toute la main restante doit être combinée). */
+export function discard(r: Room, playerId: string, cardId: number, goOut = false, now = Date.now()) {
+  requireTurn(r, playerId, "discard");
+  const p = find(r, playerId)!;
+  const i = p.hand.indexOf(cardId);
+  if (i < 0) throw new GameError("Cette carte n'est pas dans ta main.");
+  const rest = p.hand.filter((_, k) => k !== i);
+  const wild = wildRankForRound(r.round);
+  if (goOut) {
+    if (r.outPlayer) throw new GameError("Un joueur est déjà sorti : c'est ton dernier tour.");
+    if (bestArrangement(rest, wild).penalty !== 0) throw new GameError("Toutes tes cartes ne sont pas encore combinées.");
+  }
+  p.hand = rest;
+  r.discard.push(cardId);
+  const c = card(cardId);
+  if (!goOut) say(r, `${p.name} défausse ${c.joker ? "un joker 🃏" : `${rankLabel(c.rank)} ${SUITS[c.suit].symbol}`}.`);
+  if (goOut) {
+    r.outPlayer = p.id;
+    const n = r.order.length;
+    r.lastTurns = Array.from({ length: n - 1 }, (_, k) => r.order[(r.turnIdx + 1 + k) % n]);
+    say(r, `👑 ${p.name} sort ! Chacun joue un dernier tour.`);
+  }
+  if (r.outPlayer && !goOut) r.lastTurns = r.lastTurns.filter((id) => id !== p.id);
+  if (r.outPlayer && r.lastTurns.length === 0) return scoreRound(r, now);
+  r.turnIdx = (r.turnIdx + 1) % r.order.length;
+  r.phase = "draw";
+}
+
+function scoreRound(r: Room, now: number) {
+  const wild = wildRankForRound(r.round);
+  r.results = r.order.map((id) => {
+    const p = find(r, id)!;
+    const a = bestArrangement(p.hand, wild);
+    const pen = id === r.outPlayer ? 0 : a.penalty;
+    p.scores.push(pen);
+    p.total += pen;
+    return { playerId: id, penalty: pen, melds: a.melds, leftover: a.leftover };
+  });
+  say(r, `📊 Fin de la manche ${r.round}.`);
+  if (r.round >= r.rounds) {
+    const min = Math.min(...r.players.map((p) => p.total));
+    r.winners = r.players.filter((p) => p.total === min).map((p) => p.id);
+    r.winners.forEach((id) => (find(r, id)!.wins += 1));
+    r.phase = "end";
+    r.phaseEndsAt = null;
+    say(r, `🏆 ${r.winners.map((id) => find(r, id)!.name).join(" et ")} ${r.winners.length > 1 ? "gagnent" : "gagne"} avec ${min} points.`);
+    return;
+  }
+  r.phase = "roundEnd";
+  r.phaseEndsAt = now + ROUND_END_MS;
+}
+
+export function advance(r: Room, now = Date.now(), rng: Rng = Math.random): boolean {
+  if (r.phase === "roundEnd" && r.phaseEndsAt !== null && now >= r.phaseEndsAt) {
+    r.dealerIdx = (r.dealerIdx + 1) % r.order.length;
+    deal(r, rng);
+    return true;
+  }
+  return false;
+}
+
+/** Le formateur passe la manche suivante tout de suite. */
+export function nextRound(r: Room, rng: Rng = Math.random) {
+  if (r.phase !== "roundEnd") throw new GameError("Pas de manche à lancer maintenant.");
+  r.phaseEndsAt = 0;
+  advance(r, Date.now(), rng);
+}
+
+export function backToLobby(r: Room) {
+  r.phase = "lobby";
+  r.round = 0;
+  r.deck = [];
+  r.discard = [];
+  r.results = [];
+  r.winners = [];
+  r.players.forEach((p) => (p.hand = []));
+}
+
+/** Retirer un joueur (en partie : sa main est défaussée, il ne joue plus). */
+export function kick(r: Room, id: string, now = Date.now()) {
+  const p = find(r, id);
+  if (!p) throw new GameError("Joueur introuvable.");
+  if (r.phase === "lobby" || r.phase === "end") {
+    r.players = r.players.filter((x) => x.id !== id);
+    r.order = r.order.filter((x) => x !== id);
+    return;
+  }
+  const wasCurrent = currentId(r) === id;
+  const idx = r.order.indexOf(id);
+  r.players = r.players.filter((x) => x.id !== id);
+  r.order = r.order.filter((x) => x !== id);
+  r.lastTurns = r.lastTurns.filter((x) => x !== id);
+  if (r.order.length < MIN_PLAYERS) {
+    backToLobby(r);
+    return;
+  }
+  if (idx < r.turnIdx) r.turnIdx -= 1;
+  if (r.dealerIdx >= r.order.length) r.dealerIdx = 0;
+  if (r.turnIdx >= r.order.length) r.turnIdx = 0;
+  if (wasCurrent && (r.phase === "draw" || r.phase === "discard")) r.phase = "draw";
+  if (r.outPlayer && r.lastTurns.length === 0 && (r.phase === "draw" || r.phase === "discard")) scoreRound(r, now);
+}
+
+/* --------------------------------- vues --------------------------------- */
+
+export type RoomSummary = { id: string; name: string; players: number; maxPlayers: number; phase: Phase };
+export const summarize = (r: Room): RoomSummary => ({ id: r.id, name: r.name, players: r.players.length, maxPlayers: r.maxPlayers, phase: r.phase });
+
+export function viewFor(r: Room, viewerId: string | null, admin: boolean) {
+  const me = find(r, viewerId);
+  const wild = wildRankForRound(r.round || 1);
+  const showResults = r.phase === "roundEnd" || r.phase === "end";
+  return {
+    id: r.id,
+    name: r.name,
+    maxPlayers: r.maxPlayers,
+    autoStart: r.autoStart,
+    rounds: r.rounds,
+    phase: r.phase,
+    round: r.round,
+    cardsThisRound: cardsForRound(r.round || 1),
+    wildRank: wild,
+    current: r.phase === "draw" || r.phase === "discard" ? currentId(r) : null,
+    dealer: r.order[r.dealerIdx] ?? null,
+    order: r.order,
+    deckCount: r.deck.length,
+    discardTop: r.discard[r.discard.length - 1] ?? null,
+    outPlayer: r.outPlayer,
+    lastTurns: r.lastTurns,
+    players: r.players.map((p) => ({
+      id: p.id,
+      name: p.name,
+      cards: p.hand.length,
+      total: p.total,
+      scores: p.scores,
+      wins: p.wins,
+      hand: admin ? p.hand : null,
+    })),
+    results: showResults ? r.results : [],
+    phaseEndsAt: r.phaseEndsAt,
+    serverNow: Date.now(),
+    log: r.log.slice(-12),
+    winners: r.winners,
+    me: me
+      ? {
+          id: me.id,
+          name: me.name,
+          hand: me.hand,
+          // aide : meilleure combinaison actuelle (et meilleure sortie possible si 1 carte en trop)
+          help: r.phase === "lobby" || !me.hand.length ? null : helpFor(me.hand, wild, r.phase === "discard" && currentId(r) === me.id),
+        }
+      : null,
+  };
+}
+
+/** Aide au joueur : combinaisons actuelles et, avant de défausser, la défausse qui minimise la pénalité. */
+function helpFor(hand: number[], wild: number, beforeDiscard: boolean) {
+  if (!beforeDiscard) return { ...bestArrangement(hand, wild), bestDiscard: null as number | null, canGoOut: false };
+  let best: { id: number; a: Arrangement } | null = null;
+  for (const id of new Set(hand)) {
+    const rest = [...hand];
+    rest.splice(rest.indexOf(id), 1);
+    const a = bestArrangement(rest, wild);
+    if (!best || a.penalty < best.a.penalty) best = { id, a };
+  }
+  return { ...best!.a, bestDiscard: best!.id, canGoOut: best!.a.penalty === 0 };
+}
+
+export type RoomView = ReturnType<typeof viewFor>;

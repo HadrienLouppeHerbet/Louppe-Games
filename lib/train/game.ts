@@ -1,0 +1,25 @@
+import type { GameDef } from "../gameApi.ts";
+import { createRepo } from "../rooms.ts";
+import { advance, autoPlan, backToLobby, createRoom, join, kick, leave, program, startGame, summarize, viewFor, type Card, type Room } from "./logic.ts";
+
+export const repo = createRepo<Room>("train", (r, now) => advance(r, now));
+
+export const trainGame: GameDef<Room> = {
+  repo,
+  defaultName: "Train",
+  create: (b, name) =>
+    createRoom({ name, maxPlayers: Number(b.maxPlayers), autoStart: b.autoStart !== false, reflex: b.reflex === true, horse: b.horse === true }),
+  summarize,
+  view: viewFor,
+  join: (r, name) => join(r, name),
+  leave,
+  playerActions: {
+    program: (r, pid, b) => program(r, pid, (Array.isArray(b.plan) ? b.plan : []) as Card[]),
+  },
+  adminActions: {
+    start: (r) => startGame(r),
+    autoPlan: (r) => autoPlan(r),
+    kick: (r, b) => kick(r, String(b.target ?? "")),
+    lobby: (r) => backToLobby(r),
+  },
+};

@@ -9,7 +9,7 @@ export default function Games() {
   return (
     <>
       <StudentBar session={session} />
-      <main className="container village-page">
+      <main className="container village-page" style={{ maxWidth: 1240 }}>
         <section className="center" style={{ margin: "12px 0 8px" }}>
           <h1>{session?.student ? `Bonjour ${session.student.prenom} !` : "Bienvenue !"}</h1>
           <p className="muted" style={{ margin: 0, fontSize: "1.05rem" }}>Choisis le jeu ouvert par ton formateur.</p>
