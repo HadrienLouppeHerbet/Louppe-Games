@@ -4,14 +4,16 @@ import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import StudentBar from "@/components/StudentBar";
 import GmConsole from "@/components/werewolf/GmConsole";
-import { DeathNews, Graveyard, nameOf, RoleCard, roleLabel, VoteBoard, Winner } from "@/components/werewolf/Parts";
+import { DeathNews, Graveyard, nameOf, RoleCard, roleLabel, roleName, VoteBoard, Winner } from "@/components/werewolf/Parts";
 import { api, loadCreds, saveCreds, usePoll, useSession, type Creds } from "@/lib/client";
 import { ROLES, type RoomView } from "@/lib/werewolf/logic";
+import { useLang } from "@/lib/i18n";
 
 export default function WerewolfGame() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const { session } = useSession();
+  const { t } = useLang();
   const [creds, setCreds] = useState<Creds | null | undefined>(undefined);
   useEffect(() => setCreds(loadCreds("werewolf", id)), [id]);
 
@@ -36,21 +38,21 @@ export default function WerewolfGame() {
 
   return (
     <div className={night ? "night-mode" : ""}>
-      <StudentBar session={session} back={{ href: "/werewolf", label: "← Villages" }} />
+      <StudentBar session={session} back={{ href: "/werewolf", label: t("← Villages", "← Villages") }} />
       <main className="container stack">
         {notFound && (
           <div className="card center">
-            <h2>Cette salle n'existe plus.</h2>
-            <Link className="btn" href="/werewolf">Retour</Link>
+            <h2>{t("Cette salle n'existe plus.", "This room doesn't exist anymore.")}</h2>
+            <Link className="btn" href="/werewolf">{t("Retour", "Back")}</Link>
           </div>
         )}
-        {error && !notFound && <div className="error">Problème de connexion : {error.message}</div>}
-        {!room && !error && <p className="muted pulse center">Chargement…</p>}
+        {error && !notFound && <div className="error">{t("Problème de connexion", "Connection problem")} : {error.message}</div>}
+        {!room && !error && <p className="muted pulse center">{t("Chargement…", "Loading…")}</p>}
         {room && (
           <>
             <div className="row between">
               <h1 style={{ margin: 0, fontSize: "clamp(2rem, 6vw, 3rem)" }}>{room.name}</h1>
-              {room.isGm ? <span className="badge gold">🎩 Maître du jeu</span> : room.gmName ? <span className="badge">MJ : {room.gmName}</span> : null}
+              {room.isGm ? <span className="badge gold">🎩 {t("Maître du jeu", "Game master")}</span> : room.gmName ? <span className="badge">{t("MJ", "GM")} : {room.gmName}</span> : null}
             </div>
             {room.isGm ? (
               <>
@@ -68,14 +70,16 @@ export default function WerewolfGame() {
 }
 
 function LeaveButton({ act, onLeft }: { act: (b: Record<string, unknown>) => Promise<void>; onLeft: () => void }) {
+  const { t } = useLang();
   return (
     <button className="btn ghost small" style={{ alignSelf: "center" }} onClick={async () => { await act({ action: "leave" }); onLeft(); }}>
-      Quitter la salle
+      {t("Quitter la salle", "Leave the room")}
     </button>
   );
 }
 
 function PlayerScreen({ room, act, onLeft }: { room: RoomView; act: (b: Record<string, unknown>) => Promise<void>; onLeft: () => void }) {
+  const { t, lang } = useLang();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const me = room.me;
@@ -97,13 +101,13 @@ function PlayerScreen({ room, act, onLeft }: { room: RoomView; act: (b: Record<s
       <div className="card stack center">
         <div className="big-result">{room.players.length} / {room.maxPlayers}</div>
         <p className="muted pulse" style={{ margin: 0 }}>
-          {room.hasGm ? `Maître du jeu : ${room.gmName}. ` : "Pas encore de maître du jeu. "}
-          {room.autoStart ? "La partie démarre quand le village est complet." : "Le formateur lancera la partie."}
+          {room.hasGm ? t(`Maître du jeu : ${room.gmName}. `, `Game master: ${room.gmName}. `) : t("Pas encore de maître du jeu. ", "No game master yet. ")}
+          {room.autoStart ? t("La partie démarre quand le village est complet.", "The game starts when the village is full.") : t("Le formateur lancera la partie.", "Your teacher will start the game.")}
         </p>
         <div className="players" style={{ justifyContent: "center" }}>
           {room.players.map((p) => <span key={p.id} className={`chip ${me?.id === p.id ? "me" : ""}`}>{p.name}</span>)}
         </div>
-        <div className="small muted">Rôles en jeu : {room.composition.map((r) => ROLES[r].emoji).join(" ")}</div>
+        <div className="small muted">{t("Rôles en jeu", "Roles in play")} : {room.composition.map((r) => ROLES[r].emoji).join(" ")}</div>
         {me && <LeaveButton act={act} onLeft={onLeft} />}
       </div>
     );
@@ -116,31 +120,31 @@ function PlayerScreen({ room, act, onLeft }: { room: RoomView; act: (b: Record<s
     <>
       {room.phase === "end" && <Winner room={room} />}
       {me?.role && <RoleCard role={me.role} dead={!me.alive} />}
-      {me && !me.alive && room.phase !== "end" && <div className="notice center">💀 Tu es mort·e. Reste silencieux·se et regarde la suite… 🤫</div>}
-      {!me && <div className="notice">Tu regardes ce village en spectateur.</div>}
+      {me && !me.alive && room.phase !== "end" && <div className="notice center">💀 {t("Tu es mort·e. Reste silencieux·se et regarde la suite…", "You are dead. Stay silent and watch what happens…")} 🤫</div>}
+      {!me && <div className="notice">{t("Tu regardes ce village en spectateur.", "You are watching this village as a spectator.")}</div>}
 
       {wolves.length > 0 && room.phase !== "end" && (
-        <div className="notice">🐺 Ta meute : <b>{wolves.map((w) => w.name).join(", ")}</b></div>
+        <div className="notice">🐺 {t("Ta meute", "Your pack")} : <b>{wolves.map((w) => w.name).join(", ")}</b></div>
       )}
 
       {room.phase === "night" && (
         <div className="card center stack night-card">
           <div style={{ fontSize: "3.5rem" }}>🌙</div>
-          <div className="big-result">C'est la nuit…</div>
-          <p style={{ margin: 0 }}>Ferme les yeux et attends que le maître du jeu t'appelle.</p>
+          <div className="big-result">{t("C'est la nuit…", "It's night time…")}</div>
+          <p style={{ margin: 0 }}>{t("Ferme les yeux et attends que le maître du jeu t'appelle.", "Close your eyes and wait for the game master to call you.")}</p>
           {room.witchInfo && (
-            <div className="notice">🧪 La victime des loups cette nuit : <b>{room.witchInfo.victim ? nameOf(room, room.witchInfo.victim) : "personne"}</b>. Montre ton choix au MJ.</div>
+            <div className="notice">🧪 {t("La victime des loups cette nuit", "The werewolves' victim tonight")} : <b>{room.witchInfo.victim ? nameOf(room, room.witchInfo.victim) : t("personne", "nobody")}</b>. {t("Montre ton choix au MJ.", "Show your choice to the GM.")}</div>
           )}
         </div>
       )}
 
       {me?.role === "seer" && lastVision && room.phase !== "end" && (
         <div className="card center">
-          <div className="small muted">🔮 Ta vision de la nuit {lastVision.round}</div>
-          <div className="big-result">{nameOf(room, lastVision.target)} est {roleLabel(lastVision.role)}</div>
+          <div className="small muted">🔮 {t(`Ta vision de la nuit ${lastVision.round}`, `Your vision from night ${lastVision.round}`)}</div>
+          <div className="big-result">{nameOf(room, lastVision.target)} {t("est", "is")} {roleLabel(lastVision.role, lang)}</div>
           {room.visions.length > 1 && (
             <div className="small muted">
-              Avant : {room.visions.slice(0, -1).map((v) => `${nameOf(room, v.target)} (${ROLES[v.role].name})`).join(", ")}
+              {t("Avant", "Before")} : {room.visions.slice(0, -1).map((v) => `${nameOf(room, v.target)} (${roleName(v.role, lang)})`).join(", ")}
             </div>
           )}
         </div>
@@ -150,16 +154,19 @@ function PlayerScreen({ room, act, onLeft }: { room: RoomView; act: (b: Record<s
 
       {room.phase === "hunter" && (
         <div className="card center">
-          🏹 <b>{nameOf(room, room.hunterPending)}</b> était le Chasseur ! {me?.id === room.hunterPending ? "Désigne au maître du jeu le joueur que tu emportes avec toi." : "Il va emporter quelqu'un avec lui…"}
+          🏹 <b>{nameOf(room, room.hunterPending)}</b> {t("était le Chasseur !", "was the Hunter!")}{" "}
+          {me?.id === room.hunterPending
+            ? t("Désigne au maître du jeu le joueur que tu emportes avec toi.", "Point to the player you take down with you.")
+            : t("Il va emporter quelqu'un avec lui…", "They will take someone down with them…")}
         </div>
       )}
 
       {room.phase === "day" && (
         <div className="card stack">
-          <h2 style={{ margin: 0 }}>🗳️ Qui est un loup-garou ?</h2>
+          <h2 style={{ margin: 0 }}>🗳️ {t("Qui est un loup-garou ?", "Who is a werewolf?")}</h2>
           {me?.alive ? (
             <>
-              <p className="muted" style={{ margin: 0 }}>{room.myVote ? "Vote enregistré. Tu peux changer d'avis tant que le MJ n'a pas tranché." : "Débattez, puis vote pour éliminer un joueur."}</p>
+              <p className="muted" style={{ margin: 0 }}>{room.myVote ? t("Vote enregistré. Tu peux changer d'avis tant que le MJ n'a pas tranché.", "Vote saved. You can change your mind until the GM decides.") : t("Débattez, puis vote pour éliminer un joueur.", "Discuss, then vote to eliminate a player.")}</p>
               <div className="vote-grid">
                 {room.players.filter((p) => p.alive && p.id !== me.id).map((p) => (
                   <button key={p.id} className={`vote-btn ${room.myVote === p.id ? "chosen" : ""}`} disabled={busy} onClick={() => run({ action: "vote", target: p.id })}>
@@ -176,7 +183,7 @@ function PlayerScreen({ room, act, onLeft }: { room: RoomView; act: (b: Record<s
 
       {room.phase !== "end" && (
         <div className="card">
-          <h3>Villageois</h3>
+          <h3>{t("Villageois", "Villagers")}</h3>
           <div className="players">
             {room.players.map((p) => (
               <span key={p.id} className={`chip ${me?.id === p.id ? "me" : ""} ${p.alive ? "" : "out"}`}>

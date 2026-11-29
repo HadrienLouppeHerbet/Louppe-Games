@@ -4,12 +4,14 @@ import { useState } from "react";
 import StudentBar from "@/components/StudentBar";
 import { api, loadCreds, saveCreds, usePoll, useSession } from "@/lib/client";
 import type { RoomSummary } from "@/lib/werewolf/logic";
+import { useLang } from "@/lib/i18n";
 
 type JoinRes = { askGm?: boolean; pid?: string; token?: string };
 
 export default function WerewolfRooms() {
   const router = useRouter();
   const { session } = useSession();
+  const { t } = useLang();
   const { data, error } = usePoll(() => api<{ rooms: RoomSummary[] }>("/api/werewolf/rooms"), 3000);
   const [busy, setBusy] = useState<string | null>(null);
   const [ask, setAsk] = useState<RoomSummary | null>(null);
@@ -38,20 +40,23 @@ export default function WerewolfRooms() {
 
   return (
     <>
-      <StudentBar session={session} back={{ href: "/jeux", label: "← Jeux" }} />
+      <StudentBar session={session} back={{ href: "/jeux", label: t("← Jeux", "← Games") }} />
       <main className="container narrow stack">
         <div className="center">
-          <h1>🐺 Loup-Garou</h1>
+          <h1>🐺 {t("Loup-Garou", "Werewolf")}</h1>
           <p className="muted" style={{ margin: 0 }}>
-            La nuit, les loups-garous dévorent un villageois. Le jour, le village vote pour démasquer les loups. Qui survivra ?
+            {t(
+              "La nuit, les loups-garous dévorent un villageois. Le jour, le village vote pour démasquer les loups. Qui survivra ?",
+              "At night, the werewolves eat a villager. During the day, the village votes to unmask them. Who will survive?",
+            )}
           </p>
         </div>
         {err && <div className="error">{err}</div>}
         <div className="card">
-          <h2>Villages</h2>
+          <h2>{t("Villages", "Villages")}</h2>
           {error && <div className="error">{error.message}</div>}
-          {!data && !error && <p className="muted pulse">Chargement…</p>}
-          {data && rooms.length === 0 && <p className="muted">Aucune salle n'est ouverte pour l'instant. Attends ton formateur !</p>}
+          {!data && !error && <p className="muted pulse">{t("Chargement…", "Loading…")}</p>}
+          {data && rooms.length === 0 && <p className="muted">{t("Aucune salle n'est ouverte pour l'instant. Attends ton formateur !", "No room is open yet. Wait for your teacher!")}</p>}
           {rooms.map((r) => {
             const mine = !!loadCreds("werewolf", r.id);
             const full = r.players >= r.maxPlayers && r.hasGm;
@@ -61,15 +66,15 @@ export default function WerewolfRooms() {
                 <div>
                   <div style={{ fontWeight: 800 }}>{r.name}</div>
                   <div className="small muted">
-                    {r.players}/{r.maxPlayers} joueurs · {r.hasGm ? "MJ présent" : "pas encore de MJ"} ·{" "}
-                    {r.phase === "lobby" ? (full ? "complète" : "en attente") : r.phase === "end" ? "terminée" : "en cours"}
+                    {r.players}/{r.maxPlayers} {t("joueurs", "players")} · {r.hasGm ? t("MJ présent", "GM ready") : t("pas encore de MJ", "no GM yet")} ·{" "}
+                    {r.phase === "lobby" ? (full ? t("complète", "full") : t("en attente", "waiting")) : r.phase === "end" ? t("terminée", "finished") : t("en cours", "in progress")}
                   </div>
                 </div>
                 {mine ? (
-                  <button className="btn small" onClick={() => router.push(`/werewolf/${r.id}`)}>Revenir</button>
+                  <button className="btn small" onClick={() => router.push(`/werewolf/${r.id}`)}>{t("Revenir", "Go back")}</button>
                 ) : (
                   <button className="btn small" disabled={!open || busy !== null} onClick={() => join(r)}>
-                    {busy === r.id ? "…" : open ? "Rejoindre" : full && r.phase === "lobby" ? "Complète" : "En cours"}
+                    {busy === r.id ? "…" : open ? t("Rejoindre", "Join") : full && r.phase === "lobby" ? t("Complète", "Full") : t("En cours", "Started")}
                   </button>
                 )}
               </div>
@@ -82,15 +87,18 @@ export default function WerewolfRooms() {
         <div className="modal" role="dialog" aria-modal="true" aria-labelledby="gm-q">
           <div className="card stack center" style={{ maxWidth: 420, width: "100%" }}>
             <div style={{ fontSize: "3rem" }}>🎩</div>
-            <h2 id="gm-q" style={{ margin: 0 }}>Es-tu le maître du jeu ?</h2>
+            <h2 id="gm-q" style={{ margin: 0 }}>{t("Es-tu le maître du jeu ?", "Are you the game master?")}</h2>
             <p className="muted" style={{ margin: 0 }}>
-              Le maître du jeu ne joue pas : il raconte l'histoire, réveille les rôles la nuit et anime le vote. Il n'y en a qu'un par village.
+              {t(
+                "Le maître du jeu ne joue pas : il raconte l'histoire, réveille les rôles la nuit et anime le vote. Il n'y en a qu'un par village.",
+                "The game master doesn't play: they tell the story, wake up the roles at night and run the vote. There is only one per village.",
+              )}
             </p>
             <div className="row" style={{ justifyContent: "center" }}>
-              <button className="btn" disabled={busy !== null} onClick={() => join(ask, true)}>Oui, je suis le MJ</button>
-              <button className="btn secondary" disabled={busy !== null} onClick={() => join(ask, false)}>Non, je joue</button>
+              <button className="btn" disabled={busy !== null} onClick={() => join(ask, true)}>{t("Oui, je suis le MJ", "Yes, I'm the GM")}</button>
+              <button className="btn secondary" disabled={busy !== null} onClick={() => join(ask, false)}>{t("Non, je joue", "No, I'm playing")}</button>
             </div>
-            <button className="btn ghost small" style={{ alignSelf: "center" }} onClick={() => setAsk(null)}>Annuler</button>
+            <button className="btn ghost small" style={{ alignSelf: "center" }} onClick={() => setAsk(null)}>{t("Annuler", "Cancel")}</button>
           </div>
         </div>
       )}

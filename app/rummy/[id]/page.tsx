@@ -3,34 +3,35 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
 import { Countdown, Lobby, Modal, RulesButton, useGameRoom } from "@/components/common";
-import { CardBack, nameOf, PlayingCard, RummyRules } from "@/components/rummy/Cards";
+import { CardBack, nameOf, PlayingCard, rankOf, RummyRules } from "@/components/rummy/Cards";
 import StudentBar from "@/components/StudentBar";
 import { useSession } from "@/lib/client";
-import { card, rankLabel, type RoomView } from "@/lib/rummy/logic";
+import { card, type RoomView } from "@/lib/rummy/logic";
 import { useLang } from "@/lib/i18n";
 
 export default function RummyGame() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const { session } = useSession();
+  const { t, lang } = useLang();
   const { room, error, act, join, forget } = useGameRoom<RoomView>("rummy", id);
   const notFound = (error as { status?: number } | null)?.status === 404;
   const [scores, setScores] = useState(false);
 
   return (
     <>
-      <StudentBar session={session} back={{ href: "/rummy", label: "← Tables" }} />
+      <StudentBar session={session} back={{ href: "/rummy", label: t("← Tables", "← Tables") }} />
       <main className="container stack" style={{ maxWidth: 1100 }}>
-        {notFound && <div className="card center"><h2>Cette table n'existe plus.</h2><Link className="btn" href="/rummy">Retour</Link></div>}
-        {error && !notFound && <div className="error">Problème de connexion : {error.message}</div>}
-        {!room && !error && <p className="muted pulse center">Chargement…</p>}
+        {notFound && <div className="card center"><h2>{t("Cette table n'existe plus.", "This table doesn't exist anymore.")}</h2><Link className="btn" href="/rummy">{t("Retour", "Back")}</Link></div>}
+        {error && !notFound && <div className="error">{t("Problème de connexion", "Connection problem")} : {error.message}</div>}
+        {!room && !error && <p className="muted pulse center">{t("Chargement…", "Loading…")}</p>}
         {room && (
           <>
             <div className="row between">
               <h1 style={{ margin: 0, fontSize: "clamp(2rem, 6vw, 3rem)" }}>{room.name}</h1>
               <div className="row">
                 {room.phase !== "lobby" && (
-                  <span className="badge gold">Manche {room.round}/{room.rounds} · joker : {rankLabel(room.wildRank)}</span>
+                  <span className="badge gold">{t("Manche", "Round")} {room.round}/{room.rounds} · {t("joker", "wild")} : {rankOf(room.wildRank, lang)}</span>
                 )}
                 {room.phase !== "lobby" && <button className="btn ghost small" onClick={() => setScores(true)}>📊 Scores</button>}
                 <RulesButton><RummyRules /></RulesButton>
@@ -46,7 +47,7 @@ export default function RummyGame() {
                 canJoin={!!session?.student}
                 onJoin={join}
                 onLeave={async () => { await act({ action: "leave" }); forget(); router.push("/rummy"); }}
-                extra={<div className="small muted">Partie en {room.rounds} manche{room.rounds > 1 ? "s" : ""}</div>}
+                extra={<div className="small muted">{t(`Partie en ${room.rounds} manche${room.rounds > 1 ? "s" : ""}`, `${room.rounds}-round game`)}</div>}
               />
             ) : (
               <Table room={room} act={act} />
@@ -59,12 +60,13 @@ export default function RummyGame() {
 }
 
 function ScoreTable({ room }: { room: RoomView }) {
+  const { t } = useLang();
   const sorted = [...room.players].sort((a, b) => a.total - b.total);
   return (
     <div className="scroll">
       <table className="tally score-table">
         <thead>
-          <tr><th style={{ textAlign: "left" }}>Joueur</th>{Array.from({ length: room.rounds }, (_, i) => <th key={i}>M{i + 1}</th>)}<th>Total</th></tr>
+          <tr><th style={{ textAlign: "left" }}>{t("Joueur", "Player")}</th>{Array.from({ length: room.rounds }, (_, i) => <th key={i}>{t("M", "R")}{i + 1}</th>)}<th>Total</th></tr>
         </thead>
         <tbody>
           {sorted.map((p, i) => (
@@ -81,7 +83,7 @@ function ScoreTable({ room }: { room: RoomView }) {
 }
 
 function Table({ room, act }: { room: RoomView; act: (b: Record<string, unknown>) => Promise<void> }) {
-  const { lang } = useLang();
+  const { t, lang } = useLang();
   const me = room.me;
   const myTurn = !!me && room.current === me.id;
   const [selected, setSelected] = useState<number | null>(null);
@@ -118,7 +120,7 @@ function Table({ room, act }: { room: RoomView; act: (b: Record<string, unknown>
       {room.phase === "end" && (
         <div className="card center stack">
           <div style={{ fontSize: "3rem" }}>👑</div>
-          <div className="big-result">{room.winners.map((w) => nameOf(room, w)).join(" et ")} {room.winners.length > 1 ? "gagnent" : "gagne"} !</div>
+          <div className="big-result">{room.winners.map((w) => nameOf(room, w)).join(t(" et ", " and "))} {room.winners.length > 1 ? t("gagnent", "win") : t("gagne", "wins")}{t(" !", "!")}</div>
           <ScoreTable room={room} />
         </div>
       )}
@@ -129,16 +131,16 @@ function Table({ room, act }: { room: RoomView; act: (b: Record<string, unknown>
         <div className="card stack">
           <div className="center">
             {myTurn ? (
-              <b className="gold">{canDraw ? "🎯 À toi ! Prends une carte (pioche ou défausse)." : "Choisis une carte à défausser."}</b>
+              <b className="gold">{canDraw ? t("🎯 À toi ! Prends une carte (pioche ou défausse).", "🎯 Your turn! Take a card (deck or discard pile).") : t("Choisis une carte à défausser.", "Choose a card to discard.")}</b>
             ) : (
-              <>C'est au tour de <b className="gold">{nameOf(room, room.current)}</b>…</>
+              <>{t("C'est au tour de", "It's the turn of")} <b className="gold">{nameOf(room, room.current)}</b>…</>
             )}
-            {room.outPlayer && <div className="notice small" style={{ marginTop: 8 }}>👑 {nameOf(room, room.outPlayer)} est sorti·e ! {lastTurn ? "Dernier tour pour chacun." : ""}</div>}
+            {room.outPlayer && <div className="notice small" style={{ marginTop: 8 }}>👑 {nameOf(room, room.outPlayer)} {t("est sorti·e !", "went out!")} {lastTurn ? t("Dernier tour pour chacun.", "One last turn for everyone.") : ""}</div>}
           </div>
           <div className="row" style={{ justifyContent: "center", gap: 24 }}>
             <div className="center">
               <CardBack count={room.deckCount} onClick={canDraw ? () => run({ action: "draw", from: "deck" }) : undefined} disabled={busy} />
-              <div className="small muted">Pioche</div>
+              <div className="small muted">{t("Pioche", "Deck")}</div>
             </div>
             <div className="center">
               {room.discardTop !== null ? (
@@ -146,7 +148,7 @@ function Table({ room, act }: { room: RoomView; act: (b: Record<string, unknown>
               ) : (
                 <span className="pcard empty" />
               )}
-              <div className="small muted">Défausse</div>
+              <div className="small muted">{t("Défausse", "Discard")}</div>
             </div>
           </div>
         </div>
@@ -155,10 +157,10 @@ function Table({ room, act }: { room: RoomView; act: (b: Record<string, unknown>
       {me && room.phase !== "end" && room.phase !== "roundEnd" && (
         <div className="card stack">
           <div className="row between">
-            <h3 style={{ margin: 0 }}>Ta main ({hand.length})</h3>
+            <h3 style={{ margin: 0 }}>{t("Ta main", "Your hand")} ({hand.length})</h3>
             <div className="row">
-              <button className="btn ghost small" onClick={() => setSort(sort === "suit" ? "rank" : "suit")}>Trier par {sort === "suit" ? "valeur" : "famille"}</button>
-              <button className="btn ghost small" onClick={() => setShowHelp(!showHelp)}>{showHelp ? "Masquer l'aide" : "Afficher l'aide"}</button>
+              <button className="btn ghost small" onClick={() => setSort(sort === "suit" ? "rank" : "suit")}>{sort === "suit" ? t("Trier par valeur", "Sort by value") : t("Trier par famille", "Sort by suit")}</button>
+              <button className="btn ghost small" onClick={() => setShowHelp(!showHelp)}>{showHelp ? t("Masquer l'aide", "Hide help") : t("Afficher l'aide", "Show help")}</button>
             </div>
           </div>
           <div className="hand">
@@ -175,10 +177,10 @@ function Table({ room, act }: { room: RoomView; act: (b: Record<string, unknown>
           </div>
           {canDiscard && (
             <div className="row" style={{ justifyContent: "center" }}>
-              <button className="btn" disabled={selected === null || busy} onClick={() => run({ action: "discard", card: selected })}>Défausser</button>
+              <button className="btn" disabled={selected === null || busy} onClick={() => run({ action: "discard", card: selected })}>{t("Défausser", "Discard")}</button>
               {!room.outPlayer && (
                 <button className="btn secondary" disabled={selected === null || busy} onClick={() => run({ action: "discard", card: selected, goOut: true })}>
-                  👑 Défausser et sortir
+                  👑 {t("Défausser et sortir", "Discard and go out")}
                 </button>
               )}
             </div>
@@ -186,11 +188,11 @@ function Table({ room, act }: { room: RoomView; act: (b: Record<string, unknown>
           {err && <div className="error">{err}</div>}
           {showHelp && help && (
             <div className="help-box">
-              {canDiscard && help.canGoOut && <div className="gold"><b>👑 Tu peux sortir !</b> Défausse la carte en surbrillance et clique sur « Défausser et sortir ».</div>}
+              {canDiscard && help.canGoOut && <div className="gold"><b>👑 {t("Tu peux sortir !", "You can go out!")}</b> {t("Défausse la carte en surbrillance et clique sur « Défausser et sortir ».", "Discard the highlighted card and click \"Discard and go out\".")}</div>}
               {canDiscard && !help.canGoOut && help.bestDiscard !== null && (
-                <div className="small">💡 Conseil : défausser la carte en surbrillance te laisse <b>{help.penalty}</b> point{help.penalty > 1 ? "s" : ""} de pénalité.</div>
+                <div className="small">💡 {t("Conseil : défausser la carte en surbrillance te laisse", "Tip: discarding the highlighted card leaves you with")} <b>{help.penalty}</b> {t("point(s) de pénalité.", "penalty point(s).")}</div>
               )}
-              {!canDiscard && <div className="small">Si la manche s'arrêtait maintenant : <b>{help.penalty}</b> point{help.penalty > 1 ? "s" : ""}.</div>}
+              {!canDiscard && <div className="small">{t("Si la manche s'arrêtait maintenant", "If the round ended now")} : <b>{help.penalty}</b> {t("point(s)", "point(s)")}.</div>}
               <div className="melds">
                 {help.melds.map((m, i) => (
                   <span key={i} className="meld">{m.map((id, k) => <PlayingCard key={k} id={id} wild={room.wildRank} small />)}</span>
@@ -205,7 +207,7 @@ function Table({ room, act }: { room: RoomView; act: (b: Record<string, unknown>
       )}
 
       <div className="card">
-        <h3>Joueurs</h3>
+        <h3>{t("Joueurs", "Players")}</h3>
         {room.order.map((id) => {
           const p = room.players.find((x) => x.id === id)!;
           return (
@@ -213,7 +215,7 @@ function Table({ room, act }: { room: RoomView; act: (b: Record<string, unknown>
               <span>
                 {room.current === id ? "▶ " : ""}<b>{p.name}</b>
                 {room.outPlayer === id && " 👑"}
-                {room.lastTurns.includes(id) && <span className="small muted"> · dernier tour</span>}
+                {room.lastTurns.includes(id) && <span className="small muted"> · {t("dernier tour", "last turn")}</span>}
               </span>
               <span className="small">🂠 {p.cards} · <b>{p.total}</b> pts</span>
             </div>
@@ -228,11 +230,12 @@ function Table({ room, act }: { room: RoomView; act: (b: Record<string, unknown>
 }
 
 function RoundResults({ room }: { room: RoomView }) {
+  const { t } = useLang();
   return (
     <div className="card stack">
       <div className="row between">
-        <h2 style={{ margin: 0 }}>📊 Fin de la manche {room.round}</h2>
-        <span className="small muted">Manche suivante dans <Countdown endsAt={room.phaseEndsAt} serverNow={room.serverNow} /></span>
+        <h2 style={{ margin: 0 }}>📊 {t(`Fin de la manche ${room.round}`, `End of round ${room.round}`)}</h2>
+        <span className="small muted">{t("Manche suivante dans", "Next round in")} <Countdown endsAt={room.phaseEndsAt} serverNow={room.serverNow} /></span>
       </div>
       {room.results.map((res) => (
         <div key={res.playerId} className="result-row">

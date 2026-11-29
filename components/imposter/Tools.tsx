@@ -1,10 +1,12 @@
 "use client";
 import { useEffect, useState } from "react";
 import { api, usePoll } from "@/lib/client";
+import { useLang } from "@/lib/i18n";
 import { MIN_PLAYERS, POINTS, type RankRow, type RoomView } from "@/lib/imposter/logic";
 
 /** Boutons « Classement » et « Règles », disponibles à tout moment dans L'Imposteur. */
 export default function ImposterTools({ room, myName }: { room?: RoomView | null; myName?: string | null }) {
+  const { t } = useLang();
   const [open, setOpen] = useState<"rank" | "rules" | null>(null);
 
   // Échap ferme la fenêtre
@@ -18,15 +20,15 @@ export default function ImposterTools({ room, myName }: { room?: RoomView | null
   return (
     <>
       <div className="row tools">
-        <button className="btn ghost small" onClick={() => setOpen("rank")}>🏆 Classement</button>
-        <button className="btn ghost small" onClick={() => setOpen("rules")}>📜 Règles</button>
+        <button className="btn ghost small" onClick={() => setOpen("rank")}>🏆 {t("Classement", "Leaderboard")}</button>
+        <button className="btn ghost small" onClick={() => setOpen("rules")}>📜 {t("Règles", "Rules")}</button>
       </div>
       {open && (
         <div className="modal" role="dialog" aria-modal="true" onClick={(e) => e.target === e.currentTarget && setOpen(null)}>
           <div className="card stack modal-box">
             <div className="row between">
-              <h2 style={{ margin: 0 }}>{open === "rank" ? "🏆 Classement" : "📜 Règles du jeu"}</h2>
-              <button className="btn ghost small" onClick={() => setOpen(null)} aria-label="Fermer">✕</button>
+              <h2 style={{ margin: 0 }}>{open === "rank" ? `🏆 ${t("Classement", "Leaderboard")}` : `📜 ${t("Règles du jeu", "Game rules")}`}</h2>
+              <button className="btn ghost small" onClick={() => setOpen(null)} aria-label={t("Fermer", "Close")}>✕</button>
             </div>
             {open === "rank" ? <Ranking room={room} myName={myName} /> : <Rules />}
           </div>
@@ -39,6 +41,7 @@ export default function ImposterTools({ room, myName }: { room?: RoomView | null
 const medal = (i: number) => (i === 0 ? "🥇" : i === 1 ? "🥈" : i === 2 ? "🥉" : `${i + 1}`);
 
 function Ranking({ room, myName }: { room?: RoomView | null; myName?: string | null }) {
+  const { t } = useLang();
   const [tab, setTab] = useState<"room" | "all">(room ? "room" : "all");
   const all = usePoll(tab === "all" ? () => api<{ rows: RankRow[] }>("/api/imposter/leaderboard").then((d) => d.rows) : null, 4000);
 
@@ -52,13 +55,13 @@ function Ranking({ room, myName }: { room?: RoomView | null; myName?: string | n
     <>
       <div className="rank-tabs">
         <button className={tab === "room" ? "active" : ""} disabled={!room} onClick={() => setTab("room")}>
-          {room ? `Cette salle (${room.name})` : "Cette salle"}
+          {t("Cette salle", "This room")}{room ? ` (${room.name})` : ""}
         </button>
-        <button className={tab === "all" ? "active" : ""} onClick={() => setTab("all")}>Toutes les salles</button>
+        <button className={tab === "all" ? "active" : ""} onClick={() => setTab("all")}>{t("Toutes les salles", "All rooms")}</button>
       </div>
-      {tab === "all" && !all.data && !all.error && <p className="muted pulse">Chargement…</p>}
+      {tab === "all" && !all.data && !all.error && <p className="muted pulse">{t("Chargement…", "Loading…")}</p>}
       {tab === "all" && all.error && <div className="error">{all.error.message}</div>}
-      {rows.length === 0 && (tab === "room" || all.data) && <p className="muted">Personne n'a encore de points.</p>}
+      {rows.length === 0 && (tab === "room" || all.data) && <p className="muted">{t("Personne n'a encore de points.", "Nobody has any points yet.")}</p>}
       <ol className="rank">
         {rows.map((r, i) => (
           <li key={r.roomId + r.name} className={r.name.toLowerCase() === me ? "me" : ""}>
@@ -76,8 +79,13 @@ function Ranking({ room, myName }: { room?: RoomView | null; myName?: string | n
 }
 
 export function Rules() {
+  const { lang } = useLang();
+  return <div className="rules">{lang === "fr" ? <RulesFr /> : <RulesEn />}</div>;
+}
+
+function RulesFr() {
   return (
-    <div className="rules">
+    <>
       <h3>🎯 Le but</h3>
       <p>Tous les joueurs reçoivent le même mot secret en anglais… sauf un : <b>l'imposteur</b>. Les joueurs doivent le démasquer, l'imposteur doit se fondre dans le groupe.</p>
       <p className="small muted">Selon la salle, l'imposteur ne reçoit rien, reçoit seulement la catégorie du mot, ou reçoit un mot proche (dans ce cas, il ne sait même pas qu'il est l'imposteur !).</p>
@@ -108,6 +116,43 @@ export function Rules() {
         <li>Joueurs : soyez précis pour prouver que vous connaissez le mot… mais pas trop, sinon l'imposteur le devine !</li>
         <li>Imposteur : écoute bien les premiers indices et reste vague.</li>
       </ul>
-    </div>
+    </>
+  );
+}
+
+function RulesEn() {
+  return (
+    <>
+      <h3>🎯 The goal</h3>
+      <p>All players get the same secret word in English… except one: <b>the imposter</b>. The players must unmask them, the imposter must blend in.</p>
+      <p className="small muted">Depending on the room, the imposter gets nothing, only the category of the word, or a similar word (in that case, they don't even know they are the imposter!).</p>
+      <h3>🔁 A round</h3>
+      <ol>
+        <li><b>Clues</b>: one at a time, in the order shown, each player gives a word or a short phrase <b>in English</b> related to the secret word. Saying the word itself is not allowed!</li>
+        <li><b>Vote</b>: once everyone has spoken, each player votes for the person they suspect. You can change your vote until everyone has voted.</li>
+        <li><b>Result</b>: the player with the most votes is eliminated. If there is a tie, nobody is eliminated.</li>
+      </ol>
+      <h3>🏁 End of the game</h3>
+      <ul>
+        <li>If the imposter is eliminated, <b>the players win</b>.</li>
+        <li>If only <b>3 players</b> are left and the imposter is still there, <b>the imposter wins</b>.</li>
+        <li>Otherwise, a new round starts.</li>
+      </ul>
+      <h3>⭐ Points</h3>
+      <table className="tally">
+        <tbody>
+          <tr><td>You vote for the imposter</td><td className="gold">+{POINTS.goodVote}</td></tr>
+          <tr><td>Imposter: you survive a vote</td><td className="gold">+{POINTS.imposterSurvives}</td></tr>
+          <tr><td>The players win (each team member, even if eliminated)</td><td className="gold">+{POINTS.crewWin}</td></tr>
+          <tr><td>The imposter wins</td><td className="gold">+{POINTS.imposterWin}</td></tr>
+        </tbody>
+      </table>
+      <p className="small muted">Points add up from one game to the next in the same room. At least {MIN_PLAYERS} players are needed.</p>
+      <h3>💡 Tips</h3>
+      <ul>
+        <li>Players: be precise enough to prove you know the word… but not too precise, or the imposter will guess it!</li>
+        <li>Imposter: listen carefully to the first clues and stay vague.</li>
+      </ul>
+    </>
   );
 }

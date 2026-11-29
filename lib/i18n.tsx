@@ -67,7 +67,7 @@ export function LangSwitch() {
       title={lang === "en" ? "Passer en français" : "Switch to English"}
       aria-label={lang === "en" ? "Passer en français" : "Switch to English"}
     >
-      {lang === "en" ? "🇫🇷 FR" : "🇬🇧 EN"}
+      🌐 {lang === "en" ? "FR" : "EN"}
     </button>
   );
 }

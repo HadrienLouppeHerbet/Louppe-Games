@@ -162,7 +162,7 @@ function SecretCard({ room }: { room: RoomView }) {
   if (!s) return null;
   const isImp = s.isImposter === true;
   return (
-    <div className={`secret ${isImp ? "imposter" : ""} ${hidden ? "hidden" : ""}`} onClick={() => setHidden(!hidden)}>
+    <div className={`secret ${isImp ? "imposter" : ""} ${hidden ? "hidden" : ""}`} data-stamp={isImp ? "SUSPECT" : t("CONFIDENTIEL", "TOP SECRET")} onClick={() => setHidden(!hidden)}>
       {isImp ? (
         <>
           <div className="label">{t("Ton rôle", "Your role")}</div>

@@ -157,12 +157,12 @@
   border: 3px solid #8a8f96; border-radius: 8px;
 }
 .theme-dossier .secret::after { /* tampon */
-  content: "CONFIDENTIEL"; position: absolute; left: 12px; bottom: 8px;
+  content: attr(data-stamp); position: absolute; left: 12px; bottom: 8px;
   font-family: var(--type); font-size: .8rem; letter-spacing: .12em; color: var(--red);
   border: 2px solid var(--red); padding: 1px 8px; transform: rotate(-10deg); opacity: .8;
   animation: stamp .45s .35s cubic-bezier(.2,1.6,.4,1) both;
 }
-.theme-dossier .secret.imposter::after { content: "SUSPECT"; font-size: .95rem; }
+.theme-dossier .secret.imposter::after { font-size: .95rem; }
 .theme-dossier .secret .label { font-family: var(--type); text-transform: uppercase; letter-spacing: .15em; font-size: .8rem; color: var(--muted); }
 .theme-dossier .secret .word {
   font-family: var(--type); font-size: clamp(2rem, 9vw, 3.1rem); margin: 8px auto; word-break: break-word;

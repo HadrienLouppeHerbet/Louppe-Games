@@ -1,12 +1,21 @@
 "use client";
 import { useEffect, useState } from "react";
+import { useLang } from "@/lib/i18n";
 import type { RoomView } from "@/lib/imposter/logic";
 
 export const nameOf = (room: RoomView, id: string | null | undefined) =>
   room.players.find((p) => p.id === id)?.name ?? "?";
 
+/** Raisons de fin de partie (texte serveur en français) → anglais. */
+const END_REASON_EN: Record<string, string> = {
+  "L'imposteur a quitté la partie.": "The imposter left the game.",
+  "L'imposteur a été démasqué !": "The imposter was unmasked!",
+  "Il ne reste que 3 joueurs : l'imposteur a survécu !": "Only 3 players left: the imposter survived!",
+};
+
 /** Ordre de passage de la manche en cours, avec les indices déjà donnés. */
 export function OrderPanel({ room }: { room: RoomView }) {
+  const { t } = useLang();
   const clues = room.clues.filter((c) => c.round === room.round);
   const idx = room.currentSpeaker ? room.order.indexOf(room.currentSpeaker) : room.order.length;
   return (
@@ -18,10 +27,10 @@ export function OrderPanel({ room }: { room: RoomView }) {
           <li key={id} className={cls}>
             <span style={{ fontWeight: 700 }}>
               {nameOf(room, id)}
-              {room.me?.id === id && <span className="muted small"> (toi)</span>}
+              {room.me?.id === id && <span className="muted small"> ({t("toi", "you")})</span>}
             </span>
             {clue && <span className="clue">{clue.text ?? "✓"}</span>}
-            {!clue && id === room.currentSpeaker && <span className="clue pulse">en train de jouer…</span>}
+            {!clue && id === room.currentSpeaker && <span className="clue pulse">{t("en train de jouer…", "playing…")}</span>}
           </li>
         );
       })}
@@ -31,6 +40,7 @@ export function OrderPanel({ room }: { room: RoomView }) {
 
 /** Indices des manches précédentes + résultats des votes. */
 export function History({ room }: { room: RoomView }) {
+  const { t } = useLang();
   const rounds = Array.from({ length: Math.max(0, room.round) }, (_, i) => i + 1).reverse();
   const past = rounds.filter((r) => r < room.round || room.phase === "end" || room.phase === "reveal");
   if (past.length === 0) return null;
@@ -39,9 +49,10 @@ export function History({ room }: { room: RoomView }) {
       {past.map((r) => {
         const clues = room.clues.filter((c) => c.round === r);
         const elim = room.history.find((h) => h.round === r && !h.kicked);
+        const who = elim ? nameOf(room, elim.playerId) : "";
         return (
           <div key={r}>
-            <h3>Manche {r}</h3>
+            <h3>{t("Manche", "Round")} {r}</h3>
             {room.clueMode === "written" && (
               <div className="players" style={{ marginBottom: 8 }}>
                 {clues.map((c) => (
@@ -54,8 +65,10 @@ export function History({ room }: { room: RoomView }) {
             {elim && (
               <div className="small muted">
                 {elim.tie
-                  ? "Égalité — personne n'a été éliminé."
-                  : `${nameOf(room, elim.playerId)} a été éliminé·e (${elim.wasImposter ? "c'était l'imposteur !" : "ce n'était pas l'imposteur"}).`}
+                  ? t("Égalité — personne n'a été éliminé.", "Tie — nobody was eliminated.")
+                  : elim.wasImposter
+                    ? t(`${who} a été éliminé·e (c'était l'imposteur !).`, `${who} was voted out (the imposter!).`)
+                    : t(`${who} a été éliminé·e (ce n'était pas l'imposteur).`, `${who} was voted out (not the imposter).`)}
               </div>
             )}
           </div>
@@ -66,16 +79,17 @@ export function History({ room }: { room: RoomView }) {
 }
 
 export function Tally({ room, votes }: { room: RoomView; votes: Record<string, string> }) {
+  const { t } = useLang();
   const entries = Object.entries(votes);
-  if (!entries.length) return <p className="muted small">Aucun vote.</p>;
+  if (!entries.length) return <p className="muted small">{t("Aucun vote.", "No votes.")}</p>;
   return (
     <table className="tally small">
       <tbody>
-        {entries.map(([v, t]) => (
+        {entries.map(([v, target]) => (
           <tr key={v}>
             <td>{nameOf(room, v)}</td>
-            <td className="muted">a voté contre</td>
-            <td style={{ fontWeight: 800 }}>{nameOf(room, t)}</td>
+            <td className="muted">{t("a voté contre", "voted for")}</td>
+            <td style={{ fontWeight: 800 }}>{nameOf(room, target)}</td>
           </tr>
         ))}
       </tbody>
@@ -85,9 +99,10 @@ export function Tally({ room, votes }: { room: RoomView; votes: Record<string, s
 
 /** Points gagnés à la dernière manche. */
 export function Gains({ room }: { room: RoomView }) {
+  const { t } = useLang();
   const last = room.history[room.history.length - 1];
   const entries = Object.entries(last?.gains ?? {}).sort((a, b) => b[1] - a[1]);
-  if (!entries.length) return <p className="small muted" style={{ margin: 0 }}>Personne ne gagne de point cette manche.</p>;
+  if (!entries.length) return <p className="small muted" style={{ margin: 0 }}>{t("Personne ne gagne de point cette manche.", "Nobody scores this round.")}</p>;
   return (
     <div className="players" style={{ justifyContent: "center" }}>
       {entries.map(([id, n]) => (
@@ -114,32 +129,36 @@ export function Countdown({ room }: { room: RoomView }) {
 
 /** Résultat du dernier vote. */
 export function RevealPanel({ room }: { room: RoomView }) {
+  const { t } = useLang();
   const last = room.history[room.history.length - 1];
   if (!last) return null;
+  const who = nameOf(room, last.playerId);
   return (
     <div className="card center stack">
-      <div className="muted">Manche {last.round} — résultat du vote</div>
+      <div className="muted">{t(`Manche ${last.round} — résultat du vote`, `Round ${last.round} — vote result`)}</div>
       {last.tie ? (
-        <div className="big-result">Égalité ! Personne n'est éliminé.</div>
+        <div className="big-result">{t("Égalité ! Personne n'est éliminé.", "It's a tie! Nobody is eliminated.")}</div>
       ) : (
         <>
-          <div className="big-result">{nameOf(room, last.playerId)} est éliminé·e…</div>
-          <div className="big-result" style={{ color: "var(--red)" }}>…et ce n'était PAS l'imposteur 😱</div>
+          <div className="big-result">{t(`${who} est éliminé·e…`, `${who} is eliminated…`)}</div>
+          <div className="big-result" style={{ color: "var(--red)" }}>{t("…et ce n'était PAS l'imposteur 😱", "…and was NOT the imposter 😱")}</div>
         </>
       )}
       <Tally room={room} votes={last.votes} />
       <Gains room={room} />
       <div className="muted">
-        Manche suivante dans <Countdown room={room} />
+        {t("Manche suivante dans", "Next round in")} <Countdown room={room} />
       </div>
     </div>
   );
 }
 
 export function EndPanel({ room }: { room: RoomView }) {
+  const { t, lang } = useLang();
   const crew = room.winner === "crew";
   const imposter = nameOf(room, room.reveal?.imposterId);
   const last = room.history[room.history.length - 1];
+  const reason = room.endReason && lang === "en" ? END_REASON_EN[room.endReason] ?? room.endReason : room.endReason;
   return (
     <div className="card center stack">
       <div>
@@ -155,22 +174,22 @@ export function EndPanel({ room }: { room: RoomView }) {
             rotate: "-6deg",
           }}
         >
-          {crew ? "AFFAIRE RÉSOLUE" : "AFFAIRE NON RÉSOLUE"}
+          {crew ? t("AFFAIRE RÉSOLUE", "CASE CLOSED") : t("AFFAIRE NON RÉSOLUE", "CASE UNSOLVED")}
         </span>
       </div>
       <div className="big-result" style={{ color: crew ? "var(--green)" : "var(--red)" }}>
-        {crew ? "Les joueurs ont gagné !" : "L'imposteur a gagné !"}
+        {crew ? t("Les joueurs ont gagné !", "The players win!") : t("L'imposteur a gagné !", "The imposter wins!")}
       </div>
-      <div className="muted">{room.endReason}</div>
+      <div className="muted">{reason}</div>
       <div>
-        L'imposteur était <b className="gold">{imposter}</b>.
+        {t("L'imposteur était", "The imposter was")} <b className="gold">{imposter}</b>.
       </div>
       <div>
-        Le mot secret était <b className="gold">{room.reveal?.word}</b>
+        {t("Le mot secret était", "The secret word was")} <b className="gold">{room.reveal?.word}</b>
         {room.reveal?.decoy && (
           <>
             {" "}
-            (l'imposteur avait <b className="gold">{room.reveal.decoy}</b>)
+            ({t("l'imposteur avait", "the imposter had")} <b className="gold">{room.reveal.decoy}</b>)
           </>
         )}
         .
