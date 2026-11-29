@@ -1,3 +1,4 @@
+import { logIfEnded } from "../history.ts";
 import { kv, withLock } from "../store.ts";
 import { advanceIfDue, type Room } from "./logic.ts";
 
@@ -11,6 +12,17 @@ export async function getRoom(id: string): Promise<Room | null> {
 
 export async function saveRoom(room: Room) {
   room.updatedAt = Date.now();
+  await logIfEnded("imposter", room, (r) =>
+    r.players.map((p) => {
+      const imp = p.id === r.imposterId;
+      return {
+        name: p.name,
+        result: (imp ? r.winner === "imposter" : r.winner === "crew") ? "win" : "lose",
+        detail: imp ? "🕵️ Imposteur" : "🧑‍🤝‍🧑 Équipage",
+        detailEn: imp ? "🕵️ Imposter" : "🧑‍🤝‍🧑 Crew",
+      } as const;
+    }),
+  );
   await kv.set(key(room.id), room, TTL);
   await kv.sadd(INDEX, room.id);
 }

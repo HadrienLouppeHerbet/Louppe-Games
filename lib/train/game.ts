@@ -2,7 +2,17 @@ import type { GameDef } from "../gameApi.ts";
 import { createRepo } from "../rooms.ts";
 import { advance, autoPlan, reveal, backToLobby, startWithBots, chooseAvatar, createRoom, join, kick, leave, program, startGame, summarize, viewFor, type Card, type Room } from "./logic.ts";
 
-export const repo = createRepo<Room>("train", (r, now) => advance(r, now));
+export const repo = createRepo<Room>(
+  "train",
+  (r, now) => advance(r, now),
+  (r) =>
+    r.players.map((p) => ({
+      name: p.name,
+      result: r.draw ? "draw" : r.winners.includes(p.id) ? "win" : "lose",
+      detail: `💰 ${p.loot.reduce((a, b) => a + b, 0)} $`,
+      detailEn: `💰 $${p.loot.reduce((a, b) => a + b, 0)}`,
+    })),
+);
 
 export const trainGame: GameDef<Room> = {
   repo,

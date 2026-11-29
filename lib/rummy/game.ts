@@ -2,7 +2,11 @@ import type { GameDef } from "../gameApi.ts";
 import { createRepo } from "../rooms.ts";
 import { advance, backToLobby, createRoom, discard, draw, join, kick, leave, nextRound, startGame, summarize, viewFor, type Room } from "./logic.ts";
 
-export const repo = createRepo<Room>("rummy", (r, now) => advance(r, now));
+export const repo = createRepo<Room>(
+  "rummy",
+  (r, now) => advance(r, now),
+  (r) => r.players.map((p) => ({ name: p.name, result: r.winners.includes(p.id) ? "win" : "lose", detail: `${p.total} pts`, detailEn: `${p.total} pts` })),
+);
 
 export const rummyGame: GameDef<Room> = {
   repo,

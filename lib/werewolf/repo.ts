@@ -1,6 +1,7 @@
+import { logIfEnded } from "../history.ts";
 import { kv, withLock } from "../store.ts";
 import { NotFound } from "../imposter/repo.ts";
-import type { Room } from "./logic.ts";
+import { ROLES, type Room } from "./logic.ts";
 
 const INDEX = "werewolf:rooms";
 const key = (id: string) => `werewolf:room:${id}`;
@@ -10,6 +11,14 @@ export const getRoom = (id: string) => kv.get<Room>(key(id));
 
 export async function saveRoom(room: Room) {
   room.updatedAt = Date.now();
+  await logIfEnded("werewolf", room, (r) =>
+    r.players
+      .filter((p) => p.role)
+      .map((p) => {
+        const role = ROLES[p.role!];
+        return { name: p.name, result: role.team === r.winner ? "win" : "lose", detail: `${role.emoji} ${role.name}`, detailEn: `${role.emoji} ${role.en}` } as const;
+      }),
+  );
   await kv.set(key(room.id), room, TTL);
   await kv.sadd(INDEX, room.id);
 }

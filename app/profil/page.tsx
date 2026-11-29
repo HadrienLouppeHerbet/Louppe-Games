@@ -2,13 +2,16 @@
 import { useEffect, useState } from "react";
 import AvatarView from "@/components/AvatarView";
 import StudentBar from "@/components/StudentBar";
-import { choices, partUrl, randomAvatar, SLOTS, type AvatarConfig, type SlotName } from "@/lib/avatar/avatar";
-import { api, useSession } from "@/lib/client";
+import { Modal } from "@/components/common";
+import { choices, euros, partUrl, priceOf, randomAvatar, SLOTS, type AvatarConfig, type Price, type SlotName } from "@/lib/avatar/avatar";
+import { GAMES } from "@/lib/games";
+import type { HistoryEntry } from "@/lib/history";
+import { api, usePoll, useSession } from "@/lib/client";
 import { useLang } from "@/lib/i18n";
 
 export default function Profil() {
   const { session } = useSession();
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const student = session?.student;
 
   return (
@@ -32,8 +35,10 @@ export default function Profil() {
                 {student.name}
                 {student.classe && <> · {student.classe}</>}
               </p>
+              <div className="credit">💰 {t("Crédit", "Credit")} : <b>{euros(0, lang)}</b></div>
             </section>
             <Editor initial={student.avatar ?? null} />
+            <History />
             <PasswordCard />
           </>
         )}
@@ -44,6 +49,7 @@ export default function Profil() {
 
 function Editor({ initial }: { initial: AvatarConfig | null }) {
   const { t } = useLang();
+  const [troll, setTroll] = useState<Price | null>(null);
   const [av, setAv] = useState<AvatarConfig>(() => initial ?? randomAvatar());
   const [slot, setSlot] = useState<SlotName>("visage");
   const [saved, setSaved] = useState<boolean>(!!initial);
@@ -106,13 +112,97 @@ function Editor({ initial }: { initial: AvatarConfig | null }) {
             </button>
           )}
           {list.map((key) => (
-            <button key={key} className={`part ${av[slot] === key ? "active" : ""}`} onClick={() => set({ [slot]: key })}>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={partUrl(key)} alt="" loading="lazy" />
-            </button>
+            <PartButton
+              key={key}
+              k={key}
+              active={av[slot] === key}
+              onPick={() => {
+                // l'article « payant » s'applique quand même : on fait juste semblant
+                const price = priceOf(key);
+                if (price && av[slot] !== key) setTroll(price);
+                set({ [slot]: key });
+              }}
+            />
           ))}
         </div>
       </div>
+      {troll && <TrollModal price={troll} onClose={() => setTroll(null)} />}
+    </div>
+  );
+}
+
+function PartButton({ k, active, onPick }: { k: string; active: boolean; onPick: () => void }) {
+  const { t, lang } = useLang();
+  const price = priceOf(k);
+  const label = price ? (price.kind === "euros" ? euros(price.amount, lang) : t(`Gage : ${price.fr}`, `Dare: ${price.en}`)) : undefined;
+  return (
+    <button className={`part ${active ? "active" : ""}`} onClick={onPick} title={label}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={partUrl(k)} alt="" loading="lazy" />
+      {price && <span className={`price-tag ${price.kind}`}>{price.kind === "euros" ? euros(price.amount, lang) : `🎯 ${t("Gage", "Dare")}`}</span>}
+    </button>
+  );
+}
+
+function TrollModal({ price, onClose }: { price: Price; onClose: () => void }) {
+  const { t, lang } = useLang();
+  if (price.kind === "euros")
+    return (
+      <Modal title={`💎 ${t("Article premium", "Premium item")}`} onClose={onClose}>
+        <p style={{ margin: 0 }}>{t("Ce skin coûte", "This skin costs")} <b className="gold">{euros(price.amount, lang)}</b>.</p>
+        <p style={{ margin: 0 }}>{t("Ton crédit", "Your credit")} : <b>{euros(0, lang)}</b> 😬</p>
+        <p className="muted" style={{ margin: 0 }}>{t("… bon, allez, c'est offert par la maison ! 🎁", "… oh well, it's on the house! 🎁")}</p>
+        <button className="btn" onClick={onClose}>{t("Merci !", "Thanks!")}</button>
+      </Modal>
+    );
+  return (
+    <Modal title={`🎯 ${t("Gage à réaliser", "Dare to complete")}`} onClose={onClose}>
+      <p style={{ margin: 0 }}>{t("Pour débloquer ce skin :", "To unlock this skin:")}</p>
+      <p className="gold" style={{ margin: 0, fontSize: "1.4rem", fontWeight: 900 }}>{t(price.fr, price.en)} !</p>
+      <p className="muted small" style={{ margin: 0 }}>{t("On te fait confiance… le skin est déjà à toi 😉", "We trust you… the skin is already yours 😉")}</p>
+      <button className="btn" onClick={onClose}>{t("C'est fait ✅", "Done ✅")}</button>
+    </Modal>
+  );
+}
+
+function History() {
+  const { t, lang } = useLang();
+  const { data, error } = usePoll(() => api<{ history: HistoryEntry[] }>("/api/profil"), 30000);
+  const list = data?.history ?? [];
+  const wins = list.filter((h) => h.result === "win").length;
+  const gameName = (slug: string) => {
+    const g = GAMES.find((x) => x.slug === slug);
+    return g ? (lang === "en" ? g.en.name : g.name) : slug;
+  };
+  return (
+    <div className="card stack">
+      <div className="row between">
+        <h2 style={{ margin: 0 }}>📜 {t("Mes parties", "My games")}</h2>
+        {list.length > 0 && (
+          <span className="badge gold">
+            {t(`${list.length} partie${list.length > 1 ? "s" : ""} · ${wins} victoire${wins > 1 ? "s" : ""}`, `${list.length} game${list.length > 1 ? "s" : ""} · ${wins} win${wins > 1 ? "s" : ""}`)}
+          </span>
+        )}
+      </div>
+      {error && <div className="error">{error.message}</div>}
+      {!data && !error && <p className="muted pulse">{t("Chargement…", "Loading…")}</p>}
+      {data && list.length === 0 && <p className="muted" style={{ margin: 0 }}>{t("Aucune partie terminée pour l'instant. À toi de jouer !", "No finished game yet. Go play!")}</p>}
+      {list.map((h, i) => (
+        <div key={i} className="row between history-row">
+          <span>
+            <b>{gameName(h.game)}</b>{" "}
+            <span className="muted small">
+              · {h.room} · {new Date(h.at).toLocaleString(lang === "fr" ? "fr-FR" : "en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
+            </span>
+          </span>
+          <span className="row" style={{ gap: 8 }}>
+            {h.detail && <span className="small muted">{lang === "en" ? (h.detailEn ?? h.detail) : h.detail}</span>}
+            <span className={`badge ${h.result === "win" ? "gold" : ""}`}>
+              {h.result === "win" ? `🏆 ${t("Gagné", "Won")}` : h.result === "draw" ? `🤝 ${t("Égalité", "Draw")}` : t("Perdu", "Lost")}
+            </span>
+          </span>
+        </div>
+      ))}
     </div>
   );
 }

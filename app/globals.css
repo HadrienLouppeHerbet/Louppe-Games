@@ -261,3 +261,9 @@ table.tally td { padding: 4px 6px; border-bottom: 1px solid var(--glass-line); }
 }
 .student-row { padding: 8px 0; border-top: 1px solid var(--navy-600, rgba(255,255,255,.1)); flex-wrap: wrap; gap: 8px; }
 .avatar-empty { width: 40px; height: 40px; display: inline-grid; place-items: center; border-radius: 50%; background: rgba(4, 14, 38, .45); }
+.part { position: relative; }
+.price-tag { position: absolute; left: 50%; bottom: -6px; transform: translateX(-50%); white-space: nowrap; font-size: .62rem; font-weight: 900; padding: 1px 6px; border-radius: 999px; background: #ffd56b; color: #3a2400; box-shadow: 0 2px 6px rgba(0,0,0,.35); }
+.price-tag.gage { background: #ff8fb1; color: #4a0a22; }
+.part-grid { row-gap: 12px; }
+.credit { display: inline-block; margin-top: 8px; padding: 4px 12px; border-radius: 999px; border: 1px solid var(--glass-line); font-size: .95rem; }
+.history-row { padding: 6px 0; border-top: 1px solid rgba(255,255,255,.08); flex-wrap: wrap; gap: 6px; }

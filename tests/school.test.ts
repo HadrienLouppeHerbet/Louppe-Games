@@ -45,3 +45,29 @@ test("old plain-text records are encrypted on first read", async () => {
   assert.ok(l.classes[0].students.some((s) => s.name === "Jean DUPONT"));
   assert.ok(!JSON.stringify(await rawSchool()).includes("Dupont"));
 });
+
+test("history: a finished game is logged once for registered students only", async () => {
+  const { logIfEnded, getHistory } = await import("../lib/history.ts");
+  const { getSchool } = await import("../lib/school.ts");
+  const lea = (await getSchool()).students.find((s) => s.name === "Léa MARTIN")!;
+  const room = { name: "Salle 1", phase: "end", gamesPlayed: 1 } as { name: string; phase: string; gamesPlayed: number; historyLogged?: number };
+  const outcomes = () => [
+    { name: "Léa MARTIN", result: "win" as const, detail: "💰 300 $" },
+    { name: "Invité TEST", result: "lose" as const },
+  ];
+  await logIfEnded("train", room, outcomes);
+  await logIfEnded("train", room, outcomes); // second save of the same game: ignored
+  const h = await getHistory(lea.id);
+  assert.equal(h.length, 1);
+  assert.equal(h[0].result, "win");
+  assert.equal(h[0].players, 2);
+});
+
+test("shop: some parts show a price or a dare, faces never", async () => {
+  const { priceOf, choices } = await import("../lib/avatar/avatar.ts");
+  const all = ["cheveux", "yeux", "chapeau", "vetements", "main"].flatMap((s) => choices(s as never));
+  const priced = all.filter((k) => priceOf(k));
+  assert.ok(priced.length > 10 && priced.length < all.length * 0.6);
+  assert.ok(priced.some((k) => priceOf(k)!.kind === "gage") && priced.some((k) => priceOf(k)!.kind === "euros"));
+  assert.ok(choices("visage").every((k) => !priceOf(k)));
+});

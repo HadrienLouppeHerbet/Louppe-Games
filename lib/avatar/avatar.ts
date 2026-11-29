@@ -102,3 +102,38 @@ export function randomAvatar(rng: () => number = Math.random): AvatarConfig {
     main: rng() < 0.3 ? g("main") : null,
   };
 }
+
+/* ------------------------- « boutique » (pour rire) ------------------------- */
+
+/**
+ * Certaines pièces affichent un prix ou un gage… mais tout reste gratuit : la pièce s'applique quand même.
+ * Le prix est fixe pour une pièce donnée (tiré de son nom). Les visages ne sont jamais « payants ».
+ */
+export type Price = { kind: "euros"; amount: number } | { kind: "gage"; fr: string; en: string };
+
+const GAGES = [
+  { fr: "Fais 5 pompes", en: "Do 5 push-ups" },
+  { fr: "Fais un compliment au formateur", en: "Pay the teacher a compliment" },
+  { fr: "Fais un bisou à Ashe", en: "Give Ashe a kiss" },
+  { fr: "Fais une caresse à Ashe", en: "Give Ashe a cuddle" },
+  { fr: "Donne un biscuit à Ashe", en: "Give Ashe a biscuit" },
+];
+const AMOUNTS = [0.99, 1.99, 2.99, 4.99, 7.99, 9.99, 14.99, 49.99];
+
+function hash(s: string) {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+  return h >>> 0;
+}
+
+export function priceOf(key: string): Price | null {
+  if (key.startsWith("visages/")) return null;
+  const h = hash(key);
+  if (h % 100 >= 38) return null; // ~38 % des pièces sont « premium »
+  const r = (h >>> 8) % 1000;
+  if (r % 2 === 0) return { kind: "euros", amount: AMOUNTS[(r >> 1) % AMOUNTS.length] };
+  const g = GAGES[(h >>> 4) % GAGES.length];
+  return { kind: "gage", fr: g.fr, en: g.en };
+}
+
+export const euros = (n: number, lang: "fr" | "en" = "fr") => (lang === "fr" ? `${n.toFixed(2).replace(".", ",")} €` : `€${n.toFixed(2)}`);

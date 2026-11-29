@@ -3,13 +3,19 @@
  * et transitions temporelles appliquées à la lecture.
  */
 import { NotFound } from "./imposter/repo.ts";
+import { logIfEnded, type Outcome } from "./history.ts";
 import { kv, withLock } from "./store.ts";
 
 export type BaseRoom = { id: string; createdAt: number; updatedAt: number };
 
 const TTL = 60 * 60 * 24;
 
-export function createRepo<R extends BaseRoom>(prefix: string, advance?: (r: R, now: number) => boolean) {
+export function createRepo<R extends BaseRoom>(
+  prefix: string,
+  advance?: (r: R, now: number) => boolean,
+  /** fin de partie : résultat de chaque joueur, pour l'historique des élèves inscrits */
+  outcomes?: (r: R) => Outcome[],
+) {
   const INDEX = `${prefix}:rooms`;
   const key = (id: string) => `${prefix}:room:${id}`;
 
@@ -17,6 +23,9 @@ export function createRepo<R extends BaseRoom>(prefix: string, advance?: (r: R, 
 
   async function saveRoom(room: R) {
     room.updatedAt = Date.now();
+    const e = room as R & { name?: string; phase?: string; gamesPlayed?: number };
+    if (outcomes && typeof e.phase === "string" && typeof e.gamesPlayed === "number")
+      await logIfEnded(prefix, e as R & { name: string; phase: string; gamesPlayed: number }, outcomes);
     await kv.set(key(room.id), room, TTL);
     await kv.sadd(INDEX, room.id);
   }
