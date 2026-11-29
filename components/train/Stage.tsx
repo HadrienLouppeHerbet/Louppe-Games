@@ -111,7 +111,7 @@ function Effect({ fx }: { fx: Fx }) {
   return <img className="fx" src={effectUrl(fx.kind, dirKey, frame)} alt="" style={{ left: fx.x, top: fx.y }} />;
 }
 
-export default function TrainStage({ room, meId }: { room: RoomView; meId?: string | null }) {
+export default function TrainStage({ room, meId, maxScale = 1 }: { room: RoomView; meId?: string | null; maxScale?: number }) {
   const { t } = useLang();
   const nCars = room.cars.length;
   const width = nCars * CAR_W + (nCars - 1) * GAP;
@@ -185,10 +185,10 @@ export default function TrainStage({ room, meId }: { room: RoomView; meId?: stri
   useEffect(() => {
     const el = wrapRef.current;
     if (!el) return;
-    const ro = new ResizeObserver(() => setScale(Math.min(1, (el.clientWidth - 8) / width)));
+    const ro = new ResizeObserver(() => setScale(Math.min(maxScale, (el.clientWidth - 8) / width)));
     ro.observe(el);
     return () => ro.disconnect();
-  }, [width]);
+  }, [width, maxScale]);
 
   return (
     <div className="stage-wrap" ref={wrapRef} style={{ height: height * scale + 10 }}>

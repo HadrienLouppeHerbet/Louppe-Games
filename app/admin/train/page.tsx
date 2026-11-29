@@ -1,5 +1,6 @@
 "use client";
 import SimpleAdmin, { type AdminDef } from "@/components/admin/SimpleAdmin";
+import Link from "next/link";
 import { nameOf, TrainBoard } from "@/components/train/Train";
 import { MAX_PLAYERS, MIN_PLAYERS, type RoomView } from "@/lib/train/logic";
 
@@ -43,6 +44,10 @@ const def: AdminDef<RoomView, { reflex: boolean; horse: boolean; level: string }
         : `${r.players.filter((p) => p.status !== "eliminated").length} bandits à bord · ${r.cars.length - 1} wagons`,
   panel: (r, act, busy) => (
     <>
+      <div className="card row between">
+        <span className="small">Pour projeter la partie au tableau pendant que les élèves jouent sur leur téléphone :</span>
+        <Link className="btn" href={`/admin/train/${r.id}/ecran`} target="_blank">📺 Écran de classe</Link>
+      </div>
       {r.phase !== "lobby" && <TrainBoard room={r} />}
       {r.phase === "planning" && (
         <div className="card row between">

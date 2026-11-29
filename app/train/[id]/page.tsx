@@ -249,7 +249,7 @@ function MyReveal({ room, act }: { room: RoomView; act: (b: Record<string, unkno
     setBusy(true);
     setErr(null);
     try {
-      await act({ action: "reveal" });
+      await act({ action: "reveal", answer: picked });
     } catch (e) {
       setErr((e as Error).message);
       setBusy(false);

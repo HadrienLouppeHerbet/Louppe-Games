@@ -211,3 +211,18 @@ test("level defaults to 2nd", () => {
   assert.equal(createRoom({ name: "A", maxPlayers: 3 }).level, "2nd");
   assert.equal(createRoom({ name: "A", maxPlayers: 3, level: "4e" }).level, "4e");
 });
+
+test("level 4e: the right verb is needed to reveal", () => {
+  const r = createRoom({ name: "T", maxPlayers: 3, autoStart: false, level: "4e" });
+  for (let i = 0; i < 3; i++) join(r, `P${i}`);
+  startGame(r, () => 0.5);
+  r.order.forEach((id) => program(r, id, ["turn", "floor", "move"], 0));
+  const first = r.steps[0].playerId;
+  assert.throws(() => reveal(r, first, 0, "shoot"));
+  assert.equal(r.stepIndex, 0);
+  reveal(r, first, 0, "turn");
+  assert.equal(r.stepIndex, 1);
+  assert.equal(r.lastPhrase?.text, "I turn around.");
+  reveal(r, null, 0); // the teacher can skip the sentence
+  assert.equal(r.stepIndex, 2);
+});

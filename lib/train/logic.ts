@@ -16,6 +16,7 @@
  */
 import { GameError, randomId, shuffle } from "../imposter/logic.ts";
 import { CHARACTERS } from "./sprites.ts";
+import { phraseFor } from "./phrases.ts";
 
 export const AVATARS: string[] = CHARACTERS.map((c) => c.id);
 
@@ -80,6 +81,8 @@ export type Room = {
   revealedAt?: number;
   /** index de la dernière étape révélée */
   lastIdx?: number;
+  /** niveau 4e : la phrase dite par le dernier joueur */
+  lastPhrase?: { playerId: string; text: string } | null;
   phaseEndsAt: number | null;
   log: LogEntry[];
   winners: string[];
@@ -275,6 +278,7 @@ function maybeResolve(r: Room, now: number) {
   r.nextAt = null;
   r.revealedAt = now;
   r.lastIdx = -1;
+  r.lastPhrase = null;
   skipEliminated(r);
   say(r, [`🃏 Manche ${r.round} : chacun révèle sa carte à son tour…`, `🃏 Round ${r.round}: everyone reveals their card in turn…`]);
 }
@@ -285,10 +289,19 @@ function skipEliminated(r: Room) {
 }
 
 /** Le joueur dont c'est le tour révèle sa carte (ou le formateur à sa place : playerId null). */
-export function reveal(r: Room, playerId: string | null, now = Date.now()) {
+export function reveal(r: Room, playerId: string | null, now = Date.now(), answer?: string) {
   if (r.phase !== "resolving" || r.stepIndex >= r.steps.length) throw new GameError("Il n'y a pas de carte à révéler.");
   const step = r.steps[r.stepIndex];
   if (playerId !== null && step.playerId !== playerId) throw new GameError("Ce n'est pas ton tour de révéler.");
+  // niveau 4e : il faut le bon verbe pour révéler (le formateur peut passer outre)
+  r.lastPhrase = null;
+  const p = find(r, step.playerId);
+  const card = p?.plan?.[step.pass];
+  if (r.level === "4e" && p && card) {
+    const ph = phraseFor(card, p, lastCar(r), 0);
+    if (playerId !== null && (answer ?? "").trim().toLowerCase() !== ph.answer) throw new GameError("Ce n'est pas le bon verbe : essaie encore !");
+    r.lastPhrase = { playerId: p.id, text: `${ph.before} ${ph.answer} ${ph.after}` };
+  }
   r.lastIdx = r.stepIndex;
   doStep(r);
   r.revealedAt = now;
@@ -606,6 +619,7 @@ export function viewFor(r: Room, viewerId: string | null, admin: boolean) {
     current: r.phase === "resolving" ? r.steps[r.lastIdx ?? r.stepIndex - 1] ?? null : null,
     /** la prochaine carte à révéler (et qui doit la révéler) */
     turn: r.phase === "resolving" ? r.steps[r.stepIndex] ?? null : null,
+    lastPhrase: r.phase === "resolving" ? r.lastPhrase ?? null : null,
     stepIndex: r.stepIndex,
     stepCount: r.steps.length,
     nextAt: r.nextAt,

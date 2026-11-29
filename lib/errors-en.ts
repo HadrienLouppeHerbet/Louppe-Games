@@ -20,6 +20,7 @@ const EXACT: Record<string, string> = {
   "Cette salle est complète.": "This room is full.",
   "Il n'y a pas de carte à révéler.": "There is no card to reveal.",
   "Ce n'est pas ton tour de révéler.": "It's not your turn to reveal.",
+  "Ce n'est pas le bon verbe : essaie encore !": "That's not the right verb: try again!",
   "Connecte-toi d'abord avec ton prénom et ton nom.": "Log in first with your first and last name.",
   "Connecte-toi pour voir le classement.": "Log in to see the leaderboard.",
   "Donne un nom à la salle.": "Give the room a name.",

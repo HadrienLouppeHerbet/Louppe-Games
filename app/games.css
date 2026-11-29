@@ -133,3 +133,23 @@ button.pcard:hover:not(:disabled) { transform: translateY(-4px); }
 .btn.verb { font-size: 1.1rem; min-width: 90px; }
 .btn.verb.wrong { opacity: .4; text-decoration: line-through; }
 @media (prefers-reduced-motion: reduce) { .turn-slot { animation: none; } }
+
+/* ---------- Le Dernier Wagon : écran de classe (projection) ---------- */
+.screen { position: relative; z-index: 1; min-height: 100vh; padding: 14px clamp(12px, 2vw, 32px); display: flex; flex-direction: column; gap: 14px; }
+.screen-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.screen-head h1 { margin: 0; font-size: clamp(1.6rem, 3vw, 2.8rem); }
+.screen-banner { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 14px; border-radius: 18px; background: rgba(4, 14, 38, .55); border: 1px solid var(--glass-line); }
+.screen-big { font-size: clamp(1.4rem, 3vw, 2.8rem); font-weight: 800; display: flex; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap; }
+.screen-sub { font-size: clamp(1rem, 1.6vw, 1.5rem); color: var(--muted); }
+.screen-phrase { font-size: clamp(1.6rem, 3.6vw, 3.4rem); font-weight: 800; color: #4fd69a; display: flex; align-items: center; gap: 14px; animation: fadein .4s ease-out; }
+.screen-avatars { display: flex; flex-wrap: wrap; justify-content: center; gap: 18px; }
+.screen-who { display: inline-flex; flex-direction: column; align-items: center; gap: 4px; font-weight: 800; font-size: clamp(1rem, 1.5vw, 1.4rem); }
+.screen-who.waiting { opacity: .55; }
+.screen-who.small-who { flex-direction: row; gap: 8px; min-width: 190px; justify-content: flex-start; }
+.screen-reveal { display: grid; gap: 10px 28px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), max-content)); justify-content: center; }
+.screen-reveal-row { display: flex; align-items: center; gap: 8px; }
+.screen-reveal .card-img.big { width: clamp(48px, 4vw, 76px); }
+.screen-log { list-style: none; margin: 0; padding: 0; font-size: clamp(1rem, 1.6vw, 1.5rem); }
+.screen-log li { padding: 4px 0; }
+.screen-bandits { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+.screen-bandit { display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 14px; background: rgba(4, 14, 38, .55); border: 1px solid var(--glass-line); font-size: 1.1rem; }

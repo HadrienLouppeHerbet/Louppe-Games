@@ -15,7 +15,7 @@ export const trainGame: GameDef<Room> = {
   leave,
   playerActions: {
     program: (r, pid, b) => program(r, pid, (Array.isArray(b.plan) ? b.plan : []) as Card[]),
-    reveal: (r, pid) => reveal(r, pid),
+    reveal: (r, pid, b) => reveal(r, pid, Date.now(), String(b.answer ?? "")),
     avatar: (r, pid, b) => chooseAvatar(r, pid, String(b.avatar ?? "")),
   },
   adminActions: {
