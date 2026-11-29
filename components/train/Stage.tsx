@@ -71,7 +71,10 @@ function Sprite({ char, anim, dir, playDir, playKey, holdMs, base }: { char: str
   }, [base]);
 
   // pendant l'animation on garde la direction de départ (utile pour le demi-tour)
-  return <img className="sprite-img" src={frameUrl(char, state.anim, state.playing ? playDir : dir, state.frame)} alt="" draggable={false} />;
+  const d = state.playing ? playDir : dir;
+  // à terre, le dessin est retourné : la tête du côté opposé au regard
+  const shown: Dir = state.anim === "allonge" ? (d === "droite" ? "gauche" : "droite") : d;
+  return <img className="sprite-img" src={frameUrl(char, state.anim, shown, state.frame)} alt="" draggable={false} />;
 }
 
 /** Préchargement des images d'un personnage (évite les clignotements à la 1re animation). */

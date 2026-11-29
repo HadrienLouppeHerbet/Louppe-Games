@@ -50,6 +50,33 @@ export function CardChip({ card, dim, big }: { card: Card | null; dim?: boolean;
   );
 }
 
+/** Ordre de jeu de la manche : à partir du premier joueur, sans les éliminés. */
+export function playOrder(room: RoomView) {
+  const n = room.order.length;
+  const start = Math.max(0, room.order.indexOf(room.firstPlayer ?? ""));
+  return Array.from({ length: n }, (_, i) => room.players.find((p) => p.id === room.order[(start + i) % n])!).filter((p) => p && p.status !== "eliminated");
+}
+
+/** Bandeau « ordre de jeu » pendant la programmation : numéro, portrait, prénom, prêt ou non. */
+export function PlayOrder({ room, meId, big }: { room: RoomView; meId?: string | null; big?: boolean }) {
+  const { t } = useLang();
+  return (
+    <div className={`play-order ${big ? "big" : ""}`}>
+      <div className="play-order-title">{t("Ordre de jeu de la manche", "Play order this round")}</div>
+      <ol>
+        {playOrder(room).map((p, i) => (
+          <li key={p.id} className={`${p.id === meId ? "me" : ""} ${p.ready ? "ready" : ""}`}>
+            <span className="po-num">{i + 1}</span>
+            <Avatar char={p.avatar} size={big ? 56 : 34} />
+            <span className="po-name">{p.name}{i === 0 && " ⭐"}</span>
+            <span className="po-state">{p.ready ? "✅" : "⏳"}</span>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
 /** Portrait du personnage d'un joueur. */
 export function Avatar({ char, size = 36 }: { char: string; size?: number }) {
   // eslint-disable-next-line @next/next/no-img-element

@@ -4,7 +4,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { Countdown, Lobby, RulesButton, useGameRoom } from "@/components/common";
 import StudentBar from "@/components/StudentBar";
-import { Avatar, CARD_IMG, CardChip, cardName, cardText, LootTokens, nameOf, TrainBoard, TrainRules, WaitingWagon } from "@/components/train/Train";
+import { Avatar, CARD_IMG, CardChip, cardName, cardText, LootTokens, nameOf, PlayOrder, TrainBoard, TrainRules, WaitingWagon } from "@/components/train/Train";
 import { CHARACTERS, cardUrl, frameUrl } from "@/lib/train/sprites";
 import { useSession } from "@/lib/client";
 import { type Card, type RoomView } from "@/lib/train/logic";
@@ -81,14 +81,8 @@ function Playing({ room, act }: { room: RoomView; act: (b: Record<string, unknow
       {me && myPlayer?.status === "eliminated" && room.phase !== "end" && <div className="notice center">☠️ {t("Tu es éliminé·e. Regarde la fin de la course !", "You are eliminated. Watch the end of the ride!")}</div>}
       <TrainBoard room={room} meId={me?.id} />
 
+      {room.phase === "planning" && <PlayOrder room={room} meId={me?.id} />}
       {room.phase === "planning" && me && myPlayer?.status !== "eliminated" && <Planner room={room} act={act} />}
-      {room.phase === "planning" && (
-        <div className="small muted center">
-          {t("Prêts", "Ready")} : {room.players.filter((p) => p.status !== "eliminated" && p.ready).length} / {room.players.filter((p) => p.status !== "eliminated").length}
-          {" · "}
-          {room.players.filter((p) => p.status !== "eliminated").map((p) => `${p.name} ${p.ready ? "✅" : "⏳"}`).join(" · ")}
-        </div>
-      )}
 
       {room.phase === "resolving" && <Reveal room={room} act={act} />}
       {room.phase === "roundEnd" && room.detached && room.detached.loot > 0 && (
@@ -172,6 +166,7 @@ function Planner({ room, act }: { room: RoomView; act: (b: Record<string, unknow
               {pos >= 0 && <span className="order-badge">{pos + 1}</span>}
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={cardUrl(CARD_IMG[c])} alt={cardName(c, lang)} />
+              <span className="card-pick-name">{cardName(c, lang)}</span>
             </button>
           );
         })}

@@ -460,7 +460,9 @@ function applyCard(r: Room, p: Player, card: Card) {
     case "floor": {
       removeFromZone(r, p);
       const f = (1 - p.floor) as 0 | 1;
+      const slot = p.slot;
       placeIn(r, p, p.car, f, p.dir === 1);
+      p.slot = slot; // même wagon : il garde sa place à l'écran (gauche/droite des autres) en montant ou descendant
       say(r, [`${label} ${f === 1 ? "grimpe sur le toit" : "redescend à l'intérieur"}.`, `${label} ${f === 1 ? "climbs onto the roof" : "goes back inside"}.`], { playerId: p.id, card });
       break;
     }

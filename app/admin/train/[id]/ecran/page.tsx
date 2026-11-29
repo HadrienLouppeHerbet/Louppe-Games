@@ -7,7 +7,7 @@ import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Countdown } from "@/components/common";
 import TrainStage from "@/components/train/Stage";
-import { Avatar, CardChip, LootTokens, nameOf, WaitingWagon } from "@/components/train/Train";
+import { Avatar, CardChip, LootTokens, nameOf, PlayOrder, WaitingWagon } from "@/components/train/Train";
 import { api, usePoll, useSession } from "@/lib/client";
 import { LangProvider } from "@/lib/i18n";
 import type { RoomView } from "@/lib/train/logic";
@@ -40,7 +40,6 @@ function Screen() {
   if (error) return <div className="screen"><div className="error">{(error as Error).message}</div></div>;
   if (!room) return <div className="screen"><p className="muted pulse center">Chargement…</p></div>;
 
-  const alive = room.players.filter((p) => p.status !== "eliminated");
   const player = (pid: string | undefined | null) => room.players.find((p) => p.id === pid);
 
   return (
@@ -70,14 +69,7 @@ function Screen() {
         {room.phase === "planning" && (
           <>
             <div className="screen-big">🃏 Programmez vos {room.planSize} cartes en secret !</div>
-            <div className="screen-avatars">
-              {alive.map((p) => (
-                <span key={p.id} className={`screen-who ${p.ready ? "" : "waiting"}`}>
-                  <Avatar char={p.avatar} size={64} />
-                  {p.name} {p.ready ? "✅" : "⏳"}
-                </span>
-              ))}
-            </div>
+            <PlayOrder room={room} big />
           </>
         )}
 

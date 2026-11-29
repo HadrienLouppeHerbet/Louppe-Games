@@ -68,6 +68,20 @@ test("floor change: facing forward → placed at the back of the list", () => {
   assert.deepEqual(zone(r, 3, 1), [b.name, a.name]);
 });
 
+test("floor change keeps the on-screen place in the car (left stays left)", () => {
+  const r = room(3);
+  const a = P(r, 0);
+  const b = P(r, 1);
+  r.zones["2-0"] = [];
+  b.car = 3; b.floor = 0; r.zones["3-0"] = [a.id, b.id];
+  a.slot = 0; b.slot = 1; // A à gauche de B
+  a.plan = ["floor", "turn", "move"];
+  r.steps = [{ playerId: a.id, pass: 0 }]; r.stepIndex = 0; r.phase = "resolving";
+  doStep(r);
+  assert.equal(a.floor, 1);
+  assert.ok((a.slot ?? 0) < (b.slot ?? 0));
+});
+
 test("shot passes over stunned bandits, pushes target one car and stuns it", () => {
   const r = room(4);
   // A car4 forward, B car3 forward, C car2 backward, D car1 backward

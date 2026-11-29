@@ -105,11 +105,13 @@ button.pcard:hover:not(:disabled) { transform: translateY(-4px); }
 .fx { position: absolute; z-index: 3; pointer-events: none; width: auto; height: auto; transform: scale(1.4); transform-origin: center; }
 @keyframes fadein { from { opacity: 0; } }
 @keyframes fadeout { to { opacity: 0; } }
-.card-img { width: 54px; height: auto; border-radius: 6px; box-shadow: 0 2px 6px rgba(0,0,0,.4); vertical-align: middle; }
-.card-img.big { width: 90px; }
+.card-img { width: 76px; height: auto; border-radius: 6px; box-shadow: 0 2px 6px rgba(0,0,0,.4); vertical-align: middle; }
+.card-img.big { width: 120px; }
 .card-img.dim { opacity: .45; }
 .card-pick { position: relative; padding: 0; border: 0; background: none; cursor: pointer; transition: transform .15s; }
-.card-pick img { width: 96px; border-radius: 9px; box-shadow: 0 4px 10px rgba(0,0,0,.45); display: block; }
+.card-pick img { width: 150px; border-radius: 10px; box-shadow: 0 4px 10px rgba(0,0,0,.45); display: block; }
+.card-pick-name { display: block; margin-top: 6px; font-weight: 800; font-size: 1rem; color: var(--snow); text-align: center; }
+.card-pick.picked .card-pick-name { color: var(--glow); }
 .card-pick:hover { transform: translateY(-4px); }
 .card-pick.picked img { outline: 4px solid var(--glow); }
 .card-pick.picked { transform: translateY(-8px); }
@@ -121,7 +123,7 @@ button.pcard:hover:not(:disabled) { transform: translateY(-4px); }
 .loot-tokens { display: inline-flex; align-items: center; gap: 2px; }
 .loot-tokens img { width: 22px; height: auto; }
 .loot-tokens b { margin-left: 4px; color: var(--glow); }
-@media (max-width: 600px) { .card-pick img { width: 72px; } }
+@media (max-width: 600px) { .card-pick img { width: 104px; } .card-pick-name { font-size: .85rem; } .card-img { width: 60px; } }
 @media (prefers-reduced-motion: reduce) { .bandit-sprite { transition: none; } }
 
 /* ---------- Le Dernier Wagon : révélation par le joueur ---------- */
@@ -149,11 +151,25 @@ button.pcard:hover:not(:disabled) { transform: translateY(-4px); }
 .screen-who.waiting { opacity: .55; }
 .screen-who.small-who { flex-direction: row; gap: 8px; min-width: 190px; justify-content: flex-start; }
 .screen-reveal { display: flex; flex-wrap: wrap; gap: 10px 32px; justify-content: center; }
-.screen-reveal.many .card-img.big { width: clamp(36px, 2.6vw, 60px); }
+.screen-reveal.many .card-img.big { width: clamp(48px, 3.4vw, 80px); }
 .screen-reveal.many .screen-who.small-who { min-width: 150px; }
 .screen-reveal-row { display: flex; align-items: center; gap: 8px; }
-.screen-reveal .card-img.big { width: clamp(48px, 4vw, 76px); }
+.screen-reveal .card-img.big { width: clamp(64px, 5.4vw, 110px); }
 .screen-log { list-style: none; margin: 0; padding: 0; font-size: clamp(1rem, 1.6vw, 1.5rem); }
 .screen-log li { padding: 4px 0; }
 .screen-bandits { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
 .screen-bandit { display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 14px; background: rgba(4, 14, 38, .55); border: 1px solid var(--glass-line); font-size: 1.1rem; }
+
+/* ordre de jeu pendant la programmation */
+.play-order { background: var(--wood-deep, rgba(0,0,0,.3)); border: 2px solid var(--glass-line); border-radius: 14px; padding: 10px 12px; }
+.play-order-title { font-weight: 800; text-align: center; margin-bottom: 8px; color: var(--glow); letter-spacing: .02em; }
+.play-order ol { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; align-items: center; }
+.play-order li { display: flex; align-items: center; gap: 6px; padding: 4px 10px 4px 4px; border-radius: 999px; background: rgba(0,0,0,.28); border: 1px solid var(--glass-line); opacity: .8; }
+.play-order li.ready { opacity: 1; }
+.play-order li.me { outline: 3px solid var(--glow); }
+.play-order .po-num { width: 26px; height: 26px; border-radius: 50%; background: var(--glow); color: #2a1406; font-weight: 900; display: grid; place-items: center; flex: none; }
+.play-order .po-name { font-weight: 700; }
+.play-order.big { padding: 14px 18px; margin-top: 10px; }
+.play-order.big .play-order-title { font-size: 1.4rem; }
+.play-order.big li { font-size: 1.35rem; gap: 10px; padding: 6px 16px 6px 6px; }
+.play-order.big .po-num { width: 38px; height: 38px; font-size: 1.3rem; }
