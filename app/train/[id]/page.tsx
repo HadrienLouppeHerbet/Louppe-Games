@@ -4,7 +4,8 @@ import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
 import { Countdown, Lobby, RulesButton, useGameRoom } from "@/components/common";
 import StudentBar from "@/components/StudentBar";
-import { CardChip, cardName, cardText, colorOf, nameOf, TrainBoard, TrainRules } from "@/components/train/Train";
+import { Avatar, CARD_IMG, CardChip, cardName, cardText, LootTokens, nameOf, TrainBoard, TrainRules } from "@/components/train/Train";
+import { CHARACTERS, cardUrl } from "@/lib/train/sprites";
 import { useSession } from "@/lib/client";
 import { CARDS, type Card, type RoomView } from "@/lib/train/logic";
 import { useLang } from "@/lib/i18n";
@@ -20,7 +21,7 @@ export default function TrainGame() {
   return (
     <>
       <StudentBar session={session} back={{ href: "/train", label: t("← Salles", "← Rooms") }} />
-      <main className="container stack" style={{ maxWidth: 1100 }}>
+      <main className="container stack" style={{ maxWidth: 1440 }}>
         {notFound && <div className="card center"><h2>{t("Cette salle n'existe plus.", "This room doesn't exist anymore.")}</h2><Link className="btn" href="/train">{t("Retour", "Back")}</Link></div>}
         {error && !notFound && <div className="error">{t("Problème de connexion", "Connection problem")} : {error.message}</div>}
         {!room && !error && <p className="muted pulse center">{t("Chargement…", "Loading…")}</p>}
@@ -42,7 +43,7 @@ export default function TrainGame() {
                 canJoin={!!session?.student}
                 onJoin={join}
                 onLeave={async () => { await act({ action: "leave" }); forget(); router.push("/train"); }}
-                extra={<div className="small muted">{t("Cartes en jeu", "Cards in play")} : {room.hand.map((c) => CARDS[c].emoji).join(" ")}</div>}
+                extra={<AvatarPicker room={room} act={act} />}
               />
             ) : (
               <Playing room={room} act={act} />
@@ -97,11 +98,11 @@ function Playing({ room, act }: { room: RoomView; act: (b: Record<string, unknow
             return (
               <div key={id} className="row between" style={{ padding: "6px 0", borderBottom: "1px solid var(--navy-600)", opacity: p.status === "eliminated" ? 0.5 : 1 }}>
                 <span>
-                  <span className="dot" style={{ background: colorOf(room, id) }} /> <b>{p.name}</b>
+                  <Avatar char={p.avatar} size={34} /> <b>{p.name}</b>
                   {room.firstPlayer === id && room.phase !== "end" && <span className="badge gold" style={{ marginLeft: 6 }}>{t("1er joueur", "1st player")}</span>}
                   {p.status === "eliminated" && " ☠️"}
                 </span>
-                <span className="small">💰 {p.loot.length ? p.loot.map((l) => `${l}$`).join(" + ") : "—"} {p.wins > 0 && `· 🏆 ${p.wins}`}</span>
+                <span className="small row" style={{ gap: 6 }}><LootTokens loot={p.loot} /> {p.wins > 0 && `· 🏆 ${p.wins}`}</span>
               </div>
             );
           })}
@@ -155,10 +156,10 @@ function Planner({ room, act }: { room: RoomView; act: (b: Record<string, unknow
         {room.hand.map((c) => {
           const pos = plan.indexOf(c);
           return (
-            <button key={c} className={`tcard big ${pos >= 0 ? "picked" : ""}`} onClick={() => toggle(c)} title={cardText(c, lang)}>
+            <button key={c} className={`card-pick ${pos >= 0 ? "picked" : ""}`} onClick={() => toggle(c)} title={`${cardName(c, lang)} — ${cardText(c, lang)}`}>
               {pos >= 0 && <span className="order-badge">{pos + 1}</span>}
-              <span className="e">{CARDS[c].emoji}</span>
-              <span>{cardName(c, lang)}</span>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={cardUrl(CARD_IMG[c])} alt={cardName(c, lang)} />
             </button>
           );
         })}
@@ -183,7 +184,7 @@ function Reveal({ room }: { room: RoomView }) {
       </div>
       {cur && (
         <div className="center big-result" style={{ fontSize: "1.4rem" }}>
-          <span className="dot" style={{ background: colorOf(room, cur.playerId) }} /> {nameOf(room, cur.playerId)} {t(`joue sa carte ${cur.pass + 1}`, `plays card ${cur.pass + 1}`)}
+          <Avatar char={room.players.find((p) => p.id === cur.playerId)?.avatar ?? "luz"} size={40} /> {nameOf(room, cur.playerId)} {t(`joue sa carte ${cur.pass + 1}`, `plays card ${cur.pass + 1}`)}
         </div>
       )}
       <div className="reveal-grid">
@@ -191,12 +192,50 @@ function Reveal({ room }: { room: RoomView }) {
           const p = room.players.find((x) => x.id === id)!;
           return (
             <div key={id} className="reveal-row">
-              <span className="who"><span className="dot" style={{ background: colorOf(room, id) }} /> {p.name}</span>
+              <span className="who"><Avatar char={p.avatar} size={30} /> {p.name}</span>
               {[0, 1, 2].map((i) => <CardChip key={i} card={p.shown?.[i] ?? null} dim={cur?.playerId !== id || cur?.pass !== i} />)}
             </div>
           );
         })}
       </div>
+    </div>
+  );
+}
+
+/** Choix du personnage dans le salon. */
+function AvatarPicker({ room, act }: { room: RoomView; act: (b: Record<string, unknown>) => Promise<void> }) {
+  const { t } = useLang();
+  const [err, setErr] = useState<string | null>(null);
+  const mine = room.players.find((p) => p.id === room.me?.id)?.avatar;
+  const takenBy = (id: string) => room.players.find((p) => p.avatar === id && p.id !== room.me?.id);
+  return (
+    <div className="stack" style={{ marginTop: 6 }}>
+      <div className="small muted">{room.me ? t("Choisis ton personnage :", "Choose your character:") : t("Personnages", "Characters")}</div>
+      <div className="avatar-grid">
+        {CHARACTERS.map((c) => {
+          const other = takenBy(c.id);
+          return (
+            <button
+              key={c.id}
+              className={`avatar-choice ${mine === c.id ? "chosen" : ""}`}
+              disabled={!room.me || !!other}
+              title={other ? `${c.name} — ${other.name}` : c.name}
+              onClick={async () => {
+                setErr(null);
+                try {
+                  await act({ action: "avatar", avatar: c.id });
+                } catch (e) {
+                  setErr((e as Error).message);
+                }
+              }}
+            >
+              <Avatar char={c.id} size={56} />
+              <span>{other ? other.name.split(" ")[0] : c.name}</span>
+            </button>
+          );
+        })}
+      </div>
+      {err && <div className="error">{err}</div>}
     </div>
   );
 }

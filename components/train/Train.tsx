@@ -1,5 +1,7 @@
 "use client";
 import { useLang, type Lang } from "@/lib/i18n";
+import { cardUrl, portraitUrl } from "@/lib/train/sprites";
+import TrainStage from "./Stage";
 import { CARDS, type Card, type RoomView } from "@/lib/train/logic";
 
 const COLORS = ["#ff6b6b", "#ffd56b", "#4fd69a", "#6ec8ff", "#c79bff", "#ff9f43", "#ff8ad8"];
@@ -7,63 +9,63 @@ export const colorOf = (room: RoomView, id: string) => COLORS[Math.max(0, room.o
 export const nameOf = (room: RoomView, id: string | null | undefined) => room.players.find((p) => p.id === id)?.name ?? "?";
 export const cardName = (c: Card, lang: Lang = "fr") => (lang === "fr" ? CARDS[c].name : CARDS[c].en);
 export const cardText = (c: Card, lang: Lang = "fr") => (lang === "fr" ? CARDS[c].text : CARDS[c].textEn);
-const initials = (n: string) => n.split(" ").map((w) => w[0]).join("").slice(0, 2).toUpperCase();
 
-/** Le train : locomotive à gauche, wagons vers la droite ; toit en haut, intérieur en bas. */
+/** Le train animé (voir Stage.tsx) + légende. */
 export function TrainBoard({ room, meId }: { room: RoomView; meId?: string | null }) {
   const { t } = useLang();
-  const cars = room.cars.map((_, c) => c);
-  const token = (id: string) => {
-    const p = room.players.find((x) => x.id === id);
-    if (!p) return null;
-    const active = room.current?.playerId === id;
-    const facing = p.dir === -1 ? t("la locomotive", "the locomotive") : t("l'arrière", "the back");
-    return (
-      <span
-        key={id}
-        className={`bandit ${p.stunned ? "stunned" : ""} ${id === meId ? "me" : ""} ${active ? "acting" : ""}`}
-        style={{ background: colorOf(room, id) }}
-        title={`${p.name}${p.stunned ? t(" (à terre)", " (knocked down)") : ""} — ${t("regarde vers", "facing")} ${facing}`}
-      >
-        {p.dir === -1 && <i className="arrow">◀</i>}
-        {initials(p.name)}
-        {p.dir === 1 && <i className="arrow">▶</i>}
-        {p.stunned && <span className="ko">💫</span>}
-      </span>
-    );
-  };
   return (
-    <div className="train-wrap">
-      <div className="train">
-        {cars.map((c) => (
-          <div key={c} className={`car ${c === 0 ? "loco" : ""} ${c === cars.length - 1 && c > 0 ? "tail" : ""}`}>
-            <div className="roof">{(room.zones[`${c}-1`] ?? []).map(token)}</div>
-            <div className="inside">{(room.zones[`${c}-0`] ?? []).map(token)}</div>
-            <div className="car-label">
-              {c === 0 ? `🚂 ${t("Locomotive", "Locomotive")}` : `${t("Wagon", "Car")} ${c}`}
-              {c > 0 && <span className="loot"> 💰 {room.cars[c]} $</span>}
-              {c === cars.length - 1 && c > 0 && <span className="tail-tag">{t("se détache", "comes loose")}</span>}
-            </div>
-          </div>
-        ))}
-      </div>
+    <div>
+      <TrainStage room={room} meId={meId} />
       <div className="small muted center" style={{ marginTop: 6 }}>
         {t(
-          "◀ vers la locomotive · ▶ vers l'arrière · 💫 à terre · le dernier wagon se détache à la fin de chaque manche",
-          "◀ facing the locomotive · ▶ facing the back · 💫 knocked down · the last car comes loose at the end of each round",
+          "Locomotive à gauche · les bandits regardent dans le sens de leur visage · allongé = à terre · le dernier wagon se détache à la fin de chaque manche",
+          "Locomotive on the left · bandits face the way they look · lying down = knocked down · the last car comes loose at the end of each round",
         )}
       </div>
     </div>
   );
 }
 
-export function CardChip({ card, dim }: { card: Card | null; dim?: boolean }) {
+/** Image de chaque carte dans le pack d'assets. */
+export const CARD_IMG: Record<Card, string> = {
+  move: "deplacement",
+  floor: "changement-etage",
+  turn: "retournement",
+  shoot: "tir",
+  reflex: "reflexe",
+  horse: "cheval",
+};
+
+/** Petite carte illustrée (ou dos de carte si inconnue). */
+export function CardChip({ card, dim, big }: { card: Card | null; dim?: boolean; big?: boolean }) {
   const { lang } = useLang();
-  if (!card) return <span className="tcard back">?</span>;
   return (
-    <span className={`tcard ${dim ? "dim" : ""}`} title={cardText(card, lang)}>
-      <span className="e">{CARDS[card].emoji}</span>
-      <span>{cardName(card, lang)}</span>
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      className={`card-img ${big ? "big" : ""} ${dim ? "dim" : ""}`}
+      src={cardUrl(card ? CARD_IMG[card] : "dos")}
+      alt={card ? cardName(card, lang) : "?"}
+      title={card ? `${cardName(card, lang)} — ${cardText(card, lang)}` : ""}
+    />
+  );
+}
+
+/** Portrait du personnage d'un joueur. */
+export function Avatar({ char, size = 36 }: { char: string; size?: number }) {
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img className="avatar" src={portraitUrl(char)} alt="" style={{ width: size, height: size }} />;
+}
+
+/** Jetons de butin (100 $ → jeton 1, … 800 $ → jeton 8). */
+export function LootTokens({ loot }: { loot: number[] }) {
+  if (!loot.length) return <span className="muted">—</span>;
+  return (
+    <span className="loot-tokens">
+      {loot.map((v, i) => (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img key={i} src={cardUrl(`butin-${Math.min(8, Math.max(1, Math.round(v / 100)))}`)} alt={`${v} $`} title={`${v} $`} />
+      ))}
+      <b>{loot.reduce((a, b) => a + b, 0)} $</b>
     </span>
   );
 }

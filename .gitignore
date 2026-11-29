@@ -10,3 +10,4 @@ next-env.d.ts
 # images sources (versions web dans public/games)
 img/
 regle jeux/
+asets/

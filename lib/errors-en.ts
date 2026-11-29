@@ -59,6 +59,9 @@ const EXACT: Record<string, string> = {
   "Il ne reste que la place du maître du jeu.": "Only the game master's seat is left.",
   "Mot de passe incorrect.": "Wrong password.",
   "Code incorrect ou expiré.": "Wrong or expired code.",
+  "Ce n'est pas le moment de changer de personnage.": "You can't change character right now.",
+  "Personnage inconnu.": "Unknown character.",
+  "Ce personnage est déjà pris.": "This character is already taken.",
 };
 
 const PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [

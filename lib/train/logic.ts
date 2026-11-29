@@ -15,6 +15,9 @@
  *  - Plus personne à bord : partie nulle.
  */
 import { GameError, randomId, shuffle } from "../imposter/logic.ts";
+import { CHARACTERS } from "./sprites.ts";
+
+export const AVATARS: string[] = CHARACTERS.map((c) => c.id);
 
 export type Card = "move" | "floor" | "turn" | "shoot" | "reflex" | "horse";
 export type Phase = "lobby" | "planning" | "resolving" | "roundEnd" | "end";
@@ -46,6 +49,8 @@ export type Player = {
   loot: number[];
   plan: Card[] | null;
   wins: number;
+  /** personnage choisi (voir lib/train/sprites.ts) */
+  avatar?: string;
 };
 
 export type Step = { playerId: string; pass: number };
@@ -143,9 +148,23 @@ export function join(r: Room, rawName: string, rng: Rng = Math.random) {
     id: randomId(10, rng), token: randomId(24, rng), name, joinedAt: Date.now(),
     car: 0, floor: 0, dir: -1, stunned: false, status: "active", loot: [], plan: null, wins: 0,
   };
+  // personnage libre au hasard
+  const used = new Set(r.players.map((x) => x.avatar));
+  const free = AVATARS.filter((a) => !used.has(a));
+  p.avatar = free.length ? free[Math.floor(rng() * free.length)] : AVATARS[r.players.length % AVATARS.length];
   r.players.push(p);
   if (r.autoStart && r.players.length === r.maxPlayers) startGame(r, rng);
   return p;
+}
+
+/** Un joueur choisit son personnage (dans le salon, s'il est libre). */
+export function chooseAvatar(r: Room, id: string, avatar: string) {
+  if (r.phase !== "lobby" && r.phase !== "end") throw new GameError("Ce n'est pas le moment de changer de personnage.");
+  if (!AVATARS.includes(avatar)) throw new GameError("Personnage inconnu.");
+  const p = find(r, id);
+  if (!p) throw new GameError("Joueur introuvable.");
+  if (r.players.some((x) => x.id !== id && x.avatar === avatar)) throw new GameError("Ce personnage est déjà pris.");
+  p.avatar = avatar;
 }
 
 export function leave(r: Room, id: string) {
@@ -541,6 +560,7 @@ export function viewFor(r: Room, viewerId: string | null, admin: boolean) {
       status: p.status,
       loot: p.loot,
       wins: p.wins,
+      avatar: p.avatar ?? AVATARS[Math.max(0, r.players.indexOf(p)) % AVATARS.length],
       ready: !!p.plan,
       // cartes déjà révélées pendant la résolution (ou tout pour le formateur / en fin)
       shown: admin || p.id === me?.id ? p.plan : p.plan ? p.plan.map((c, i) => (revealed.some((s) => s.playerId === p.id && s.pass === i) ? c : null)) : null,
