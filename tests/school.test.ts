@@ -58,7 +58,7 @@ test("avatar: layer order, two-layer hair, skin follows the face, independent ha
   assert.notEqual(skinLayer({ ...av, face: "face_01" }), skinLayer({ ...av, face: "face_40" }));
   assert.match(skinLayer({ ...av, torso: "torso_f_01" })!, /^torso_f\//);
   // une coiffure dont le calque arrière est vide n'en dessine qu'un
-  assert.equal(layersOf({ ...av, hair: "hair_f_08" }).filter((l) => l.layer.startsWith("hair")).length, 1);
+  assert.equal(layersOf({ ...av, hair: "hair_f_15" }).filter((l) => l.layer.startsWith("hair")).length, 1);
 });
 
 test("avatar: incompatibilities from verification.json are refused", () => {
