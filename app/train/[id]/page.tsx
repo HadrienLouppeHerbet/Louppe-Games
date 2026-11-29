@@ -4,7 +4,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { Countdown, Lobby, RulesButton, useGameRoom } from "@/components/common";
 import StudentBar from "@/components/StudentBar";
-import { Avatar, CARD_IMG, CardChip, cardName, cardText, LootTokens, nameOf, TrainBoard, TrainRules } from "@/components/train/Train";
+import { Avatar, CARD_IMG, CardChip, cardName, cardText, LootTokens, nameOf, TrainBoard, TrainRules, WaitingWagon } from "@/components/train/Train";
 import { CHARACTERS, cardUrl } from "@/lib/train/sprites";
 import { useSession } from "@/lib/client";
 import { type Card, type RoomView } from "@/lib/train/logic";
@@ -37,6 +37,8 @@ export default function TrainGame() {
               </div>
             </div>
             {room.phase === "lobby" ? (
+              <>
+              <div className="lobby-wagon"><WaitingWagon players={room.players} meId={room.me?.id} /></div>
               <Lobby
                 players={room.players}
                 maxPlayers={room.maxPlayers}
@@ -47,6 +49,7 @@ export default function TrainGame() {
                 onLeave={async () => { await act({ action: "leave" }); forget(); router.push("/train"); }}
                 extra={<AvatarPicker room={room} act={act} />}
               />
+              </>
             ) : (
               <Playing room={room} act={act} />
             )}

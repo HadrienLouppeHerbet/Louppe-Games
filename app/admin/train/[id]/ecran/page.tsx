@@ -7,7 +7,7 @@ import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Countdown } from "@/components/common";
 import TrainStage from "@/components/train/Stage";
-import { Avatar, CardChip, LootTokens, nameOf } from "@/components/train/Train";
+import { Avatar, CardChip, LootTokens, nameOf, WaitingWagon } from "@/components/train/Train";
 import { api, usePoll, useSession } from "@/lib/client";
 import { LangProvider } from "@/lib/i18n";
 import type { RoomView } from "@/lib/train/logic";
@@ -61,8 +61,8 @@ function Screen() {
           <>
             <div className="screen-big">📱 Rejoignez la salle « {room.name} » sur votre téléphone</div>
             <div className="screen-sub">{room.players.length} / {room.maxPlayers} bandits</div>
-            <div className="screen-avatars">
-              {room.players.map((p) => <span key={p.id} className="screen-who"><Avatar char={p.avatar} size={72} />{p.name}</span>)}
+            <div style={{ width: "min(100%, 1100px)", margin: "12px auto 0" }}>
+              <WaitingWagon players={room.players} />
             </div>
           </>
         )}

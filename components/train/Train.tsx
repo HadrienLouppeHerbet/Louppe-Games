@@ -1,6 +1,6 @@
 "use client";
 import { useLang, type Lang } from "@/lib/i18n";
-import { cardUrl, portraitUrl } from "@/lib/train/sprites";
+import { cardUrl, frameUrl, portraitUrl, SPRITE } from "@/lib/train/sprites";
 import TrainStage from "./Stage";
 import { CARDS, type Card, type RoomView } from "@/lib/train/logic";
 
@@ -125,5 +125,39 @@ export function TrainRules() {
         <li>Only one bandit on board? They win. If only the locomotive is left, the most loot wins (then the biggest single loot).</li>
       </ul>
     </>
+  );
+}
+
+/**
+ * Salle d'attente : les bandits choisis, en pied avec leur tenue, debout dans l'allée du wagon.
+ * Les premiers arrivés sont devant ; les rangées suivantes reculent vers la porte (perspective).
+ */
+export function WaitingWagon({ players, meId }: { players: { id: string; name: string; avatar: string }[]; meId?: string | null }) {
+  const PER_ROW = 4;
+  const placed = players.map((p, i) => {
+    const row = Math.floor(i / PER_ROW);
+    const inRow = Math.min(PER_ROW, players.length - row * PER_ROW);
+    const k = i % PER_ROW;
+    const half = Math.max(7, 26 - row * 5); // l'allée se resserre vers le fond
+    const x = inRow === 1 ? 50 : 50 - half + (2 * half * k) / (inRow - 1);
+    const feet = [97, 84, 73, 64, 57][row] ?? 52; // % de la hauteur de la scène
+    const h = 50 * 0.78 ** row; // taille du sprite, % de la hauteur
+    return { p, row, x, feet, h };
+  });
+  return (
+    <div className="waiting-wagon" role="img" aria-label="wagon">
+      {[...placed].reverse().map(({ p, x, feet, h, row }) => (
+        <div
+          key={p.id}
+          className={`ww-bandit ${p.id === meId ? "me" : ""}`}
+          style={{ left: `${x}%`, top: `${feet - h * (SPRITE.footY / SPRITE.size)}%`, height: `${h}%`, zIndex: 10 - row, animationDelay: `${(x * 37) % 1000}ms` }}
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={frameUrl(p.avatar, "normal", x <= 50 ? "droite" : "gauche", 0)} alt="" draggable={false} />
+          <span className="ww-name">{p.name.split(" ")[0]}</span>
+        </div>
+      ))}
+      {players.length === 0 && <div className="ww-empty">🚂</div>}
+    </div>
   );
 }
