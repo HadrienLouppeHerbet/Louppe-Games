@@ -8,6 +8,7 @@ import {
   kickPlayer,
   leaveRoom,
   nextRound,
+  resetScores,
   resolveVotes,
   skipTurn,
   startGame,
@@ -30,7 +31,7 @@ type Body = {
 };
 
 const PLAYER_ACTIONS = new Set(["leave", "clue", "vote"]);
-const ADMIN_ACTIONS = new Set(["start", "skip", "forceVote", "nextRound", "kick", "lobby"]);
+const ADMIN_ACTIONS = new Set(["start", "skip", "forceVote", "nextRound", "kick", "lobby", "resetScores"]);
 
 export async function POST(req: Request, { params }: Ctx) {
   return handle(async () => {
@@ -71,6 +72,7 @@ export async function POST(req: Request, { params }: Ctx) {
         else if (action === "nextRound") nextRound(r);
         else if (action === "kick") kickPlayer(r, String(b.target ?? ""));
         else if (action === "lobby") backToLobby(r);
+        else if (action === "resetScores") resetScores(r);
       });
       return ok({ room: viewFor(room, null, true) });
     }

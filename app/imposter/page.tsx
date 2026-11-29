@@ -2,6 +2,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import StudentBar from "@/components/StudentBar";
+import ImposterTools from "@/components/imposter/Tools";
 import { api, loadCreds, saveCreds, usePoll, useSession } from "@/lib/client";
 import type { RoomSummary } from "@/lib/imposter/logic";
 
@@ -39,6 +40,9 @@ export default function ImposterRooms() {
             Tout le monde reçoit le même mot secret en anglais… sauf l'imposteur. Donnez des indices <b>en anglais</b> et
             démasquez-le !
           </p>
+          <div className="row" style={{ justifyContent: "center" }}>
+            <ImposterTools myName={session?.student?.name} />
+          </div>
         </div>
 
         {err && <div className="error">{err}</div>}

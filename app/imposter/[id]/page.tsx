@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import StudentBar from "@/components/StudentBar";
+import ImposterTools from "@/components/imposter/Tools";
 import { EndPanel, History, nameOf, OrderPanel, RevealPanel } from "@/components/imposter/Board";
 import { api, loadCreds, saveCreds, usePoll, useSession, type Creds } from "@/lib/client";
 import type { RoomView } from "@/lib/imposter/logic";
@@ -70,7 +71,11 @@ function GameScreen() {
           <>
             <div className="row between">
               <h1 style={{ margin: 0 }}>{room.name}</h1>
-              {room.phase !== "lobby" && room.phase !== "end" && <span className="badge">Manche {room.round}</span>}
+              <div className="row">
+                {room.me && <span className="badge gold">⭐ {room.players.find((p) => p.id === room.me!.id)?.score ?? 0} pts</span>}
+                {room.phase !== "lobby" && room.phase !== "end" && <span className="badge">Manche {room.round}</span>}
+                <ImposterTools room={room} myName={room.me?.name ?? session?.student?.name} />
+              </div>
             </div>
             {room.phase === "lobby" ? (
               <Lobby
@@ -293,7 +298,7 @@ function InGame({ room, act, tv }: { room: RoomView; act: (b: Record<string, unk
               key={p.id}
               className={`chip ${me?.id === p.id ? "me" : ""} ${!p.alive ? "out" : ""} ${room.currentSpeaker === p.id ? "speaking" : ""}`}
             >
-              {p.name} {room.phase === "voting" && p.alive && (p.voted ? "✅" : "⏳")}
+              {p.name} <span className="small muted">· {p.score}</span> {room.phase === "voting" && p.alive && (p.voted ? "✅" : "⏳")}
             </span>
           ))}
         </div>

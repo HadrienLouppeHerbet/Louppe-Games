@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   castVote, createRoom, currentSpeaker, joinRoom, kickPlayer, roundOrder, submitClue, viewFor,
-  advanceIfDue, startGame, type Room,
+  advanceIfDue, leaderboard, startGame, type Room,
 } from "../lib/imposter/logic.ts";
 import { base32Encode, hotp, verifyTotp } from "../lib/totp.ts";
 
@@ -135,4 +135,42 @@ test("restart picks a new word", () => {
   assert.equal(r.phase, "clues");
   assert.notEqual(r.word, first);
   assert.ok(r.players.every((p) => p.alive));
+});
+
+test("points: good voters +1, crew win +2 each", () => {
+  const r = fullRoom(5);
+  playClues(r);
+  const imp = r.imposterId!;
+  voteAllFor(r, imp);
+  // 4 crew voted imposter (+1) and win (+2) → 3 each ; imposter 0
+  for (const p of r.players) assert.equal(p.score, p.id === imp ? 0 : 3, p.name);
+  const last = r.history[r.history.length - 1];
+  assert.equal(Object.values(last.gains!).reduce((a, b) => a + b, 0), 12);
+});
+
+test("points: imposter +1 per survived round, +4 on win, scores kept on replay", () => {
+  const r = fullRoom(5);
+  const imp = r.imposterId!;
+  const crew = () => r.players.filter((p) => p.alive && p.id !== imp);
+  playClues(r);
+  voteAllFor(r, crew()[0].id); // nobody votes imposter
+  assert.equal(r.players.find((p) => p.id === imp)!.score, 1);
+  advanceIfDue(r, Date.now() + 60_000);
+  playClues(r);
+  voteAllFor(r, crew()[0].id);
+  assert.equal(r.winner, "imposter");
+  assert.equal(r.players.find((p) => p.id === imp)!.score, 1 + 1 + 4);
+  startGame(r);
+  assert.equal(r.players.find((p) => p.id === imp)!.score, 6);
+});
+
+test("leaderboard merges rooms and sorts by score", () => {
+  const a = fullRoom(4);
+  const b = fullRoom(4);
+  a.players[0].score = 5;
+  b.players[2].score = 9;
+  const rows = leaderboard([a, b]);
+  assert.equal(rows.length, 8);
+  assert.equal(rows[0].score, 9);
+  assert.equal(rows[1].score, 5);
 });

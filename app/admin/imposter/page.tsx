@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import AdminGate from "@/components/AdminGate";
+import ImposterTools from "@/components/imposter/Tools";
 import { EndPanel, History, nameOf, OrderPanel, RevealPanel, Tally } from "@/components/imposter/Board";
 import { api, usePoll } from "@/lib/client";
 import { MAX_PLAYERS, MIN_PLAYERS, type RoomSummary, type RoomView } from "@/lib/imposter/logic";
@@ -36,7 +37,10 @@ function Manager() {
   return (
     <>
       <div className="row between">
-        <h1 style={{ margin: 0 }}>🕵️ L'Imposteur</h1>
+        <div className="row">
+          <h1 style={{ margin: 0 }}>🕵️ L'Imposteur</h1>
+          <ImposterTools myName={null} />
+        </div>
         <div className="row">
           <button className={`btn small ${tab === "overview" ? "" : "ghost"}`} onClick={() => setTab("overview")}>Vue d'ensemble</button>
           <button className={`btn small ${tab === "detail" ? "" : "ghost"}`} onClick={() => setTab("detail")}>Pilotage d'une salle</button>
@@ -435,6 +439,9 @@ function RoomPanel({ id, onDeleted }: { id: string; onDeleted: () => void }) {
           ) : (
             <button className="btn ghost" onClick={() => setConfirmDelete(true)}>🗑 Supprimer</button>
           )}
+          {room.players.some((p) => p.score > 0) && (
+            <button className="btn ghost" disabled={busy} onClick={() => act({ action: "resetScores" })}>⭐ Points à zéro</button>
+          )}
         </div>
         {room.phase === "lobby" && room.players.length < MIN_PLAYERS && (
           <p className="small muted" style={{ margin: 0 }}>Il faut au moins {MIN_PLAYERS} joueurs pour lancer.</p>
@@ -448,7 +455,7 @@ function RoomPanel({ id, onDeleted }: { id: string; onDeleted: () => void }) {
         {room.players.map((p) => (
           <div key={p.id} className="row between" style={{ padding: "6px 0", borderBottom: "1px solid var(--navy-600)" }}>
             <span className={!p.alive ? "muted" : ""} style={{ fontWeight: 700, textDecoration: p.alive ? "none" : "line-through" }}>
-              {p.name} {p.id === imposter && <span className="badge red">imposteur</span>}{" "}
+              {p.name} <span className="badge gold">⭐ {p.score}</span> {p.id === imposter && <span className="badge red">imposteur</span>}{" "}
               {room.phase === "voting" && p.alive && (p.voted ? "✅" : "⏳")}
             </span>
             {p.alive && (

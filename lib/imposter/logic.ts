@@ -23,6 +23,8 @@ export type Player = {
   name: string;
   alive: boolean;
   joinedAt: number;
+  /** points cumulés dans cette salle (toutes parties confondues) */
+  score?: number;
 };
 
 export type Clue = { round: number; playerId: string; text: string | null };
@@ -35,6 +37,8 @@ export type Elimination = {
   tally: Record<string, number>;
   votes: Record<string, string>;
   kicked?: boolean;
+  /** points gagnés à cette manche (vote + éventuel bonus de fin) */
+  gains?: Record<string, number>;
 };
 
 export type Room = {
@@ -71,6 +75,25 @@ export type Room = {
 };
 
 export class GameError extends Error {}
+
+/** Barème des points (affiché aussi dans les règles). */
+export const POINTS = {
+  /** joueur qui vote pour l'imposteur */
+  goodVote: 1,
+  /** imposteur qui survit au vote d'une manche */
+  imposterSurvives: 1,
+  /** chaque membre de l'équipe quand les joueurs gagnent */
+  crewWin: 2,
+  /** l'imposteur quand il gagne */
+  imposterWin: 4,
+};
+
+function addPoints(r: Room, gains: Record<string, number>, id: string | null | undefined, n: number) {
+  const p = r.players.find((x) => x.id === id);
+  if (!p || !n) return;
+  p.score = (p.score ?? 0) + n;
+  gains[id!] = (gains[id!] ?? 0) + n;
+}
 
 type Rng = () => number;
 
@@ -166,6 +189,7 @@ export function joinRoom(r: Room, rawName: string, rng: Rng = Math.random): Play
     name,
     alive: true,
     joinedAt: Date.now(),
+    score: 0,
   };
   r.players.push(player);
   if (r.autoStart && r.players.length === r.maxPlayers) startGame(r, rng);
@@ -214,6 +238,11 @@ export function startGame(r: Room, rng: Rng = Math.random) {
 }
 
 /** Back to the lobby with the same players (teacher can then restart). */
+/** Le formateur remet les compteurs de la salle à zéro. */
+export function resetScores(r: Room) {
+  r.players.forEach((p) => (p.score = 0));
+}
+
 export function backToLobby(r: Room) {
   r.phase = "lobby";
   r.players.forEach((p) => (p.alive = true));
@@ -286,6 +315,10 @@ export function resolveVotes(r: Room, now = Date.now()) {
   const tie = top.length !== 1;
   const eliminatedId = tie ? null : top[0];
   const wasImposter = eliminatedId !== null && eliminatedId === r.imposterId;
+  const gains: Record<string, number> = {};
+  for (const [voter, target] of Object.entries(r.votes))
+    if (target === r.imposterId && voter !== r.imposterId) addPoints(r, gains, voter, POINTS.goodVote);
+  if (!wasImposter) addPoints(r, gains, r.imposterId, POINTS.imposterSurvives);
   r.history.push({
     round: r.round,
     playerId: eliminatedId,
@@ -293,6 +326,7 @@ export function resolveVotes(r: Room, now = Date.now()) {
     tie,
     tally,
     votes: { ...r.votes },
+    gains,
   });
   if (eliminatedId) findPlayer(r, eliminatedId)!.alive = false;
   checkEnd(r, now);
@@ -301,11 +335,14 @@ export function resolveVotes(r: Room, now = Date.now()) {
 function checkEnd(r: Room, now: number) {
   const last = r.history[r.history.length - 1];
   const imposterAlive = !!(r.imposterId && findPlayer(r, r.imposterId)?.alive);
+  const gains = last ? (last.gains ??= {}) : {};
   if (!imposterAlive) {
+    for (const p of r.players) if (p.id !== r.imposterId) addPoints(r, gains, p.id, POINTS.crewWin);
     r.winner = "crew";
     r.endReason = last?.kicked ? "L'imposteur a quitté la partie." : "L'imposteur a été démasqué !";
     r.phase = "end";
   } else if (alivePlayers(r).length <= 3) {
+    addPoints(r, gains, r.imposterId, POINTS.imposterWin);
     r.winner = "imposter";
     r.endReason = "Il ne reste que 3 joueurs : l'imposteur a survécu !";
     r.phase = "end";
@@ -370,7 +407,7 @@ export function kickPlayer(r: Room, playerId: string, now = Date.now()) {
 /* Views sent to clients (never leak the word / imposter to others)    */
 /* ------------------------------------------------------------------ */
 
-export type PublicPlayer = { id: string; name: string; alive: boolean; voted: boolean };
+export type PublicPlayer = { id: string; name: string; alive: boolean; voted: boolean; score: number };
 
 export type RoomSummary = {
   id: string;
@@ -423,6 +460,7 @@ export function viewFor(r: Room, playerId: string | null, admin: boolean) {
       name: p.name,
       alive: p.alive,
       voted: r.phase === "voting" && !!r.votes[p.id],
+      score: p.score ?? 0,
     })),
     clues: r.clues,
     history: r.history,
@@ -441,3 +479,14 @@ export function viewFor(r: Room, playerId: string | null, admin: boolean) {
 }
 
 export type RoomView = ReturnType<typeof viewFor>;
+
+/* ------------------------------ classement ------------------------------ */
+
+export type RankRow = { name: string; score: number; room: string; roomId: string };
+
+/** Classement de tous les joueurs des salles données, du meilleur au moins bon. */
+export function leaderboard(rooms: Room[]): RankRow[] {
+  return rooms
+    .flatMap((r) => r.players.map((p) => ({ name: p.name, score: p.score ?? 0, room: r.name, roomId: r.id })))
+    .sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
+}

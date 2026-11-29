@@ -83,6 +83,22 @@ export function Tally({ room, votes }: { room: RoomView; votes: Record<string, s
   );
 }
 
+/** Points gagnés à la dernière manche. */
+export function Gains({ room }: { room: RoomView }) {
+  const last = room.history[room.history.length - 1];
+  const entries = Object.entries(last?.gains ?? {}).sort((a, b) => b[1] - a[1]);
+  if (!entries.length) return <p className="small muted" style={{ margin: 0 }}>Personne ne gagne de point cette manche.</p>;
+  return (
+    <div className="players" style={{ justifyContent: "center" }}>
+      {entries.map(([id, n]) => (
+        <span key={id} className="chip gain">
+          {nameOf(room, id)} <b className="gold">+{n}</b>
+        </span>
+      ))}
+    </div>
+  );
+}
+
 export function Countdown({ room }: { room: RoomView }) {
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
@@ -112,6 +128,7 @@ export function RevealPanel({ room }: { room: RoomView }) {
         </>
       )}
       <Tally room={room} votes={last.votes} />
+      <Gains room={room} />
       <div className="muted">
         Manche suivante dans <Countdown room={room} />
       </div>
@@ -159,6 +176,7 @@ export function EndPanel({ room }: { room: RoomView }) {
         .
       </div>
       {last && !last.kicked && Object.keys(last.votes).length > 0 && <Tally room={room} votes={last.votes} />}
+      <Gains room={room} />
     </div>
   );
 }

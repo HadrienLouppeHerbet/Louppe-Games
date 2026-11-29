@@ -239,3 +239,20 @@
 .theme-dossier input:focus, .theme-dossier select:focus, .theme-dossier textarea:focus { border-color: var(--ink); }
 /* passe devant le paysage d'hiver du site */
 .theme-dossier { position: relative; z-index: 2; }
+
+/* ---------- classement & règles ---------- */
+.theme-dossier .modal-box { max-width: 560px; width: 100%; max-height: min(86vh, 760px); overflow-y: auto; transform: rotate(-.4deg); }
+.theme-dossier .rank-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 0; padding: 0; background: transparent; border-radius: 0; border-bottom: 2px solid var(--ink); }
+.theme-dossier .rank-tabs button { appearance: none; cursor: pointer; font-family: var(--type); font-size: .95rem; padding: 9px 8px; background: var(--kraft-dark); color: var(--muted); border: 2px solid var(--ink); border-bottom: 0; border-radius: 8px 8px 0 0; margin: 6px 3px 0; }
+.theme-dossier .rank-tabs button.active { background: var(--paper-2); color: var(--ink); margin-top: 0; padding-top: 13px; margin-bottom: -2px; }
+.theme-dossier .rank-tabs button:disabled { opacity: .5; cursor: not-allowed; }
+.theme-dossier .rank { list-style: none; margin: 0; padding: 0; }
+.theme-dossier .rank li { display: flex; align-items: center; gap: 12px; padding: 9px 6px; border-bottom: 1px dashed var(--rule); }
+.theme-dossier .rank li.me { background: #fff6c9; outline: 2px solid var(--red); }
+.theme-dossier .rank .pos { width: 30px; text-align: center; font-family: var(--type); font-size: 1.1rem; flex-shrink: 0; }
+.theme-dossier .rank .who { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 700; }
+.theme-dossier .rank .pts { font-family: var(--type); color: var(--red); white-space: nowrap; }
+.theme-dossier .rules h3 { margin: 14px 0 4px; }
+.theme-dossier .rules p, .theme-dossier .rules li { margin: 4px 0; }
+.theme-dossier .rules ol, .theme-dossier .rules ul { padding-left: 20px; margin: 4px 0; }
+.theme-dossier .chip.gain { background: #fff6c9; }
