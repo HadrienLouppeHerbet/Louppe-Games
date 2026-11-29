@@ -267,3 +267,6 @@ table.tally td { padding: 4px 6px; border-bottom: 1px solid var(--glass-line); }
 .part-grid { row-gap: 12px; }
 .credit { display: inline-block; margin-top: 8px; padding: 4px 12px; border-radius: 999px; border: 1px solid var(--glass-line); font-size: .95rem; }
 .history-row { padding: 6px 0; border-top: 1px solid rgba(255,255,255,.08); flex-wrap: wrap; gap: 6px; }
+.cart { width: 100%; text-align: left; display: grid; gap: 4px; padding: 10px 12px; border-radius: 12px; background: rgba(4, 14, 38, .5); border: 1px dashed var(--glass-line); }
+.cart-total { border-top: 1px solid rgba(255,255,255,.12); padding-top: 6px; margin-top: 2px; }
+.gage-text { color: #ff8fb1; }

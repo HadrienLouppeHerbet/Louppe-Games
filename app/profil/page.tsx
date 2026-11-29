@@ -48,9 +48,11 @@ export default function Profil() {
 }
 
 function Editor({ initial }: { initial: AvatarConfig | null }) {
-  const { t } = useLang();
-  const [troll, setTroll] = useState<Price | null>(null);
+  const { t, lang } = useLang();
   const [av, setAv] = useState<AvatarConfig>(() => initial ?? randomAvatar());
+  /** dernier avatar enregistré : ses pièces « payantes » sont déjà « achetées » */
+  const [owned, setOwned] = useState<AvatarConfig>(() => initial ?? {});
+  const [receipt, setReceipt] = useState<CartLine[] | null>(null);
   const [slot, setSlot] = useState<SlotName>("visage");
   const [saved, setSaved] = useState<boolean>(!!initial);
   const [busy, setBusy] = useState(false);
@@ -70,13 +72,25 @@ function Editor({ initial }: { initial: AvatarConfig | null }) {
     return () => window.removeEventListener("beforeunload", h);
   }, [saved]);
 
+  // panier : les pièces « payantes » choisies depuis le dernier enregistrement
+  const cart: CartLine[] = SLOTS.flatMap((s) => {
+    const key = av[s.name];
+    const price = key ? priceOf(key) : null;
+    return key && price && owned[s.name] !== key ? [{ slot: s, price }] : [];
+  });
+  const total = cart.reduce((a, l) => a + (l.price.kind === "euros" ? l.price.amount : 0), 0);
+  const gages = cart.filter((l) => l.price.kind === "gage").length;
+
   async function save() {
     setBusy(true);
     setMsg(null);
     try {
       await api("/api/profil", { body: { action: "avatar", avatar: av } });
       setSaved(true);
-      setMsg({ ok: true, text: t("Avatar enregistré !", "Avatar saved!") });
+      setOwned(av);
+      // c'est seulement à la validation qu'on « encaisse »… et que tout devient offert
+      if (cart.length) setReceipt(cart);
+      else setMsg({ ok: true, text: t("Avatar enregistré !", "Avatar saved!") });
     } catch (e) {
       setMsg({ ok: false, text: (e as Error).message });
     } finally {
@@ -93,8 +107,30 @@ function Editor({ initial }: { initial: AvatarConfig | null }) {
         <AvatarView avatar={av} size={230} />
         <div className="row" style={{ justifyContent: "center" }}>
           <button className="btn secondary small" onClick={() => set(randomAvatar())}>🎲 {t("Au hasard", "Random")}</button>
-          <button className="btn" disabled={busy || saved} onClick={save}>{saved ? `✓ ${t("Enregistré", "Saved")}` : busy ? "…" : `💾 ${t("Enregistrer", "Save")}`}</button>
+          <button className="btn" disabled={busy || saved} onClick={save}>
+            {saved ? `✓ ${t("Enregistré", "Saved")}` : busy ? "…" : cart.length ? `💳 ${t("Valider", "Checkout")}` : `💾 ${t("Enregistrer", "Save")}`}
+          </button>
         </div>
+        {cart.length > 0 && (
+          <div className="cart">
+            <div className="row between">
+              <b>🛒 {t("Panier", "Cart")}</b>
+              <span className="small muted">{cart.length} {t(cart.length > 1 ? "articles" : "article", cart.length > 1 ? "items" : "item")}</span>
+            </div>
+            {cart.map((l) => (
+              <div key={l.slot.name} className="row between small">
+                <span>{t(l.slot.fr, l.slot.en)}</span>
+                <span className={l.price.kind === "euros" ? "gold" : "gage-text"}>{l.price.kind === "euros" ? euros(l.price.amount, lang) : `🎯 ${t(l.price.fr, l.price.en)}`}</span>
+              </div>
+            ))}
+            <div className="row between cart-total">
+              <span>{t("Total", "Total")}</span>
+              <b>
+                {[total > 0 ? euros(total, lang) : null, gages > 0 ? `${gages} ${t(gages > 1 ? "gages" : "gage", gages > 1 ? "dares" : "dare")}` : null].filter(Boolean).join(" + ")}
+              </b>
+            </div>
+          </div>
+        )}
         {msg && <div className={msg.ok ? "notice small" : "error"}>{msg.text}</div>}
       </div>
       <div className="card stack">
@@ -116,17 +152,12 @@ function Editor({ initial }: { initial: AvatarConfig | null }) {
               key={key}
               k={key}
               active={av[slot] === key}
-              onPick={() => {
-                // l'article « payant » s'applique quand même : on fait juste semblant
-                const price = priceOf(key);
-                if (price && av[slot] !== key) setTroll(price);
-                set({ [slot]: key });
-              }}
+              onPick={() => set({ [slot]: key })}
             />
           ))}
         </div>
       </div>
-      {troll && <TrollModal price={troll} onClose={() => setTroll(null)} />}
+      {receipt && <Receipt lines={receipt} onClose={() => setReceipt(null)} />}
     </div>
   );
 }
@@ -144,23 +175,34 @@ function PartButton({ k, active, onPick }: { k: string; active: boolean; onPick:
   );
 }
 
-function TrollModal({ price, onClose }: { price: Price; onClose: () => void }) {
+type CartLine = { slot: (typeof SLOTS)[number]; price: Price };
+
+/** Après validation : le « paiement »… puis la surprise, tout est offert. */
+function Receipt({ lines, onClose }: { lines: CartLine[]; onClose: () => void }) {
   const { t, lang } = useLang();
-  if (price.kind === "euros")
-    return (
-      <Modal title={`💎 ${t("Article premium", "Premium item")}`} onClose={onClose}>
-        <p style={{ margin: 0 }}>{t("Ce skin coûte", "This skin costs")} <b className="gold">{euros(price.amount, lang)}</b>.</p>
-        <p style={{ margin: 0 }}>{t("Ton crédit", "Your credit")} : <b>{euros(0, lang)}</b> 😬</p>
-        <p className="muted" style={{ margin: 0 }}>{t("… bon, allez, c'est offert par la maison ! 🎁", "… oh well, it's on the house! 🎁")}</p>
-        <button className="btn" onClick={onClose}>{t("Merci !", "Thanks!")}</button>
-      </Modal>
-    );
+  const total = lines.reduce((a, l) => a + (l.price.kind === "euros" ? l.price.amount : 0), 0);
+  const gages = lines.flatMap((l) => (l.price.kind === "gage" ? [l.price] : []));
   return (
-    <Modal title={`🎯 ${t("Gage à réaliser", "Dare to complete")}`} onClose={onClose}>
-      <p style={{ margin: 0 }}>{t("Pour débloquer ce skin :", "To unlock this skin:")}</p>
-      <p className="gold" style={{ margin: 0, fontSize: "1.4rem", fontWeight: 900 }}>{t(price.fr, price.en)} !</p>
-      <p className="muted small" style={{ margin: 0 }}>{t("On te fait confiance… le skin est déjà à toi 😉", "We trust you… the skin is already yours 😉")}</p>
-      <button className="btn" onClick={onClose}>{t("C'est fait ✅", "Done ✅")}</button>
+    <Modal title={`🧾 ${t("Paiement", "Payment")}`} onClose={onClose}>
+      {total > 0 && (
+        <>
+          <p style={{ margin: 0 }}>{t("Total à payer", "Total to pay")} : <b className="gold">{euros(total, lang)}</b></p>
+          <p style={{ margin: 0 }}>{t("Ton crédit", "Your credit")} : <b>{euros(0, lang)}</b> 😬</p>
+        </>
+      )}
+      {gages.length > 0 && (
+        <div>
+          <p style={{ margin: "0 0 4px" }}>{t("Gages à réaliser :", "Dares to complete:")}</p>
+          <ul style={{ margin: 0, paddingLeft: 20 }}>
+            {gages.map((g, i) => <li key={i} className="gage-text" style={{ fontWeight: 800 }}>{t(g.fr, g.en)} !</li>)}
+          </ul>
+        </div>
+      )}
+      <p className="gold" style={{ margin: 0, fontWeight: 900, fontSize: "1.15rem" }}>
+        🎁 {total > 0 ? t("… bon, allez : c'est offert par la maison !", "… oh well: it's on the house!") : t("C'est cadeau !", "It's a gift!")}
+      </p>
+      {gages.length > 0 && <p className="muted small" style={{ margin: 0 }}>{t("Pour les gages, on te fait confiance 😉", "As for the dares, we trust you 😉")}</p>}
+      <button className="btn" onClick={onClose}>{t("Merci !", "Thanks!")}</button>
     </Modal>
   );
 }
