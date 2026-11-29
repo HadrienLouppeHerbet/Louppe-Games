@@ -152,8 +152,9 @@ test("end of round detaches the tail, eliminates its occupants, gives loot", () 
   endRoundNow(r);
   assert.equal(c.status, "eliminated");
   assert.equal(r.cars.length, 4);
-  // P0 (car 3) is closer to the rear than P1 (car 2)
-  assert.deepEqual(P(r, 0).loot, [tailLoot]);
+  // the leftmost survivor gets it: P1 (car 2) is closer to the locomotive than P0 (car 3)
+  assert.deepEqual(P(r, 1).loot, [tailLoot]);
+  assert.deepEqual(P(r, 0).loot, []);
   assert.equal(r.phase, "roundEnd");
   assert.equal(r.order[r.firstIdx], P(r, 1).id); // first player rotates
 });

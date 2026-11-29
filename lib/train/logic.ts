@@ -525,12 +525,12 @@ function endRound(r: Room, now: number) {
     delete r.zones[zk(tail, 0)];
     delete r.zones[zk(tail, 1)];
     const loot = r.cars.pop()!;
-    // butin au survivant le plus proche de l'arrière (toit prioritaire)
+    // butin au survivant le plus à gauche à l'écran, donc le plus près de la locomotive (à égalité, le toit)
     const rank = (p: Player) => {
       const z = r.zones[zk(p.car, p.floor)] ?? [];
-      return p.car * 10000 + p.floor * 1000 + z.indexOf(p.id);
+      return p.car + (z.indexOf(p.id) + 1) / (z.length + 1) - p.floor * 1e-6;
     };
-    const best = aboard(r).sort((a, b) => rank(b) - rank(a))[0];
+    const best = aboard(r).sort((a, b) => rank(a) - rank(b))[0];
     if (best && loot) {
       best.loot.push(loot);
       say(r, [`💰 ${best.name} récupère le butin du wagon (${loot} $).`, `💰 ${best.name} grabs the loot of the car ($${loot}).`], { playerId: best.id });
