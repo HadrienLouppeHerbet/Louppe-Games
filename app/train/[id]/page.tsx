@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Countdown, Lobby, RulesButton, useGameRoom } from "@/components/common";
 import StudentBar from "@/components/StudentBar";
 import { Avatar, CARD_IMG, CardChip, cardName, cardText, LootTokens, nameOf, TrainBoard, TrainRules, WaitingWagon } from "@/components/train/Train";
-import { CHARACTERS, cardUrl } from "@/lib/train/sprites";
+import { CHARACTERS, cardUrl, frameUrl } from "@/lib/train/sprites";
 import { useSession } from "@/lib/client";
 import { type Card, type RoomView } from "@/lib/train/logic";
 import { phraseFor } from "@/lib/train/phrases";
@@ -335,7 +335,9 @@ function AvatarPicker({ room, act }: { room: RoomView; act: (b: Record<string, u
                 }
               }}
             >
-              <Avatar char={c.id} size={56} />
+              {/* le bandit en pied, avec sa tenue (pas seulement le portrait) */}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img className="bandit-full" src={frameUrl(c.id, "normal", "droite", 0)} alt="" draggable={false} />
               <span>{other ? other.name.split(" ")[0] : c.name}</span>
             </button>
           );
