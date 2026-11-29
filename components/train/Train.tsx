@@ -58,7 +58,7 @@ export function Avatar({ char, size = 36 }: { char: string; size?: number }) {
 
 /** Jetons de butin (100 $ → jeton 1, … 800 $ → jeton 8). */
 export function LootTokens({ loot }: { loot: number[] }) {
-  if (!loot.length) return <span className="muted">—</span>;
+  if (!loot.length) return <span className="muted">0 $</span>;
   return (
     <span className="loot-tokens">
       {loot.map((v, i) => (

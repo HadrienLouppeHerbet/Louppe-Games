@@ -99,6 +99,8 @@ button.pcard:hover:not(:disabled) { transform: translateY(-4px); }
 .bandit-sprite .sprite-img { width: 100%; height: 100%; display: block; image-rendering: auto; user-select: none; -webkit-user-drag: none; }
 .bandit-sprite .tag { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); font-size: .66rem; font-weight: 800; background: rgba(7, 20, 49, .8); padding: 0 5px; border-radius: 6px; white-space: nowrap; }
 .bandit-sprite.me .tag { background: var(--glow); color: #2a1a05; }
+.bandit-sprite .tag-loot { color: #ffd479; }
+.bandit-sprite.me .tag-loot { color: #6b3d00; }
 .ladder { position: absolute; z-index: 1; animation: fadein .2s ease-out, fadeout .3s 1.1s ease-in forwards; }
 .fx { position: absolute; z-index: 3; pointer-events: none; width: auto; height: auto; transform: scale(1.4); transform-origin: center; }
 @keyframes fadein { from { opacity: 0; } }

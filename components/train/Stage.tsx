@@ -212,7 +212,7 @@ export default function TrainStage({ room, meId, maxScale = 1, minScale = 0.45 }
             <img className="car-img" src={trainUrl(c === 0 ? "locomotive" : "wagon")} alt="" style={{ top: ROOF_SPACE, height: IMG_H }} />
             <div className="stage-label" style={{ top: ROOF_SPACE + IMG_H + 2 }}>
               {c === 0 ? t("Locomotive", "Locomotive") : `${t("Wagon", "Car")} ${c}`}
-              {c > 0 && <span className="loot"> 💰 {loot} $</span>}
+              {c > 0 && <span className="loot"> 💰 {loot === null ? "?" : `${loot} $`}</span>}
               {c === nCars - 1 && c > 0 && <span className="tail-tag">{t("se détache", "comes loose")}</span>}
             </div>
           </div>
@@ -235,7 +235,7 @@ export default function TrainStage({ room, meId, maxScale = 1, minScale = 0.45 }
               title={`${p.name}${p.stunned ? t(" (à terre)", " (knocked down)") : ""}`}
             >
               <Sprite char={p.avatar} anim={play?.anim ?? base} dir={dirOf(p.dir)} playDir={play?.dir ?? dirOf(p.dir)} playKey={play?.key ?? 0} holdMs={play?.holdMs ?? 0} base={base} />
-              <span className="tag">{p.name.split(" ")[0]}</span>
+              <span className="tag">{p.name.split(" ")[0]} · <span className="tag-loot">{p.loot.reduce((a, b) => a + b, 0)} $</span></span>
             </div>
           );
         })}

@@ -121,7 +121,13 @@ function Screen() {
 
         {room.phase === "roundEnd" && (
           <>
-            <div className="screen-big">🪝 Le dernier wagon se détache !</div>
+            <div className="screen-big">🪝 Le wagon {room.detached?.car ?? ""} se détache !</div>
+            {room.detached && room.detached.loot > 0 && (
+              <div className="screen-phrase">
+                💰 Il contenait <b>&nbsp;{room.detached.loot} $&nbsp;</b>
+                {room.detached.to ? <>→ <Avatar char={player(room.detached.to)?.avatar ?? "luz"} size={56} /> {nameOf(room, room.detached.to)}</> : "… perdus !"}
+              </div>
+            )}
             <ul className="screen-log">{room.log.slice(-4).map((l, i) => <li key={i}>{l.text}</li>)}</ul>
             <div className="screen-sub">Manche suivante dans <Countdown endsAt={room.phaseEndsAt} serverNow={room.serverNow} /></div>
           </>

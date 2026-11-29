@@ -83,6 +83,8 @@ export type Room = {
   lastIdx?: number;
   /** niveau 4e : la phrase dite par le dernier joueur */
   lastPhrase?: { playerId: string; text: string } | null;
+  /** fin de manche : le wagon détaché, son butin (dévoilé seulement à ce moment) et qui le récupère */
+  detached?: { car: number; loot: number; to: string | null } | null;
   phaseEndsAt: number | null;
   log: LogEntry[];
   winners: string[];
@@ -229,6 +231,7 @@ export function startGame(r: Room, rng: Rng = Math.random) {
 export function backToLobby(r: Room) {
   r.phase = "lobby";
   r.cars = [];
+  r.detached = null;
   r.zones = {};
   r.steps = [];
   r.log = [];
@@ -486,6 +489,7 @@ function endRound(r: Room, now: number) {
     }
   // détachement du wagon de queue
   const tail = lastCar(r);
+  r.detached = null;
   if (tail > 0) {
     for (const f of [0, 1])
       for (const id of r.zones[zk(tail, f)] ?? []) {
@@ -505,7 +509,8 @@ function endRound(r: Room, now: number) {
     if (best && loot) {
       best.loot.push(loot);
       say(r, [`💰 ${best.name} récupère le butin du wagon (${loot} $).`, `💰 ${best.name} grabs the loot of the car ($${loot}).`], { playerId: best.id });
-    }
+    } else if (loot) say(r, [`💸 Le butin du wagon (${loot} $) est perdu.`, `💸 The loot of the car ($${loot}) is lost.`]);
+    r.detached = { car: tail, loot, to: best && loot ? best.id : null };
     say(r, [`🚃 Le wagon ${tail} est détaché du train.`, `🚃 Car ${tail} is detached from the train.`]);
   }
   if (checkWinner(r)) return;
@@ -597,7 +602,9 @@ export function viewFor(r: Room, viewerId: string | null, admin: boolean) {
     planSize: planSize(r),
     phase: r.phase,
     round: r.round,
-    cars: r.cars,
+    // la valeur des wagons reste secrète (dévoilée quand le wagon se détache)
+    cars: r.cars.map((v) => (admin ? v : null)) as (number | null)[],
+    detached: r.phase === "roundEnd" || r.phase === "end" ? r.detached ?? null : null,
     zones: r.zones,
     firstPlayer: r.order[r.firstIdx] ?? null,
     order: r.order,

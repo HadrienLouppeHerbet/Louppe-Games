@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { advance, createRoom, doStep, findTarget, join, program, reveal, startGame, type Card, type Room } from "../lib/train/logic.ts";
+import { advance, createRoom, doStep, findTarget, join, program, reveal, startGame, viewFor, type Card, type Room } from "../lib/train/logic.ts";
 
 function room(n: number, ext: { reflex?: boolean; horse?: boolean } = {}) {
   const r = createRoom({ name: "T", maxPlayers: n, autoStart: false, ...ext });
@@ -231,4 +231,14 @@ test("20 players: 21 cars plus loco, each with a different character", () => {
   const r = room(20);
   assert.equal(r.cars.length, 22);
   assert.equal(new Set(r.players.map((p) => p.avatar)).size, 20);
+});
+
+test("car values stay secret for students until the car is detached", () => {
+  const r = createRoom({ name: "T", maxPlayers: 3, autoStart: false });
+  for (let i = 0; i < 3; i++) join(r, `P${i}`);
+  startGame(r, () => 0.5);
+  const v = viewFor(r, r.order[0], false);
+  assert.ok(v.cars.slice(1).every((c) => c === null));
+  assert.ok(viewFor(r, null, true).cars.slice(1).every((c) => typeof c === "number"));
+  assert.equal(v.detached, null);
 });

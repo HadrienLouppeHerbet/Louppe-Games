@@ -88,6 +88,12 @@ function Playing({ room, act }: { room: RoomView; act: (b: Record<string, unknow
       )}
 
       {room.phase === "resolving" && <Reveal room={room} act={act} />}
+      {room.phase === "roundEnd" && room.detached && room.detached.loot > 0 && (
+        <div className="notice center">
+          🪝 {t(`Le wagon ${room.detached.car} contenait ${room.detached.loot} $`, `Car ${room.detached.car} held $${room.detached.loot}`)}
+          {room.detached.to ? ` → ${nameOf(room, room.detached.to)} 💰` : t(" : butin perdu !", ": loot lost!")}
+        </div>
+      )}
       {room.phase === "roundEnd" && (
         <div className="notice center">{t("Prochaine manche dans", "Next round in")} <Countdown endsAt={room.phaseEndsAt} serverNow={room.serverNow} /> — {t(`programme tes ${room.planSize} cartes dès qu'elle commence.`, `program your ${room.planSize} cards as soon as it starts.`)}</div>
       )}
