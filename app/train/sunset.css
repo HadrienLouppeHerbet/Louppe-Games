@@ -1,0 +1,86 @@
+/* Style « Coucher de soleil » du Dernier Wagon : désert orange, bois verni, laiton, cuir rouge.
+   Il remplace le thème de Noël sur les pages du jeu (élèves + écran de classe). */
+.theme-sunset {
+  --night-1: #2a1020;
+  --night-2: #5a2030;
+  --snow: #fff1dc;
+  --white: #fff1dc;
+  --ink: #fff1dc;
+  --muted: #f0cfa6;
+  --ice: #ffc46b;
+  --glow: #ffc46b;
+  --glow-2: #e0892e;
+  --holly: #c8372d;
+  --red: #ff8a73;
+  --green: #8fd46b;
+  --glass: linear-gradient(180deg, rgba(92, 46, 22, 0.92), rgba(58, 27, 12, 0.94));
+  --glass-line: rgba(214, 152, 72, 0.55);
+  --wood-deep: rgba(38, 16, 6, 0.6);
+  --radius: 14px;
+  --shadow: 0 12px 30px rgba(30, 6, 0, 0.5), inset 0 1px 0 rgba(255, 210, 140, 0.18);
+  --type: "Sancreek", "Rye", Georgia, serif;
+  --navy-600: rgba(214, 152, 72, 0.35);
+  --gold-soft: var(--glow);
+  color: var(--snow);
+  position: relative;
+  isolation: isolate;
+  min-height: 100vh;
+}
+
+/* ciel du couchant + soleil bas (par-dessus la scène d'hiver du site) */
+.theme-sunset::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  background:
+    radial-gradient(circle at 74% 66%, #fff2c2 0 3.5vmax, rgba(255, 214, 120, 0.55) 3.6vmax, rgba(255, 170, 70, 0) 15vmax),
+    linear-gradient(180deg, #2a1033 0%, #6a2448 22%, #b6405a 42%, #e8703a 62%, #f6b25a 78%, #f8cf7a 86%);
+}
+/* mesas, cactus et sol du désert */
+.theme-sunset::after {
+  content: "";
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: min(34vh, 320px);
+  z-index: -1;
+  pointer-events: none;
+  background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 320' preserveAspectRatio='xMidYMax slice'><path d='M0 170 L70 170 L84 120 L230 120 L246 170 L520 170 L534 140 L600 140 L612 170 L900 170 L918 96 L1080 96 L1100 170 L1300 170 L1312 132 L1380 132 L1394 170 L1440 170 L1440 320 L0 320Z' fill='%23843a2c' opacity='.85'/><path d='M0 215 Q360 190 720 210 T1440 205 L1440 320 L0 320Z' fill='%235a2414'/><g fill='%233a160b'><path d='M196 222 v-46 a9 9 0 0 1 18 0 v46z M178 196 v-16 a7 7 0 0 1 14 0 v22 h12 v8 h-20 a6 6 0 0 1 -6 -6z M214 188 h10 v-12 a7 7 0 0 1 14 0 v18 a6 6 0 0 1 -6 6 h-18z'/><path d='M1188 230 v-60 a11 11 0 0 1 22 0 v60z M1166 198 v-20 a8 8 0 0 1 16 0 v26 h14 v10 h-24 a6 6 0 0 1 -6 -6z M1210 186 h12 v-16 a8 8 0 0 1 16 0 v22 a6 6 0 0 1 -6 6 h-22z'/></g><path d='M0 262 Q480 240 960 258 T1440 252 L1440 320 L0 320Z' fill='%232e1007'/></svg>") center bottom / cover no-repeat;
+}
+
+/* titres en lettres de saloon */
+.theme-sunset h1 { font-family: var(--type); font-weight: 400; color: #ffe3a3; text-shadow: 0 2px 0 #5a2414, 0 0 24px rgba(255, 170, 70, 0.55); letter-spacing: .01em; }
+.theme-sunset .brand span b { color: var(--glow); }
+.theme-sunset .brand img { box-shadow: 0 0 0 2px var(--glass-line); }
+
+/* panneaux en bois verni, liseré laiton */
+.theme-sunset .card { background: var(--glass); border: 2px solid var(--glass-line); backdrop-filter: none; -webkit-backdrop-filter: none; }
+
+/* boutons : laiton poli */
+.theme-sunset .btn { background: linear-gradient(180deg, #ffd27a, #e0892e); color: #3a1a05; box-shadow: 0 0 16px rgba(255, 170, 70, 0.45), 0 4px 0 #8a4a14; }
+.theme-sunset .btn:hover { box-shadow: 0 0 26px rgba(255, 190, 90, 0.7), 0 4px 0 #8a4a14; }
+.theme-sunset .btn:active { box-shadow: 0 0 10px rgba(255, 170, 70, 0.5), 0 1px 0 #8a4a14; }
+.theme-sunset .btn.secondary, .theme-sunset .btn.ghost { background: rgba(38, 16, 6, 0.55); color: var(--snow); border: 1px solid var(--glass-line); box-shadow: none; }
+.theme-sunset .btn.danger { background: #a8261d; color: #fff; box-shadow: 0 4px 0 #5e140f; }
+
+/* champs, onglets, puces : cuir sombre */
+.theme-sunset input, .theme-sunset select, .theme-sunset textarea { background: rgba(38, 16, 6, 0.7); color: var(--snow); border-color: var(--glass-line); }
+.theme-sunset input:focus, .theme-sunset select:focus, .theme-sunset textarea:focus { border-color: var(--glow); box-shadow: 0 0 0 3px rgba(255, 196, 107, 0.25); }
+.theme-sunset select option { background: #4a2210; }
+.theme-sunset .badge { background: rgba(38, 16, 6, 0.55); color: var(--snow); border: 1px solid var(--glass-line); }
+.theme-sunset .badge.gold { background: var(--glow); color: #3a1a05; border-color: transparent; }
+.theme-sunset .chip { background: rgba(122, 31, 31, 0.75); border: 1px solid var(--glass-line); color: #ffe9d1; }
+.theme-sunset .chip.me { background: var(--glow); color: #3a1a05; }
+.theme-sunset .room-item, .theme-sunset .tabs, .theme-sunset .help-box, .theme-sunset .phrase-box,
+.theme-sunset .screen-banner, .theme-sunset .screen-bandit { background: var(--wood-deep); border-color: var(--glass-line); }
+.theme-sunset .avatar-choice { background: rgba(38, 16, 6, 0.5); color: var(--snow); }
+.theme-sunset .avatar-choice.chosen { background: rgba(255, 196, 107, 0.22); border-color: var(--glow); }
+.theme-sunset .notice { background: rgba(255, 196, 107, 0.14); border-color: rgba(255, 196, 107, 0.65); }
+.theme-sunset .error { background: rgba(168, 38, 29, 0.35); border-color: #e0574a; color: #ffe1dc; }
+
+/* écran de classe : le titre prend aussi la police western */
+.theme-sunset .screen-head h1 { font-family: var(--type); }
+
+@media (prefers-reduced-motion: reduce) { .theme-sunset * { scroll-behavior: auto; } }
