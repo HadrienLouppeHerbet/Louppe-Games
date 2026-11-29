@@ -97,7 +97,7 @@ export function TrainRules() {
         <h3>🏁 Fin de manche et victoire</h3>
         <ul>
           <li>Le wagon de queue se détache : ses occupants sont éliminés.</li>
-          <li>Son butin 💰 va au survivant le plus à gauche, c'est-à-dire le plus près de la locomotive (à égalité, le toit passe avant l'intérieur).</li>
+          <li>Son butin 💰 va au survivant le plus à gauche, c'est-à-dire le plus près de la locomotive. Dans un même wagon, celui qui y est entré par la gauche est à gauche de ceux déjà présents, et celui qui est entré par la droite à leur droite, sur le toit comme à l'intérieur.</li>
           <li>Le rôle de premier joueur passe au suivant.</li>
           <li>Un seul bandit à bord ? Il gagne. S'il ne reste que la locomotive, le plus de butins l'emporte (puis le plus gros butin).</li>
         </ul>
@@ -120,7 +120,7 @@ export function TrainRules() {
       <h3>🏁 End of round and victory</h3>
       <ul>
         <li>The last car comes loose: everyone in it is eliminated.</li>
-        <li>Its loot 💰 goes to the leftmost survivor, the one closest to the locomotive (on a tie, the roof beats the inside).</li>
+        <li>Its loot 💰 goes to the leftmost survivor, the one closest to the locomotive. In the same car, a bandit who came in from the left stands to the left of those already there, and one who came in from the right to their right, on the roof or inside.</li>
         <li>The first player role moves to the next player.</li>
         <li>Only one bandit on board? They win. If only the locomotive is left, the most loot wins (then the biggest single loot).</li>
       </ul>

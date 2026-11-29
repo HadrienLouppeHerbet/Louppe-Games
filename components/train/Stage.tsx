@@ -121,17 +121,22 @@ export default function TrainStage({ room, meId, maxScale = 1, minScale = 0.45 }
   // position (coin haut-gauche du sprite) de chaque bandit à bord
   const pos = useMemo(() => {
     const out: Record<string, { left: number; top: number; floor: 0 | 1 }> = {};
-    for (let c = 0; c < nCars; c++)
+    const slotOf = (id: string) => room.players.find((p) => p.id === id)?.slot ?? 0;
+    for (let c = 0; c < nCars; c++) {
+      // place de gauche à droite dans le wagon, toit et intérieur confondus
+      const inCar = [...(room.zones[`${c}-0`] ?? []), ...(room.zones[`${c}-1`] ?? [])].sort((a, b) => slotOf(a) - slotOf(b));
       for (const f of [0, 1] as const) {
         const zone = room.zones[`${c}-${f}`] ?? [];
-        zone.forEach((id, i) => {
-          const x = c * (CAR_W + GAP) + Math.round((CAR_W * (i + 1)) / (zone.length + 1));
+        zone.forEach((id) => {
+          const i = inCar.indexOf(id);
+          const x = c * (CAR_W + GAP) + Math.round((CAR_W * (i + 1)) / (inCar.length + 1));
           const feet = f === 1 ? ROOF_FEET : INSIDE_FEET;
           out[id] = { left: x - SPRITE.footX * K, top: feet - SPRITE.footY * K, floor: f };
         });
       }
+    }
     return out;
-  }, [room.zones, nCars]);
+  }, [room.zones, room.players, nCars]);
 
   // déclenchement des animations à chaque nouvelle carte révélée
   const prev = useRef<{ step: number; players: RoomView["players"]; pos: typeof pos } | null>(null);

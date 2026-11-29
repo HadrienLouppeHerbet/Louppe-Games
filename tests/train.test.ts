@@ -266,3 +266,23 @@ test("test game: one real player, the rest are bots that play alone", () => {
   }
   assert.notEqual(r.phase, "resolving");
 });
+
+test("loot: in the same car, the bandit who came in from the left wins, whatever the floor", () => {
+  // P1 enters car 2 from the left (car 1 → car 2, facing back): left of P0 → wins
+  for (const [fromCar, dir, winner] of [[1, 1, 1], [3, -1, 0]] as const) {
+    const r = room(3);
+    const p0 = P(r, 0), p1 = P(r, 1), p2 = P(r, 2);
+    for (const k of Object.keys(r.zones)) r.zones[k] = [];
+    p0.car = 2; p0.floor = 1; p0.slot = 0; r.zones["2-1"] = [p0.id]; // P0 on the roof of car 2
+    p1.car = fromCar; p1.floor = 0; p1.dir = dir; p1.slot = 0; r.zones[`${fromCar}-0`] = [p1.id];
+    p2.car = 4; p2.slot = 0; r.zones["4-0"] = [p2.id]; // will leave with the tail
+    p1.plan = ["move", "turn", "floor"];
+    r.order = [p1.id, p0.id, p2.id]; r.firstIdx = 0;
+    r.phase = "resolving"; r.steps = [{ playerId: p1.id, pass: 0 }]; r.stepIndex = 0; r.nextAt = null;
+    reveal(r, null, 0);
+    assert.equal(p1.car, 2);
+    const tailLoot = r.cars[r.cars.length - 1];
+    advance(r, 1e9);
+    assert.deepEqual([p0, p1][winner].loot, [tailLoot], `came from car ${fromCar}`);
+  }
+});

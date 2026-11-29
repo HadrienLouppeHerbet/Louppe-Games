@@ -59,6 +59,8 @@ export type Player = {
   avatar?: string;
   /** joueur virtuel (partie de test du formateur) */
   bot?: boolean;
+  /** place de gauche à droite dans son wagon, tous étages confondus (plus petit = plus à gauche) */
+  slot?: number;
 };
 
 export type Step = { playerId: string; pass: number };
@@ -219,6 +221,7 @@ export function startGame(r: Room, rng: Rng = Math.random) {
     p.loot = [];
     p.plan = null;
     r.zones[zk(p.car, 0)].push(p.id);
+    p.slot = 0;
   });
   r.round = 1;
   r.log = [];
@@ -346,7 +349,17 @@ function removeFromZone(r: Room, p: Player) {
   if (z) r.zones[zk(p.car, p.floor)] = z.filter((id) => id !== p.id);
 }
 
+/** Ordre de gauche à droite des bandits d'un wagon, toit et intérieur confondus. */
+export function carOrder(r: Room, car: number) {
+  return r.players
+    .filter((x) => x.status === "active" && x.car === car)
+    .sort((a, b) => (a.slot ?? 0) - (b.slot ?? 0));
+}
+
 function placeIn(r: Room, p: Player, car: number, floor: 0 | 1, atFront: boolean) {
+  // on entre du côté d'arrivée : à gauche (devant) ou à droite (derrière) de tous ceux déjà dans le wagon, quel que soit l'étage
+  const others = carOrder(r, car).filter((x) => x.id !== p.id).map((x) => x.slot ?? 0);
+  p.slot = others.length ? (atFront ? Math.min(...others) - 1 : Math.max(...others) + 1) : 0;
   p.car = car;
   p.floor = floor;
   const z = (r.zones[zk(car, floor)] ??= []);
@@ -525,12 +538,9 @@ function endRound(r: Room, now: number) {
     delete r.zones[zk(tail, 0)];
     delete r.zones[zk(tail, 1)];
     const loot = r.cars.pop()!;
-    // butin au survivant le plus à gauche à l'écran, donc le plus près de la locomotive (à égalité, le toit)
-    const rank = (p: Player) => {
-      const z = r.zones[zk(p.car, p.floor)] ?? [];
-      return p.car + (z.indexOf(p.id) + 1) / (z.length + 1) - p.floor * 1e-6;
-    };
-    const best = aboard(r).sort((a, b) => rank(a) - rank(b))[0];
+    // butin au survivant le plus à gauche (le plus près de la locomotive) ; dans un même wagon, celui qui est
+    // entré par la gauche, quel que soit l'étage
+    const best = aboard(r).sort((a, b) => a.car - b.car || (a.slot ?? 0) - (b.slot ?? 0))[0];
     if (best && loot) {
       best.loot.push(loot);
       say(r, [`💰 ${best.name} récupère le butin du wagon (${loot} $).`, `💰 ${best.name} grabs the loot of the car ($${loot}).`], { playerId: best.id });
@@ -656,6 +666,7 @@ export function viewFor(r: Room, viewerId: string | null, admin: boolean) {
       loot: p.loot,
       wins: p.wins,
       bot: !!p.bot,
+      slot: p.slot ?? 0,
       avatar: p.avatar ?? AVATARS[Math.max(0, r.players.indexOf(p)) % AVATARS.length],
       ready: !!p.plan,
       // cartes déjà révélées pendant la résolution (tout pour le formateur) ; son propre programme est dans `me.plan`
