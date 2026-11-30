@@ -58,18 +58,19 @@ export function playOrder(room: RoomView) {
 }
 
 /** Bandeau « ordre de jeu » pendant la programmation : numéro, portrait, prénom, prêt ou non. */
-export function PlayOrder({ room, meId, big }: { room: RoomView; meId?: string | null; big?: boolean }) {
+export function PlayOrder({ room, meId, big, mini, turnId }: { room: RoomView; meId?: string | null; big?: boolean; mini?: boolean; turnId?: string | null }) {
   const { t } = useLang();
+  const planning = room.phase === "planning";
   return (
-    <div className={`play-order ${big ? "big" : ""}`}>
-      <div className="play-order-title">{t("Ordre de jeu de la manche", "Play order this round")}</div>
+    <div className={`play-order ${big ? "big" : ""} ${mini ? "mini" : ""}`}>
+      {!mini && <div className="play-order-title">{t("Ordre de jeu de la manche", "Play order this round")}</div>}
       <ol>
         {playOrder(room).map((p, i) => (
-          <li key={p.id} className={`${p.id === meId ? "me" : ""} ${p.ready ? "ready" : ""}`}>
+          <li key={p.id} className={`${p.id === meId ? "me" : ""} ${p.ready || !planning ? "ready" : ""} ${p.id === turnId ? "turn" : ""}`}>
             <span className="po-num">{i + 1}</span>
-            <Avatar char={p.avatar} size={big ? 56 : 34} />
+            <Avatar char={p.avatar} size={big ? 56 : mini ? 26 : 34} />
             <span className="po-name">{p.name}{i === 0 && " ⭐"}</span>
-            <span className="po-state">{p.ready ? "✅" : "⏳"}</span>
+            {planning && <span className="po-state">{p.ready ? "✅" : "⏳"}</span>}
           </li>
         ))}
       </ol>
@@ -167,7 +168,7 @@ export function WaitingWagon({ players, meId }: { players: { id: string; name: s
     const k = i % PER_ROW;
     const half = Math.max(8, 30 - row * 6); // l'allée se resserre vers le fond
     const x = inRow === 1 ? 50 : 50 - half + (2 * half * k) / (inRow - 1);
-    const feet = [99, 85, 74, 65, 58][row] ?? 53; // % de la hauteur de la scène
+    const feet = [99, 81, 68, 58, 50][row] ?? 44; // % de la hauteur de la scène (rangées du fond un peu remontées)
     const h = 75 * 0.75 ** row; // taille du sprite, % de la hauteur (×1,5 par rapport au décor)
     return { p, row, x, feet, h };
   });

@@ -64,6 +64,8 @@ function Playing({ room, act }: { room: RoomView; act: (b: Record<string, unknow
   const { t, lang } = useLang();
   const me = room.me;
   const myPlayer = room.players.find((p) => p.id === me?.id);
+  // révélation : un bandit encore en jeu ne voit que ses cartes à révéler, rien d'autre
+  if (room.phase === "resolving" && me?.plan && myPlayer && myPlayer.status !== "eliminated") return <Reveal room={room} act={act} mineOnly />;
   return (
     <>
       {room.phase === "end" && (
@@ -180,11 +182,39 @@ function Planner({ room, act }: { room: RoomView; act: (b: Record<string, unknow
   );
 }
 
-function Reveal({ room, act }: { room: RoomView; act: (b: Record<string, unknown>) => Promise<void> }) {
+function Reveal({ room, act, mineOnly }: { room: RoomView; act: (b: Record<string, unknown>) => Promise<void>; mineOnly?: boolean }) {
   const { t } = useLang();
   const cur = room.current;
   const turn = room.turn;
   const myTurn = !!turn && turn.playerId === room.me?.id;
+  const meP = room.players.find((p) => p.id === room.me?.id);
+  if (mineOnly && meP) {
+    const plan = room.me?.plan ?? [];
+    return (
+      <div className="card stack">
+        <h2 style={{ margin: 0, textAlign: "center" }}>🎬 {t("Mes cartes à révéler", "My cards to reveal")}</h2>
+        <div className="my-cards">
+          {plan.map((c, i) => {
+            const isTurn = myTurn && turn!.pass === i;
+            const done = !!meP.shown?.[i];
+            return (
+              <span key={i} className="slot-wrap" style={{ opacity: done && !isTurn ? 0.4 : 1 }}>
+                <b>{i + 1}{done ? " ✓" : ""}</b>
+                <span className={isTurn ? "turn-slot" : ""}><CardChip card={c} big /></span>
+              </span>
+            );
+          })}
+        </div>
+        {myTurn ? (
+          <MyReveal key={room.stepIndex} room={room} act={act} hideCard />
+        ) : turn ? (
+          <div className="center muted pulse">{t(`${nameOf(room, turn.playerId)} révèle sa carte…`, `${nameOf(room, turn.playerId)} is revealing a card…`)}</div>
+        ) : (
+          <div className="center muted pulse">{t("Fin de la manche…", "End of the round…")}</div>
+        )}
+      </div>
+    );
+  }
   return (
     <div className="card stack">
       <div className="row between">
@@ -227,7 +257,7 @@ function Reveal({ room, act }: { room: RoomView; act: (b: Record<string, unknown
 }
 
 /** C'est mon tour : je révèle ma carte (en 4e, après avoir complété la phrase). */
-function MyReveal({ room, act }: { room: RoomView; act: (b: Record<string, unknown>) => Promise<void> }) {
+function MyReveal({ room, act, hideCard }: { room: RoomView; act: (b: Record<string, unknown>) => Promise<void>; hideCard?: boolean }) {
   const { t, lang } = useLang();
   const turn = room.turn!;
   const me = room.players.find((p) => p.id === room.me?.id)!;
@@ -236,10 +266,10 @@ function MyReveal({ room, act }: { room: RoomView; act: (b: Record<string, unkno
   const [wrong, setWrong] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  // petite pause pour laisser l'animation précédente se terminer
+  // petite pause pour laisser l'animation précédente se terminer (ralentie sur l'écran de classe)
   const [ready, setReady] = useState(false);
   useEffect(() => {
-    const h = setTimeout(() => setReady(true), 1400);
+    const h = setTimeout(() => setReady(true), 2200);
     return () => clearTimeout(h);
   }, []);
   const phrase = useMemo(
@@ -263,7 +293,7 @@ function MyReveal({ room, act }: { room: RoomView; act: (b: Record<string, unkno
   return (
     <div className="my-reveal stack center">
       <div className="big-result" style={{ fontSize: "1.4rem" }}>👉 {t(`À toi ! Ta carte ${turn.pass + 1} :`, `Your turn! Your card ${turn.pass + 1}:`)}</div>
-      {card && <CardChip card={card} big />}
+      {card && !hideCard && <CardChip card={card} big />}
       {phrase && (
         <div className="phrase-box stack">
           <div className="phrase" lang="en">

@@ -7,7 +7,7 @@ import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Countdown } from "@/components/common";
 import TrainStage from "@/components/train/Stage";
-import { Avatar, CardChip, LootTokens, nameOf, PlayOrder, WaitingWagon } from "@/components/train/Train";
+import { Avatar, LootTokens, nameOf, PlayOrder, WaitingWagon } from "@/components/train/Train";
 import { api, usePoll, useSession } from "@/lib/client";
 import { LangProvider } from "@/lib/i18n";
 import type { RoomView } from "@/lib/train/logic";
@@ -41,6 +41,7 @@ function Screen() {
   if (!room) return <div className="screen"><p className="muted pulse center">Chargement…</p></div>;
 
   const player = (pid: string | undefined | null) => room.players.find((p) => p.id === pid);
+  const compact = room.phase === "planning" || room.phase === "resolving";
 
   return (
     <div className="screen">
@@ -53,9 +54,19 @@ function Screen() {
         </div>
       </header>
 
-      {room.phase !== "lobby" && <TrainStage room={room} maxScale={2} />}
+      {room.phase !== "lobby" && (
+        // train en grand (replié sur 2-3 lignes si besoin), animations ralenties pour être suivies au tableau
+        <TrainStage
+          room={room}
+          maxScale={3}
+          maxRows={3}
+          speed={1.8}
+          reserveHeight={compact ? 250 : 380}
+          highlightId={room.phase === "resolving" ? room.turn?.playerId : null}
+        />
+      )}
 
-      <section className="screen-banner">
+      <section className={`screen-banner ${compact ? "compact" : ""}`}>
         {room.phase === "lobby" && (
           <>
             <div className="screen-big">📱 Rejoignez la salle « {room.name} » sur votre téléphone</div>
@@ -69,7 +80,7 @@ function Screen() {
         {room.phase === "planning" && (
           <>
             <div className="screen-big">🃏 Programmez vos {room.planSize} cartes en secret !</div>
-            <PlayOrder room={room} big />
+            <PlayOrder room={room} mini />
           </>
         )}
 
@@ -82,32 +93,13 @@ function Screen() {
             )}
             {room.turn ? (
               <div className="screen-big">
-                👉 <Avatar char={player(room.turn.playerId)?.avatar ?? "luz"} size={64} /> À <b>{nameOf(room, room.turn.playerId)}</b> de révéler sa carte {room.turn.pass + 1}
+                👉 <Avatar char={player(room.turn.playerId)?.avatar ?? "luz"} size={44} /> À <b>{nameOf(room, room.turn.playerId)}</b> de révéler sa carte {room.turn.pass + 1}
                 {room.level === "4e" && <span className="screen-sub"> — et de dire sa phrase !</span>}
               </div>
             ) : (
               <div className="screen-big">🚃 Fin de la manche…</div>
             )}
-            <div className={`screen-reveal ${room.players.length > 8 ? "many" : ""}`}>
-              {room.order.map((pid) => {
-                const p = player(pid)!;
-                if (p.status === "eliminated" && !p.shown) return null;
-                return (
-                  <div key={pid} className="screen-reveal-row" style={{ opacity: p.status === "eliminated" ? 0.45 : 1 }}>
-                    <span className="screen-who small-who"><Avatar char={p.avatar} size={40} />{p.name}</span>
-                    {Array.from({ length: room.planSize }, (_, i) => {
-                      const isTurn = room.turn?.playerId === pid && room.turn.pass === i;
-                      const isCur = room.current?.playerId === pid && room.current.pass === i;
-                      return (
-                        <span key={i} className={isTurn ? "turn-slot" : ""}>
-                          <CardChip card={p.shown?.[i] ?? null} big dim={!isCur && !isTurn} />
-                        </span>
-                      );
-                    })}
-                  </div>
-                );
-              })}
-            </div>
+            <PlayOrder room={room} mini turnId={room.turn?.playerId} />
           </>
         )}
 
