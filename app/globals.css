@@ -94,6 +94,14 @@ h3 { font-size: 1.1rem; }
 .btn.small { padding: 7px 12px; font-size: .875rem; border-radius: 10px; }
 .btn.block { width: 100%; }
 
+/* Choix de la langue : deux drapeaux, l'actif est net et entouré, l'autre estompé. */
+.lang-switch { display: inline-flex; gap: 4px; padding: 3px; border-radius: 10px; border: 1px solid var(--glass-line); }
+.lang-switch button { appearance: none; border: 0; padding: 3px; margin: 0; cursor: pointer; background: transparent; border-radius: 7px; line-height: 0; opacity: .45; filter: grayscale(.7); transition: opacity .15s, filter .15s, box-shadow .15s; }
+.lang-switch button:hover { opacity: .85; filter: none; }
+.lang-switch button.active { opacity: 1; filter: none; box-shadow: 0 0 0 2px #ffd56b; cursor: default; }
+.lang-switch button:focus-visible { outline: 2px solid #ffd56b; outline-offset: 2px; }
+.lang-switch svg { display: block; width: 30px; height: 20px; border-radius: 3px; }
+
 input, select, textarea {
   width: 100%; font: inherit; font-size: 16px; color: var(--snow);
   background: rgba(4, 14, 38, 0.65); border: 1px solid var(--glass-line);
