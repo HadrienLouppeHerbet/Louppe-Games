@@ -2,6 +2,7 @@
 import Link from "next/link";
 import AdminGate from "@/components/AdminGate";
 import GameHero from "@/components/GameHero";
+import SiteQr from "@/components/SiteQr";
 import { GAMES } from "@/lib/games";
 
 export default function AdminHome() {
@@ -10,7 +11,10 @@ export default function AdminHome() {
       <section className="center" style={{ margin: "4px 0 8px" }}>
         <h1>Mes jeux</h1>
         <p className="muted" style={{ margin: 0, fontSize: "1.05rem" }}>Choisis un jeu pour créer et piloter ses salles.</p>
-        <Link className="btn secondary small" href="/admin/classes" style={{ marginTop: 12 }}>👥 Classes & élèves inscrits</Link>
+        <div className="row" style={{ justifyContent: "center", marginTop: 12 }}>
+          <Link className="btn secondary small" href="/admin/classes">👥 Classes & élèves inscrits</Link>
+          <SiteQr />
+        </div>
       </section>
       <div className="heroes" style={{ paddingBottom: "16vh" }}>
         {GAMES.map((g, i) => (
