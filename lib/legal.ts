@@ -8,8 +8,8 @@ export const isTodo = (v: string) => v.startsWith(TODO);
 
 /** Coordonnées de l'éditeur, réutilisées pour le responsable du traitement. */
 const NOM = "Hadrien Louppe Herbet";
-const ADRESSE = `${TODO} : adresse postale de l'entreprise (celle déclarée pour la micro-entreprise)`;
-const EMAIL = `${TODO} : adresse e-mail de contact`;
+const ADRESSE = "4 bis chemin du Gué de Loisé, 61400 Mortagne-au-Perche";
+const EMAIL = "herbet.hadrien@gmail.com";
 
 export const LEGAL = {
   /** Date de dernière mise à jour des deux pages. */
@@ -19,10 +19,10 @@ export const LEGAL = {
   editeur: {
     nom: NOM,
     qualite: "Développeur, entrepreneur individuel (micro-entreprise) — LH Numérique",
-    siret: `${TODO} : numéro SIRET de LH Numérique`,
+    siret: "928 686 013 00014",
     adresse: ADRESSE,
     email: EMAIL,
-    telephone: `${TODO} : numéro de téléphone`,
+    telephone: "06 64 89 19 69",
   },
 
   /** Directeur (ou directrice) de la publication : la personne responsable du contenu. */
@@ -40,7 +40,7 @@ export const LEGAL = {
     nom: "Upstash, Inc.",
     site: "https://upstash.com",
     /** Région choisie à la création de la base (visible dans le tableau de bord Upstash / Vercel Storage). */
-    region: `${TODO} : région de la base Upstash (ex. « Francfort, Union européenne » ou « États-Unis »)`,
+    region: "Europe (Union européenne)",
   },
 
   /** RGPD : responsable du traitement (l'éditeur du site). */
