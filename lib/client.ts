@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 /** Langue des messages d'erreur renvoyés par le serveur (mise à jour par LangProvider). */
-let apiLang: "en" | "fr" = "en";
+let apiLang: "en" | "fr" = "fr";
 export const setApiLang = (l: "en" | "fr") => {
   apiLang = l;
 };

@@ -18,7 +18,7 @@
   --wood-deep: rgba(38, 16, 6, 0.6);
   --radius: 14px;
   --shadow: 0 12px 30px rgba(30, 6, 0, 0.5), inset 0 1px 0 rgba(255, 210, 140, 0.18);
-  --type: "Sancreek", "Rye", Georgia, serif;
+  --type: var(--font-sancreek), Georgia, serif;
   --navy-600: rgba(214, 152, 72, 0.35);
   --gold-soft: var(--glow);
   color: var(--snow);

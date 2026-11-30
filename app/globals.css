@@ -17,8 +17,8 @@
   --green: #4fd69a;
   --radius: 18px;
   --shadow: 0 14px 40px rgba(0, 6, 25, 0.45);
-  --type: "Mountains of Christmas", "Nunito", cursive;
-  --text: "Nunito", system-ui, sans-serif;
+  --type: var(--font-christmas), var(--font-nunito), cursive;
+  --text: var(--font-nunito), system-ui, sans-serif;
   /* anciens noms utilisés dans des styles en ligne */
   --navy-600: rgba(200, 222, 255, 0.22);
   --gold-soft: var(--glow);
@@ -308,3 +308,23 @@ table.tally td { padding: 4px 6px; border-bottom: 1px solid var(--glass-line); }
 @media (prefers-reduced-motion: reduce) { .ww-bandit { animation: none; } }
 .lobby-wagon .waiting-wagon { --ww-h: 52vh; }
 .bandit-full { width: 72px; height: 96px; object-fit: cover; object-position: 50% 48%; display: block; margin: 0 auto; filter: drop-shadow(0 3px 2px rgba(0,0,0,.35)); }
+
+/* Pages légales (mentions légales, RGPD) */
+.legal h2 { margin: 22px 0 8px; font-size: 1.2rem; }
+.legal h2:first-of-type { margin-top: 12px; }
+.legal p, .legal li { line-height: 1.6; }
+.legal ul { padding-left: 22px; margin: 6px 0; }
+.legal a, .legal-links a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.legal code { font-size: .9em; padding: 1px 5px; border-radius: 5px; background: rgba(156, 195, 255, 0.15); }
+.legal-todo { background: rgba(255, 213, 107, 0.25); color: inherit; padding: 0 4px; border-radius: 4px; font-style: italic; }
+.legal-table { width: 100%; border-collapse: collapse; margin: 8px 0 12px; font-size: .92rem; }
+.legal-table th, .legal-table td { text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid var(--glass-line); }
+.legal-table th { font-weight: 800; }
+@media (max-width: 560px) {
+  .legal-table thead { display: none; }
+  .legal-table tr { display: block; padding: 8px 0; border-bottom: 1px solid var(--glass-line); }
+  .legal-table td { display: block; padding: 2px 0; border: 0; }
+  .legal-table td:first-child { font-weight: 800; }
+}
+.legal-links { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; color: var(--muted); }
+.legal-footer { margin-top: 28px; }

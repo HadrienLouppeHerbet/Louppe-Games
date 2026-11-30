@@ -41,3 +41,6 @@ export async function logIfEnded<R extends Endable>(game: string, room: R, outco
     console.error("historique", e); // ne jamais bloquer la partie pour ça
   }
 }
+
+/** Efface l'historique d'un élève (suppression de son compte : droit à l'effacement). */
+export const deleteHistory = (studentId: string) => kv.del(key(studentId));

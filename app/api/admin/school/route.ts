@@ -1,4 +1,5 @@
 import { isAdmin } from "@/lib/auth";
+import { deleteHistory } from "@/lib/history";
 import { body, fail, handle, ok } from "@/lib/http";
 import { adminList, createClass, deleteClass, deleteStudent, moveStudent, renameClass, resetPassword } from "@/lib/school";
 
@@ -34,6 +35,7 @@ export async function POST(req: Request) {
         break;
       case "deleteStudent":
         await deleteStudent(id);
+        await deleteHistory(id);
         break;
       default:
         return fail("Action inconnue.");

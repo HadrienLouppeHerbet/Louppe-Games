@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import AvatarView, { LayerStack, type View } from "@/components/AvatarView";
+import { LegalLinks } from "@/components/Legal";
 import StudentBar from "@/components/StudentBar";
 import { Modal } from "@/components/common";
 import {
@@ -45,6 +46,13 @@ export default function Profil() {
             <Editor initial={student.avatar ?? null} />
             <History />
             <PasswordCard />
+            <p className="small muted center">
+              {t(
+                "Pour consulter, corriger ou supprimer tes données, demande à ton formateur.",
+                "To see, correct or delete your data, ask your teacher.",
+              )}
+            </p>
+            <LegalLinks />
           </>
         )}
       </main>

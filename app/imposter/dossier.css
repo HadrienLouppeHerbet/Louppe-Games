@@ -9,8 +9,8 @@
   --rule: #b9a177;
   --red: #b3261e;
   --green: #3f6b3a;
-  --type: "Special Elite", "Courier New", monospace;
-  --text: "Courier Prime", "Courier New", monospace;
+  --type: var(--font-elite), "Courier New", monospace;
+  --text: var(--font-courier), "Courier New", monospace;
   --shadow: 0 6px 16px rgba(43, 33, 24, 0.22);
   /* anciens noms gardés pour les styles en ligne */
   --navy-600: var(--rule);

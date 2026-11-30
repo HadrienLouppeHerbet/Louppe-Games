@@ -2,6 +2,7 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { api, useSession } from "@/lib/client";
+import { LegalLinks } from "@/components/Legal";
 import { LangSwitch, useLang } from "@/lib/i18n";
 
 export default function Page() {
@@ -51,6 +52,7 @@ function Login() {
       {session?.memoryStore && !session.production && (
         <p className="notice small" style={{ marginTop: 16 }}>{t("Mode local : mot de passe formateur par défaut « admin ».", "Local mode: default teacher password is \"admin\".")}</p>
       )}
+      <LegalLinks className="legal-footer" />
     </main>
   );
 }
@@ -193,6 +195,12 @@ function RegisteredLogin() {
       <button type="button" className="btn ghost small block" style={{ marginTop: 10 }} onClick={() => { setCreating(!creating); setErr(null); setPassword(""); setPassword2(""); }}>
         {creating ? t("J'ai déjà un compte", "I already have an account") : t("✨ Nouveau ? Créer mon compte", "✨ New? Create my account")}
       </button>
+      {creating && (
+        <p className="small muted center" style={{ margin: "10px 0 0" }}>
+          {t("Ton compte garde ton nom, ta classe, ton avatar et tes résultats.", "Your account keeps your name, class, avatar and results.")}{" "}
+          <a href="/confidentialite" style={{ color: "inherit" }}>{t("En savoir plus", "Learn more")}</a>
+        </p>
+      )}
       {!creating && <p className="small muted center" style={{ margin: "10px 0 0" }}>{t("Mot de passe oublié ? Ton formateur peut t'en donner un nouveau.", "Forgot your password? Your teacher can give you a new one.")}</p>}
     </form>
   );

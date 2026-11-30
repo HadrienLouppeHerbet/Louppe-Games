@@ -1,6 +1,6 @@
 "use client";
 /**
- * Langue de l'interface élève : anglais par défaut, français au choix.
+ * Langue de l'interface élève : français par défaut, anglais au choix.
  * Usage : const { t, lang } = useLang(); t("Texte français", "English text")
  */
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
@@ -26,7 +26,7 @@ function make(lang: Lang, setLang: (l: Lang) => void, forced: boolean): Ctx {
 
 /** `forced` fixe la langue (ex. espace formateur en français). */
 export function LangProvider({ children, forced }: { children: React.ReactNode; forced?: Lang }) {
-  const [lang, setLangState] = useState<Lang>(forced ?? "en");
+  const [lang, setLangState] = useState<Lang>(forced ?? "fr");
 
   useEffect(() => {
     if (forced) return;
@@ -53,7 +53,7 @@ export function LangProvider({ children, forced }: { children: React.ReactNode; 
 }
 
 export function useLang(): Ctx {
-  return useContext(LangContext) ?? make("en", () => {}, false);
+  return useContext(LangContext) ?? make("fr", () => {}, false);
 }
 
 /** Drapeaux en SVG (les emojis drapeaux ne s'affichent pas sous Windows). */
