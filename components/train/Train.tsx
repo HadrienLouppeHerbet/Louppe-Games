@@ -168,7 +168,7 @@ export function WaitingWagon({ players, meId }: { players: { id: string; name: s
     const k = i % PER_ROW;
     const half = Math.max(8, 30 - row * 6); // l'allée se resserre vers le fond
     const x = inRow === 1 ? 50 : 50 - half + (2 * half * k) / (inRow - 1);
-    const feet = [99, 81, 68, 58, 50][row] ?? 44; // % de la hauteur de la scène (rangées du fond un peu remontées)
+    const feet = [99, 77, 62, 51, 42][row] ?? 35; // % de la hauteur de la scène (rangées du fond un peu remontées)
     const h = 75 * 0.75 ** row; // taille du sprite, % de la hauteur (×1,5 par rapport au décor)
     return { p, row, x, feet, h };
   });
