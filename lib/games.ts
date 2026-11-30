@@ -78,4 +78,19 @@ export const GAMES: GameInfo[] = [
       short: "Combine your cards, the wild card changes every round!",
     },
   },
+  {
+    slug: "rural",
+    name: "Rural Empire",
+    subject: "Histoire-Géo",
+    description:
+      "Chaque équipe dirige une commune rurale : construisez, attirez des habitants, développez l'économie et protégez l'environnement, en votant ensemble chaque année.",
+    short: "Fais prospérer ta commune rurale en 10 ans !",
+    emoji: "🚜",
+    en: {
+      name: "Rural Empire",
+      subject: "History-Geography",
+      description: "Each team runs a rural village: build, attract new residents, grow the economy and protect the environment, voting together every year.",
+      short: "Make your rural village thrive in 10 years!",
+    },
+  },
 ];
