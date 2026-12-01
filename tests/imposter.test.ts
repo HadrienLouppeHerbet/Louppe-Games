@@ -174,3 +174,14 @@ test("leaderboard merges rooms and sorts by score", () => {
   assert.equal(rows[0].score, 9);
   assert.equal(rows[1].score, 5);
 });
+
+test("the imposter never speaks first", () => {
+  for (let k = 0; k < 30; k++) {
+    const r = fullRoom(5);
+    for (let round = 1; round <= 5; round++) {
+      r.round = round;
+      assert.notEqual(roundOrder(r)[0], r.imposterId);
+      assert.equal(roundOrder(r).length, 5);
+    }
+  }
+});

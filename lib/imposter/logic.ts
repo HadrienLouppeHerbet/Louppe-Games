@@ -166,11 +166,12 @@ export function createRoom(opts: {
 export const alivePlayers = (r: Room) => r.players.filter((p) => p.alive);
 const findPlayer = (r: Room, id: string) => r.players.find((p) => p.id === id);
 
-/** Speaking order for the current round: alive players, rotated each round. */
+/** Speaking order for the current round: alive players, rotated each round ; the imposter never speaks first. */
 export function roundOrder(r: Room): string[] {
   const alive = r.seating.filter((id) => findPlayer(r, id)?.alive);
   if (alive.length === 0) return [];
-  const shift = (r.round - 1) % alive.length;
+  let shift = (r.round - 1) % alive.length;
+  if (alive[shift] === r.imposterId && alive.length > 1) shift = (shift + 1) % alive.length;
   return [...alive.slice(shift), ...alive.slice(0, shift)];
 }
 
