@@ -4,7 +4,7 @@ import { assetUrl, AV_SIZE, layersOf, type AvatarConfig } from "@/lib/avatar/ava
 export type View = readonly [x: number, y: number, side: number];
 
 /** Zones affichées du canevas 512 × 512 : [x, y, côté]. Les PNG restent entiers, seul le cadre change. */
-const VIEWS = { full: [0, 0, AV_SIZE], tete: [96, 22, 320] } as const satisfies Record<string, View>;
+const VIEWS = { full: [0, 0, AV_SIZE], tete: [113, 20, 286] } as const satisfies Record<string, View>;
 
 /**
  * Empile des PNG 512 × 512 en (0,0), sans les déformer, et n'affiche que le carré `view` du canevas.

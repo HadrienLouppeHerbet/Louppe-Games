@@ -1,5 +1,5 @@
 /**
- * Avatar personnalisé des élèves inscrits, d'après le pack « Avatar MFR Premium V3 ».
+ * Avatar personnalisé des élèves inscrits, d'après le pack « Avatar MFR Premium V3.1 » (proportions V3.1 déjà appliquées aux PNG).
  *
  * Règles du pack (README / manifest.json) :
  * - canevas 512 × 512, chaque PNG dessiné en (0,0) à sa taille d'origine (jamais recadré ni déformé) ;
