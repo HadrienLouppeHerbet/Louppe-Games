@@ -9,7 +9,7 @@ import {
   BUILDINGS, EVENTS, GRID, IND_INFO, IND_MAX, INDICATORS, PHASE_INFO, PROFILES, RISKS, SCORE, TERRAINS, TERRITORIES, TERRITORY_IDS, YEAR_PHASES,
   type BuildingId, type EventId, type Ind, type ProfileId, type Terrain, type Territory,
 } from "@/lib/rural/config";
-import { cellsFor, checkProfile, computeStats, indSum, preview, terrainOf, xy, type Dir, type Placed, type ProfileCheck, type Stats, type Tone } from "@/lib/rural/board";
+import { cellsFor, checkProfile, computeStats, indSum, preview, profileGap, terrainOf, xy, type Dir, type Placed, type ProfileCheck, type Stats, type Tone } from "@/lib/rural/board";
 import { concerned, PHASE_NAMES, type RoomView, type Team, type TeamView } from "@/lib/rural/logic";
 
 /** Illustrations de /public/games/rural (false : tout en emoji). */
@@ -225,7 +225,7 @@ function MapBuilding({ p, ghost, label, fresh }: { p: Placed; ghost?: boolean; l
  *  - `placing` : bâtiment en cours de placement → chaque parcelle est colorée selon la prévisualisation ;
  *  - `cursor` : position choisie (bâtiment fantôme) ; `onCell` : parcelle touchée.
  */
-export function IsoMap({ territory, buildings, drafts = [], placing, cursor, onCell, fresh = [], small }: {
+export function IsoMap({ territory, buildings, drafts = [], placing, cursor, onCell, fresh = [], small, style }: {
   territory: Territory;
   buildings: Placed[];
   drafts?: (Placed & { label?: string })[];
@@ -234,6 +234,7 @@ export function IsoMap({ territory, buildings, drafts = [], placing, cursor, onC
   onCell?: (i: number) => void;
   fresh?: string[];
   small?: boolean;
+  style?: React.CSSProperties;
 }) {
   const land = terrainOf(territory);
   const tones = placing
@@ -244,13 +245,13 @@ export function IsoMap({ territory, buildings, drafts = [], placing, cursor, onC
   all.sort((a, b) => Math.max(...a.p.cells.map((c) => xy(c).x + xy(c).y)) - Math.max(...b.p.cells.map((c) => xy(c).x + xy(c).y)));
   const order = land.map((_, i) => i).sort((a, b) => xy(a).x + xy(a).y - (xy(b).x + xy(b).y));
   return (
-    <svg className={`re-iso ${small ? "small" : ""} ${territory}`} viewBox={`${-GRID * W / 2 - 4} ${-H / 2 - 52} ${GRID * W + 8} ${GRID * H + 52 + DEPTH + 18}`} role="img" aria-label={`Carte de la commune (${TERRITORIES[territory].name})`}>
+    <svg className={`re-iso ${small ? "small" : ""} ${onCell ? "interactive" : ""} ${territory}`} style={style} viewBox={`${-GRID * W / 2 - 4} ${-H / 2 - 52} ${GRID * W + 8} ${GRID * H + 52 + DEPTH + 18}`} role="img" aria-label={`Carte de la commune (${TERRITORIES[territory].name})`}>
       {order.map((i) => {
         const { sx, sy } = pos(i);
         const T = TERRAINS[land[i]];
         const { x, y } = xy(i);
         return (
-          <g key={i} className={`re-cell ${onCell ? "clickable" : ""}`} onClick={onCell ? () => onCell(i) : undefined}>
+          <g key={i} className="re-cell">
             {!TERRAIN_ART && (x === GRID - 1 || y === GRID - 1) && (
               <>
                 <polygon points={`${sx - W / 2},${sy} ${sx},${sy + H / 2} ${sx},${sy + H / 2 + DEPTH} ${sx - W / 2},${sy + DEPTH}`} fill={T.side} />
@@ -272,6 +273,20 @@ export function IsoMap({ territory, buildings, drafts = [], placing, cursor, onC
         );
       })}
       {all.map(({ p, ghost, label }) => <MapBuilding key={p.id} p={p} ghost={ghost} label={label} fresh={fresh.includes(p.id)} />)}
+      {/* parcelle choisie : contour bien visible */}
+      {cursor?.map((c) => {
+        const { sx, sy } = pos(c);
+        return <polygon key={`sel${c}`} points={diamond(sx, sy)} className="re-selected" />;
+      })}
+      {/* zones de toucher : exactement le losange de chaque parcelle, au-dessus de tout (les images, plus grandes, ne captent rien) */}
+      {onCell && land.map((_, i) => {
+        const { sx, sy } = pos(i);
+        return (
+          <polygon key={`hit${i}`} points={diamond(sx, sy)} className="re-hit" onClick={() => onCell(i)}>
+            <title>{TERRAINS[land[i]].name}{RISKS[land[i]] ? ` — ${RISKS[land[i]]} à côté` : ""}</title>
+          </polygon>
+        );
+      })}
     </svg>
   );
 }
@@ -289,9 +304,16 @@ export function TerrainLegend({ territory }: { territory: Territory }) {
 }
 
 /** Explication d'une prévisualisation de placement. */
-export function PreviewInfo({ team, b, cells, others }: { team: { territory: Territory; population: number }; b: BuildingId; cells: number[] | null; others: Placed[] }) {
+export function PreviewInfo({ team, b, cells, others, profiles = [], mods = {} }: {
+  team: { territory: Territory; population: number }; b: BuildingId; cells: number[] | null; others: Placed[]; profiles?: ProfileId[]; mods?: Partial<Record<Ind, number>>;
+}) {
   const p = preview({ ...team, buildings: others }, b, cells, others);
   const deltas = INDICATORS.filter((k) => p.delta[k]);
+  // habitants de l'année : ce que ce placement change pour eux
+  const t0 = { ...team, buildings: others }, t1 = { ...team, buildings: [...others, { id: "?p", b, cells: cells ?? [] }] };
+  const s0 = computeStats(t0, mods), s1 = computeStats(t1, mods);
+  const come = p.ok ? profiles.filter((x) => !checkProfile(x, t0, s0).ok && checkProfile(x, t1, s1).ok) : [];
+  const lost = p.ok ? profiles.filter((x) => checkProfile(x, t0, s0).ok && !checkProfile(x, t1, s1).ok) : [];
   return (
     <div className={`re-preview ${p.tone}`}>
       <b>{TONE_INFO[p.tone].emoji} {p.ok ? TONE_INFO[p.tone].text : p.reason}</b>
@@ -307,6 +329,8 @@ export function PreviewInfo({ team, b, cells, others }: { team: { territory: Ter
             Au total : {deltas.length ? deltas.map((k) => `${IND_INFO[k].emoji} ${signed(p.delta[k])}`).join("  ") : "aucun changement d'indicateur"}
             {p.money ? `  💶 ${p.money > 0 ? "+" : "−"}${kEuros(Math.abs(p.money))}/an` : ""}
           </div>
+          {come.length > 0 && <div className="small gold">👥 Grâce à ce bâtiment ici : {come.map((x) => PROFILES[x].name).join(", ")} pourrai{come.length > 1 ? "en" : ""}t venir !</div>}
+          {lost.length > 0 && <div className="small down">👥 Attention : {lost.map((x) => PROFILES[x].name).join(", ")} ne viendrai{lost.length > 1 ? "en" : ""}t plus.</div>}
         </>
       )}
     </div>
@@ -380,6 +404,69 @@ export function ProfileCard({ profile, check, result }: { profile: ProfileId; ch
         )}
       </div>
     </div>
+  );
+}
+
+/** Petite image (ou emoji) d'un habitant. */
+export function ProfileIcon({ p, size = 32 }: { p: ProfileId; size?: number }) {
+  const P = PROFILES[p];
+  // eslint-disable-next-line @next/next/no-img-element
+  if (ART && P.art) return <img className="re-icon" src={art(`profils/${p}`)} alt="" width={size} height={size} />;
+  return <span aria-hidden="true" style={{ fontSize: size * 0.7 }}>{P.emoji}</span>;
+}
+
+/** Rappel des habitants de l'année, avec ce qu'il manque encore, pendant les phases où l'on choisit et place. */
+export function ProfilesReminder({ room, team, open = true }: { room: RoomView; team: TeamView; open?: boolean }) {
+  const ready = team.checks.filter((c) => c?.ok).length;
+  return (
+    <details className="card re-reminder" open={open}>
+      <summary>
+        <b>👥 Qui veut venir cette année ?</b> <span className="small muted">{ready} / {room.profiles.length} pourraient s'installer</span>
+      </summary>
+      <div className="re-reminder-list">
+        {room.profiles.map((p, i) => {
+          const c = team.checks[i];
+          const P = PROFILES[p];
+          return (
+            <div key={p} className={`re-reminder-item ${c?.ok ? "ok" : ""}`}>
+              <ProfileIcon p={p} size={36} />
+              <span>
+                <b>{P.name}</b> <span className="small muted">(+{P.people})</span>
+                <span className="re-reminder-need small">
+                  {c?.ok ? "✅ Tout est prêt : ils viendront à la fin de l'année." : c?.conditions.filter((x) => !x.ok).map((x) => `❌ ${x.label}`).join(" · ")}
+                </span>
+              </span>
+            </div>
+          );
+        })}
+      </div>
+    </details>
+  );
+}
+
+/** Habitants de l'année que ce bâtiment rapproche (sans compter le voisinage), et ceux qu'il suffirait à faire venir. */
+export function profileHelp(team: TeamView, b: BuildingId, profiles: ProfileId[], extra: BuildingId[] = []) {
+  const t0 = { territory: team.territory, population: team.population, buildings: [...team.buildings, ...extra.map((x, i) => ({ id: `?e${i}`, b: x, cells: [] as number[] }))] };
+  const t1 = { ...t0, buildings: [...t0.buildings, { id: "?h", b, cells: [] as number[] }] };
+  const s0 = computeStats(t0, team.mods), s1 = computeStats(t1, team.mods);
+  const helps: ProfileId[] = [], unlocks: ProfileId[] = [];
+  for (const p of profiles) {
+    if (checkProfile(p, t0, s0).ok) continue;
+    if (checkProfile(p, t1, s1).ok) unlocks.push(p);
+    else if (profileGap(p, t1, s1) < profileGap(p, t0, s0)) helps.push(p);
+  }
+  return { helps, unlocks };
+}
+
+/** Badge d'une carte bâtiment : les habitants de l'année qu'il aide à attirer. */
+export function HelpBadge({ team, b, profiles, extra }: { team: TeamView; b: BuildingId; profiles: ProfileId[]; extra?: BuildingId[] }) {
+  const { helps, unlocks } = profileHelp(team, b, profiles, extra);
+  if (!helps.length && !unlocks.length) return null;
+  return (
+    <span className="re-helps">
+      {unlocks.length > 0 && <span>👥 Ferait venir : {unlocks.map((p) => PROFILES[p].name).join(", ")}</span>}
+      {helps.length > 0 && <span>👥 Utile pour : {helps.map((p) => PROFILES[p].name).join(", ")}</span>}
+    </span>
   );
 }
 

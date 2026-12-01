@@ -1,17 +1,17 @@
 "use client";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Lobby, RulesButton, useGameRoom } from "@/components/common";
 import StudentBar from "@/components/StudentBar";
 import { Who } from "@/components/AvatarView";
 import {
   Arrivals, Board, BuildingCard, BuildingIcon, CommuneCard, EventCard, ForecastLine, Indicators, IsoMap, kEuros, nextPhaseName, PhaseBar, PhaseHint,
-  PreviewInfo, ProfileCard, Ranking, Resources, RuralRules, TeamName, teamById, TerrainLegend, TerritoryBadge, TerritoryPicker, TONE_INFO, YearReport,
+  HelpBadge, PreviewInfo, ProfileCard, ProfilesReminder, Ranking, Resources, RuralRules, TeamName, teamById, TerrainLegend, TerritoryBadge, TerritoryPicker, TONE_INFO, YearReport,
 } from "@/components/rural/Rural";
 import { useSession } from "@/lib/client";
 import { BUILDINGS, buildingsFor, type BuildingId } from "@/lib/rural/config";
-import { cellsFor, type Dir, type Placed } from "@/lib/rural/board";
+import { bestSpot, cellsFor, type Dir, type Placed } from "@/lib/rural/board";
 import { available, planCost, priceOf, type ProposalView, type RoomView, type TeamView } from "@/lib/rural/logic";
 
 type Act = (b: Record<string, unknown>) => Promise<void>;
@@ -184,6 +184,7 @@ function Playing({ room, act }: { room: RoomView; act: Act }) {
           <Indicators ind={team.stats.ind} />
         </div>
       )}
+      {["proposals", "discussion", "vote", "placement"].includes(room.phase) && <ProfilesReminder room={room} team={team} open={room.phase !== "placement"} />}
       {(room.phase === "proposals" || room.phase === "discussion") && <Ideas room={room} team={team} act={act} />}
       {room.phase === "vote" && <VotePanel room={room} team={team} act={act} />}
       {room.phase === "placement" && <Placement room={room} team={team} act={act} />}
@@ -274,6 +275,7 @@ function Ideas({ room, team, act }: { room: RoomView; team: TeamView; act: Act }
           {unlocked.map((b) => (
             <BuildingCard key={b} b={b} price={priceOf(room, b)} selected={draft.includes(b)} disabled={!!blocked(b)} why={blocked(b)} onClick={() => toggle(b)}>
               {BUILDINGS[b].from === room.round && room.round > 1 && <span className="badge gold">🆕 Nouveau</span>}
+              <HelpBadge team={team} b={b} profiles={room.profiles} extra={draft.filter((x) => x !== b)} />
             </BuildingCard>
           ))}
         </div>
@@ -351,6 +353,13 @@ function Placement({ room, team, act }: { room: RoomView; team: TeamView; act: A
   const [sel, setSel] = useState<string | null>(null);
   const [dir, setDir] = useState<Dir>("x");
   const [cursor, setCursor] = useState<number | null>(null);
+  const [zoom, setZoom] = useState(1);
+  const zoomBox = useRef<HTMLDivElement>(null);
+  // carte agrandie : on la centre (elle s'ouvrirait sinon sur son coin gauche, vide)
+  useEffect(() => {
+    const el = zoomBox.current;
+    if (el) el.scrollLeft = (el.scrollWidth - el.clientWidth) / 2;
+  }, [zoom]);
   const item = team.reserve.find((x) => x.id === sel) ?? null;
   // le premier bâtiment pas encore placé est sélectionné d'office
   useEffect(() => {
@@ -388,23 +397,38 @@ function Placement({ room, team, act }: { room: RoomView; team: TeamView; act: A
       </div>
       {item && (
         <div className="row small">
-          <span>Touche une parcelle pour voir l'effet de <b>{BUILDINGS[item.b].emoji} {BUILDINGS[item.b].name}</b>.</span>
+          <span>Touche une parcelle de la carte pour voir l'effet de <b>{BUILDINGS[item.b].emoji} {BUILDINGS[item.b].name}</b>.</span>
           {BUILDINGS[item.b].size === 2 && <button className="btn secondary small" onClick={() => setDir(dir === "x" ? "y" : "x")}>↻ Tourner ({dir === "x" ? "↘" : "↙"})</button>}
+          <button className="btn secondary small" onClick={() => {
+            const s = bestSpot({ territory: team.territory, population: team.population, buildings: others }, item.b, others);
+            if (!s) return setErr("Plus aucune place possible pour ce bâtiment.");
+            setErr(null);
+            setDir(s.dir);
+            // le changement de sens remet le curseur à zéro : on le pose juste après
+            setTimeout(() => setCursor(s.anchor), 0);
+          }}>💡 Meilleure place</button>
         </div>
       )}
       <div className="re-tones small">{(["good", "neutral", "bad", "no"] as const).map((t) => <span key={t}>{TONE_INFO[t].emoji} {TONE_INFO[t].text}</span>)}</div>
-      <IsoMap
-        territory={team.territory}
-        buildings={team.buildings}
-        drafts={drafts.filter((d) => !(item && d.id === item.id && cursor !== null))}
-        placing={item ? { b: item.b, dir, others, population: team.population } : null}
-        cursor={cells}
-        onCell={(i) => { setErr(null); setCursor(i); }}
-      />
+      <div className="row small re-zoom-bar">
+        <span>🔍 Taille de la carte :</span>
+        {[1, 1.5, 2].map((z) => <button key={z} className={`btn small ${zoom === z ? "" : "ghost"}`} onClick={() => setZoom(z)}>{z === 1 ? "normale" : `×${z}`}</button>)}
+      </div>
+      <div className="re-zoom" ref={zoomBox}>
+        <IsoMap
+          territory={team.territory}
+          buildings={team.buildings}
+          drafts={drafts.filter((d) => !(item && d.id === item.id && cursor !== null))}
+          placing={item ? { b: item.b, dir, others, population: team.population } : null}
+          cursor={cells}
+          onCell={(i) => { setErr(null); setCursor(i); }}
+          style={zoom > 1 ? { width: `${zoom * 100}%`, maxWidth: "none" } : undefined}
+        />
+      </div>
       <TerrainLegend territory={team.territory} />
       {item && cursor !== null && (
-        <>
-          <PreviewInfo team={team} b={item.b} cells={cells} others={others} />
+        <div className="re-place-bar">
+          <PreviewInfo team={team} b={item.b} cells={cells} others={others} profiles={room.profiles} mods={team.mods} />
           <div className="row">
             <button className="btn" disabled={busy || !cells} onClick={async () => {
               if (!(await run({ action: "place", item: item.id, cell: cursor, dir }))) return;
@@ -415,7 +439,7 @@ function Placement({ room, team, act }: { room: RoomView; team: TeamView; act: A
             }}>📍 Placer ici</button>
             <button className="btn ghost small" onClick={() => setCursor(null)}>Annuler</button>
           </div>
-        </>
+        </div>
       )}
       {item && team.drafts[item.id] && cursor === null && (
         <button className="btn ghost small" disabled={busy} onClick={() => run({ action: "unplace", item: item.id })}>↩ Remettre {BUILDINGS[item.b].name} dans la réserve</button>

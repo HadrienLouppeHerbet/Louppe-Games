@@ -291,3 +291,23 @@ button.re-bcard { cursor: pointer; }
 .re-ind-label { display: inline-flex; align-items: center; gap: 4px; }
 .re-legend-img { vertical-align: middle; object-fit: contain; }
 .re-land-art { width: 100%; max-width: 220px; aspect-ratio: 1; object-fit: contain; align-self: center; }
+
+/* placement plus facile : zones de toucher exactes, parcelle choisie, zoom, barre d'action qui reste visible */
+.re-iso image { pointer-events: none; }
+.re-hit { fill: transparent; stroke: none; cursor: pointer; pointer-events: all; }
+.re-hit:hover { fill: rgba(255, 255, 255, .25); }
+.re-selected { fill: none; stroke: #fff; stroke-width: 2.5; pointer-events: none; filter: drop-shadow(0 0 2px rgba(0, 0, 0, .9)); animation: re-sel 1s ease-in-out infinite alternate; }
+@keyframes re-sel { to { stroke: #f2c35b; } }
+.re-zoom { overflow: auto; -webkit-overflow-scrolling: touch; border-radius: 12px; }
+.re-zoom-bar { gap: 6px; align-items: center; }
+.re-place-bar { position: sticky; bottom: 8px; z-index: 5; display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 14px; background: rgba(18, 40, 22, .97); border: 2px solid var(--glow); box-shadow: 0 6px 24px rgba(0, 0, 0, .5); }
+/* rappel des habitants */
+.re-reminder summary { cursor: pointer; }
+.re-reminder-list { display: grid; gap: 6px; margin-top: 8px; }
+.re-reminder-item { display: flex; gap: 10px; align-items: center; padding: 6px 10px; border-radius: 12px; background: rgba(111, 184, 230, .14); border: 1px solid rgba(111, 184, 230, .45); }
+.re-reminder-item.ok { background: rgba(143, 212, 107, .18); border-color: #8fd46b; }
+.re-reminder-item > span { display: flex; flex-direction: column; }
+.re-reminder-need { color: #ffcf9e; }
+.re-reminder-item.ok .re-reminder-need { color: #b9f09a; }
+.re-helps { display: flex; flex-direction: column; gap: 2px; font-size: .78rem; font-weight: 800; color: #9fe0ff; }
+@media (prefers-reduced-motion: reduce) { .re-selected { animation: none; } }
