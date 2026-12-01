@@ -86,6 +86,7 @@ export const GAMES: GameInfo[] = [
       "Chaque équipe dirige une commune rurale : construisez, attirez des habitants, développez l'économie et protégez l'environnement, en votant ensemble chaque année.",
     short: "Fais prospérer ta commune rurale en 10 ans !",
     emoji: "🚜",
+    image: "/games/rural.webp",
     en: {
       name: "Rural Empire",
       subject: "History-Geography",
