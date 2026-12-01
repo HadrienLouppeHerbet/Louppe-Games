@@ -285,3 +285,9 @@ button.re-bcard { cursor: pointer; }
 .re-inds.compact { grid-template-columns: repeat(5, 1fr); }
 .re-inds.compact .re-ind { grid-template-columns: auto 1fr auto; gap: 3px; }
 .re-inds.compact .re-ind-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+/* illustrations V2 : icônes, légende des parcelles, vignettes de territoire */
+.re-icon { display: inline-block; vertical-align: -4px; object-fit: contain; flex-shrink: 0; }
+.re-ind-label { display: inline-flex; align-items: center; gap: 4px; }
+.re-legend-img { vertical-align: middle; object-fit: contain; }
+.re-land-art { width: 100%; max-width: 220px; aspect-ratio: 1; object-fit: contain; align-self: center; }

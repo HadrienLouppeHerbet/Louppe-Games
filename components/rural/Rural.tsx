@@ -14,8 +14,8 @@ import { concerned, PHASE_NAMES, type RoomView, type Team, type TeamView } from 
 
 /** Illustrations de /public/games/rural (false : tout en emoji). */
 export const ART = true;
-/** Illustrations de terrains disponibles dans /public/games/rural/terrains (à passer à true quand elles seront livrées). */
-export const TERRAIN_ART = false;
+/** Illustrations des parcelles (/public/games/rural/terrains) ; false : losanges de couleur. */
+export const TERRAIN_ART = true;
 const art = (path: string) => `/games/rural/${path}.webp`;
 
 export const euros = (v: number) => `${Math.round(v).toLocaleString("fr-FR")} €`;
@@ -47,6 +47,22 @@ export function BuildingIcon({ b, size = 40 }: { b: BuildingId; size?: number })
 
 /* ------------------------------ indicateurs et ressources ------------------------------ */
 
+const IND_ICON: Record<Ind, string> = { mob: "mobilite", san: "sante", tou: "tourisme", tec: "technologie", vie: "vie" };
+const RES_ICON = { money: { file: "argent", emoji: "💶" }, people: { file: "habitants", emoji: "👥" }, land: { file: "terrain", emoji: "🧱" } };
+
+/** Icône illustrée d'un indicateur (emoji si les illustrations sont désactivées). */
+export function IndIcon({ k, size = 20 }: { k: Ind; size?: number }) {
+  // eslint-disable-next-line @next/next/no-img-element
+  if (ART) return <img className="re-icon" src={art(`icones/${IND_ICON[k]}`)} alt="" width={size} height={size} />;
+  return <span aria-hidden="true">{IND_INFO[k].emoji}</span>;
+}
+
+export function ResIcon({ r, size = 20 }: { r: keyof typeof RES_ICON; size?: number }) {
+  // eslint-disable-next-line @next/next/no-img-element
+  if (ART) return <img className="re-icon" src={art(`icones/${RES_ICON[r].file}`)} alt="" width={size} height={size} />;
+  return <span aria-hidden="true">{RES_ICON[r].emoji}</span>;
+}
+
 /** Les 5 indicateurs (icône + nom + valeur sur 20), avec la variation éventuelle. */
 export function Indicators({ ind, before, mods, compact }: { ind: Record<Ind, number>; before?: Record<Ind, number>; mods?: Partial<Record<Ind, number>>; compact?: boolean }) {
   return (
@@ -55,7 +71,7 @@ export function Indicators({ ind, before, mods, compact }: { ind: Record<Ind, nu
         const d = before ? ind[k] - before[k] : 0;
         return (
           <div key={k} className="re-ind" title={`${IND_INFO[k].name} : ${IND_INFO[k].hint}`}>
-            <span className="re-ind-label"><span aria-hidden="true">{IND_INFO[k].emoji}</span><span className="re-ind-name"> {IND_INFO[k].name}</span></span>
+            <span className="re-ind-label"><IndIcon k={k} /><span className="re-ind-name"> {IND_INFO[k].name}</span></span>
             <span className="re-bar"><span style={{ width: `${(ind[k] / IND_MAX) * 100}%` }} /></span>
             <b className="re-ind-val">
               {ind[k]}
@@ -73,9 +89,9 @@ export function Indicators({ ind, before, mods, compact }: { ind: Record<Ind, nu
 export function Resources({ team }: { team: TeamView }) {
   return (
     <span className="re-res">
-      <span title="Argent disponible">💶 {kEuros(team.budget)}</span>
-      <span title="Habitants / logements">👥 {team.population}<small>/{team.stats.capacity}</small></span>
-      <span title="Terrain à bâtir libre">🧱 {team.stats.freeLand} parcelles</span>
+      <span title="Argent disponible"><ResIcon r="money" /> {kEuros(team.budget)}</span>
+      <span title="Habitants / logements"><ResIcon r="people" /> {team.population}<small>/{team.stats.capacity}</small></span>
+      <span title="Terrain à bâtir libre"><ResIcon r="land" /> {team.stats.freeLand} parcelles</span>
       <span className="re-score" title="Score">⭐ {team.score}</span>
     </span>
   );
@@ -85,7 +101,7 @@ export function EffectChips({ effects, capacity, income }: { effects: Partial<Re
   return (
     <span className="re-effects">
       {Object.entries(effects).map(([k, v]) => (
-        <span key={k} className={`re-eff ${v! < 0 ? "neg" : ""}`} title={IND_INFO[k as Ind].name}>{IND_INFO[k as Ind].emoji} {IND_INFO[k as Ind].name} {signed(v!)}</span>
+        <span key={k} className={`re-eff ${v! < 0 ? "neg" : ""}`} title={IND_INFO[k as Ind].name}><IndIcon k={k as Ind} size={16} /> {IND_INFO[k as Ind].name} {signed(v!)}</span>
       ))}
       {capacity ? <span className="re-eff">🏘️ +{capacity} logements</span> : null}
       {income ? <span className="re-eff money">💶 +{kEuros(income)}/an</span> : null}
@@ -138,7 +154,11 @@ export function BuildingCard({ b, price, selected, disabled, why, onClick, child
 /* ------------------------------ carte isométrique ------------------------------ */
 
 const W = 64; // largeur d'une parcelle (losange)
-const H = 32;
+/** proportions des illustrations livrées : losange 1024 × 468, centré en (512, 788) dans l'image 1024 × 1024 */
+const H = (W * 468) / 1024;
+const CY = 788 / 1024;
+/** sens dans lequel chaque bâtiment de 2 parcelles est dessiné (« x » : ↘, « y » : ↙) ; l'autre sens = image retournée */
+const ART_DIR: Partial<Record<BuildingId, Dir>> = { gare: "y", ski: "y", exploitation: "y", amphi: "x", port: "x", equestre: "x" };
 const DEPTH = 7; // épaisseur du socle
 const pos = (i: number) => {
   const { x, y } = xy(i);
@@ -176,8 +196,11 @@ function MapBuilding({ p, ghost, label, fresh }: { p: Placed; ghost?: boolean; l
   const bottom = Math.max(...ps.map((q) => q.sy)) + H / 2;
   const centerY = ps.reduce((s, q) => s + q.sy, 0) / ps.length;
   const two = p.cells.length === 2;
-  const mirrored = two && p.cells[1] - p.cells[0] === GRID; // sens « ↓ » : illustration retournée
-  const w = two ? W * 1.5 : W * 1.05;
+  const dir: Dir = two && p.cells[1] - p.cells[0] === GRID ? "y" : "x";
+  const mirrored = two && dir !== (ART_DIR[p.b] ?? "x");
+  const w = two ? W * 1.5 : W * 1.04;
+  // 1 parcelle : centre du losange de l'image sur le centre de la parcelle ; 2 parcelles : bas de l'image sur le bas de l'emprise
+  const top = two ? bottom - w * 0.99 : centerY - CY * w;
   return (
     <g className={`re-mb ${ghost ? "ghost" : ""} ${fresh ? "fresh" : ""}`}>
       <title>{B.name}{label ? ` (${label})` : ""}</title>
@@ -187,7 +210,7 @@ function MapBuilding({ p, ghost, label, fresh }: { p: Placed; ghost?: boolean; l
       })}
       {ART && B.art ? (
         // eslint-disable-next-line jsx-a11y/alt-text
-        <image href={art(`batiments/${p.b}`)} x={mid - w / 2} y={bottom - w * 0.98} width={w} height={w} transform={mirrored ? `translate(${2 * mid} 0) scale(-1 1)` : undefined} />
+        <image href={art(`batiments/${p.b}`)} x={mid - w / 2} y={top} width={w} height={w} transform={mirrored ? `translate(${2 * mid} 0) scale(-1 1)` : undefined} />
       ) : (
         <text x={mid} y={centerY + 2} fontSize={two ? 30 : 24} textAnchor="middle" dominantBaseline="middle" className="re-emoji">{B.emoji}</text>
       )}
@@ -228,7 +251,7 @@ export function IsoMap({ territory, buildings, drafts = [], placing, cursor, onC
         const { x, y } = xy(i);
         return (
           <g key={i} className={`re-cell ${onCell ? "clickable" : ""}`} onClick={onCell ? () => onCell(i) : undefined}>
-            {(x === GRID - 1 || y === GRID - 1) && (
+            {!TERRAIN_ART && (x === GRID - 1 || y === GRID - 1) && (
               <>
                 <polygon points={`${sx - W / 2},${sy} ${sx},${sy + H / 2} ${sx},${sy + H / 2 + DEPTH} ${sx - W / 2},${sy + DEPTH}`} fill={T.side} />
                 <polygon points={`${sx + W / 2},${sy} ${sx},${sy + H / 2} ${sx},${sy + H / 2 + DEPTH} ${sx + W / 2},${sy + DEPTH}`} fill={T.side} opacity=".8" />
@@ -236,7 +259,7 @@ export function IsoMap({ territory, buildings, drafts = [], placing, cursor, onC
             )}
             {TERRAIN_ART ? (
               // eslint-disable-next-line jsx-a11y/alt-text
-              <image href={art(`terrains/${land[i]}`)} x={sx - W / 2} y={sy + H / 2 - W} width={W} height={W} />
+              <image href={art(`terrains/${land[i]}`)} x={sx - W * 0.51} y={sy - CY * W * 1.02} width={W * 1.02} height={W * 1.02} />
             ) : (
               <>
                 <polygon points={diamond(sx, sy)} style={{ fill: T.color }} className="re-tile" />
@@ -259,7 +282,8 @@ export function TerrainLegend({ territory }: { territory: Territory }) {
   const present = [...new Set(terrainOf(territory))];
   return (
     <div className="re-legend small">
-      {present.map((t) => <span key={t} title={TERRAINS[t].hint}><i style={{ background: TERRAINS[t].color }} /> {TERRAINS[t].emoji} {TERRAINS[t].name}</span>)}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      {present.map((t) => <span key={t} title={TERRAINS[t].hint}>{TERRAIN_ART ? <img src={art(`terrains/${t}`)} alt="" width={28} height={28} className="re-legend-img" /> : <i style={{ background: TERRAINS[t].color }} />} {TERRAINS[t].name}</span>)}
     </div>
   );
 }
@@ -299,6 +323,8 @@ export function TerritoryPicker({ team, onPick, busy }: { team: Pick<TeamView, "
         return (
           <button key={land} type="button" className={`re-land-card ${land} ${team.territory === land ? "on" : ""}`} disabled={!onPick || busy} onClick={() => onPick?.(land)}>
             <span className="re-land-title">{team.territory === land ? "✅ " : ""}{T.emoji} {T.name}</span>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            {ART && <img className="re-land-art" src={art(`territoires/${land}`)} alt={`Village : ${T.name.toLowerCase()}`} />}
             <IsoMap territory={land} buildings={[]} small />
             {T.plus.map((s) => <span key={s} className="small">👍 {s}</span>)}
             {T.minus.map((s) => <span key={s} className="small">👎 {s}</span>)}
