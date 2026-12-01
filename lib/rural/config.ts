@@ -1,196 +1,480 @@
 /**
- * Rural Empire : configuration centralisée du jeu (valeurs de game design, à équilibrer
- * après une partie pilote). Tous les montants sont en euros.
+ * Rural Empire V2 : TOUS les paramètres de jeu sont ici (valeurs fictives, à équilibrer après une partie pilote).
  *
- * Version simplifiée : 4 jauges, 3 territoires (montagne, campagne, bord de mer) avec leurs
- * avantages, inconvénients et bâtiments exclusifs, 12 types d'habitants.
+ *  - 5 indicateurs entiers (0 à 20) : mobilité, santé, tourisme, technologie, qualité de vie ;
+ *  - 3 territoires (campagne, montagne, littoral), chacun avec sa carte 7 × 7 de parcelles typées ;
+ *  - des bâtiments communs et exclusifs, sur 1 ou 2 parcelles, avec leurs terrains autorisés
+ *    et 1 à 3 règles de voisinage (parcelles directement voisines) ;
+ *  - des événements communs ou propres à un territoire ;
+ *  - des profils d'habitants avec des conditions simples ;
+ *  - le calcul du score.
+ * Tous les montants sont en euros.
  */
-
-/** Jauges d'une commune, sur 100. */
-export type Ind = "Q" | "E" | "N" | "T";
-export const INDICATORS: Ind[] = ["Q", "E", "N", "T"];
-export const IND_INFO: Record<Ind, { name: string; emoji: string }> = {
-  Q: { name: "Bien-être", emoji: "😊" },
-  E: { name: "Emplois", emoji: "💼" },
-  N: { name: "Nature", emoji: "🌿" },
-  T: { name: "Tourisme", emoji: "🧳" },
-};
 
 const k = 1000;
 
+/* ------------------------------ indicateurs ------------------------------ */
+
+export type Ind = "mob" | "san" | "tou" | "tec" | "vie";
+export const INDICATORS: Ind[] = ["mob", "san", "tou", "tec", "vie"];
+export const IND_INFO: Record<Ind, { name: string; emoji: string; hint: string }> = {
+  mob: { name: "Mobilité", emoji: "🚌", hint: "Se déplacer : transports, routes, accès." },
+  san: { name: "Santé", emoji: "🩺", hint: "Se soigner près de chez soi." },
+  tou: { name: "Tourisme", emoji: "📸", hint: "Attirer des visiteurs." },
+  tec: { name: "Technologie", emoji: "📶", hint: "Internet, numérique, modernisation." },
+  vie: { name: "Qualité de vie", emoji: "😊", hint: "Confort des habitants, peu de nuisances." },
+};
+/** valeur maximale d'un indicateur */
+export const IND_MAX = 20;
+
+/** Ressources principales (affichage) */
+export const RESOURCES = {
+  money: { name: "Argent", emoji: "💶" },
+  people: { name: "Habitants", emoji: "👥" },
+  land: { name: "Terrain à bâtir libre", emoji: "🧱" },
+};
+
+/* ------------------------------ terrains ------------------------------ */
+
+export type Terrain = "constructible" | "agricole" | "foret" | "riviere" | "pente" | "rocher" | "plage" | "mer" | "protege";
+export const TERRAINS: Record<Terrain, { name: string; emoji: string; color: string; side: string; hint: string }> = {
+  constructible: { name: "Terrain à bâtir", emoji: "🟫", color: "#cdbb8a", side: "#9c8a5c", hint: "On peut y construire presque tout." },
+  agricole: { name: "Terre agricole", emoji: "🌾", color: "#d9c35a", side: "#a8902e", hint: "Champs et prés : fermes, élevage, éoliennes…" },
+  foret: { name: "Forêt", emoji: "🌲", color: "#4f8a45", side: "#335f2d", hint: "Refuge, sentier, camping, parc." },
+  riviere: { name: "Rivière", emoji: "💧", color: "#5aa9dc", side: "#3a7aa8", hint: "On ne construit pas dans l'eau. Attention aux crues à côté." },
+  pente: { name: "Montagne", emoji: "⛰️", color: "#9aa58a", side: "#6d7660", hint: "Pente : station de ski, remontée, refuge…" },
+  rocher: { name: "Zone rocheuse", emoji: "🪨", color: "#a39a8f", side: "#756d64", hint: "Seulement un sentier ou une remontée. Risque d'éboulement à côté." },
+  plage: { name: "Plage", emoji: "🏖️", color: "#f0dd9c", side: "#c9b26a", hint: "Activités de plage et de mer." },
+  mer: { name: "Mer", emoji: "🌊", color: "#3f8fcf", side: "#2a6597", hint: "On ne construit pas en mer. Tempêtes sur les parcelles voisines." },
+  protege: { name: "Espace naturel protégé", emoji: "🦋", color: "#7fbf7a", side: "#58904f", hint: "Protégé : seulement un sentier." },
+};
+export const TERRAIN_IDS = Object.keys(TERRAINS) as Terrain[];
+
+/** Terrains « à risque » : une parcelle voisine est exposée (affiché en orange au placement). */
+export const RISKS: Partial<Record<Terrain, string>> = {
+  riviere: "zone inondable (crue)",
+  mer: "exposé aux tempêtes",
+  rocher: "risque d'éboulement",
+};
+
 /* ------------------------------ territoires ------------------------------ */
 
-export type Territory = "montagne" | "campagne" | "plage";
-export const TERRITORY_IDS: Territory[] = ["campagne", "montagne", "plage"];
+export type Territory = "campagne" | "montagne" | "littoral";
+export const TERRITORY_IDS: Territory[] = ["campagne", "montagne", "littoral"];
+
+/** Taille de la carte : GRID × GRID parcelles. */
+export const GRID = 7;
+
+/**
+ * Cartes (une ligne = une rangée, de l'arrière vers l'avant). Lettres :
+ * c terrain à bâtir · a agricole · f forêt · r rivière · m montagne (pente) · o rocher · p plage · e mer · n protégé
+ */
+const MAPS: Record<Territory, string[]> = {
+  campagne: [
+    "faaccaa",
+    "aacccaa",
+    "rrcccca",
+    "arrcccf",
+    "aarccaa",
+    "farrcaf",
+    "faarraa",
+  ],
+  montagne: [
+    "oommmoo",
+    "ommfmmo",
+    "mmccfmm",
+    "fccccmr",
+    "fccacrr",
+    "ffcarrf",
+    "nfrrfnn",
+  ],
+  littoral: [
+    "fnccaaf",
+    "nncccaa",
+    "nccccnf",
+    "npcccrr",
+    "pppcprp",
+    "eppppre",
+    "eeeeeee",
+  ],
+};
+const LETTERS: Record<string, Terrain> = {
+  c: "constructible", a: "agricole", f: "foret", r: "riviere", m: "pente", o: "rocher", p: "plage", e: "mer", n: "protege",
+};
+/** Carte d'un territoire : GRID × GRID terrains (index = y * GRID + x). */
+export const mapOf = (land: Territory): Terrain[] =>
+  MAPS[land].flatMap((row) => row.replace(/\s/g, "").toLowerCase().slice(0, GRID).split("").map((ch) => LETTERS[ch] ?? "constructible"));
+
 export const TERRITORIES: Record<Territory, {
   name: string;
   emoji: string;
-  /** avantage et inconvénient, en une phrase chacun */
-  plus: string;
-  minus: string;
-  /** jauges de départ */
+  /** avantages et contraintes (affichés tels quels) */
+  plus: string[];
+  minus: string[];
+  /** indicateurs de départ */
   start: Record<Ind, number>;
   /** revenu de base versé chaque année */
   baseIncome: number;
-  /** places d'habitants au départ (100 habitants au départ) */
+  /** places de logement au départ (100 habitants au départ) */
   capacity: number;
 }> = {
   campagne: {
     name: "Campagne", emoji: "🌾",
-    plus: "Des terres agricoles : beaucoup d'emplois et de la place pour loger (130 places).",
-    minus: "Peu de touristes au départ.",
-    start: { Q: 35, E: 40, N: 35, T: 15 }, baseIncome: 5 * k, capacity: 130,
+    plus: ["Beaucoup de terrain à bâtir et de terres agricoles", "Élevage, circuits courts, tourisme vert"],
+    minus: ["Services éloignés : peu de mobilité et de soins", "Risques de sécheresse et de crue"],
+    start: { mob: 2, san: 2, tou: 3, tec: 3, vie: 6 }, baseIncome: 5 * k, capacity: 120,
   },
   montagne: {
     name: "Montagne", emoji: "⛰️",
-    plus: "Des paysages magnifiques : nature et tourisme forts au départ.",
-    minus: "L'hiver coûte cher : 3 000 € de revenu par an au lieu de 5 000 €, et peu d'emplois.",
-    start: { Q: 30, E: 20, N: 45, T: 40 }, baseIncome: 3 * k, capacity: 120,
+    plus: ["Tourisme l'hiver et l'été, beaux paysages", "Sports et produits locaux"],
+    minus: ["Le relief laisse peu de terrain à bâtir", "Accès difficile, activités qui dépendent de la neige"],
+    start: { mob: 1, san: 2, tou: 5, tec: 2, vie: 5 }, baseIncome: 5 * k, capacity: 110,
   },
-  plage: {
-    name: "Bord de mer", emoji: "🏖️",
-    plus: "Les vacanciers adorent la mer : tourisme très fort et 6 000 € de revenu par an.",
-    minus: "Une nature fragile et peu de terrain pour loger (110 places).",
-    start: { Q: 30, E: 30, N: 20, T: 50 }, baseIncome: 6 * k, capacity: 110,
+  littoral: {
+    name: "Littoral", emoji: "🏖️",
+    plus: ["Tourisme balnéaire, activités nautiques, pêche", "Les gens aiment vivre près de la mer"],
+    minus: ["Tempêtes et submersion près de la mer", "Peu de terrain libre et espaces protégés"],
+    start: { mob: 2, san: 3, tou: 5, tec: 3, vie: 4 }, baseIncome: 5 * k, capacity: 100,
   },
 };
 
 /* ------------------------------ bâtiments ------------------------------ */
 
 export type BuildingId =
-  // communs à tous les territoires
-  | "ferme" | "gite" | "boulangerie" | "veto" | "parc" | "coworking" | "ecole" | "toilettage"
-  | "eolienne" | "logements" | "sante" | "transport" | "fibre" | "marche" | "sentier"
-  // montagne
-  | "ski" | "refuge" | "fromagerie" | "barrage"
+  // communs
+  | "logements" | "ecole" | "boulangerie" | "sante" | "pharmacie" | "retraite" | "commerce" | "transport" | "gare"
+  | "fibre" | "coworking" | "amphi" | "parc" | "sentier" | "usine" | "eolienne"
   // campagne
-  | "cooperative" | "methaniseur" | "pedagogique" | "equestre"
-  // bord de mer
-  | "port" | "camping" | "nautique" | "dunes";
+  | "exploitation" | "ferme" | "cooperative" | "marche" | "equestre" | "gite"
+  // montagne
+  | "ski" | "remontee" | "refuge" | "fromagerie" | "sports"
+  // littoral
+  | "port" | "voile" | "camping" | "poissons" | "nautique" | "surveillance";
+
+/** Ce qu'une règle de voisinage cherche sur les parcelles voisines : un bâtiment ou un terrain. */
+export type Near = BuildingId | Terrain;
+
+export type Neighbor = {
+  /** il suffit qu'UNE parcelle voisine contienne l'un de ces bâtiments ou terrains */
+  near: Near[];
+  ind?: Partial<Record<Ind, number>>;
+  /** revenu annuel en plus (ou en moins) */
+  money?: number;
+  /** explication courte, affichée telle quelle (« Près des logements ») */
+  text: string;
+};
 
 export type Building = {
   name: string;
   emoji: string;
-  /** coût de construction */
   cost: number;
   /** revenu versé chaque année */
   income: number;
-  /** effets sur les jauges, ajoutés une fois à la construction */
+  /** nombre de parcelles (1, ou 2 parcelles voisines) */
+  size: 1 | 2;
+  /** terrains autorisés (toutes les parcelles du bâtiment) */
+  on: Terrain[];
+  /** le bâtiment doit toucher l'un de ces terrains (ex. le port doit toucher la mer) */
+  touch?: Terrain[];
+  /** effets sur les indicateurs (1 ou 2), comptés une fois tant que le bâtiment existe */
   effects: Partial<Record<Ind, number>>;
+  /** places de logement en plus */
+  capacity?: number;
+  /** règles de voisinage (2 ou 3 au maximum), chacune comptée une seule fois par bâtiment */
+  neighbors?: Neighbor[];
   /** un seul par commune */
   unique?: boolean;
-  /** places d'habitants supplémentaires */
-  capacity?: number;
-  /** bâtiment réservé à un territoire */
+  /** réservé à un territoire */
   land?: Territory;
-  /** courte explication (atout rural illustré) */
+  /** année à partir de laquelle on peut l'acheter (découverte progressive) */
+  from: number;
+  /** courte explication */
   hint: string;
   /** illustration disponible dans /public/games/rural/batiments */
   art?: boolean;
 };
 
+const C: Terrain[] = ["constructible"];
+const CA: Terrain[] = ["constructible", "agricole"];
+
 export const BUILDINGS: Record<BuildingId, Building> = {
-  ferme: { name: "Ferme", emoji: "🐄", cost: 15 * k, income: 4 * k, effects: { E: 8, N: -2 }, hint: "Des emplois et des produits locaux, mais un peu de pollution.", art: true },
-  gite: { name: "Gîte rural", emoji: "🏡", cost: 20 * k, income: 4 * k, effects: { T: 10, E: 2 }, hint: "Accueillir des touristes.", art: true },
-  boulangerie: { name: "Boulangerie", emoji: "🥖", cost: 10 * k, income: 2 * k, effects: { Q: 6, E: 3 }, hint: "Un commerce qui fait vivre le village.", art: true },
-  veto: { name: "Vétérinaire", emoji: "🐾", cost: 20 * k, income: 3 * k, effects: { Q: 4, E: 5 }, hint: "Soigner les animaux des éleveurs et des habitants.", art: true },
-  parc: { name: "Parc naturel", emoji: "🌳", cost: 10 * k, income: 0, effects: { N: 12, Q: 4, T: 3 }, hint: "Protéger la nature.", art: true },
-  coworking: { name: "Coworking", emoji: "💻", cost: 20 * k, income: 3 * k, effects: { E: 8 }, hint: "Des bureaux pour travailler à distance.", art: true },
-  ecole: { name: "École", emoji: "🏫", cost: 30 * k, income: 0, effects: { Q: 12 }, unique: true, hint: "Indispensable pour attirer les familles.", art: true },
-  toilettage: { name: "Salon de toilettage", emoji: "✂️", cost: 10 * k, income: 2 * k, effects: { E: 5, Q: 2 }, hint: "Un petit artisan local.", art: true },
-  eolienne: { name: "Éolienne", emoji: "🌬️", cost: 25 * k, income: 5 * k, effects: { E: 3, N: 4 }, hint: "De l'énergie propre produite sur place.", art: true },
-  logements: { name: "Logements", emoji: "🏘️", cost: 15 * k, income: 1 * k, effects: { Q: 2 }, capacity: 20, hint: "20 places de plus pour de nouveaux habitants.", art: true },
-  sante: { name: "Maison de santé", emoji: "⚕️", cost: 30 * k, income: 0, effects: { Q: 15 }, unique: true, hint: "Des médecins au village.", art: true },
-  transport: { name: "Bus", emoji: "🚌", cost: 20 * k, income: 0, effects: { Q: 8, N: 2 }, unique: true, hint: "Se déplacer sans voiture.", art: true },
-  fibre: { name: "Fibre internet", emoji: "📶", cost: 15 * k, income: 0, effects: { E: 6, Q: 3 }, unique: true, hint: "Internet rapide pour travailler et étudier.", art: true },
-  marche: { name: "Marché local", emoji: "🧺", cost: 12 * k, income: 2 * k, effects: { E: 4, Q: 5 }, hint: "Vendre les produits du coin.", art: true },
-  sentier: { name: "Sentier de randonnée", emoji: "🥾", cost: 8 * k, income: 1 * k, effects: { T: 6, N: 3 }, hint: "Faire découvrir les paysages.", art: true },
+  /* ---------- communs ---------- */
+  logements: {
+    name: "Logements", emoji: "🏘️", cost: 15 * k, income: 1 * k, size: 1, on: C, effects: { vie: 1 }, capacity: 20, from: 1, art: true,
+    neighbors: [{ near: ["parc", "foret", "protege"], ind: { vie: 1 }, text: "Près de la nature" }],
+    hint: "20 places de plus pour accueillir des habitants.",
+  },
+  ecole: {
+    name: "École", emoji: "🏫", cost: 25 * k, income: 0, size: 1, on: C, effects: { vie: 2 }, unique: true, from: 1, art: true,
+    neighbors: [{ near: ["logements"], ind: { vie: 1 }, text: "Près des logements" }, { near: ["usine"], ind: { vie: -1 }, text: "Près de l'usine (bruit)" }],
+    hint: "Indispensable pour attirer les familles.",
+  },
+  boulangerie: {
+    name: "Boulangerie", emoji: "🥖", cost: 10 * k, income: 2 * k, size: 1, on: C, effects: { vie: 1 }, from: 1, art: true,
+    neighbors: [{ near: ["logements"], money: 1 * k, text: "Près des logements : plus de clients" }],
+    hint: "Le commerce qui fait vivre le village.",
+  },
+  sante: {
+    name: "Maison de santé", emoji: "⚕️", cost: 30 * k, income: 0, size: 1, on: C, effects: { san: 3 }, unique: true, from: 2, art: true,
+    neighbors: [{ near: ["retraite"], ind: { san: 1 }, text: "Près de la maison de retraite" }, { near: ["pharmacie"], ind: { san: 1 }, text: "Près de la pharmacie" }],
+    hint: "Des médecins et des infirmiers au village.",
+  },
+  pharmacie: {
+    name: "Pharmacie", emoji: "💊", cost: 12 * k, income: 1 * k, size: 1, on: C, effects: { san: 1 }, from: 1,
+    neighbors: [{ near: ["logements", "retraite"], ind: { san: 1 }, text: "Près des habitants" }],
+    hint: "Des médicaments sans faire 30 km.",
+  },
+  retraite: {
+    name: "Maison de retraite", emoji: "👵", cost: 25 * k, income: 2 * k, size: 1, on: C, effects: { san: 1, vie: 1 }, capacity: 10, from: 2,
+    neighbors: [{ near: ["parc", "foret"], ind: { vie: 1 }, text: "Près de la nature (calme)" }],
+    hint: "10 places pour les personnes âgées du village.",
+  },
+  commerce: {
+    name: "Supérette", emoji: "🛒", cost: 15 * k, income: 3 * k, size: 1, on: C, effects: { vie: 1 }, from: 2,
+    neighbors: [{ near: ["logements"], ind: { vie: 1 }, text: "Près des logements" }, { near: ["gare", "transport"], money: 1 * k, text: "Près des transports : plus de clients" }],
+    hint: "Faire ses courses sur place.",
+  },
+  transport: {
+    name: "Ligne de bus", emoji: "🚌", cost: 15 * k, income: 0, size: 1, on: C, effects: { mob: 2 }, from: 1, art: true,
+    neighbors: [{ near: ["ecole", "logements"], ind: { mob: 1 }, text: "Arrêt près des habitants" }],
+    hint: "Se déplacer sans voiture.",
+  },
+  gare: {
+    name: "Gare", emoji: "🚉", cost: 40 * k, income: 1 * k, size: 2, on: C, effects: { mob: 3, tou: 1 }, unique: true, from: 3,
+    neighbors: [{ near: ["logements"], ind: { mob: 1 }, text: "Près des logements" }, { near: ["coworking"], ind: { tec: 1 }, text: "Près du coworking" }],
+    hint: "Le train relie le village à la ville.",
+  },
+  fibre: {
+    name: "Fibre optique", emoji: "📶", cost: 15 * k, income: 0, size: 1, on: CA, effects: { tec: 3 }, unique: true, from: 2, art: true,
+    hint: "Internet très rapide pour tout le village.",
+  },
+  coworking: {
+    name: "Coworking", emoji: "💻", cost: 20 * k, income: 3 * k, size: 1, on: C, effects: { tec: 2 }, from: 2, art: true,
+    neighbors: [{ near: ["fibre"], ind: { tec: 1 }, text: "Près de la fibre" }, { near: ["boulangerie", "commerce"], ind: { vie: 1 }, text: "Près des commerces" }],
+    hint: "Des bureaux pour travailler à distance.",
+  },
+  amphi: {
+    name: "Amphithéâtre de concert", emoji: "🎵", cost: 30 * k, income: 4 * k, size: 2, on: ["constructible", "foret"], effects: { tou: 2, vie: 1 }, unique: true, from: 3,
+    neighbors: [
+      { near: ["retraite"], ind: { vie: -2 }, text: "Près de la maison de retraite (bruit)" },
+      { near: ["logements"], ind: { vie: -1 }, text: "Près des logements (bruit)" },
+      { near: ["foret", "protege"], ind: { tou: 1 }, text: "Concerts en pleine nature" },
+    ],
+    hint: "Des concerts qui attirent du monde… et du bruit.",
+  },
+  parc: {
+    name: "Parc", emoji: "🌳", cost: 10 * k, income: 0, size: 1, on: ["constructible", "foret"], effects: { vie: 2 }, from: 1, art: true,
+    hint: "Un espace vert pour se promener.",
+  },
+  sentier: {
+    name: "Sentier de randonnée", emoji: "🥾", cost: 8 * k, income: 1 * k, size: 1, on: ["foret", "pente", "rocher", "protege", "agricole"], effects: { tou: 1 }, from: 1, art: true,
+    neighbors: [{ near: ["protege", "riviere", "mer"], ind: { tou: 1 }, text: "Beau paysage à côté" }],
+    hint: "Faire découvrir les paysages, même dans les espaces protégés.",
+  },
+  usine: {
+    name: "Petite usine", emoji: "🏭", cost: 25 * k, income: 6 * k, size: 1, on: C, effects: { tec: 1 }, from: 3,
+    neighbors: [{ near: ["logements", "ecole", "retraite"], ind: { vie: -2 }, text: "Près des habitants (bruit, camions)" }, { near: ["gare"], money: 2 * k, text: "Près de la gare : transport des marchandises" }],
+    hint: "Des emplois et de l'argent, mais des nuisances.",
+  },
+  eolienne: {
+    name: "Éolienne", emoji: "🌬️", cost: 20 * k, income: 4 * k, size: 1, on: ["agricole", "pente", "constructible"], effects: { tec: 1 }, from: 2, art: true,
+    neighbors: [{ near: ["logements", "retraite"], ind: { vie: -1 }, text: "Près des habitants (bruit)" }],
+    hint: "De l'énergie propre qui rapporte, loin des maisons.",
+  },
 
-  ski: { name: "Station de ski", emoji: "🎿", cost: 35 * k, income: 7 * k, effects: { T: 15, E: 6, N: -6 }, unique: true, land: "montagne", hint: "Beaucoup de touristes l'hiver, mais elle abîme la montagne." },
-  refuge: { name: "Refuge", emoji: "🛖", cost: 15 * k, income: 3 * k, effects: { T: 8, N: 2 }, land: "montagne", hint: "Un abri pour les randonneurs." },
-  fromagerie: { name: "Fromagerie d'alpage", emoji: "🧀", cost: 18 * k, income: 4 * k, effects: { E: 7, T: 3 }, land: "montagne", hint: "Le fromage des troupeaux de montagne." },
-  barrage: { name: "Petit barrage", emoji: "💧", cost: 30 * k, income: 6 * k, effects: { E: 4, N: 3 }, unique: true, land: "montagne", hint: "De l'électricité grâce à l'eau des torrents." },
+  /* ---------- campagne ---------- */
+  exploitation: {
+    name: "Exploitation agricole", emoji: "🚜", cost: 20 * k, income: 6 * k, size: 2, on: ["agricole"], effects: {}, land: "campagne", from: 1,
+    neighbors: [{ near: ["cooperative"], money: 2 * k, text: "Près de la coopérative" }, { near: ["logements"], ind: { vie: -1 }, text: "Près des logements (engins, odeurs)" }],
+    hint: "Des cultures sur de grands champs : beaucoup de revenus.",
+  },
+  ferme: {
+    name: "Ferme d'élevage", emoji: "🐄", cost: 15 * k, income: 4 * k, size: 1, on: ["agricole"], effects: { tou: 1 }, land: "campagne", from: 1, art: true,
+    neighbors: [{ near: ["marche"], money: 2 * k, text: "Près du marché : vente directe" }, { near: ["logements"], ind: { vie: -1 }, text: "Près des logements (odeurs)" }],
+    hint: "Vaches, chèvres et produits locaux.",
+  },
+  cooperative: {
+    name: "Coopérative agricole", emoji: "🏚️", cost: 20 * k, income: 3 * k, size: 1, on: CA, effects: { tec: 1 }, unique: true, land: "campagne", from: 2,
+    neighbors: [{ near: ["exploitation", "ferme"], money: 2 * k, text: "Près des fermes" }],
+    hint: "Les agriculteurs partagent machines et ventes.",
+  },
+  marche: {
+    name: "Marché de producteurs", emoji: "🧺", cost: 10 * k, income: 2 * k, size: 1, on: C, effects: { vie: 1, tou: 1 }, unique: true, land: "campagne", from: 1, art: true,
+    neighbors: [{ near: ["logements"], ind: { vie: 1 }, text: "Près des logements" }],
+    hint: "Acheter directement aux producteurs (circuit court).",
+  },
+  equestre: {
+    name: "Centre équestre", emoji: "🐎", cost: 20 * k, income: 3 * k, size: 2, on: CA, effects: { tou: 2 }, land: "campagne", from: 2,
+    neighbors: [{ near: ["foret"], ind: { tou: 1 }, text: "Balades en forêt" }],
+    hint: "Balades à cheval pour habitants et touristes.",
+  },
+  gite: {
+    name: "Gîte rural", emoji: "🏡", cost: 15 * k, income: 3 * k, size: 1, on: CA, effects: { tou: 1 }, land: "campagne", from: 1, art: true,
+    neighbors: [{ near: ["riviere", "foret"], ind: { tou: 1 }, text: "Vue sur la nature" }, { near: ["usine", "exploitation"], ind: { tou: -1 }, text: "Près d'une activité bruyante" }],
+    hint: "Accueillir des touristes à la ferme (tourisme vert).",
+  },
 
-  cooperative: { name: "Coopérative agricole", emoji: "🚜", cost: 20 * k, income: 5 * k, effects: { E: 10 }, unique: true, land: "campagne", hint: "Les agriculteurs s'unissent pour vendre et partager les machines." },
-  methaniseur: { name: "Méthaniseur", emoji: "♻️", cost: 25 * k, income: 5 * k, effects: { E: 3, N: 5 }, land: "campagne", hint: "Du gaz fabriqué avec les déchets des fermes." },
-  pedagogique: { name: "Ferme pédagogique", emoji: "🐑", cost: 15 * k, income: 2 * k, effects: { T: 6, Q: 4 }, land: "campagne", hint: "Les écoles viennent découvrir les animaux." },
-  equestre: { name: "Centre équestre", emoji: "🐎", cost: 18 * k, income: 3 * k, effects: { T: 7, Q: 3 }, land: "campagne", hint: "Balades à cheval pour habitants et touristes." },
+  /* ---------- montagne ---------- */
+  ski: {
+    name: "Station de ski", emoji: "🎿", cost: 40 * k, income: 8 * k, size: 2, on: ["pente"], effects: { tou: 3 }, unique: true, land: "montagne", from: 2,
+    neighbors: [{ near: ["remontee"], ind: { tou: 1 }, text: "Avec une remontée mécanique" }, { near: ["protege"], ind: { vie: -1 }, text: "Abîme un espace protégé" }],
+    hint: "Beaucoup de touristes l'hiver… s'il neige.",
+  },
+  remontee: {
+    name: "Remontée mécanique", emoji: "🚡", cost: 25 * k, income: 2 * k, size: 1, on: ["pente", "rocher"], effects: { mob: 1, tou: 1 }, land: "montagne", from: 2,
+    neighbors: [{ near: ["refuge"], ind: { tou: 1 }, text: "Monte jusqu'au refuge" }],
+    hint: "Monter en haut des pistes et des sentiers.",
+  },
+  refuge: {
+    name: "Refuge de montagne", emoji: "🛖", cost: 12 * k, income: 2 * k, size: 1, on: ["pente", "foret"], effects: { tou: 1 }, land: "montagne", from: 1,
+    neighbors: [{ near: ["sentier"], ind: { tou: 2 }, text: "Au bout d'un sentier" }],
+    hint: "Un abri pour les randonneurs, l'été comme l'hiver.",
+  },
+  fromagerie: {
+    name: "Fromagerie de montagne", emoji: "🧀", cost: 18 * k, income: 4 * k, size: 1, on: ["constructible", "agricole", "pente"], effects: { tou: 1 }, land: "montagne", from: 1,
+    neighbors: [{ near: ["agricole"], money: 1 * k, text: "Près des alpages" }],
+    hint: "Le fromage des troupeaux d'alpage.",
+  },
+  sports: {
+    name: "Centre de sports de montagne", emoji: "🧗", cost: 22 * k, income: 3 * k, size: 1, on: ["constructible", "pente"], effects: { tou: 1, vie: 1 }, land: "montagne", from: 1,
+    neighbors: [{ near: ["rocher"], ind: { tou: 1 }, text: "Escalade sur les rochers" }, { near: ["riviere"], ind: { tou: 1 }, text: "Rafting sur la rivière" }],
+    hint: "Escalade, rafting, parapente : des activités toute l'année.",
+  },
 
-  port: { name: "Port de pêche", emoji: "⚓", cost: 30 * k, income: 6 * k, effects: { E: 10 }, unique: true, land: "plage", hint: "Des emplois grâce à la pêche." },
-  camping: { name: "Camping", emoji: "⛺", cost: 15 * k, income: 4 * k, effects: { T: 10, N: -3 }, land: "plage", hint: "Beaucoup de vacanciers, mais du monde sur la côte." },
-  nautique: { name: "Centre nautique", emoji: "🏄", cost: 20 * k, income: 3 * k, effects: { T: 8, Q: 4 }, land: "plage", hint: "Surf, voile et kayak." },
-  dunes: { name: "Protection des dunes", emoji: "🏝️", cost: 12 * k, income: 0, effects: { N: 10 }, land: "plage", hint: "Les dunes protègent la côte des tempêtes." },
+  /* ---------- littoral ---------- */
+  port: {
+    name: "Port de pêche", emoji: "⚓", cost: 35 * k, income: 7 * k, size: 2, on: ["plage", "constructible"], touch: ["mer"], effects: { mob: 1 }, unique: true, land: "littoral", from: 2,
+    neighbors: [{ near: ["poissons"], money: 3 * k, text: "Près du marché aux poissons" }],
+    hint: "Les bateaux de pêche : des emplois et des revenus.",
+  },
+  voile: {
+    name: "École de voile", emoji: "⛵", cost: 15 * k, income: 2 * k, size: 1, on: ["plage"], effects: { tou: 1, vie: 1 }, land: "littoral", from: 1,
+    neighbors: [{ near: ["surveillance"], ind: { tou: 1 }, text: "Plage surveillée" }],
+    hint: "Apprendre la voile aux enfants et aux vacanciers.",
+  },
+  camping: {
+    name: "Camping balnéaire", emoji: "⛺", cost: 18 * k, income: 3 * k, size: 1, on: ["constructible", "foret", "plage"], effects: { tou: 1 }, land: "littoral", from: 1,
+    neighbors: [{ near: ["plage"], ind: { tou: 1 }, text: "Près de la plage" }, { near: ["logements"], ind: { vie: -1 }, text: "Près des logements (bruit l'été)" }],
+    hint: "Beaucoup de vacanciers l'été.",
+  },
+  poissons: {
+    name: "Marché aux poissons", emoji: "🐟", cost: 10 * k, income: 2 * k, size: 1, on: ["constructible", "plage"], effects: { vie: 1 }, land: "littoral", from: 1,
+    neighbors: [{ near: ["logements"], ind: { vie: 1 }, text: "Près des logements" }],
+    hint: "La pêche du jour vendue sur place.",
+  },
+  nautique: {
+    name: "Base nautique", emoji: "🏄", cost: 20 * k, income: 3 * k, size: 1, on: ["plage"], touch: ["mer"], effects: { tou: 2 }, land: "littoral", from: 2,
+    neighbors: [{ near: ["voile"], ind: { tou: 1 }, text: "Près de l'école de voile" }, { near: ["protege"], ind: { vie: -1 }, text: "Dérange un espace protégé" }],
+    hint: "Surf, kayak et paddle.",
+  },
+  surveillance: {
+    name: "Poste de secours de plage", emoji: "🛟", cost: 12 * k, income: 0, size: 1, on: ["plage"], effects: { san: 1, vie: 1 }, unique: true, land: "littoral", from: 1,
+    neighbors: [{ near: ["camping", "nautique"], ind: { tou: 1 }, text: "Près des activités de plage" }],
+    hint: "Des sauveteurs pour surveiller la baignade et donner l'alerte.",
+  },
 };
 export const BUILDING_IDS = Object.keys(BUILDINGS) as BuildingId[];
-/** Bâtiments qu'une commune de ce territoire peut construire. */
+/** Bâtiments qu'une commune de ce territoire peut construire (toutes années confondues). */
 export const buildingsFor = (land: Territory) => BUILDING_IDS.filter((b) => !BUILDINGS[b].land || BUILDINGS[b].land === land);
+export const isBuilding = (x: string): x is BuildingId => x in BUILDINGS;
+export const nearName = (n: Near) => (isBuilding(n) ? BUILDINGS[n].name : TERRAINS[n].name);
+export const nearEmoji = (n: Near) => (isBuilding(n) ? BUILDINGS[n].emoji : TERRAINS[n].emoji);
 
 /* ------------------------------ événements ------------------------------ */
 
 export type EventId =
-  | "exode" | "fibre" | "tourisme" | "commerce" | "secheresse" | "producteurs"
-  | "mobilite" | "patrimoine" | "transition" | "soins" | "tempete" | "neige";
+  | "fibre" | "tourisme" | "commerce" | "soins" | "mobilite" | "exode" | "transition" | "producteurs" | "patrimoine"
+  | "secheresse" | "crue" | "neige" | "eboulement" | "tempete" | "saturation";
 
-export const EVENTS: Record<EventId, { name: string; emoji: string; text: string; art?: boolean }> = {
-  exode: { name: "Des citadins arrivent", emoji: "🚚", text: "+15 habitants dans chaque commune, s'il reste des places.", art: true },
-  fibre: { name: "Internet partout", emoji: "📶", text: "Communes avec la fibre : Emplois +6.", art: true },
-  tourisme: { name: "Belle saison", emoji: "☀️", text: "+4 000 € par gîte, refuge, camping, centre nautique ou centre équestre.", art: true },
-  commerce: { name: "Commerces en danger", emoji: "🏚️", text: "Sans boulangerie ni marché : Bien-être −8.", art: true },
-  secheresse: { name: "Sécheresse", emoji: "🌵", text: "Les fermes et la coopérative rapportent moitié moins cette année.", art: true },
-  producteurs: { name: "Fête des produits locaux", emoji: "🍎", text: "+3 000 € par ferme, coopérative ou fromagerie.", art: true },
-  mobilite: { name: "Plus d'essence", emoji: "🚗", text: "Sans bus : Bien-être −5.", art: true },
-  patrimoine: { name: "Journée de la nature", emoji: "🏰", text: "Avec un parc ou un sentier : Tourisme +6.", art: true },
-  transition: { name: "Aide pour l'énergie verte", emoji: "♻️", text: "+5 000 € avec une éolienne, un barrage ou un méthaniseur.", art: true },
-  soins: { name: "Épidémie de grippe", emoji: "🩺", text: "Sans maison de santé : Bien-être −6.", art: true },
-  tempete: { name: "Tempête sur la côte", emoji: "🌊", text: "Bord de mer sans protection des dunes : Nature −8 et −5 000 €." },
-  neige: { name: "Hiver sans neige", emoji: "🫠", text: "La station de ski ne rapporte rien. En montagne sans refuge ni sentier : Tourisme −6." },
+/**
+ * Effet d'un événement (appliqué à la fin de l'année, à l'installation des habitants).
+ * Les indicateurs ne changent que POUR CETTE ANNÉE ; l'argent est gagné ou perdu pour de bon.
+ */
+export type EventDef = {
+  name: string;
+  emoji: string;
+  /** conséquence en une phrase */
+  text: string;
+  /** événement propre à un territoire (les autres ne sont pas concernés) */
+  land?: Territory;
+  /** l'effet s'applique aux communes qui ONT l'un de ces bâtiments… */
+  with?: BuildingId[];
+  /** … ou à celles qui n'en ont AUCUN */
+  without?: BuildingId[];
+  ind?: Partial<Record<Ind, number>>;
+  money?: number;
+  /** argent par bâtiment de la liste `with` */
+  moneyPer?: number;
+  /** revenus de ces bâtiments multipliés cette année */
+  income?: { b: BuildingId[]; factor: number };
+  /** réparations : argent par bâtiment qui touche ce terrain */
+  exposed?: { terrain: Terrain; money: number };
+  /** prix de ces bâtiments multiplié cette année */
+  discount?: { b: BuildingId[]; factor: number };
+  /** habitants en plus (s'il reste des places) */
+  people?: number;
+  art?: boolean;
+};
+
+export const EVENTS: Record<EventId, EventDef> = {
+  fibre: { name: "La fibre arrive", emoji: "📶", text: "La fibre optique coûte moitié prix cette année.", discount: { b: ["fibre"], factor: 0.5 }, art: true },
+  tourisme: { name: "Afflux de touristes", emoji: "☀️", text: "+3 000 € par gîte, refuge, camping, base nautique ou centre équestre.", with: ["gite", "refuge", "camping", "nautique", "equestre", "voile"], moneyPer: 3 * k, art: true },
+  commerce: { name: "Un commerce ferme", emoji: "🏚️", text: "Sans boulangerie ni supérette : Qualité de vie −2 cette année.", without: ["boulangerie", "commerce"], ind: { vie: -2 }, art: true },
+  soins: { name: "Le médecin part à la retraite", emoji: "🩺", text: "Sans maison de santé : Santé −2 cette année.", without: ["sante"], ind: { san: -2 }, art: true },
+  mobilite: { name: "Le prix de l'essence explose", emoji: "⛽", text: "Sans bus ni gare : Mobilité −2 cette année.", without: ["transport", "gare"], ind: { mob: -2 }, art: true },
+  exode: { name: "Des citadins arrivent", emoji: "🚚", text: "+6 habitants dans chaque commune qui a des logements libres.", people: 6, art: true },
+  transition: { name: "Aide à l'énergie verte", emoji: "♻️", text: "Les éoliennes coûtent moitié prix cette année.", discount: { b: ["eolienne"], factor: 0.5 }, art: true },
+  producteurs: { name: "Fête des produits locaux", emoji: "🍎", text: "+3 000 € par ferme, fromagerie ou marché.", with: ["ferme", "exploitation", "fromagerie", "marche", "poissons"], moneyPer: 3 * k, art: true },
+  patrimoine: { name: "Journée de la nature", emoji: "🏰", text: "Avec un sentier ou un parc : Tourisme +2 cette année.", with: ["sentier", "parc"], ind: { tou: 2 }, art: true },
+  secheresse: { name: "Sécheresse", emoji: "🌵", text: "Campagne : les fermes et exploitations rapportent moitié moins.", land: "campagne", income: { b: ["ferme", "exploitation"], factor: 0.5 }, art: true },
+  crue: { name: "Crue de la rivière", emoji: "🌧️", text: "Campagne : −3 000 € de réparations par bâtiment au bord de la rivière.", land: "campagne", exposed: { terrain: "riviere", money: -3 * k } },
+  neige: { name: "Hiver sans neige", emoji: "🫠", text: "Montagne : la station de ski ne rapporte rien cette année.", land: "montagne", income: { b: ["ski"], factor: 0 } },
+  eboulement: { name: "Éboulement", emoji: "🪨", text: "Montagne : −3 000 € de réparations par bâtiment à côté des rochers.", land: "montagne", exposed: { terrain: "rocher", money: -3 * k } },
+  tempete: { name: "Tempête et submersion", emoji: "🌊", text: "Littoral : −3 000 € de réparations par bâtiment au bord de la mer.", land: "littoral", exposed: { terrain: "mer", money: -3 * k } },
+  saturation: { name: "Plages bondées", emoji: "🏝️", text: "Littoral, sans poste de secours : Santé −2 et Qualité de vie −1 cette année.", land: "littoral", without: ["surveillance"], ind: { san: -2, vie: -1 } },
 };
 export const EVENT_IDS = Object.keys(EVENTS) as EventId[];
 
 /* ------------------------------ habitants ------------------------------ */
 
 export type ProfileId =
-  | "famille" | "teletravail" | "artisan" | "retraites" | "agriculteur" | "moniteur"
+  | "famille" | "teletravail" | "retraites" | "guide" | "agricultrice" | "moniteur"
   | "pecheur" | "saisonniers" | "etudiants" | "medecin" | "artiste" | "commercant";
 
-/** `needs` : chaque groupe doit être présent (un des bâtiments du groupe suffit). */
-export const PROFILES: Record<ProfileId, { name: string; emoji: string; people: number; needs: BuildingId[][]; art?: boolean }> = {
-  famille: { name: "Une famille", emoji: "👨‍👩‍👧‍👦", people: 4, needs: [["ecole"]], art: true },
-  teletravail: { name: "Une télétravailleuse", emoji: "🧑‍💻", people: 1, needs: [["fibre"], ["coworking"]], art: true },
-  artisan: { name: "Des artisans", emoji: "🐕", people: 2, needs: [["veto", "toilettage"]], art: true },
-  retraites: { name: "Un couple de retraités", emoji: "👵👴", people: 2, needs: [["sante"], ["boulangerie", "marche"]], art: true },
-  agriculteur: { name: "Une jeune agricultrice", emoji: "👩‍🌾", people: 2, needs: [["ferme", "cooperative"], ["marche"]] },
-  moniteur: { name: "Un moniteur de ski", emoji: "⛷️", people: 1, needs: [["ski"]] },
-  pecheur: { name: "Une famille de pêcheurs", emoji: "🎣", people: 3, needs: [["port"]] },
-  saisonniers: { name: "Des saisonniers", emoji: "🏄", people: 3, needs: [["camping", "nautique", "gite"]] },
-  etudiants: { name: "Des étudiants", emoji: "🎒", people: 2, needs: [["transport"], ["fibre"]] },
-  medecin: { name: "Une médecin et son fils", emoji: "🩺", people: 2, needs: [["sante"], ["ecole"]] },
-  artiste: { name: "Un artiste", emoji: "🎨", people: 1, needs: [["parc", "sentier"]] },
-  commercant: { name: "Des commerçants", emoji: "🛍️", people: 2, needs: [["boulangerie", "marche"], ["transport", "logements"]] },
+/** Conditions : indicateurs minimum et/ou un bâtiment (l'un de la liste). Des logements libres sont toujours nécessaires. */
+export type Profile = { name: string; emoji: string; people: number; min: Partial<Record<Ind, number>>; needs?: BuildingId[]; art?: boolean };
+
+export const PROFILES: Record<ProfileId, Profile> = {
+  famille: { name: "Une famille", emoji: "👨‍👩‍👧‍👦", people: 4, min: { mob: 4, san: 4 }, needs: ["ecole"], art: true },
+  teletravail: { name: "Une télétravailleuse", emoji: "🧑‍💻", people: 2, min: { tec: 6 }, art: true },
+  retraites: { name: "Un couple de retraités", emoji: "👵👴", people: 2, min: { san: 6, vie: 7 }, art: true },
+  guide: { name: "Une guide touristique", emoji: "🧭", people: 2, min: { tou: 8, mob: 3 } },
+  agricultrice: { name: "Une jeune agricultrice", emoji: "👩‍🌾", people: 3, min: { vie: 5 }, needs: ["exploitation", "ferme", "fromagerie", "cooperative"] },
+  moniteur: { name: "Un moniteur de sport", emoji: "⛷️", people: 2, min: { tou: 7 }, needs: ["ski", "sports", "nautique", "voile", "equestre"] },
+  pecheur: { name: "Une famille de pêcheurs", emoji: "🎣", people: 4, min: { vie: 4 }, needs: ["port", "poissons"] },
+  saisonniers: { name: "Des saisonniers", emoji: "🧑‍🍳", people: 3, min: { tou: 9 } },
+  etudiants: { name: "Des étudiants", emoji: "🎒", people: 2, min: { mob: 6, tec: 5 } },
+  medecin: { name: "Une médecin et son fils", emoji: "👩‍⚕️", people: 2, min: { vie: 6, mob: 3 }, needs: ["sante"] },
+  artiste: { name: "Un artiste", emoji: "🎨", people: 1, min: { vie: 8, tou: 4 } },
+  commercant: { name: "Des commerçants", emoji: "🛍️", people: 3, min: { mob: 4, vie: 5 } },
 };
 export const PROFILE_IDS = Object.keys(PROFILES) as ProfileId[];
-/** Nombre de profils qui cherchent une commune chaque année. */
-export const PROFILES_PER_YEAR = 2;
+/** Nombre de profils présentés chaque année (chaque commune qui remplit les conditions accueille le sien). */
+export const PROFILES_PER_YEAR = 3;
 
-/** « École + (Boulangerie ou Marché) » */
-export const needsText = (needs: BuildingId[][]) =>
-  needs.map((g) => (g.length > 1 ? `(${g.map((b) => `${BUILDINGS[b].emoji} ${BUILDINGS[b].name}`).join(" ou ")})` : `${BUILDINGS[g[0]].emoji} ${BUILDINGS[g[0]].name}`)).join(" + ");
-
-/* ------------------------------ règles ------------------------------ */
+/* ------------------------------ règles et score ------------------------------ */
 
 export const RULES = {
   startBudget: 100 * k,
   startPopulation: 100,
-  slots: 12,
+  /** bâtiments achetés au maximum par an */
   maxPurchases: 2,
-  /** score : moyenne des 4 jauges + 1 point tous les `perPoint` nouveaux habitants */
-  newcomersPerPoint: 5,
 };
 
-export type Durations = { event: number; discussion: number; vote: number; build: number; summary: number };
-/** Durée des phases, en secondes. */
-export const DEFAULT_DURATIONS: Durations = { event: 25, discussion: 90, vote: 40, build: 20, summary: 30 };
-export const DEFAULT_ROUNDS = 10;
+/** Score : la somme des indicateurs + 1 point tous les `perPeople` nouveaux habitants. L'argent ne compte pas. */
+export const SCORE = { perIndicator: 1, perPeople: 2 };
+
+export const DEFAULT_ROUNDS = 8;
 export const MIN_TEAMS = 2;
 export const MAX_TEAMS = 6;
 export const MIN_PLAYERS = 2;
@@ -205,3 +489,45 @@ export const COMMUNES: { name: string; color: string; symbol: string }[] = [
   { name: "La Ruche", color: "#9b6bd2", symbol: "🐝" },
   { name: "Mont-Tournesol", color: "#c9b52c", symbol: "🌻" },
 ];
+
+/* ------------------------------ phases et consignes ------------------------------ */
+
+export type Phase = "lobby" | "event" | "profiles" | "proposals" | "discussion" | "vote" | "placement" | "settle" | "summary" | "end";
+export const YEAR_PHASES = ["event", "profiles", "proposals", "discussion", "vote", "placement", "settle", "summary"] as const;
+export type YearPhase = (typeof YEAR_PHASES)[number];
+
+/** Bandeau de chaque phase : nom, consigne courte, et explication de la première année (tutoriel). */
+export const PHASE_INFO: Record<YearPhase, { name: string; emoji: string; todo: string; tuto: string }> = {
+  event: {
+    name: "Événement", emoji: "📰", todo: "Écoutez : il se passe quelque chose cette année.",
+    tuto: "Chaque année commence par un événement. Certains touchent toutes les communes, d'autres seulement la campagne, la montagne ou le littoral. Ses effets arrivent à la fin de l'année : vous avez le temps de vous préparer !",
+  },
+  profiles: {
+    name: "Habitants", emoji: "👥", todo: "Regardez qui veut venir habiter chez vous, et ce qu'il vous manque.",
+    tuto: "Ces personnes cherchent une commune. ✅ = condition remplie, ❌ = pas encore. Si à la fin de l'année tout est ✅ (et qu'il reste des logements), elles s'installent chez vous : c'est ce qui rapporte le plus de points.",
+  },
+  proposals: {
+    name: "Mon idée", emoji: "💡", todo: "Choisis seul 1 ou 2 bâtiments que tu voudrais acheter.",
+    tuto: "Touche un bâtiment pour voir sa fiche, puis « Je propose ». Personne ne voit encore ton idée. Rien n'est acheté ni placé pour l'instant : tu peux changer d'avis.",
+  },
+  discussion: {
+    name: "Concertation", emoji: "💬", todo: "Comparez vos idées en équipe. Vous pouvez encore changer la vôtre.",
+    tuto: "Tu vois maintenant les idées de ton équipe : leur prix, leurs effets et les habitants qu'elles pourraient attirer. Discutez à voix haute et mettez-vous d'accord avant le vote.",
+  },
+  vote: {
+    name: "Vote", emoji: "🗳️", todo: "Vote pour l'idée que ta commune va acheter.",
+    tuto: "L'idée qui a le plus de voix est achetée (à égalité : la moins chère). Le jeu vérifie tout seul le budget et la place. Les bâtiments achetés vont dans la réserve : ils ne sont pas encore sur la carte.",
+  },
+  placement: {
+    name: "Placement", emoji: "📍", todo: "Choisissez où construire vos bâtiments, puis validez tous ensemble.",
+    tuto: "Touche un bâtiment de la réserve, puis une parcelle. 🟩 vert = bonus de voisinage, ⬜ neutre, 🟧 orange = nuisance ou risque, 🟥 rouge = impossible. Tout le monde voit la carte en direct. Quand c'est bon, chacun appuie sur « Je valide ».",
+  },
+  settle: {
+    name: "Installation", emoji: "🏠", todo: "Voyons qui s'installe dans votre commune.",
+    tuto: "Le jeu recalcule vos indicateurs avec les nouveaux bâtiments et l'événement de l'année, puis vérifie les conditions de chaque habitant.",
+  },
+  summary: {
+    name: "Bilan", emoji: "📊", todo: "Le bilan de l'année : revenus, habitants, indicateurs.",
+    tuto: "Les revenus de vos bâtiments sont versés automatiquement. Le score = la somme de vos 5 indicateurs + 1 point tous les 2 nouveaux habitants. L'argent ne compte pas dans le score : il sert à construire !",
+  },
+};

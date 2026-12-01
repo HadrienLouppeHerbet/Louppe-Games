@@ -1,19 +1,40 @@
 "use client";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Lobby, RulesButton, useGameRoom } from "@/components/common";
 import StudentBar from "@/components/StudentBar";
 import { Who } from "@/components/AvatarView";
 import {
-  BuildingEffects, BuildingIcon, CommuneCard, CommuneMap, EventCard, IndicatorBars, kEuros, PhaseBar, Profiles, Ranking, RoundResult, RuralRules,
-  score1, TeamName, teamById, TerritoryBadge, TerritoryPicker,
+  Arrivals, Board, BuildingCard, BuildingIcon, CommuneCard, EventCard, ForecastLine, Indicators, IsoMap, kEuros, nextPhaseName, PhaseBar, PhaseHint,
+  PreviewInfo, ProfileCard, Ranking, Resources, RuralRules, TeamName, teamById, TerrainLegend, TerritoryBadge, TerritoryPicker, TONE_INFO, YearReport,
 } from "@/components/rural/Rural";
 import { useSession } from "@/lib/client";
-import { BUILDINGS, buildingsFor, RULES, TERRITORIES, type BuildingId } from "@/lib/rural/config";
-import { planCost, type Purchase, type RoomView, type TeamView } from "@/lib/rural/logic";
+import { BUILDINGS, buildingsFor, type BuildingId } from "@/lib/rural/config";
+import { cellsFor, type Dir, type Placed } from "@/lib/rural/board";
+import { available, planCost, priceOf, type ProposalView, type RoomView, type TeamView } from "@/lib/rural/logic";
 
 type Act = (b: Record<string, unknown>) => Promise<void>;
+
+/** Appelle une action et garde son erreur à afficher. */
+function useRun(act: Act) {
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  async function run(body: Record<string, unknown>) {
+    setBusy(true);
+    setErr(null);
+    try {
+      await act(body);
+      return true;
+    } catch (e) {
+      setErr((e as Error).message);
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+  return { busy, err, run, setErr };
+}
 
 export default function RuralGame() {
   const { id } = useParams<{ id: string }>();
@@ -49,7 +70,16 @@ export default function RuralGame() {
                 <Teams room={room} act={act} />
               </>
             ) : (
-              <Playing room={room} act={act} />
+              <>
+                {room.solo && room.me && <SoloBar room={room} act={act} />}
+                <Playing room={room} act={act} />
+                {room.solo && room.phase !== "end" && (
+                  <details className="card">
+                    <summary><b>🤖 Voir toutes les communes</b></summary>
+                    <Board room={room} meTeam={room.me?.teamId} />
+                  </details>
+                )}
+              </>
             )}
           </>
         )}
@@ -58,29 +88,33 @@ export default function RuralGame() {
   );
 }
 
-/** Les communes, leurs élèves et leur territoire (salle d'attente) : chaque équipe choisit son décor. */
+/** Partie de test : passer à la phase suivante, rejouer à la fin. */
+function SoloBar({ room, act }: { room: RoomView; act: Act }) {
+  const { busy, err, run } = useRun(act);
+  return (
+    <div className="card row between">
+      <span className="small">🧪 Partie de test : votre commune contre {room.teams.length - 1} communes jouées par des IA.</span>
+      {room.phase === "end" ? (
+        <button className="btn" disabled={busy} onClick={() => run({ action: "soloReplay" })}>🔁 Rejouer</button>
+      ) : (
+        <button className="btn" disabled={busy} onClick={() => run({ action: "soloNext" })}>⏭ Passer à : {nextPhaseName(room)}</button>
+      )}
+      {err && <div className="error">{err}</div>}
+    </div>
+  );
+}
+
+/** Salle d'attente : les communes, leurs élèves, le choix du territoire. */
 function Teams({ room, act }: { room: RoomView; act: Act }) {
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
-  async function pick(team: string, territory: string) {
-    setBusy(true);
-    setErr(null);
-    try {
-      await act({ action: "territory", team, territory });
-    } catch (e) {
-      setErr((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  }
+  const { busy, err, run } = useRun(act);
   const mine = room.teams.find((t) => t.id === room.me?.teamId);
   return (
     <>
       {mine && (
         <div className="card stack">
           <h2 style={{ margin: 0 }}>🗺️ Choisissez votre territoire</h2>
-          <p className="small muted" style={{ margin: 0 }}>Toute l'équipe peut le changer jusqu'au début de la partie. Mettez-vous d'accord !</p>
-          <TerritoryPicker team={mine} busy={busy} onPick={(land) => pick(mine.id, land)} />
+          <p className="small muted" style={{ margin: 0 }}>Toute l'équipe peut le changer jusqu'au début de la partie. Regardez bien la carte : chaque territoire a ses atouts et ses contraintes.</p>
+          <TerritoryPicker team={mine} busy={busy} onPick={(land) => run({ action: "territory", team: mine.id, territory: land })} />
           {err && <div className="error">{err}</div>}
         </div>
       )}
@@ -91,7 +125,7 @@ function Teams({ room, act }: { room: RoomView; act: Act }) {
               <TeamName team={t} />
               <TerritoryBadge land={t.territory} />
             </div>
-            {room.me?.teamId === t.id && <div className="small gold">C'est ton village !</div>}
+            {room.me?.teamId === t.id && <div className="small gold">C'est ta commune !</div>}
             <div className="players">
               {room.players.filter((p) => p.teamId === t.id).map((p) => <span key={p.id} className="chip small"><Who p={p} /></span>)}
               {!t.members.length && <span className="small muted">Personne pour l'instant</span>}
@@ -113,9 +147,9 @@ function Playing({ room, act }: { room: RoomView; act: Act }) {
           <div className="big-result">
             {room.winners.map((w) => teamById(room, w)!).map((t) => `${t.symbol} ${t.name}`).join(" et ")} {room.winners.length > 1 ? "remportent" : "remporte"} la partie !
           </div>
-          {team && room.winners.includes(team.id) && <div className="gold">Bravo, ton village a le meilleur score ! 🌾</div>}
+          {team && room.winners.includes(team.id) && <div className="gold">Bravo, votre commune a le meilleur score ! 🌾</div>}
         </div>
-        <div className="card"><h3>Classement final</h3><Ranking room={room} final /></div>
+        <div className="card"><h3 style={{ marginTop: 0 }}>Classement final</h3><Ranking room={room} final /></div>
         {team && <CommuneCard room={room} team={team} mine />}
       </>
     );
@@ -123,9 +157,8 @@ function Playing({ room, act }: { room: RoomView; act: Act }) {
     return (
       <>
         <PhaseBar room={room} />
-        <div className="notice center">Tu regardes la partie : tu n'es dans aucun village.</div>
-        {room.event && <EventCard event={room.event} />}
-        <div className="re-board">{room.teams.map((t) => <CommuneCard key={t.id} room={room} team={t} />)}</div>
+        <div className="notice center">Tu regardes la partie : tu n'es dans aucune commune.</div>
+        <Board room={room} />
       </>
     );
   return (
@@ -133,209 +166,274 @@ function Playing({ room, act }: { room: RoomView; act: Act }) {
       <PhaseBar room={room} />
       <div className="row between">
         <span className="row" style={{ gap: 10 }}><TeamName team={team} big /> <TerritoryBadge land={team.territory} /></span>
-        <span className="row" style={{ gap: 14, fontWeight: 800 }}>
-          <span>💶 {kEuros(team.budget)}</span>
-          <span>👥 {team.population}/{team.capacity}</span>
-          <span className="re-score">⭐ {score1(team.score)}</span>
-        </span>
+        <Resources team={team} />
       </div>
+      <PhaseHint room={room} />
+      {room.paused && <div className="notice center">⏸ L'enseignant a mis le jeu en pause.</div>}
 
       {room.phase === "event" && room.event && (
-        <div className="stack">
-          <EventCard event={room.event} />
-          <Profiles room={room} />
-          <p className="muted small center" style={{ margin: 0 }}>Lisez bien : la discussion commence dans un instant.</p>
+        <>
+          <EventCard event={room.event} team={team} />
+          <MapCard team={team} />
+        </>
+      )}
+      {room.phase === "profiles" && (
+        <div className="card stack">
+          <h2 style={{ margin: 0 }}>👥 Qui veut venir habiter chez vous ?</h2>
+          {room.profiles.map((p, i) => <ProfileCard key={p} profile={p} check={team.checks[i]} />)}
+          <Indicators ind={team.stats.ind} />
         </div>
       )}
-      {room.phase === "discussion" && <PlanBuilder room={room} team={team} act={act} />}
+      {(room.phase === "proposals" || room.phase === "discussion") && <Ideas room={room} team={team} act={act} />}
       {room.phase === "vote" && <VotePanel room={room} team={team} act={act} />}
-      {room.phase === "build" && <Building room={room} team={team} />}
+      {room.phase === "placement" && <Placement room={room} team={team} act={act} />}
+      {room.phase === "settle" && (
+        <div className="card stack">
+          <h2 style={{ margin: 0 }}>🏠 Installation des habitants</h2>
+          <Arrivals room={room} teamId={team.id} />
+          <Indicators ind={team.stats.ind} before={room.pending?.find((x) => x.teamId === team.id)?.before.ind} mods={team.mods} />
+        </div>
+      )}
       {room.phase === "summary" && (
         <div className="card stack">
           <h2 style={{ margin: 0 }}>📊 Bilan de l'année {room.round}</h2>
-          <RoundResult room={room} teamId={team.id} />
-          <Profiles room={room} result />
+          <YearReport room={room} teamId={team.id} />
         </div>
       )}
-
-      {room.phase !== "discussion" && <CommuneCard room={room} team={team} mine />}
-      <div className="card">
-        <h3 style={{ marginTop: 0 }}>Jauges</h3>
-        <IndicatorBars ind={team.ind} />
-      </div>
-      <div className="card">
-        <h3 style={{ marginTop: 0 }}>Classement</h3>
-        <Ranking room={room} />
-      </div>
+      {(room.phase === "settle" || room.phase === "summary") && <MapCard team={team} />}
     </>
   );
 }
 
-const describe = (purchases: { b: BuildingId }[]) => purchases.map((p) => `${BUILDINGS[p.b].emoji} ${BUILDINGS[p.b].name}`).join(" + ");
+function MapCard({ team }: { team: TeamView }) {
+  return (
+    <div className="card stack">
+      <IsoMap territory={team.territory} buildings={team.buildings} />
+      <TerrainLegend territory={team.territory} />
+    </div>
+  );
+}
 
-/** Concertation : choisir 1 ou 2 bâtiments (placés automatiquement) et voir les propositions de l'équipe. */
-function PlanBuilder({ room, team, act }: { room: RoomView; team: TeamView; act: Act }) {
+const describe = (list: BuildingId[]) => list.map((b) => `${BUILDINGS[b].emoji} ${BUILDINGS[b].name}`).join(" + ");
+
+/** Phases 3 et 4 : mon idée (1 ou 2 bâtiments), puis les idées de l'équipe en direct. */
+function Ideas({ room, team, act }: { room: RoomView; team: TeamView; act: Act }) {
   const mine = room.proposals.find((p) => p.playerId === room.me?.id);
-  const [draft, setDraft] = useState<BuildingId[]>(mine?.purchases.map((p) => p.b) ?? []);
-  const [err, setErr] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [sent, setSent] = useState(false);
-  useEffect(() => setSent(false), [draft]);
-
-  const cost = planCost(draft.map((b) => ({ b, slot: 0 })));
-  const freeSlots = team.slots.map((b, i) => (b ? -1 : i)).filter((i) => i >= 0);
-  const planned: Purchase[] = draft.map((b, i) => ({ b, slot: freeSlots[i] ?? -1 }));
+  const [draft, setDraft] = useState<BuildingId[]>(mine?.buildings ?? []);
+  const { busy, err, run, setErr } = useRun(act);
+  const max = room.settings.maxPurchases;
+  const cost = planCost(room, draft);
+  const changed = JSON.stringify(draft) !== JSON.stringify(mine?.buildings ?? []);
+  const owned = (b: BuildingId) => team.buildings.some((x) => x.b === b);
   const blocked = (b: BuildingId) => {
     const B = BUILDINGS[b];
-    if (draft.includes(b) && B.unique) return null; // déjà choisi : on peut le retirer
-    if (B.unique && team.slots.includes(b)) return "déjà construit";
-    if (draft.length >= RULES.maxPurchases) return "2 maximum";
-    if (B.cost > team.budget - cost) return "trop cher";
-    if (freeSlots.length - draft.length <= 0) return "plus de place";
+    if (draft.includes(b)) return null;
+    if (B.unique && owned(b)) return "déjà construit";
+    if (draft.length >= max) return `${max} maximum`;
+    if (priceOf(room, b) > team.budget - cost) return "trop cher";
     return null;
   };
   const toggle = (b: BuildingId) => {
     setErr(null);
-    const at = draft.lastIndexOf(b);
-    if (at >= 0 && (BUILDINGS[b].unique || blocked(b))) return setDraft(draft.filter((_, i) => i !== at));
-    if (!blocked(b)) setDraft([...draft, b]);
+    if (draft.includes(b)) setDraft(draft.filter((x) => x !== b));
+    else if (!blocked(b)) setDraft([...draft, b]);
   };
-  async function run(body: Record<string, unknown>) {
-    setErr(null);
-    setBusy(true);
-    try {
-      await act(body);
-      setSent(body.action === "plan");
-    } catch (e) {
-      setErr((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  }
+  const unlocked = available(team.territory, room.round);
+  const later = buildingsFor(team.territory).filter((b) => !unlocked.includes(b));
+  const newThisYear = unlocked.filter((b) => BUILDINGS[b].from === room.round && room.round > 1);
   const teamPlans = room.proposals.filter((p) => p.teamId === team.id);
-  const options = buildingsFor(team.territory);
 
   return (
     <>
+      {room.phase === "discussion" && <TeamIdeas room={room} team={team} plans={teamPlans} />}
       <div className="card stack">
-        <h2 style={{ margin: 0 }}>💬 Discutez, puis proposez 1 ou 2 bâtiments</h2>
-        <p className="small muted" style={{ margin: 0 }}>Touche un bâtiment du catalogue pour l'ajouter, et touche « retirer » pour l'enlever. Il se place tout seul sur ton village.</p>
-        <div style={{ maxWidth: 520, margin: "0 auto", width: "100%" }}>
-          <CommuneMap team={team} planned={planned} />
-        </div>
         <div className="row between">
-          <span className="row" style={{ gap: 6 }}>
-            <b>Ma proposition :</b>
-            {draft.length ? draft.map((b, i) => (
-              <span key={i} className="chip small">{BUILDINGS[b].emoji} {BUILDINGS[b].name} <button className="btn ghost small" onClick={() => setDraft(draft.filter((_, k) => k !== i))} aria-label={`Retirer ${BUILDINGS[b].name}`}>retirer</button></span>
-            )) : <span className="muted">rien pour l'instant</span>}
-          </span>
-          <span className={cost > team.budget ? "error" : ""}>💶 {kEuros(cost)} / {kEuros(team.budget)}</span>
+          <h2 style={{ margin: 0 }}>💡 {room.phase === "proposals" ? "Ton idée" : "Modifier ton idée"}</h2>
+          <span className={cost > team.budget ? "error" : "badge"}>💶 {kEuros(cost)} / {kEuros(team.budget)}</span>
         </div>
+        <div className="row" style={{ gap: 6 }}>
+          {draft.length ? draft.map((b) => (
+            <span key={b} className="chip"><BuildingIcon b={b} size={24} /> {BUILDINGS[b].name} <button className="btn ghost small" onClick={() => toggle(b)} aria-label={`Retirer ${BUILDINGS[b].name}`}>✕</button></span>
+          )) : <span className="muted small">Touche jusqu'à {max} bâtiment{max > 1 ? "s" : ""} dans le catalogue ci-dessous.</span>}
+        </div>
+        <ForecastLine team={team} list={draft} profiles={room.profiles} />
         {err && <div className="error">{err}</div>}
         <div className="row">
-          <button className="btn" disabled={busy || !draft.length} onClick={() => run({ action: "plan", buildings: draft })}>
-            📨 {mine ? "Changer ma proposition" : "Proposer à mon équipe"}
+          <button className="btn" disabled={busy || !draft.length || !changed} onClick={() => run({ action: "plan", buildings: draft })}>
+            📨 {mine ? "Changer mon idée" : room.phase === "proposals" ? "Je propose" : "Proposer à mon équipe"}
           </button>
-          {mine && <button className="btn ghost small" disabled={busy} onClick={() => { setDraft([]); run({ action: "withdraw" }); }}>Retirer ma proposition</button>}
-          {sent && <span className="small gold">✅ Envoyé à ton équipe</span>}
+          {mine && !changed && <span className="small gold">✅ Idée enregistrée{room.phase === "proposals" ? " (personne ne la voit encore)" : ""}</span>}
+          {mine && <button className="btn ghost small" disabled={busy} onClick={() => { setDraft([]); run({ action: "withdraw" }); }}>Retirer mon idée</button>}
         </div>
       </div>
 
       <div className="card stack">
-        <h3 style={{ margin: 0 }}>🏗️ Catalogue</h3>
+        <h3 style={{ margin: 0 }}>🏗️ Catalogue{newThisYear.length ? <span className="badge gold" style={{ marginLeft: 8 }}>🆕 {newThisYear.length} nouveau{newThisYear.length > 1 ? "x" : ""}</span> : null}</h3>
+        <p className="small muted" style={{ margin: 0 }}>Touche une carte pour l'ajouter à ton idée. Rien n'est acheté ni placé maintenant.</p>
         <div className="re-catalog">
-          {options.map((b) => {
-            const B = BUILDINGS[b];
-            const why = blocked(b);
-            const n = draft.filter((x) => x === b).length;
-            return (
-              <button key={b} className={`re-build ${n ? "on" : ""} ${B.land ? "exclusive" : ""}`} disabled={!!why} onClick={() => toggle(b)} title={B.hint}>
-                <BuildingIcon b={b} size={44} />
-                <span className="re-build-name">{n ? `✅ ${n > 1 ? `×${n} ` : ""}` : ""}{B.name}{B.unique ? " ①" : ""}</span>
-                {B.land && <span className="re-build-only">{TERRITORIES[B.land].emoji} Seulement en {TERRITORIES[B.land].name.toLowerCase()}</span>}
-                <span className="re-build-meta">{kEuros(B.cost)} · {B.income ? `+${kEuros(B.income)}/an` : "pas de revenu"}{why ? ` · ${why}` : ""}</span>
-                <BuildingEffects b={b} />
-                <span className="re-build-hint">{B.hint}</span>
-              </button>
-            );
-          })}
+          {unlocked.map((b) => (
+            <BuildingCard key={b} b={b} price={priceOf(room, b)} selected={draft.includes(b)} disabled={!!blocked(b)} why={blocked(b)} onClick={() => toggle(b)}>
+              {BUILDINGS[b].from === room.round && room.round > 1 && <span className="badge gold">🆕 Nouveau</span>}
+            </BuildingCard>
+          ))}
         </div>
-        <p className="small muted" style={{ margin: 0 }}>① : un seul par village.</p>
-      </div>
-
-      <div className="card">
-        <h3 style={{ marginTop: 0 }}>📋 Propositions de ton équipe ({teamPlans.length})</h3>
-        {!teamPlans.length && <p className="muted small" style={{ margin: 0 }}>Aucune proposition pour l'instant.</p>}
-        {teamPlans.map((p) => (
-          <div key={p.id} className="re-plan">
-            <span><b>{p.author}</b>{p.playerId === room.me?.id && " (toi)"} : {describe(p.purchases)}</span>
-            <span className="re-plan-votes">{kEuros(p.cost)}</span>
-          </div>
-        ))}
+        {later.length > 0 && (
+          <details>
+            <summary className="small muted">🔒 Bientôt disponibles ({later.length})</summary>
+            <div className="re-catalog" style={{ marginTop: 8 }}>
+              {later.map((b) => <BuildingCard key={b} b={b} why={`disponible en année ${BUILDINGS[b].from}`} />)}
+            </div>
+          </details>
+        )}
       </div>
     </>
   );
 }
 
-/** Vote : un plan de l'équipe ou « ne rien acheter », modifiable jusqu'à la clôture. */
+/** Concertation : les idées de l'équipe en direct (prénom, bâtiments, prix, effets, habitants attirés). */
+function TeamIdeas({ room, team, plans }: { room: RoomView; team: TeamView; plans: ProposalView[] }) {
+  const silent = room.players.filter((p) => p.teamId === team.id && !plans.some((x) => x.playerId === p.id));
+  return (
+    <div className="card stack">
+      <h2 style={{ margin: 0 }}>💬 Les idées de ton équipe ({plans.length})</h2>
+      {plans.map((p) => (
+        <div key={p.id} className={`re-idea ${p.playerId === room.me?.id ? "mine" : ""}`}>
+          <div className="row between">
+            <b>{p.author}{p.playerId === room.me?.id && " (toi)"}</b>
+            <span className="badge">💶 {kEuros(p.cost)}</span>
+          </div>
+          <div className="row" style={{ gap: 6 }}>{p.buildings.map((b) => <span key={b} className="chip small"><BuildingIcon b={b} size={22} /> {BUILDINGS[b].name}</span>)}</div>
+          <ForecastLine team={team} list={p.buildings} profiles={room.profiles} />
+        </div>
+      ))}
+      {!plans.length && <p className="muted small" style={{ margin: 0 }}>Aucune idée pour l'instant.</p>}
+      {silent.length > 0 && <p className="small muted" style={{ margin: 0 }}>Pas encore d'idée : {silent.map((p) => p.name).join(", ")}</p>}
+    </div>
+  );
+}
+
+/** Vote : une idée de l'équipe ou « ne rien acheter », modifiable jusqu'à ce que l'enseignant passe à la suite. */
 function VotePanel({ room, team, act }: { room: RoomView; team: TeamView; act: Act }) {
-  const [err, setErr] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const { busy, err, run } = useRun(act);
   const plans = room.proposals.filter((p) => p.teamId === team.id);
   const myVote = room.me?.vote;
-  async function choose(choice: string) {
-    setErr(null);
-    setBusy(true);
-    try {
-      await act({ action: "vote", choice });
-    } catch (e) {
-      setErr((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  }
   return (
     <div className="card stack">
       <div className="row between">
-        <h2 style={{ margin: 0 }}>🗳️ Vote</h2>
+        <h2 style={{ margin: 0 }}>🗳️ Que construit votre commune ?</h2>
         <span className="badge">{team.voted} / {team.members.length} ont voté</span>
       </div>
-      <p className="small muted" style={{ margin: 0 }}>Vote pour ce que ton village doit construire. Tu peux changer d'avis jusqu'à la fin.</p>
       <div>
         {plans.map((p) => (
-          <button key={p.id} className={`re-plan ${myVote === p.id ? "on" : ""}`} disabled={busy} onClick={() => choose(p.id)}>
+          <button key={p.id} className={`re-plan ${myVote === p.id ? "on" : ""}`} disabled={busy} onClick={() => run({ action: "vote", choice: p.id })}>
             <span>
-              {myVote === p.id ? "✅ " : ""}{describe(p.purchases)}
-              <span className="small muted"> · {kEuros(p.cost)} · proposé par {p.author}</span>
+              {myVote === p.id ? "✅ " : ""}{describe(p.buildings)}
+              <span className="small muted"> · {kEuros(p.cost)} · idée de {p.author}</span>
+              <ForecastLine team={team} list={p.buildings} profiles={room.profiles} />
             </span>
             <span className="re-plan-votes">{p.votes} 🗳️</span>
           </button>
         ))}
-        <button className={`re-plan ${myVote === "none" ? "on" : ""}`} disabled={busy} onClick={() => choose("none")}>
+        <button className={`re-plan ${myVote === "none" ? "on" : ""}`} disabled={busy} onClick={() => run({ action: "vote", choice: "none" })}>
           <span>{myVote === "none" ? "✅ " : ""}🚫 Ne rien acheter cette année (on garde l'argent)</span>
           <span className="re-plan-votes">{room.noneVotes[team.id] ?? 0} 🗳️</span>
         </button>
       </div>
-      {!plans.length && <p className="small muted" style={{ margin: 0 }}>Personne n'a rien proposé : votez « ne rien acheter ».</p>}
-      {myVote ? <div className="small gold center">Ton vote est enregistré. Attends la fin du vote…</div> : <div className="small center pulse">Tu n'as pas encore voté.</div>}
+      {myVote ? <div className="small gold center">Ton vote est enregistré. Tu peux encore changer d'avis.</div> : <div className="small center pulse">Tu n'as pas encore voté.</div>}
       {err && <div className="error">{err}</div>}
     </div>
   );
 }
 
-function Building({ room, team }: { room: RoomView; team: TeamView }) {
-  const tr = room.pending?.find((x) => x.teamId === team.id);
+/** Phase 6 : placer les bâtiments achetés (brouillon partagé en direct), prévisualiser, valider tous ensemble. */
+function Placement({ room, team, act }: { room: RoomView; team: TeamView; act: Act }) {
+  const { busy, err, run, setErr } = useRun(act);
+  const [sel, setSel] = useState<string | null>(null);
+  const [dir, setDir] = useState<Dir>("x");
+  const [cursor, setCursor] = useState<number | null>(null);
+  const item = team.reserve.find((x) => x.id === sel) ?? null;
+  // le premier bâtiment pas encore placé est sélectionné d'office
+  useEffect(() => {
+    if (!item && team.reserve.length) setSel((team.reserve.find((x) => !team.drafts[x.id]) ?? team.reserve[0]).id);
+  }, [item, team.reserve, team.drafts]);
+  useEffect(() => setCursor(null), [sel, dir]);
+  const drafts = Object.entries(team.drafts).map(([id, d]) => ({ id, b: team.reserve.find((x) => x.id === id)?.b ?? ("parc" as BuildingId), cells: d.cells, label: d.byName }));
+  // les autres bâtiments (construits + brouillons, sauf celui qu'on déplace)
+  const others: Placed[] = useMemo(() => [...team.buildings, ...drafts.filter((d) => d.id !== sel)], [team.buildings, drafts, sel]);
+  const cells = item && cursor !== null ? cellsFor(item.b, cursor, dir) : null;
+  const allPlaced = team.reserve.length > 0 && team.reserve.every((x) => team.drafts[x.id]);
+
+  if (!team.reserve.length)
+    return (
+      <div className="card stack center">
+        <h2 style={{ margin: 0 }}>📍 Placement</h2>
+        <p className="muted" style={{ margin: 0 }}>{room.pending?.find((x) => x.teamId === team.id)?.bought.length ? "✅ Vos bâtiments sont construits ! Attendez la suite." : "Rien à placer cette année."}</p>
+        <IsoMap territory={team.territory} buildings={team.buildings} />
+      </div>
+    );
+
   return (
-    <div className="card stack center">
-      <h2 style={{ margin: 0 }}>🏗️ Construction</h2>
-      {tr?.bought.length ? (
-        <div className="big-result" style={{ fontSize: "1.3rem" }}>{describe(tr.bought)}</div>
-      ) : (
-        <div className="muted">Aucune construction cette année.</div>
+    <div className="card stack">
+      <h2 style={{ margin: 0 }}>📍 Où construire ?</h2>
+      <div className="re-reserve">
+        {team.reserve.map((x) => (
+          <button key={x.id} className={`re-reserve-item ${sel === x.id ? "on" : ""}`} onClick={() => setSel(x.id)}>
+            <BuildingIcon b={x.b} size={36} />
+            <span>
+              <b>{BUILDINGS[x.b].name}</b>
+              <span className="small">{team.drafts[x.id] ? `📍 placé par ${team.drafts[x.id].byName}` : "⏳ à placer"}{BUILDINGS[x.b].size === 2 ? " · 2 parcelles" : ""}</span>
+            </span>
+          </button>
+        ))}
+      </div>
+      {item && (
+        <div className="row small">
+          <span>Touche une parcelle pour voir l'effet de <b>{BUILDINGS[item.b].emoji} {BUILDINGS[item.b].name}</b>.</span>
+          {BUILDINGS[item.b].size === 2 && <button className="btn secondary small" onClick={() => setDir(dir === "x" ? "y" : "x")}>↻ Tourner ({dir === "x" ? "↘" : "↙"})</button>}
+        </div>
       )}
-      {tr?.notes.map((n, i) => <div key={i} className="small">{n}</div>)}
-      {tr && tr.voters > 0 && <div className="small muted">Choisi avec {tr.votes} voix sur {tr.voters}.</div>}
+      <div className="re-tones small">{(["good", "neutral", "bad", "no"] as const).map((t) => <span key={t}>{TONE_INFO[t].emoji} {TONE_INFO[t].text}</span>)}</div>
+      <IsoMap
+        territory={team.territory}
+        buildings={team.buildings}
+        drafts={drafts.filter((d) => !(item && d.id === item.id && cursor !== null))}
+        placing={item ? { b: item.b, dir, others, population: team.population } : null}
+        cursor={cells}
+        onCell={(i) => { setErr(null); setCursor(i); }}
+      />
+      <TerrainLegend territory={team.territory} />
+      {item && cursor !== null && (
+        <>
+          <PreviewInfo team={team} b={item.b} cells={cells} others={others} />
+          <div className="row">
+            <button className="btn" disabled={busy || !cells} onClick={async () => {
+              if (!(await run({ action: "place", item: item.id, cell: cursor, dir }))) return;
+              setCursor(null);
+              // on passe au bâtiment suivant qui reste à placer
+              const next = team.reserve.find((x) => x.id !== item.id && !team.drafts[x.id]);
+              if (next) setSel(next.id);
+            }}>📍 Placer ici</button>
+            <button className="btn ghost small" onClick={() => setCursor(null)}>Annuler</button>
+          </div>
+        </>
+      )}
+      {item && team.drafts[item.id] && cursor === null && (
+        <button className="btn ghost small" disabled={busy} onClick={() => run({ action: "unplace", item: item.id })}>↩ Remettre {BUILDINGS[item.b].name} dans la réserve</button>
+      )}
+      {err && <div className="error">{err}</div>}
+      <div className="re-approve">
+        <button className="btn" disabled={busy || !allPlaced || team.approvedByMe} onClick={() => run({ action: "approve" })}>
+          {team.approvedByMe ? "✅ Tu as validé" : "✅ Je valide ce placement"}
+        </button>
+        <span className="small">
+          {allPlaced ? `Validé par ${team.approvals.length} / ${team.members.length}${team.approvals.length ? ` : ${team.approvals.join(", ")}` : ""}` : "Placez tous les bâtiments avant de valider."}
+          {" "}Si quelqu'un déplace un bâtiment, il faut revalider.
+        </span>
+      </div>
+      <details>
+        <summary className="small muted">Indicateurs actuels</summary>
+        <Indicators ind={team.stats.ind} />
+      </details>
     </div>
   );
 }

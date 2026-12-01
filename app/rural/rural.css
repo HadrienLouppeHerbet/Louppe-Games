@@ -174,15 +174,114 @@ button.re-plan { cursor: pointer; }
 .re-land { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; font-size: .8rem; font-weight: 800; color: #1d2a1a; }
 .re-land.campagne { background: #d8ec9c; }
 .re-land.montagne { background: #cfdbe8; }
-.re-land.plage { background: #f6e2a4; }
+.re-land.littoral { background: #f6e2a4; }
 .re-lands { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); }
 .re-land-card { display: flex; flex-direction: column; gap: 6px; text-align: left; padding: 12px; border-radius: 14px; border: 2px solid var(--glass-line); background: rgba(12, 30, 16, .5); color: var(--snow); font: inherit; cursor: pointer; }
 .re-land-card:disabled { cursor: default; }
 .re-land-card.on { border-color: var(--glow); background: rgba(242, 195, 91, .18); }
 .re-land-card.campagne { box-shadow: inset 0 4px 0 #b9d96a; }
 .re-land-card.montagne { box-shadow: inset 0 4px 0 #9fb3c8; }
-.re-land-card.plage { box-shadow: inset 0 4px 0 #4fa3d9; }
+.re-land-card.littoral { box-shadow: inset 0 4px 0 #4fa3d9; }
 .re-land-title { font-size: 1.15rem; font-weight: 800; }
 .re-event-emoji { display: flex; align-items: center; justify-content: center; width: 96px; height: 96px; font-size: 3.6rem; }
 .re-event.big .re-event-emoji { width: clamp(140px, 16vw, 240px); height: clamp(140px, 16vw, 240px); font-size: clamp(5rem, 9vw, 9rem); }
 .re-profile-emoji { display: flex; align-items: center; justify-content: center; width: 64px; height: 64px; font-size: 2.4rem; }
+
+/* ================= V2 : carte isométrique, fiches, phases ================= */
+.re-iso { width: 100%; height: auto; display: block; max-width: 620px; margin: 0 auto; overflow: visible; }
+.re-iso.small { max-width: 260px; pointer-events: none; }
+.re-iso .re-tile { stroke: rgba(30, 40, 20, .35); stroke-width: .8; }
+.re-cell.clickable { cursor: pointer; }
+.re-cell.clickable:hover .re-tile { filter: brightness(1.12); }
+.re-tone { opacity: .82; stroke: rgba(0, 0, 0, .35); stroke-width: .8; pointer-events: none; }
+.re-tone.neutral { opacity: .55; }
+.re-tone.no { opacity: .78; }
+.re-foot { fill: rgba(255, 255, 255, .22); stroke: rgba(255, 255, 255, .5); stroke-width: .8; pointer-events: none; }
+.re-mb { pointer-events: none; }
+.re-mb.ghost { opacity: .62; }
+.re-mb.ghost .re-foot { fill: rgba(242, 195, 91, .45); stroke: #f2c35b; stroke-width: 1.4; stroke-dasharray: 3 2; }
+.re-mb.fresh { animation: re-pop .7s cubic-bezier(.3, 1.6, .5, 1) both; transform-box: fill-box; transform-origin: center bottom; }
+.re-mb-label { fill: #fff7dc; font-weight: 800; paint-order: stroke; stroke: rgba(0, 0, 0, .7); stroke-width: 2.5px; }
+.re-iso .re-emoji { filter: drop-shadow(0 2px 1px rgba(0, 0, 0, .45)); }
+.re-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; justify-content: center; color: var(--muted); }
+.re-legend i { display: inline-block; width: .9em; height: .9em; border-radius: 3px; vertical-align: -1px; border: 1px solid rgba(0, 0, 0, .3); }
+.re-tones { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.re-preview { padding: 10px 12px; border-radius: 12px; border: 2px solid; display: flex; flex-direction: column; gap: 3px; }
+.re-preview.good { border-color: #58c25a; background: rgba(88, 194, 90, .15); }
+.re-preview.neutral { border-color: var(--glass-line); background: rgba(255, 255, 255, .06); }
+.re-preview.bad { border-color: #f0a030; background: rgba(240, 160, 48, .16); }
+.re-preview.no { border-color: #d8483a; background: rgba(216, 72, 58, .18); }
+
+/* ressources, indicateurs */
+.re-res { display: inline-flex; flex-wrap: wrap; gap: 4px 14px; font-weight: 800; }
+.re-res small { opacity: .7; }
+.re-ind-val { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.re-ind-val small, .re-report small { font-weight: 800; }
+.up { color: #8fd46b; }
+.down { color: #ffb19e; }
+.re-eff.money { background: rgba(242, 195, 91, .22); }
+
+/* fiches bâtiments */
+.re-catalog { grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); }
+.re-bcard { display: flex; flex-direction: column; gap: 6px; text-align: left; padding: 10px 12px; border-radius: 14px; border: 2px solid var(--glass-line); background: rgba(12, 30, 16, .55); color: var(--snow); font: inherit; }
+button.re-bcard { cursor: pointer; }
+.re-bcard:disabled { opacity: .5; cursor: not-allowed; }
+.re-bcard.on { border-color: var(--glow); background: rgba(242, 195, 91, .18); box-shadow: 0 0 0 2px var(--glow); }
+.re-bcard.exclusive { border-style: dashed; }
+.re-bcard-head { display: flex; gap: 10px; align-items: center; }
+.re-bcard-title { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.re-bcard-name { font-weight: 900; font-size: 1.05rem; }
+.re-bcard-meta { font-size: .82rem; }
+.re-bcard-only { font-size: .75rem; font-weight: 800; color: var(--glow); }
+.re-bcard-rules { display: flex; flex-direction: column; gap: 2px; font-size: .8rem; }
+.re-bcard-rules .bad { color: #ffcf9e; }
+.re-bcard-where { font-size: .76rem; color: var(--muted); }
+.re-bcard-hint { font-size: .78rem; color: var(--muted); font-style: italic; }
+.re-bcard-why { font-size: .8rem; font-weight: 800; color: #ffb19e; }
+
+/* consignes */
+.re-hint { padding: 10px 14px; border-radius: 14px; background: rgba(242, 195, 91, .14); border: 2px solid rgba(242, 195, 91, .6); display: flex; flex-direction: column; gap: 6px; }
+.re-hint-todo { font-size: 1.05rem; }
+.re-hint-tuto { font-size: .92rem; line-height: 1.4; }
+.re-hint-more { align-self: flex-start; }
+.re-steps .re-step-name { display: inline; }
+@media (max-width: 720px) { .re-steps li:not(.on) .re-step-name { display: none; } }
+.re-paused { font-weight: 900; color: var(--sky, #6fb8e6); }
+
+/* événement, habitants */
+.re-event-me { margin-top: 6px; font-weight: 800; color: #2f6b23; }
+.re-event-me.hit { color: #a8361d; }
+.re-conds { list-style: none; margin: 4px 0 0; padding: 0; font-size: .88rem; }
+.re-conds li.ko { color: #ffcf9e; }
+.re-profile.in { background: rgba(143, 212, 107, .2); border-color: #8fd46b; }
+.re-profile.out { opacity: .85; }
+.re-missed { padding: 2px 0 0 12px; color: #ffcf9e; }
+.re-arrival { font-weight: 800; }
+
+/* idées, réserve, validation */
+.re-idea { padding: 10px 12px; border-radius: 12px; border: 2px solid var(--glass-line); background: rgba(12, 30, 16, .5); display: flex; flex-direction: column; gap: 6px; }
+.re-idea.mine { border-color: var(--glow); }
+.re-forecast { display: flex; flex-wrap: wrap; gap: 2px 12px; }
+.re-reserve { display: flex; flex-wrap: wrap; gap: 8px; }
+.re-reserve-item { display: flex; align-items: center; gap: 8px; padding: 6px 12px 6px 6px; border-radius: 12px; border: 2px solid var(--glass-line); background: rgba(12, 30, 16, .55); color: var(--snow); font: inherit; text-align: left; cursor: pointer; }
+.re-reserve-item > span { display: flex; flex-direction: column; }
+.re-reserve-item.on { border-color: var(--glow); box-shadow: 0 0 0 2px var(--glow); }
+.re-approve { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding-top: 6px; border-top: 1px solid var(--navy-600); }
+
+/* bilan */
+.re-report { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.re-report > div { display: flex; flex-direction: column; padding: 8px 10px; border-radius: 12px; background: rgba(255, 255, 255, .07); }
+.re-report span { font-size: .82rem; color: var(--muted); }
+.re-report b { font-size: 1.2rem; }
+.re-compare td { vertical-align: top; }
+
+/* écran projeté */
+.re-screen-todo { font-size: clamp(1.2rem, 2vw, 2rem); }
+.re-screen-profiles { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); font-size: clamp(1rem, 1.3vw, 1.4rem); }
+.re-screen .re-profile-icon img { width: clamp(80px, 8vw, 140px); height: clamp(80px, 8vw, 140px); }
+.re-checkrow { display: flex; flex-wrap: wrap; gap: 4px 14px; justify-content: center; }
+.re-screen .re-iso { max-width: none; }
+@media (prefers-reduced-motion: reduce) { .re-mb.fresh { animation: none; } }
+.re-inds.compact { grid-template-columns: repeat(5, 1fr); }
+.re-inds.compact .re-ind { grid-template-columns: auto 1fr auto; gap: 3px; }
+.re-inds.compact .re-ind-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }

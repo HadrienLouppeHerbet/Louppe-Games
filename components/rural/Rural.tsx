@@ -1,23 +1,26 @@
 "use client";
 /**
- * Rural Empire : composants partagés (téléphone, écran projeté, espace formateur).
- * Carte vue de dessus en SVG, décor selon le territoire (montagne, campagne, bord de mer) ;
- * illustrations dans /public/games/rural quand elles existent (sinon emoji), ART = false pour tout passer en emoji.
+ * Rural Empire V2 : composants partagés (téléphone, écran projeté, espace enseignant).
+ * Carte isométrique en SVG (7 × 7 parcelles typées) ; illustrations dans /public/games/rural quand elles existent (sinon emoji).
+ * ART = false pour tout passer en emoji.
  */
 import { useEffect, useState } from "react";
 import {
-  BUILDINGS, buildingsFor, EVENTS, IND_INFO, INDICATORS, needsText, PROFILES, PROFILE_IDS, RULES, TERRITORIES, TERRITORY_IDS,
-  type BuildingId, type EventId, type Ind, type ProfileId, type Territory,
+  BUILDINGS, EVENTS, GRID, IND_INFO, IND_MAX, INDICATORS, PHASE_INFO, PROFILES, RISKS, SCORE, TERRAINS, TERRITORIES, TERRITORY_IDS, YEAR_PHASES,
+  type BuildingId, type EventId, type Ind, type ProfileId, type Terrain, type Territory,
 } from "@/lib/rural/config";
-import { PHASE_NAMES, type Purchase, type RoomView, type TeamView } from "@/lib/rural/logic";
+import { cellsFor, checkProfile, computeStats, indSum, preview, terrainOf, xy, type Dir, type Placed, type ProfileCheck, type Stats, type Tone } from "@/lib/rural/board";
+import { concerned, PHASE_NAMES, type RoomView, type Team, type TeamView } from "@/lib/rural/logic";
 
 /** Illustrations de /public/games/rural (false : tout en emoji). */
 export const ART = true;
+/** Illustrations de terrains disponibles dans /public/games/rural/terrains (à passer à true quand elles seront livrées). */
+export const TERRAIN_ART = false;
 const art = (path: string) => `/games/rural/${path}.webp`;
 
 export const euros = (v: number) => `${Math.round(v).toLocaleString("fr-FR")} €`;
 export const kEuros = (v: number) => `${Math.round(v / 1000)} k€`;
-export const score1 = (v: number) => v.toLocaleString("fr-FR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+export const signed = (v: number) => `${v > 0 ? "+" : v < 0 ? "−" : "±"}${Math.abs(v)}`;
 export const teamById = (room: RoomView, id: string | null | undefined) => room.teams.find((t) => t.id === id);
 
 /** Nom de commune toujours accompagné de son symbole et de sa couleur. */
@@ -42,149 +45,263 @@ export function BuildingIcon({ b, size = 40 }: { b: BuildingId; size?: number })
   return <span className="re-bicon emoji" style={{ fontSize: size * 0.7, width: size, height: size }} aria-hidden="true">{B.emoji}</span>;
 }
 
-/* ------------------------------ carte vue de dessus ------------------------------ */
+/* ------------------------------ indicateurs et ressources ------------------------------ */
 
-const COLS = 4;
-const CW = 78; // pas horizontal d'une case
-const CH = 58; // pas vertical
-const TWD = 68; // taille d'une case
-const THT = 50;
-const GX = (400 - COLS * CW) / 2 + (CW - TWD) / 2;
-const GY = 40;
-const cell = (i: number) => ({ x: GX + (i % COLS) * CW, y: GY + Math.floor(i / COLS) * CH });
+/** Les 5 indicateurs (icône + nom + valeur sur 20), avec la variation éventuelle. */
+export function Indicators({ ind, before, mods, compact }: { ind: Record<Ind, number>; before?: Record<Ind, number>; mods?: Partial<Record<Ind, number>>; compact?: boolean }) {
+  return (
+    <div className={`re-inds ${compact ? "compact" : ""}`}>
+      {INDICATORS.map((k) => {
+        const d = before ? ind[k] - before[k] : 0;
+        return (
+          <div key={k} className="re-ind" title={`${IND_INFO[k].name} : ${IND_INFO[k].hint}`}>
+            <span className="re-ind-label"><span aria-hidden="true">{IND_INFO[k].emoji}</span><span className="re-ind-name"> {IND_INFO[k].name}</span></span>
+            <span className="re-bar"><span style={{ width: `${(ind[k] / IND_MAX) * 100}%` }} /></span>
+            <b className="re-ind-val">
+              {ind[k]}
+              {d !== 0 && <small className={d > 0 ? "up" : "down"}> {signed(d)}</small>}
+              {mods?.[k] ? <small className="down" title="Effet de l'événement, cette année seulement"> ({signed(mods[k]!)} cette année)</small> : null}
+            </b>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
 
-const LAND_COLORS: Record<Territory, { ground: string; tile: string; built: string }> = {
-  campagne: { ground: "#8cc46a", tile: "#b7da98", built: "#d9ecc4" },
-  montagne: { ground: "#93b979", tile: "#bcd6a6", built: "#e3eedb" },
-  plage: { ground: "#e8d6a0", tile: "#f3e6bf", built: "#fbf3dc" },
+/** Argent, habitants, terrain à bâtir libre. */
+export function Resources({ team }: { team: TeamView }) {
+  return (
+    <span className="re-res">
+      <span title="Argent disponible">💶 {kEuros(team.budget)}</span>
+      <span title="Habitants / logements">👥 {team.population}<small>/{team.stats.capacity}</small></span>
+      <span title="Terrain à bâtir libre">🧱 {team.stats.freeLand} parcelles</span>
+      <span className="re-score" title="Score">⭐ {team.score}</span>
+    </span>
+  );
+}
+
+export function EffectChips({ effects, capacity, income }: { effects: Partial<Record<Ind, number>>; capacity?: number; income?: number }) {
+  return (
+    <span className="re-effects">
+      {Object.entries(effects).map(([k, v]) => (
+        <span key={k} className={`re-eff ${v! < 0 ? "neg" : ""}`} title={IND_INFO[k as Ind].name}>{IND_INFO[k as Ind].emoji} {IND_INFO[k as Ind].name} {signed(v!)}</span>
+      ))}
+      {capacity ? <span className="re-eff">🏘️ +{capacity} logements</span> : null}
+      {income ? <span className="re-eff money">💶 +{kEuros(income)}/an</span> : null}
+    </span>
+  );
+}
+
+/* ------------------------------ fiche bâtiment ------------------------------ */
+
+/** Fiche complète : illustration, nom, prix, revenu, parcelles, effets, voisinage, terrains. */
+export function BuildingCard({ b, price, selected, disabled, why, onClick, children }: {
+  b: BuildingId; price?: number; selected?: boolean; disabled?: boolean; why?: string | null; onClick?: () => void; children?: React.ReactNode;
+}) {
+  const B = BUILDINGS[b];
+  const cost = price ?? B.cost;
+  const Tag = onClick ? "button" : "div";
+  return (
+    <Tag className={`re-bcard ${selected ? "on" : ""} ${B.land ? "exclusive" : ""}`} disabled={onClick ? disabled : undefined} onClick={onClick} type={onClick ? "button" : undefined}>
+      <span className="re-bcard-head">
+        <BuildingIcon b={b} size={56} />
+        <span className="re-bcard-title">
+          <span className="re-bcard-name">{selected ? "✅ " : ""}{B.name}</span>
+          <span className="re-bcard-meta">
+            <b>{kEuros(cost)}</b>{cost < B.cost && <s className="muted"> {kEuros(B.cost)}</s>} · {B.income ? `+${kEuros(B.income)}/an` : "pas de revenu"} · {B.size === 2 ? "▦ 2 parcelles" : "▢ 1 parcelle"}
+          </span>
+          {B.land && <span className="re-bcard-only">{TERRITORIES[B.land].emoji} Seulement {B.land === "littoral" ? "sur le littoral" : `en ${TERRITORIES[B.land].name.toLowerCase()}`}</span>}
+        </span>
+      </span>
+      <EffectChips effects={B.effects} capacity={B.capacity} />
+      {!!B.neighbors?.length && (
+        <span className="re-bcard-rules">
+          {B.neighbors.map((n, i) => {
+            const v = Object.values(n.ind ?? {}).reduce((s, x) => s + x!, 0) + (n.money ?? 0);
+            return (
+              <span key={i} className={v >= 0 ? "good" : "bad"}>
+                {v >= 0 ? "🟩" : "🟧"} {n.text} : {Object.entries(n.ind ?? {}).map(([k, x]) => `${IND_INFO[k as Ind].emoji} ${signed(x!)}`).join(" ")}{n.money ? ` 💶 ${n.money > 0 ? "+" : "−"}${kEuros(Math.abs(n.money))}/an` : ""}
+              </span>
+            );
+          })}
+        </span>
+      )}
+      <span className="re-bcard-where">📍 {B.on.map((t) => `${TERRAINS[t].emoji} ${TERRAINS[t].name}`).join(", ")}{B.touch ? ` · doit toucher ${B.touch.map((t) => `${TERRAINS[t].emoji} ${TERRAINS[t].name.toLowerCase()}`).join(" ou ")}` : ""}{B.unique ? " · un seul par commune" : ""}</span>
+      <span className="re-bcard-hint">{B.hint}</span>
+      {why && <span className="re-bcard-why">⛔ {why}</span>}
+      {children}
+    </Tag>
+  );
+}
+
+/* ------------------------------ carte isométrique ------------------------------ */
+
+const W = 64; // largeur d'une parcelle (losange)
+const H = 32;
+const DEPTH = 7; // épaisseur du socle
+const pos = (i: number) => {
+  const { x, y } = xy(i);
+  return { sx: ((x - y) * W) / 2, sy: ((x + y) * H) / 2 };
+};
+const diamond = (sx: number, sy: number) => `${sx},${sy - H / 2} ${sx + W / 2},${sy} ${sx},${sy + H / 2} ${sx - W / 2},${sy}`;
+const TONE_FILL: Record<Tone, string> = { good: "#3fbf4a", neutral: "#f4f1e6", bad: "#f39a1e", no: "#b3261e" };
+export const TONE_INFO: Record<Tone, { emoji: string; text: string }> = {
+  good: { emoji: "🟩", text: "Bonus de voisinage" },
+  neutral: { emoji: "⬜", text: "Pas d'effet particulier" },
+  bad: { emoji: "🟧", text: "Nuisance ou risque" },
+  no: { emoji: "🟥", text: "Impossible" },
 };
 
-/** Décor sans effet sur le jeu : champs et rivière, sommets enneigés, ou plage et mer. */
-function Scenery({ land }: { land: Territory }) {
-  if (land === "montagne")
-    return (
-      <g aria-hidden="true">
-        {[[0, 70], [60, 120], [140, 90], [210, 130], [290, 100], [350, 80]].map(([x, w], i) => {
-          const top = i % 2 ? 2 : 8;
-          return (
-            <g key={i}>
-              <polygon points={`${x},36 ${x + w / 2},${top} ${x + w},36`} fill="#7c8a99" />
-              <polygon points={`${x + w / 2 - 11},${top + 10} ${x + w / 2},${top} ${x + w / 2 + 11},${top + 10}`} fill="#fff" />
-            </g>
-          );
-        })}
-        <path d="M0 232 Q 90 214 180 230 T 400 226" fill="none" stroke="#5fb4e3" strokeWidth="6" strokeLinecap="round" />
-        {[[16, 70], [16, 160], [384, 110], [384, 190], [120, 248], [300, 250]].map(([x, y], i) => <text key={i} x={x} y={y} fontSize="16" textAnchor="middle">🌲</text>)}
-      </g>
-    );
-  if (land === "plage")
-    return (
-      <g aria-hidden="true">
-        <rect x="0" y="0" width="400" height="34" fill="#9cc77e" />
-        {[[30, 26], [110, 24], [250, 26], [360, 24]].map(([x, y], i) => <text key={i} x={x} y={y} fontSize="16" textAnchor="middle">🌳</text>)}
-        <rect x="0" y="214" width="400" height="40" fill="#4fa3d9" />
-        <path d="M0 222 q 20 -6 40 0 t 40 0 t 40 0 t 40 0 t 40 0 t 40 0 t 40 0 t 40 0 t 40 0 t 40 0" fill="none" stroke="#bfe6fb" strokeWidth="2.5" />
-        <path d="M0 238 q 20 -6 40 0 t 40 0 t 40 0 t 40 0 t 40 0 t 40 0 t 40 0 t 40 0 t 40 0 t 40 0" fill="none" stroke="#bfe6fb" strokeWidth="2" opacity=".7" />
-        {[[16, 90], [384, 150], [16, 190]].map(([x, y], i) => <text key={i} x={x} y={y} fontSize="16" textAnchor="middle">🌴</text>)}
-        <text x="352" y="246" fontSize="15" textAnchor="middle">⛵</text>
-      </g>
-    );
+function TerrainDecor({ t, sx, sy }: { t: Terrain; sx: number; sy: number }) {
+  if (t === "foret") return <g aria-hidden="true">{[[-10, -2], [8, -4], [0, 5]].map(([dx, dy], i) => <text key={i} x={sx + dx} y={sy + dy + 4} fontSize="13" textAnchor="middle">🌲</text>)}</g>;
+  if (t === "pente") return <polygon points={`${sx - 16},${sy + 6} ${sx - 2},${sy - 14} ${sx + 4},${sy - 6} ${sx + 9},${sy - 11} ${sx + 18},${sy + 6}`} fill="#7d8774" stroke="#5d6656" strokeWidth="1"><title>Montagne</title></polygon>;
+  if (t === "rocher") return <text x={sx} y={sy + 5} fontSize="15" textAnchor="middle" aria-hidden="true">🪨</text>;
+  if (t === "protege") {
+    const flowers: [number, number, string][] = [[-9, -2, "#fff"], [6, -5, "#f6d7f2"], [2, 5, "#fff6a8"], [-2, 1, "#f6d7f2"], [11, 3, "#fff"]];
+    return <g aria-hidden="true">{flowers.map(([dx, dy, c], i) => <circle key={i} cx={sx + dx} cy={sy + dy} r="1.8" fill={c} />)}</g>;
+  }
+  if (t === "agricole")
+    return <g aria-hidden="true" stroke="#b89a35" strokeWidth="1.2">{[-8, 0, 8].map((d) => <line key={d} x1={sx - 14 + d} y1={sy - 7 + d / 2} x2={sx + 14 + d} y2={sy + 7 + d / 2} transform={`translate(${-d} ${-d / 2})`} />)}</g>;
+  if (t === "riviere" || t === "mer")
+    return <path d={`M${sx - 14} ${sy} q 7 -4 14 0 t 14 0`} fill="none" stroke="#cfeefe" strokeWidth="1.6" aria-hidden="true" />;
+  return null;
+}
+
+/** Un bâtiment posé (illustration ou emoji), ancré au bas de sa (ses) parcelle(s). */
+function MapBuilding({ p, ghost, label, fresh }: { p: Placed; ghost?: boolean; label?: string; fresh?: boolean }) {
+  const B = BUILDINGS[p.b];
+  const ps = p.cells.map(pos);
+  const mid = ps.reduce((s, q) => s + q.sx, 0) / ps.length;
+  const bottom = Math.max(...ps.map((q) => q.sy)) + H / 2;
+  const centerY = ps.reduce((s, q) => s + q.sy, 0) / ps.length;
+  const two = p.cells.length === 2;
+  const mirrored = two && p.cells[1] - p.cells[0] === GRID; // sens « ↓ » : illustration retournée
+  const w = two ? W * 1.5 : W * 1.05;
   return (
-    <g aria-hidden="true">
-      {[0, 1, 2, 3, 4].map((i) => <rect key={i} x={i * 79 + 6} y="6" width="72" height="24" rx="3" fill={i % 2 ? "#e2c062" : "#c9a44e"} />)}
-      {[0, 1, 2, 3, 4].map((i) => <line key={`l${i}`} x1={i * 79 + 10} y1="18" x2={i * 79 + 74} y2="18" stroke="#b88f3c" strokeWidth="1.5" />)}
-      <path d="M0 236 Q 100 216 200 234 T 400 228" fill="none" stroke="#4fa3d9" strokeWidth="7" strokeLinecap="round" />
-      {[[16, 80], [384, 120], [16, 180], [384, 200], [110, 250], [290, 252]].map(([x, y], i) => <text key={i} x={x} y={y} fontSize="16" textAnchor="middle">🌳</text>)}
+    <g className={`re-mb ${ghost ? "ghost" : ""} ${fresh ? "fresh" : ""}`}>
+      <title>{B.name}{label ? ` (${label})` : ""}</title>
+      {p.cells.map((c) => {
+        const q = pos(c);
+        return <polygon key={c} points={diamond(q.sx, q.sy)} className="re-foot" />;
+      })}
+      {ART && B.art ? (
+        // eslint-disable-next-line jsx-a11y/alt-text
+        <image href={art(`batiments/${p.b}`)} x={mid - w / 2} y={bottom - w * 0.98} width={w} height={w} transform={mirrored ? `translate(${2 * mid} 0) scale(-1 1)` : undefined} />
+      ) : (
+        <text x={mid} y={centerY + 2} fontSize={two ? 30 : 24} textAnchor="middle" dominantBaseline="middle" className="re-emoji">{B.emoji}</text>
+      )}
+      {label && <text x={mid} y={bottom + 9} fontSize="9" textAnchor="middle" className="re-mb-label">{label}</text>}
     </g>
   );
 }
 
 /**
- * Plan de la commune vu de dessus : 12 emplacements, décor du territoire.
- * `planned` : bâtiments d'un plan affichés en transparence.
+ * Carte isométrique d'une commune.
+ *  - `drafts` : bâtiments placés mais pas encore validés (en transparence, avec le prénom de qui les a placés) ;
+ *  - `placing` : bâtiment en cours de placement → chaque parcelle est colorée selon la prévisualisation ;
+ *  - `cursor` : position choisie (bâtiment fantôme) ; `onCell` : parcelle touchée.
  */
-export function CommuneMap({ team, planned = [], fresh = [] }: {
-  team: Pick<TeamView, "slots" | "id" | "territory">;
-  planned?: Purchase[];
-  /** emplacements construits à l'instant (animation) */
-  fresh?: number[];
+export function IsoMap({ territory, buildings, drafts = [], placing, cursor, onCell, fresh = [], small }: {
+  territory: Territory;
+  buildings: Placed[];
+  drafts?: (Placed & { label?: string })[];
+  placing?: { b: BuildingId; dir: Dir; others: Placed[]; population: number } | null;
+  cursor?: number[] | null;
+  onCell?: (i: number) => void;
+  fresh?: string[];
+  small?: boolean;
 }) {
-  const plannedAt = new Map(planned.map((p) => [p.slot, p.b]));
-  const c = LAND_COLORS[team.territory];
+  const land = terrainOf(territory);
+  const tones = placing
+    ? land.map((_, i) => preview({ territory, buildings: placing.others, population: placing.population }, placing.b, cellsFor(placing.b, i, placing.dir), placing.others).tone)
+    : null;
+  const all = [...buildings.map((p) => ({ p, ghost: false, label: undefined as string | undefined })), ...drafts.map((p) => ({ p, ghost: true, label: p.label }))];
+  if (placing && cursor) all.push({ p: { id: "?cursor", b: placing.b, cells: cursor }, ghost: true, label: "ici ?" });
+  all.sort((a, b) => Math.max(...a.p.cells.map((c) => xy(c).x + xy(c).y)) - Math.max(...b.p.cells.map((c) => xy(c).x + xy(c).y)));
+  const order = land.map((_, i) => i).sort((a, b) => xy(a).x + xy(a).y - (xy(b).x + xy(b).y));
   return (
-    <svg className="re-map" viewBox="0 0 400 254" role="img" aria-label={`Plan de la commune (${TERRITORIES[team.territory].name})`}>
-      <rect x="0" y="0" width="400" height="254" rx="10" fill={c.ground} />
-      <Scenery land={team.territory} />
-      {Array.from({ length: RULES.slots }, (_, i) => {
-        const { x, y } = cell(i);
-        const b = team.slots[i] as BuildingId | null;
-        const plan = plannedAt.get(i);
-        const shown = b ?? plan;
-        const B = shown ? BUILDINGS[shown] : null;
+    <svg className={`re-iso ${small ? "small" : ""} ${territory}`} viewBox={`${-GRID * W / 2 - 4} ${-H / 2 - 52} ${GRID * W + 8} ${GRID * H + 52 + DEPTH + 18}`} role="img" aria-label={`Carte de la commune (${TERRITORIES[territory].name})`}>
+      {order.map((i) => {
+        const { sx, sy } = pos(i);
+        const T = TERRAINS[land[i]];
+        const { x, y } = xy(i);
         return (
-          <g key={i} className={`re-slot ${fresh.includes(i) ? "fresh" : ""}`}>
-            <rect x={x} y={y} width={TWD} height={THT} rx="7" className="re-tile" style={{ fill: b ? c.built : plan ? "#fff3c4" : c.tile }} />
-            {B && shown ? (
-              <g opacity={plan && !b ? 0.6 : 1}>
-                {ART && B.art ? (
-                  <image href={art(`batiments/${shown}`)} x={x + TWD / 2 - 27} y={y - 6} width="54" height="54"><title>{B.name}</title></image>
-                ) : (
-                  <text x={x + TWD / 2} y={y + THT / 2 + 2} fontSize="30" textAnchor="middle" className="re-emoji"><title>{B.name}</title>{B.emoji}</text>
-                )}
-              </g>
-            ) : (
-              <text x={x + TWD / 2} y={y + THT / 2 + 5} fontSize="14" textAnchor="middle" className="re-num">{i + 1}</text>
+          <g key={i} className={`re-cell ${onCell ? "clickable" : ""}`} onClick={onCell ? () => onCell(i) : undefined}>
+            {(x === GRID - 1 || y === GRID - 1) && (
+              <>
+                <polygon points={`${sx - W / 2},${sy} ${sx},${sy + H / 2} ${sx},${sy + H / 2 + DEPTH} ${sx - W / 2},${sy + DEPTH}`} fill={T.side} />
+                <polygon points={`${sx + W / 2},${sy} ${sx},${sy + H / 2} ${sx},${sy + H / 2 + DEPTH} ${sx + W / 2},${sy + DEPTH}`} fill={T.side} opacity=".8" />
+              </>
             )}
+            {TERRAIN_ART ? (
+              // eslint-disable-next-line jsx-a11y/alt-text
+              <image href={art(`terrains/${land[i]}`)} x={sx - W / 2} y={sy + H / 2 - W} width={W} height={W} />
+            ) : (
+              <>
+                <polygon points={diamond(sx, sy)} style={{ fill: T.color }} className="re-tile" />
+                <TerrainDecor t={land[i]} sx={sx} sy={sy} />
+              </>
+            )}
+            {tones && <polygon points={diamond(sx, sy)} fill={TONE_FILL[tones[i]]} className={`re-tone ${tones[i]}`} />}
+            <title>{T.name}{RISKS[land[i]] ? ` — ${RISKS[land[i]]} à côté` : ""}</title>
           </g>
         );
       })}
+      {all.map(({ p, ghost, label }) => <MapBuilding key={p.id} p={p} ghost={ghost} label={label} fresh={fresh.includes(p.id)} />)}
     </svg>
   );
 }
 
-/* ------------------------------ jauges ------------------------------ */
 
-export function IndicatorBars({ ind, compact }: { ind: Record<Ind, number>; compact?: boolean }) {
+/** Légende des terrains présents sur une carte. */
+export function TerrainLegend({ territory }: { territory: Territory }) {
+  const present = [...new Set(terrainOf(territory))];
   return (
-    <div className={`re-inds ${compact ? "compact" : ""}`}>
-      {INDICATORS.map((k) => (
-        <div key={k} className="re-ind" title={`${IND_INFO[k].name} : ${ind[k]}/100`}>
-          <span className="re-ind-label">{IND_INFO[k].emoji} {IND_INFO[k].name}</span>
-          <span className="re-bar"><span style={{ width: `${ind[k]}%` }} /></span>
-          <b>{Math.round(ind[k])}</b>
-        </div>
-      ))}
+    <div className="re-legend small">
+      {present.map((t) => <span key={t} title={TERRAINS[t].hint}><i style={{ background: TERRAINS[t].color }} /> {TERRAINS[t].emoji} {TERRAINS[t].name}</span>)}
     </div>
   );
 }
 
-export function BuildingEffects({ b }: { b: BuildingId }) {
-  const B = BUILDINGS[b];
+/** Explication d'une prévisualisation de placement. */
+export function PreviewInfo({ team, b, cells, others }: { team: { territory: Territory; population: number }; b: BuildingId; cells: number[] | null; others: Placed[] }) {
+  const p = preview({ ...team, buildings: others }, b, cells, others);
+  const deltas = INDICATORS.filter((k) => p.delta[k]);
   return (
-    <span className="re-effects">
-      {Object.entries(B.effects).map(([k, v]) => (
-        <span key={k} className={`re-eff ${v! < 0 ? "neg" : ""}`} title={IND_INFO[k as Ind].name}>{IND_INFO[k as Ind].emoji} {v! > 0 ? "+" : ""}{v}</span>
-      ))}
-      {B.capacity && <span className="re-eff">🏠 +{B.capacity} places</span>}
-    </span>
+    <div className={`re-preview ${p.tone}`}>
+      <b>{TONE_INFO[p.tone].emoji} {p.ok ? TONE_INFO[p.tone].text : p.reason}</b>
+      {p.ok && (
+        <>
+          {p.gained.map((g, i) => (
+            <div key={i} className="small">
+              {g.good ? "✅" : "⚠️"} {BUILDINGS[g.b].emoji} {BUILDINGS[g.b].name} — {g.text} : {Object.entries(g.ind).map(([k, v]) => `${IND_INFO[k as Ind].emoji} ${signed(v!)}`).join(" ")}{g.money ? ` 💶 ${g.money > 0 ? "+" : "−"}${kEuros(Math.abs(g.money))}/an` : ""}
+            </div>
+          ))}
+          {p.risk && <div className="small">⚠️ Parcelle à risque : {p.risk}</div>}
+          <div className="small">
+            Au total : {deltas.length ? deltas.map((k) => `${IND_INFO[k].emoji} ${signed(p.delta[k])}`).join("  ") : "aucun changement d'indicateur"}
+            {p.money ? `  💶 ${p.money > 0 ? "+" : "−"}${kEuros(Math.abs(p.money))}/an` : ""}
+          </div>
+        </>
+      )}
+    </div>
   );
 }
 
 /* ------------------------------ territoires ------------------------------ */
 
-/** Choix du territoire d'une commune (salle d'attente) : avantage, inconvénient, bâtiments exclusifs. */
 export function TerritoryPicker({ team, onPick, busy }: { team: Pick<TeamView, "territory">; onPick?: (land: Territory) => void; busy?: boolean }) {
   return (
     <div className="re-lands">
       {TERRITORY_IDS.map((land) => {
         const T = TERRITORIES[land];
-        const only = buildingsFor(land).filter((b) => BUILDINGS[b].land);
         return (
           <button key={land} type="button" className={`re-land-card ${land} ${team.territory === land ? "on" : ""}`} disabled={!onPick || busy} onClick={() => onPick?.(land)}>
             <span className="re-land-title">{team.territory === land ? "✅ " : ""}{T.emoji} {T.name}</span>
-            <span className="small">👍 {T.plus}</span>
-            <span className="small">👎 {T.minus}</span>
-            <span className="small muted">Bâtiments en plus : {only.map((b) => `${BUILDINGS[b].emoji} ${BUILDINGS[b].name}`).join(", ")}</span>
+            <IsoMap territory={land} buildings={[]} small />
+            {T.plus.map((s) => <span key={s} className="small">👍 {s}</span>)}
+            {T.minus.map((s) => <span key={s} className="small">👎 {s}</span>)}
           </button>
         );
       })}
@@ -192,109 +309,125 @@ export function TerritoryPicker({ team, onPick, busy }: { team: Pick<TeamView, "
   );
 }
 
-/* ------------------------------ cartes ------------------------------ */
+/* ------------------------------ événements et habitants ------------------------------ */
 
-export function EventCard({ event, big }: { event: EventId; big?: boolean }) {
+export function EventCard({ event, big, team }: { event: EventId; big?: boolean; team?: TeamView }) {
   const e = EVENTS[event];
+  const hit = team ? concerned(team as unknown as Team, event) : null;
   return (
     <div className={`re-event ${big ? "big" : ""}`}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <div className="re-event-icon" aria-hidden="true">{ART && e.art ? <img src={art(`evenements/${event}`)} alt="" /> : <span className="re-event-emoji">{e.emoji}</span>}</div>
       <div>
-        <div className="re-event-kicker">Événement de l'année</div>
+        <div className="re-event-kicker">Événement de l'année{e.land ? ` · ${TERRITORIES[e.land].emoji} ${TERRITORIES[e.land].name} seulement` : " · toutes les communes"}</div>
         <div className="re-event-name">{e.name}</div>
         <div className="re-event-text">{e.text}</div>
+        {hit !== null && (
+          <div className={`re-event-me ${hit ? "hit" : ""}`}>
+            {hit ? "⚠️ Votre commune est concernée (si rien ne change d'ici la fin de l'année)." : "✅ Votre commune n'est pas concernée pour l'instant."}
+          </div>
+        )}
       </div>
     </div>
   );
 }
 
-export function ProfileCard({ profile, to, room }: { profile: ProfileId; to?: string | null; room?: RoomView }) {
+/** Un habitant potentiel, avec ses conditions (✅ / ❌ pour une commune). */
+export function ProfileCard({ profile, check, result }: { profile: ProfileId; check?: ProfileCheck; result?: "in" | "out" }) {
   const p = PROFILES[profile];
-  const team = to && room ? teamById(room, to) : null;
   return (
-    <div className="re-profile">
+    <div className={`re-profile ${result ?? ""}`}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <span className="re-profile-icon" aria-hidden="true">{ART && p.art ? <img src={art(`profils/${profile}`)} alt="" /> : <span className="re-profile-emoji">{p.emoji}</span>}</span>
       <div>
-        <b>{p.name} (+{p.people} hab.)</b> cherche un village
-        <div className="small muted">Veut : {needsText(p.needs)}, et des places libres.</div>
-        {to !== undefined && <div className="small" style={{ marginTop: 2 }}>{team ? <>➡️ s'installe à <TeamName team={team} /></> : "➡️ aucun village ne convient"}</div>}
+        <b>{p.name}</b> <span className="small muted">(+{p.people} habitant{p.people > 1 ? "s" : ""})</span>
+        {result === "in" && <div className="gold">🏠 S'installe chez vous !</div>}
+        {check ? (
+          <ul className="re-conds">
+            {check.conditions.map((c, i) => <li key={i} className={c.ok ? "ok" : "ko"}>{c.ok ? "✅" : "❌"} {c.label}</li>)}
+          </ul>
+        ) : (
+          <div className="small muted">
+            Veut : {Object.entries(p.min).map(([k, v]) => `${IND_INFO[k as Ind].emoji} ${IND_INFO[k as Ind].name} ${v}+`).join(", ")}
+            {p.needs ? `, ${p.needs.map((b) => BUILDINGS[b].name).join(" ou ")}` : ""}, des logements libres.
+          </div>
+        )}
       </div>
     </div>
   );
 }
 
-/** Les habitants qui cherchent un village cette année (avec, au bilan, où ils s'installent). */
-export function Profiles({ room, result }: { room: RoomView; result?: boolean }) {
-  const last = room.rounds.at(-1);
-  const settled = result && last?.round === room.round ? last.settled : null;
-  return (
-    <div className="stack" style={{ gap: 8 }}>
-      {room.profiles.map((p, i) => <ProfileCard key={p + i} profile={p} to={settled ? settled[i] ?? null : undefined} room={room} />)}
-    </div>
-  );
-}
+/* ------------------------------ phases ------------------------------ */
 
-/* ------------------------------ chronomètre ------------------------------ */
-
-export function PhaseClock({ room }: { room: RoomView }) {
-  const [now, setNow] = useState(Date.now());
-  useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 250);
-    return () => clearInterval(t);
-  }, []);
-  if (room.paused !== null) return <span className="re-clock paused">⏸ Pause</span>;
-  if (!room.phaseEndsAt) return null;
-  const left = Math.max(0, Math.ceil((room.phaseEndsAt - (now + room.serverNow - Date.now())) / 1000));
-  return <span className={`re-clock ${left <= 5 ? "soon" : ""}`}>⏱ {left} s</span>;
-}
-
-/** Bandeau : année, phase, chrono, et les 5 étapes de l'année. */
+/** Bandeau : année, les 8 étapes de l'année, pause. */
 export function PhaseBar({ room }: { room: RoomView }) {
-  const steps = ["event", "discussion", "vote", "build", "summary"] as const;
+  const idx = YEAR_PHASES.indexOf(room.phase as (typeof YEAR_PHASES)[number]);
   return (
     <div className="re-phasebar">
       <span className="re-year">Année {room.round} / {room.settings.rounds}</span>
       <ol className="re-steps">
-        {steps.map((s, i) => (
-          <li key={s} className={room.phase === s ? "on" : steps.indexOf(room.phase as (typeof steps)[number]) > i ? "done" : ""}>{PHASE_NAMES[s]}</li>
+        {YEAR_PHASES.map((s, i) => (
+          <li key={s} className={i === idx ? "on" : i < idx ? "done" : ""} title={PHASE_INFO[s].name}>
+            <span aria-hidden="true">{PHASE_INFO[s].emoji}</span><span className="re-step-name"> {PHASE_INFO[s].name}</span>
+          </li>
         ))}
       </ol>
-      <PhaseClock room={room} />
+      {room.paused && <span className="re-paused">⏸ Pause</span>}
     </div>
   );
 }
 
-/* ------------------------------ plateau ------------------------------ */
+/** Consigne courte de la phase (et explication détaillée la première année : tutoriel). */
+export function PhaseHint({ room }: { room: RoomView }) {
+  const [open, setOpen] = useState(room.round === 1);
+  useEffect(() => setOpen(room.round === 1), [room.phase, room.round]);
+  if (!YEAR_PHASES.includes(room.phase as (typeof YEAR_PHASES)[number])) return null;
+  const info = PHASE_INFO[room.phase as (typeof YEAR_PHASES)[number]];
+  return (
+    <div className="re-hint">
+      <div className="re-hint-todo"><span aria-hidden="true">{info.emoji}</span> <b>{info.name}</b> — {info.todo}</div>
+      {open ? (
+        <div className="re-hint-tuto">
+          🎓 {info.tuto} <button className="btn ghost small" onClick={() => setOpen(false)}>Compris</button>
+        </div>
+      ) : (
+        <button className="btn ghost small re-hint-more" onClick={() => setOpen(true)}>❔ Comment ça marche ?</button>
+      )}
+    </div>
+  );
+}
 
-/** Une commune sur le plateau partagé : nom, territoire, population, budget, score, carte. */
-export function CommuneCard({ room, team, mine, children }: { room: RoomView; team: TeamView; mine?: boolean; children?: React.ReactNode }) {
-  const built = room.phase === "build" || room.phase === "summary" ? room.pending?.find((x) => x.teamId === team.id)?.bought ?? room.rounds.at(-1)?.teams.find((x) => x.teamId === team.id)?.bought ?? [] : [];
+export const nextPhaseName = (room: RoomView) => {
+  if (room.phase === "summary") return room.round >= room.settings.rounds ? "Résultats" : `Année ${room.round + 1}`;
+  const i = YEAR_PHASES.indexOf(room.phase as (typeof YEAR_PHASES)[number]);
+  return i >= 0 ? PHASE_NAMES[YEAR_PHASES[i + 1]] : "";
+};
+
+/* ------------------------------ commune et plateau ------------------------------ */
+
+/** Une commune sur le plateau partagé (bâtiments construits uniquement). */
+export function CommuneCard({ room, team, mine, children, showDrafts }: { room: RoomView; team: TeamView; mine?: boolean; children?: React.ReactNode; showDrafts?: boolean }) {
+  const pend = room.pending?.find((x) => x.teamId === team.id);
+  const fresh = room.phase === "settle" || room.phase === "placement" ? team.buildings.filter((b) => pend?.bought.includes(b.b)).map((b) => b.id) : [];
+  const drafts = showDrafts ? Object.entries(team.drafts).map(([id, d]) => ({ id, b: team.reserve.find((x) => x.id === id)?.b ?? "parc", cells: d.cells, label: d.byName })) : [];
   return (
     <div className={`re-commune ${mine ? "mine" : ""}`} style={{ ["--team" as string]: team.color }}>
       <div className="re-commune-head">
         <TeamName team={team} />
         <TerritoryBadge land={team.territory} />
-        <span className="re-score" title="Score">⭐ {score1(team.score)}</span>
       </div>
-      <div className="re-stats">
-        <span title="Habitants / places">👥 {team.population}<small>/{team.capacity}</small></span>
-        <span title="Budget">💶 {kEuros(team.budget)}</span>
-        <span title="Bâtiments">🏗️ {team.slots.filter(Boolean).length}/{RULES.slots}</span>
-      </div>
-      <CommuneMap team={team} fresh={room.phase === "build" ? built.map((b) => b.slot) : []} />
+      <Resources team={team} />
+      <IsoMap territory={team.territory} buildings={team.buildings} drafts={drafts as never} fresh={fresh} />
+      <Indicators ind={team.stats.ind} compact />
       {children}
     </div>
   );
 }
 
-export function Board({ room, meTeam, extra }: { room: RoomView; meTeam?: string | null; extra?: (t: TeamView) => React.ReactNode }) {
+export function Board({ room, meTeam, extra, showDrafts }: { room: RoomView; meTeam?: string | null; extra?: (t: TeamView) => React.ReactNode; showDrafts?: boolean }) {
   return (
     <div className={`re-board n${room.teams.length}`}>
-      {room.teams.map((t) => (
-        <CommuneCard key={t.id} room={room} team={t} mine={t.id === meTeam}>{extra?.(t)}</CommuneCard>
-      ))}
+      {room.teams.map((t) => <CommuneCard key={t.id} room={room} team={t} mine={t.id === meTeam} showDrafts={showDrafts}>{extra?.(t)}</CommuneCard>)}
     </div>
   );
 }
@@ -308,28 +441,122 @@ export function Ranking({ room, final }: { room: RoomView; final?: boolean }) {
         <li key={t.id} className={room.winners.includes(t.id) ? "win" : ""} style={{ ["--team" as string]: t.color }}>
           <span className="re-rank">{room.winners.includes(t.id) ? "🏆" : i + 1}</span>
           <TeamName team={t} />
-          <span className="re-rank-stats small">{TERRITORIES[t.territory].emoji} · 👥 {t.population} · 😊 {t.ind.Q} · 🌿 {t.ind.N}</span>
-          <b className="re-score">{score1(t.score)}</b>
+          <span className="re-rank-stats small">{TERRITORIES[t.territory].emoji} · 👥 {t.population} · {INDICATORS.map((k) => `${IND_INFO[k].emoji}${t.stats.ind[k]}`).join(" ")}</span>
+          <b className="re-score">{t.score}</b>
         </li>
       ))}
     </ol>
   );
 }
 
-/** Ce qui s'est passé pour une commune pendant la dernière année. */
-export function RoundResult({ room, teamId }: { room: RoomView; teamId: string }) {
-  const last = room.rounds.at(-1);
-  const tr = last?.teams.find((x) => x.teamId === teamId);
-  if (!last || !tr) return null;
-  const prev = room.rounds.at(-2)?.teams.find((x) => x.teamId === teamId);
-  const delta = tr.score - (prev?.score ?? 0);
+/** Installation des habitants (phase 7) pour une commune. */
+export function Arrivals({ room, teamId }: { room: RoomView; teamId: string }) {
+  const tr = room.pending?.find((x) => x.teamId === teamId) ?? room.rounds.at(-1)?.teams.find((x) => x.teamId === teamId);
+  if (!tr) return null;
   return (
-    <ul className="re-result">
-      <li>🏗️ {tr.bought.length ? tr.bought.map((b) => `${BUILDINGS[b.b].emoji} ${BUILDINGS[b.b].name}`).join(", ") : "Aucune construction"}</li>
-      <li>💶 Revenus : +{euros(tr.income)}</li>
-      {tr.notes.map((n, i) => <li key={i}>{n}</li>)}
-      {prev && <li>⭐ Score : {score1(tr.score)} ({delta >= 0 ? "+" : ""}{score1(delta)})</li>}
-    </ul>
+    <div className="stack" style={{ gap: 8 }}>
+      {tr.eventNotes.length > 0 && <div className="notice small">{tr.eventNotes.join(" · ")}</div>}
+      {tr.arrivals.filter((a) => !a.profile).map((a, i) => <div key={i} className="re-arrival">🚚 +{a.people} habitants (événement)</div>)}
+      {room.profiles.map((p) => {
+        const came = tr.arrivals.some((a) => a.profile === p);
+        const miss = tr.missed.find((m) => m.profile === p);
+        return (
+          <div key={p}>
+            <ProfileCard profile={p} result={came ? "in" : "out"} />
+            {miss && <div className="small re-missed">Pas encore : {miss.reasons.join(" · ")}</div>}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Bilan annuel d'une commune (phase 8). */
+export function YearReport({ room, teamId }: { room: RoomView; teamId: string }) {
+  const tr = room.rounds.at(-1)?.round === room.round ? room.rounds.at(-1)!.teams.find((x) => x.teamId === teamId) : null;
+  if (!tr || !tr.after) return null;
+  const good = tr.rules.filter((r) => r.good);
+  const bad = tr.rules.filter((r) => !r.good);
+  const newcomers = tr.after.population - tr.before.population;
+  return (
+    <div className="stack" style={{ gap: 10 }}>
+      <div className="re-report">
+        <div><span>💶 Revenus</span><b>+{euros(tr.income)}</b></div>
+        {tr.eventMoney !== 0 && <div><span>{EVENTS[room.rounds.at(-1)!.event].emoji} Événement</span><b className={tr.eventMoney < 0 ? "down" : "up"}>{tr.eventMoney > 0 ? "+" : "−"}{euros(Math.abs(tr.eventMoney))}</b></div>}
+        <div><span>🏦 Budget restant</span><b>{euros(tr.after.budget)}</b></div>
+        <div><span>👥 Nouveaux habitants</span><b>+{newcomers}</b></div>
+        <div><span>⭐ Score</span><b>{tr.after.score} <small className={tr.after.score >= tr.before.score ? "up" : "down"}>({signed(tr.after.score - tr.before.score)})</small></b></div>
+      </div>
+      <Indicators ind={tr.after.ind} before={tr.before.ind} />
+      {tr.bought.length > 0 && <div className="small">🏗️ Construit : {tr.bought.map((b) => `${BUILDINGS[b].emoji} ${BUILDINGS[b].name}`).join(", ")}{tr.autoPlaced.length ? ` (placé automatiquement : ${tr.autoPlaced.map((b) => BUILDINGS[b].name).join(", ")})` : ""}</div>}
+      {tr.notes.map((n, i) => <div key={i} className="small muted">{n}</div>)}
+      {good.length > 0 && <div className="small"><b>🟩 Avantages de placement :</b> {good.map((r) => `${BUILDINGS[r.b].emoji} ${r.text}`).join(" · ")}</div>}
+      {bad.length > 0 && <div className="small"><b>🟧 Nuisances :</b> {bad.map((r) => `${BUILDINGS[r.b].emoji} ${r.text}`).join(" · ")}</div>}
+    </div>
+  );
+}
+
+/* ------------------------------ prévisions (concertation) ------------------------------ */
+
+/** Effets d'une idée (sans le voisinage, qui dépend du placement) et habitants qu'elle permettrait d'accueillir. */
+export function forecast(team: TeamView, list: BuildingId[], profiles: ProfileId[]) {
+  const t0 = { territory: team.territory, population: team.population, buildings: team.buildings };
+  const t1 = { ...t0, buildings: [...team.buildings, ...list.map((b, i) => ({ id: `?f${i}`, b, cells: [] as number[] }))] };
+  const s0: Stats = computeStats(t0, team.mods);
+  const s1: Stats = computeStats(t1, team.mods);
+  const delta = Object.fromEntries(INDICATORS.map((k) => [k, s1.ind[k] - s0.ind[k]])) as Record<Ind, number>;
+  const unlocked = profiles.filter((p) => !checkProfile(p, t0, s0).ok && checkProfile(p, t1, s1).ok);
+  return { delta, capacity: s1.capacity - s0.capacity, income: s1.income - s0.income, unlocked, scoreGain: indSum(s1.ind) - indSum(s0.ind) };
+}
+
+export function ForecastLine({ team, list, profiles }: { team: TeamView; list: BuildingId[]; profiles: ProfileId[] }) {
+  if (!list.length) return null;
+  const f = forecast(team, list, profiles);
+  const deltas = INDICATORS.filter((k) => f.delta[k]);
+  return (
+    <div className="re-forecast small">
+      <span>📈 {deltas.length ? deltas.map((k) => `${IND_INFO[k].emoji} ${signed(f.delta[k])}`).join("  ") : "aucun indicateur"}</span>
+      {f.capacity > 0 && <span>🏘️ +{f.capacity} logements</span>}
+      {f.income > 0 && <span>💶 +{kEuros(f.income)}/an</span>}
+      <span className="muted">(+ bonus de voisinage selon le placement)</span>
+      {f.unlocked.length > 0 && <span className="gold">👥 attirerait : {f.unlocked.map((p) => `${PROFILES[p].emoji} ${PROFILES[p].name}`).join(", ")}</span>}
+    </div>
+  );
+}
+
+/* ------------------------------ bilan final ------------------------------ */
+
+/** Comparaison des trois territoires (support de cours) : moyennes par territoire. */
+export function TerritoryComparison({ room }: { room: RoomView }) {
+  const lands = TERRITORY_IDS.filter((l) => room.teams.some((t) => t.territory === l));
+  const avg = (l: Territory, f: (t: TeamView) => number) => {
+    const ts = room.teams.filter((t) => t.territory === l);
+    return Math.round((ts.reduce((s, t) => s + f(t), 0) / ts.length) * 10) / 10;
+  };
+  const topBuildings = (l: Territory) => {
+    const n = new Map<BuildingId, number>();
+    for (const t of room.teams.filter((x) => x.territory === l)) for (const b of t.buildings) n.set(b.b, (n.get(b.b) ?? 0) + 1);
+    return [...n.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([b]) => `${BUILDINGS[b].emoji} ${BUILDINGS[b].name}`).join(", ") || "—";
+  };
+  const hits = (l: Territory) => room.rounds.map((r) => r.event).filter((e) => EVENTS[e].land === l).map((e) => `${EVENTS[e].emoji} ${EVENTS[e].name}`).join(", ") || "aucun";
+  return (
+    <div style={{ overflowX: "auto" }}>
+      <table className="re-evolution re-compare">
+        <thead>
+          <tr><th></th>{lands.map((l) => <th key={l}>{TERRITORIES[l].emoji} {TERRITORIES[l].name}</th>)}</tr>
+        </thead>
+        <tbody>
+          <tr><td>⭐ Score moyen</td>{lands.map((l) => <td key={l}><b>{avg(l, (t) => t.score)}</b></td>)}</tr>
+          <tr><td>👥 Habitants</td>{lands.map((l) => <td key={l}>{avg(l, (t) => t.population)}</td>)}</tr>
+          {INDICATORS.map((k) => <tr key={k}><td>{IND_INFO[k].emoji} {IND_INFO[k].name}</td>{lands.map((l) => <td key={l}>{avg(l, (t) => t.stats.ind[k])}</td>)}</tr>)}
+          <tr><td>🧱 Terrain libre</td>{lands.map((l) => <td key={l}>{avg(l, (t) => t.stats.freeLand)}</td>)}</tr>
+          <tr><td>🏗️ Plus construits</td>{lands.map((l) => <td key={l} className="small">{topBuildings(l)}</td>)}</tr>
+          <tr><td>⚠️ Événements propres</td>{lands.map((l) => <td key={l} className="small">{hits(l)}</td>)}</tr>
+          <tr><td>👍 Atouts</td>{lands.map((l) => <td key={l} className="small">{TERRITORIES[l].plus.join(" ; ")}</td>)}</tr>
+          <tr><td>👎 Contraintes</td>{lands.map((l) => <td key={l} className="small">{TERRITORIES[l].minus.join(" ; ")}</td>)}</tr>
+        </tbody>
+      </table>
+    </div>
   );
 }
 
@@ -339,42 +566,20 @@ export function RuralRules() {
   return (
     <>
       <h3>🎯 Le but</h3>
-      <p>Ton équipe dirige un village pendant 10 ans. Construisez des bâtiments pour rendre le village agréable et attirer des habitants. Le meilleur score gagne.</p>
-      <h3>🗺️ Votre territoire</h3>
-      <p>Avant la partie, chaque équipe choisit son décor. Chacun a un avantage, un inconvénient et des bâtiments qu'on ne trouve que là :</p>
-      <ul>
-        {TERRITORY_IDS.map((l) => (
-          <li key={l}><b>{TERRITORIES[l].emoji} {TERRITORIES[l].name}</b> : 👍 {TERRITORIES[l].plus} 👎 {TERRITORIES[l].minus}</li>
-        ))}
-      </ul>
+      <p>Ton équipe aménage une commune rurale pendant plusieurs années. Construisez au bon endroit pour améliorer la vie des habitants et en attirer de nouveaux.</p>
+      <h3>⭐ Le score</h3>
+      <p>La somme des 5 indicateurs ({INDICATORS.map((k) => `${IND_INFO[k].emoji} ${IND_INFO[k].name}`).join(", ")}) + 1 point tous les {SCORE.perPeople} nouveaux habitants. L'argent ne compte pas : il sert à construire.</p>
       <h3>📅 Chaque année</h3>
       <ol>
-        <li><b>Événement</b> : une surprise pour tous les villages.</li>
-        <li><b>Concertation</b> : chacun propose 1 ou 2 bâtiments.</li>
-        <li><b>Vote</b> : l'équipe vote pour une proposition (ou « ne rien acheter »).</li>
-        <li><b>Construction</b> : la proposition qui a le plus de voix est construite.</li>
-        <li><b>Bilan</b> : on gagne de l'argent, et de nouveaux habitants arrivent peut-être.</li>
+        {YEAR_PHASES.map((p) => <li key={p}><b>{PHASE_INFO[p].emoji} {PHASE_INFO[p].name}</b> : {PHASE_INFO[p].todo}</li>)}
       </ol>
-      <h3>📊 Les 4 jauges</h3>
-      <p>{INDICATORS.map((k) => `${IND_INFO[k].emoji} ${IND_INFO[k].name}`).join(" · ")}. Chaque bâtiment les fait monter (ou parfois descendre).</p>
-      <h3>👥 Les nouveaux habitants</h3>
-      <p>Chaque année, 2 nouveaux habitants cherchent un village. Ils vont dans celui qui a <b>ce qu'ils veulent</b> et des <b>places libres</b> (les logements ajoutent 20 places). S'il y en a plusieurs, ils choisissent le meilleur 😊 bien-être.</p>
+      <h3>📍 Le placement compte</h3>
+      <p>Un bâtiment gagne des bonus (🟩) ou subit des nuisances (🟧) selon ses parcelles voisines. Chaque bâtiment ne se construit que sur certains terrains (🟥 sinon). Le jeu fait tous les calculs.</p>
+      <h3>🗺️ Les territoires</h3>
       <ul>
-        {PROFILE_IDS.map((p) => <li key={p}>{PROFILES[p].emoji} <b>{PROFILES[p].name}</b> (+{PROFILES[p].people}) veut : {needsText(PROFILES[p].needs)}</li>)}
+        {TERRITORY_IDS.map((l) => <li key={l}><b>{TERRITORIES[l].emoji} {TERRITORIES[l].name}</b> : 👍 {TERRITORIES[l].plus.join(", ")}. 👎 {TERRITORIES[l].minus.join(", ")}.</li>)}
       </ul>
-      <h3>⭐ Le score</h3>
-      <p>La moyenne des 4 jauges, plus 1 point tous les {RULES.newcomersPerPoint} nouveaux habitants.</p>
-      <h3>🏗️ Les bâtiments</h3>
-      <table className="tally"><tbody>
-        {(Object.keys(BUILDINGS) as BuildingId[]).map((b) => (
-          <tr key={b}>
-            <td style={{ whiteSpace: "nowrap" }}>{BUILDINGS[b].emoji} <b>{BUILDINGS[b].name}</b>{BUILDINGS[b].unique ? " ①" : ""}{BUILDINGS[b].land ? ` ${TERRITORIES[BUILDINGS[b].land!].emoji}` : ""}</td>
-            <td style={{ whiteSpace: "nowrap" }}>{kEuros(BUILDINGS[b].cost)}{BUILDINGS[b].income ? ` · +${kEuros(BUILDINGS[b].income)}/an` : ""}</td>
-            <td><BuildingEffects b={b} /></td>
-          </tr>
-        ))}
-      </tbody></table>
-      <p className="small muted">① : un seul par village. ⛰️ 🌾 🏖️ : seulement dans ce territoire. 12 places de construction, 2 bâtiments au maximum par an.</p>
     </>
   );
 }
+

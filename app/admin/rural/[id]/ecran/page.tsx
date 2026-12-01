@@ -1,16 +1,18 @@
 "use client";
 /**
- * Rural Empire : écran collectif à projeter (vue spectateur : les plans et les votes individuels
- * restent cachés, seuls les compteurs s'affichent).
+ * Rural Empire : écran collectif à projeter (vue spectateur : les idées, votes et placements en cours
+ * restent cachés, seuls les compteurs et les décisions définitives s'affichent).
  */
 import QRCode from "qrcode";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Who } from "@/components/AvatarView";
-import { Board, EventCard, PhaseBar, Profiles, Ranking, score1, TeamName, teamById, TerritoryBadge } from "@/components/rural/Rural";
+import {
+  Board, BuildingIcon, EventCard, IsoMap, PhaseBar, ProfileCard, Ranking, signed, TeamName, teamById, TerritoryBadge, TerritoryComparison,
+} from "@/components/rural/Rural";
 import { api, usePoll, useSession } from "@/lib/client";
-import { BUILDINGS, EVENTS, type BuildingId } from "@/lib/rural/config";
-import type { RoomView, TeamView } from "@/lib/rural/logic";
+import { BUILDINGS, EVENTS, IND_INFO, INDICATORS, PHASE_INFO, PROFILES, TERRITORIES, TERRITORY_IDS } from "@/lib/rural/config";
+import { concerned, type RoomView, type Team, type TeamView } from "@/lib/rural/logic";
 
 export default function RuralScreen() {
   const { id } = useParams<{ id: string }>();
@@ -30,31 +32,13 @@ export default function RuralScreen() {
   if (error) return <div className="screen"><div className="error">{(error as Error).message}</div></div>;
   if (!room) return <div className="screen"><p className="muted pulse center">Chargement…</p></div>;
 
-  const counter = (t: TeamView) => {
-    const n = t.members.length;
-    if (room.phase === "discussion") return <div className="re-counter">📝 {t.plans} proposition{t.plans > 1 ? "s" : ""}</div>;
-    if (room.phase === "vote") return <div className={`re-counter ${t.voted >= n ? "full" : ""}`}>🗳️ {t.voted} / {n} votes</div>;
-    if (room.phase === "build") {
-      const tr = room.pending?.find((x) => x.teamId === t.id);
-      return <div className="re-counter">{tr?.bought.length ? `🏗️ ${tr.bought.map((b) => BUILDINGS[b.b].emoji + " " + BUILDINGS[b.b].name).join(" + ")}` : "🚫 Pas de construction"}</div>;
-    }
-    if (room.phase === "summary") {
-      const last = room.rounds.at(-1)?.teams.find((x) => x.teamId === t.id);
-      const prev = room.rounds.at(-2)?.teams.find((x) => x.teamId === t.id);
-      if (!last) return null;
-      const d = last.score - (prev?.score ?? last.score);
-      return <div className="re-counter">💶 {last.income + last.eventMoney >= 0 ? "+" : ""}{Math.round((last.income + last.eventMoney) / 1000)} k€{last.popGain ? ` · 👥 +${last.popGain}` : ""}{prev ? ` · ⭐ ${d >= 0 ? "+" : ""}${score1(d)}` : ""}</div>;
-    }
-    return null;
-  };
+  const info = room.phase in PHASE_INFO ? PHASE_INFO[room.phase as keyof typeof PHASE_INFO] : null;
 
   return (
     <div className="screen re-screen">
       <header className="screen-head">
         <h1>🚜 {room.name}</h1>
-        <div className="row">
-          <button className="btn secondary small" onClick={toggleFull}>{full ? "↙ Quitter le plein écran" : "⛶ Plein écran"}</button>
-        </div>
+        <button className="btn secondary small" onClick={toggleFull}>{full ? "↙ Quitter le plein écran" : "⛶ Plein écran"}</button>
       </header>
 
       {room.phase === "lobby" && <WaitingRoom room={room} />}
@@ -62,35 +46,82 @@ export default function RuralScreen() {
       {room.phase !== "lobby" && room.phase !== "end" && (
         <>
           <PhaseBar room={room} />
-          <section className="screen-banner">
-            {room.phase === "event" && room.event && (
-              <>
-                <EventCard event={room.event} big />
-                <Profiles room={room} />
-              </>
-            )}
-            {room.phase === "discussion" && <div className="screen-big">💬 Discutez en équipe et proposez 1 ou 2 bâtiments sur vos téléphones</div>}
-            {room.phase === "vote" && <div className="screen-big">🗳️ Votez pour ce que votre village va construire</div>}
-            {room.phase === "build" && <div className="screen-big">🏗️ Construction</div>}
-            {room.phase === "summary" && (
-              <>
-                <div className="screen-big">📊 Bilan de l'année {room.round}</div>
-                <Profiles room={room} result />
-                <div className="row screen-sub" style={{ justifyContent: "center", gap: 18 }}>
-                  {[...room.teams].sort((a, b) => b.score - a.score).map((t, i) => (
-                    <span key={t.id}><b>{i + 1}.</b> <TeamName team={t} /> <span className="re-score">{score1(t.score)}</span></span>
-                  ))}
-                </div>
-              </>
-            )}
-            {room.paused !== null && <div className="screen-big">⏸ Pause</div>}
-          </section>
-          <Board room={room} extra={counter} />
+          {info && <div className="screen-big re-screen-todo">{info.emoji} {info.name} — {info.todo}</div>}
+          {room.paused && <div className="screen-big">⏸ Pause</div>}
+          <PhaseScreen room={room} />
         </>
       )}
 
       {room.phase === "end" && <Debrief room={room} />}
     </div>
+  );
+}
+
+function PhaseScreen({ room }: { room: RoomView }) {
+  if (room.phase === "event" && room.event)
+    return (
+      <>
+        <section className="screen-banner"><EventCard event={room.event} big /></section>
+        <div className="row screen-sub" style={{ justifyContent: "center", gap: 24 }}>
+          {room.teams.map((t) => <span key={t.id}><TeamName team={t} /> {concerned(t as unknown as Team, room.event!) ? "⚠️ concernée" : "✅ pas concernée"}</span>)}
+        </div>
+      </>
+    );
+  if (room.phase === "profiles")
+    return (
+      <section className="screen-banner">
+        <div className="re-screen-profiles">
+          {room.profiles.map((p, i) => (
+            <div key={p} className="stack" style={{ gap: 6 }}>
+              <ProfileCard profile={p} />
+              <div className="re-checkrow">{room.teams.map((t) => <span key={t.id}><TeamName team={t} /> {t.checks[i]?.ok ? "✅" : "❌"}</span>)}</div>
+            </div>
+          ))}
+        </div>
+      </section>
+    );
+  const counter = (t: TeamView) => {
+    const n = t.members.length;
+    if (room.phase === "proposals" || room.phase === "discussion") return <div className="re-counter">💡 {t.plans} / {n} idées</div>;
+    if (room.phase === "vote") return <div className={`re-counter ${t.voted >= n ? "full" : ""}`}>🗳️ {t.voted} / {n} votes</div>;
+    const pend = room.pending?.find((x) => x.teamId === t.id);
+    if (room.phase === "placement")
+      return (
+        <div className={`re-counter ${pend?.bought.length && !t.reserveCount ? "full" : ""}`}>
+          {!pend?.bought.length ? "🚫 Rien acheté" : t.reserveCount ? <>📍 Placement en cours… {pend.bought.map((b) => <BuildingIcon key={b} b={b} size={26} />)}</> : "✅ Construit !"}
+        </div>
+      );
+    if (room.phase === "settle") {
+      const people = pend?.arrivals.reduce((s, a) => s + a.people, 0) ?? 0;
+      return (
+        <div className={`re-counter ${people ? "full" : ""}`}>
+          {pend?.arrivals.length ? pend.arrivals.map((a, i) => <span key={i}>{a.profile ? PROFILES[a.profile].emoji : "🚚"} </span>) : "Personne"} {people ? `+${people} habitants` : ""}
+        </div>
+      );
+    }
+    if (room.phase === "summary") {
+      const last = room.rounds.at(-1)?.teams.find((x) => x.teamId === t.id);
+      if (!last?.after) return null;
+      const good = last.rules.filter((r) => r.good).length;
+      const bad = last.rules.length - good;
+      return (
+        <div className="re-counter">
+          💶 +{Math.round((last.income + last.eventMoney) / 1000)} k€ · 👥 +{last.after.population - last.before.population} · ⭐ {signed(last.after.score - last.before.score)}
+          <div className="small">{INDICATORS.map((k) => { const d = last.after!.ind[k] - last.before.ind[k]; return d ? <span key={k}> {IND_INFO[k].emoji}{signed(d)}</span> : null; })} · 🟩 {good} · 🟧 {bad}</div>
+        </div>
+      );
+    }
+    return null;
+  };
+  return (
+    <>
+      {room.phase === "summary" && (
+        <div className="row screen-sub" style={{ justifyContent: "center", gap: 18 }}>
+          {[...room.teams].sort((a, b) => b.score - a.score).map((t, i) => <span key={t.id}><b>{i + 1}.</b> <TeamName team={t} /> <span className="re-score">{t.score}</span></span>)}
+        </div>
+      )}
+      <Board room={room} extra={counter} />
+    </>
   );
 }
 
@@ -121,6 +152,9 @@ function WaitingRoom({ room }: { room: RoomView }) {
         {room.teams.map((t) => (
           <div key={t.id} className="re-commune" style={{ ["--team" as string]: t.color }}>
             <div className="re-commune-head"><TeamName team={t} big /> <TerritoryBadge land={t.territory} /></div>
+            <IsoMap territory={t.territory} buildings={[]} />
+            <div className="small">👍 {TERRITORIES[t.territory].plus.join(" · ")}</div>
+            <div className="small">👎 {TERRITORIES[t.territory].minus.join(" · ")}</div>
             <div className="players">
               {room.players.filter((p) => p.teamId === t.id).map((p) => <span key={p.id} className="chip"><Who p={p} /></span>)}
               {!t.members.length && <span className="muted">En attente d'élèves…</span>}
@@ -132,13 +166,9 @@ function WaitingRoom({ room }: { room: RoomView }) {
   );
 }
 
-/** Débriefing : classement, évolution des scores, constructions, événements, questions. */
+/** Débriefing : classement, évolution, comparaison des territoires (support de cours), questions. */
 function Debrief({ room }: { room: RoomView }) {
-  const built = (t: TeamView) => {
-    const n = new Map<BuildingId, number>();
-    for (const b of t.slots) if (b) n.set(b, (n.get(b) ?? 0) + 1);
-    return [...n.entries()];
-  };
+  const lands = new Set(room.teams.map((t) => t.territory));
   return (
     <>
       <section className="screen-banner">
@@ -155,14 +185,12 @@ function Debrief({ room }: { room: RoomView }) {
           <h2 style={{ marginTop: 0 }}>Évolution des scores</h2>
           <div style={{ overflowX: "auto" }}>
             <table className="re-evolution">
-              <thead>
-                <tr><th>Année</th>{room.teams.map((t) => <th key={t.id} title={t.name}>{t.symbol}</th>)}<th>Événement</th></tr>
-              </thead>
+              <thead><tr><th>Année</th>{room.teams.map((t) => <th key={t.id} title={t.name}>{t.symbol}</th>)}<th>Événement</th></tr></thead>
               <tbody>
                 {room.rounds.map((r) => (
                   <tr key={r.round}>
                     <td>{r.round}</td>
-                    {room.teams.map((t) => <td key={t.id}>{score1(r.teams.find((x) => x.teamId === t.id)?.score ?? 0)}</td>)}
+                    {room.teams.map((t) => <td key={t.id}>{r.teams.find((x) => x.teamId === t.id)?.after?.score ?? "–"}</td>)}
                     <td style={{ textAlign: "left" }}>{EVENTS[r.event].emoji} {EVENTS[r.event].name}</td>
                   </tr>
                 ))}
@@ -172,26 +200,33 @@ function Debrief({ room }: { room: RoomView }) {
         </div>
       </div>
       <div className="card">
-        <h2 style={{ marginTop: 0 }}>Ce que chaque commune a construit</h2>
+        <h2 style={{ marginTop: 0 }}>🗺️ Trois territoires ruraux, trois situations</h2>
+        <TerritoryComparison room={room} />
+        {lands.size < TERRITORY_IDS.length && <p className="small muted">Tous les territoires n'étaient pas en jeu : la comparaison porte sur ceux qui l'étaient.</p>}
+      </div>
+      <div className="re-board">
         {room.teams.map((t) => (
-          <div key={t.id} className="row" style={{ padding: "6px 0", borderBottom: "1px solid var(--navy-600)" }}>
-            <TeamName team={t} />
-            <span>{built(t).map(([b, n]) => `${BUILDINGS[b].emoji} ${BUILDINGS[b].name}${n > 1 ? ` ×${n}` : ""}`).join(" · ") || "rien"}</span>
-            <span className="muted">· 👥 {t.population} habitants</span>
+          <div key={t.id} className="re-commune" style={{ ["--team" as string]: t.color }}>
+            <div className="re-commune-head"><TeamName team={t} /> <TerritoryBadge land={t.territory} /> <span className="re-score">⭐ {t.score}</span></div>
+            <IsoMap territory={t.territory} buildings={t.buildings} />
+            <div className="small">{[...new Set(t.buildings.map((b) => b.b))].map((b) => `${BUILDINGS[b].emoji} ${BUILDINGS[b].name}`).join(" · ") || "rien"}</div>
           </div>
         ))}
       </div>
       <div className="card">
         <h2 style={{ marginTop: 0 }}>💬 À vous la parole</h2>
         <ul className="re-debrief">
-          <li>Quels atouts ruraux ont été les plus utiles à votre commune ?</li>
-          <li>Pourquoi certaines familles ont-elles choisi une commune plutôt qu'une autre ?</li>
-          <li>Quels services manquaient dans votre commune ?</li>
-          <li>Comment concilier agriculture, tourisme et environnement ?</li>
-          <li>Montagne, campagne, bord de mer : quels avantages et quelles difficultés pour chacun ?</li>
+          <li>Campagne, montagne, littoral : quels atouts et quelles contraintes pour chacun ? Les espaces ruraux sont-ils tous pareils ?</li>
+          <li>Pourquoi la mobilité (bus, gare) compte-t-elle autant à la campagne ?</li>
+          <li>Pourquoi est-il difficile de se soigner dans certains villages ? Qu'avez-vous construit pour y répondre ?</li>
+          <li>Le tourisme a-t-il aidé votre commune ? Quelles nuisances a-t-il apportées ?</li>
+          <li>À quoi sert la fibre et le numérique pour attirer des habitants ?</li>
+          <li>Avez-vous manqué de place ? Où était-il impossible ou risqué de construire ?</li>
+          <li>Quels conflits d'usage avez-vous rencontrés (usine et logements, concerts et maison de retraite, espaces protégés…) ?</li>
+          <li>Qu'est-ce qui rend une commune attirante pour une famille, des retraités, une télétravailleuse ?</li>
         </ul>
         <p className="muted" style={{ marginBottom: 0 }}>
-          ⚠️ Le jeu simplifie la réalité : une commune ne finance pas seule toutes ces activités, et les effets économiques ou écologiques dépendent du contexte. La campagne n'est pas « meilleure » que la ville : ses atouts dépendent des besoins des habitants.
+          ⚠️ Le jeu simplifie la réalité : une commune ne finance pas seule tous ces équipements, et les chiffres sont des valeurs de jeu, pas des données réelles.
         </p>
       </div>
     </>

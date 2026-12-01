@@ -2,11 +2,11 @@
 import Link from "next/link";
 import { useState } from "react";
 import SimpleAdmin, { type AdminDef } from "@/components/admin/SimpleAdmin";
-import { Board, kEuros, PhaseClock, Ranking, TeamName } from "@/components/rural/Rural";
-import { BUILDINGS, DEFAULT_DURATIONS, DEFAULT_ROUNDS, TERRITORIES, TERRITORY_IDS } from "@/lib/rural/config";
-import { MAX_PLAYERS, MAX_TEAMS, MIN_PLAYERS, MIN_TEAMS, PHASE_NAMES, type RoomView } from "@/lib/rural/logic";
+import { Arrivals, Board, BuildingIcon, EventCard, kEuros, nextPhaseName, PhaseBar, ProfileCard, Ranking, TeamName, TerritoryComparison, YearReport } from "@/components/rural/Rural";
+import { BUILDINGS, DEFAULT_ROUNDS, EVENTS, EVENT_IDS, PHASE_INFO, RULES, TERRITORIES, TERRITORY_IDS } from "@/lib/rural/config";
+import { MAX_PLAYERS, MAX_ROUNDS, MAX_TEAMS, MIN_PLAYERS, MIN_TEAMS, PHASE_NAMES, type RoomView, type TeamView } from "@/lib/rural/logic";
 
-type Settings = { teams: number; rounds: number; discussion: number; vote: number };
+type Settings = { teams: number; rounds: number; maxPurchases: number };
 type Act = (b: Record<string, unknown>) => Promise<void>;
 
 const def: AdminDef<RoomView, Settings> = {
@@ -16,32 +16,25 @@ const def: AdminDef<RoomView, Settings> = {
   minPlayers: MIN_PLAYERS,
   maxPlayers: MAX_PLAYERS,
   defaultPlayers: 24,
-  defaults: { teams: 4, rounds: DEFAULT_ROUNDS, discussion: DEFAULT_DURATIONS.discussion, vote: DEFAULT_DURATIONS.vote },
+  defaults: { teams: 3, rounds: DEFAULT_ROUNDS, maxPurchases: RULES.maxPurchases },
   fields: (s, set) => (
     <>
       <div className="field">
-        <label>Communes / équipes ({s.teams})</label>
+        <label>Communes / équipes ({s.teams}) — 3 ou 6 pour comparer les trois territoires</label>
         <input type="range" min={MIN_TEAMS} max={MAX_TEAMS} value={s.teams} onChange={(e) => set({ ...s, teams: Number(e.target.value) })} />
       </div>
       <div className="field">
-        <label>Années / manches ({s.rounds})</label>
-        <input type="range" min={3} max={10} value={s.rounds} onChange={(e) => set({ ...s, rounds: Number(e.target.value) })} />
+        <label>Années ({s.rounds})</label>
+        <input type="range" min={3} max={MAX_ROUNDS} value={s.rounds} onChange={(e) => set({ ...s, rounds: Number(e.target.value) })} />
       </div>
       <div className="field">
-        <label>Concertation ({s.discussion} s)</label>
-        <input type="range" min={30} max={240} step={10} value={s.discussion} onChange={(e) => set({ ...s, discussion: Number(e.target.value) })} />
+        <label>Bâtiments achetés au maximum par an ({s.maxPurchases})</label>
+        <input type="range" min={1} max={3} value={s.maxPurchases} onChange={(e) => set({ ...s, maxPurchases: Number(e.target.value) })} />
       </div>
-      <div className="field">
-        <label>Vote ({s.vote} s)</label>
-        <input type="range" min={15} max={120} step={5} value={s.vote} onChange={(e) => set({ ...s, vote: Number(e.target.value) })} />
-      </div>
-      <p className="small muted" style={{ margin: "6px 0 0" }}>
-        Une année ≈ {Math.round((DEFAULT_DURATIONS.event + s.discussion + s.vote + DEFAULT_DURATIONS.build + DEFAULT_DURATIONS.summary) / 6) / 10} min,
-        soit ≈ {Math.round(((DEFAULT_DURATIONS.event + s.discussion + s.vote + DEFAULT_DURATIONS.build + DEFAULT_DURATIONS.summary) * s.rounds) / 60)} min de jeu.
-      </p>
+      <p className="small muted" style={{ margin: "6px 0 0" }}>Aucun chronomètre : vous passez chaque phase vous-même. Comptez 10 à 15 minutes par année.</p>
     </>
   ),
-  phaseLabel: (r) => (r.phase === "lobby" || r.phase === "end" ? PHASE_NAMES[r.phase] : `Année ${r.round} · ${PHASE_NAMES[r.phase]}${r.paused !== null ? " · ⏸" : ""}`),
+  phaseLabel: (r) => (r.phase === "lobby" || r.phase === "end" ? PHASE_NAMES[r.phase] : `Année ${r.round} · ${PHASE_NAMES[r.phase]}${r.paused ? " · ⏸" : ""}`),
   summary: (r) => `${r.players.length}/${r.maxPlayers} élèves · ${r.teams.length} communes`,
   panel: (r, act, busy) => <Panel r={r} act={act} busy={busy} />,
 };
@@ -52,51 +45,81 @@ function Panel({ r, act, busy }: { r: RoomView; act: Act; busy: boolean }) {
   return (
     <>
       <div className="card row between">
-        <span className="small">Le plateau à projeter (carte, chronomètre, événements, votes reçus, classement) :</span>
+        <span className="small">Le plateau à projeter (événement, habitants, cartes des communes, bilans, classement) :</span>
         <Link className="btn" href={`/admin/rural/${r.id}/ecran`} target="_blank">📺 Écran de classe</Link>
       </div>
 
       {(r.phase === "lobby" || r.phase === "end") && (
         <>
           <TeamsEditor r={r} act={act} busy={busy} />
+          <div className="card stack">
+            <h3 style={{ margin: 0 }}>⚙️ Paramètres</h3>
+            <div className="row">
+              <label className="small">Années{" "}
+                <select value={r.settings.rounds} disabled={busy} onChange={(e) => act({ action: "settings", rounds: Number(e.target.value) })}>
+                  {Array.from({ length: MAX_ROUNDS - 2 }, (_, i) => i + 3).map((n) => <option key={n} value={n}>{n}</option>)}
+                </select>
+              </label>
+              <label className="small">Achats par an{" "}
+                <select value={r.settings.maxPurchases} disabled={busy} onChange={(e) => act({ action: "settings", maxPurchases: Number(e.target.value) })}>
+                  {[1, 2, 3].map((n) => <option key={n} value={n}>{n}</option>)}
+                </select>
+              </label>
+            </div>
+          </div>
           <div className="card row between">
-            <span className="small">🧪 Partie de test : chaque commune reçoit au moins 2 joueurs (des IA qui proposent et votent au hasard).</span>
+            <span className="small">🧪 Partie de test : chaque commune reçoit au moins 2 joueurs (des IA qui proposent, votent et placent).</span>
             <button className="btn secondary" disabled={busy || !r.players.some((p) => !p.bot)} onClick={() => act({ action: "startBots" })}>🤖 Lancer avec des IA</button>
           </div>
         </>
       )}
 
       {inGame && (
+        <>
+          <PhaseBar room={r} />
+          <div className="card stack">
+            <div className="row between">
+              <b>{PHASE_INFO[r.phase as keyof typeof PHASE_INFO].emoji} {PHASE_NAMES[r.phase]} — {PHASE_INFO[r.phase as keyof typeof PHASE_INFO].todo}</b>
+            </div>
+            <div className="row">
+              <button className="btn" disabled={busy} onClick={() => act({ action: "next" })}>▶ Passer à : {nextPhaseName(r)}</button>
+              {r.paused ? (
+                <button className="btn secondary" disabled={busy} onClick={() => act({ action: "resume" })}>▶ Reprendre</button>
+              ) : (
+                <button className="btn secondary" disabled={busy} onClick={() => act({ action: "pause" })}>⏸ Pause (bloque les téléphones)</button>
+              )}
+              <label className="small">Années{" "}
+                <select value={r.settings.rounds} disabled={busy} onChange={(e) => act({ action: "settings", rounds: Number(e.target.value) })}>
+                  {Array.from({ length: MAX_ROUNDS - 2 }, (_, i) => i + 3).filter((n) => n >= r.round).map((n) => <option key={n} value={n}>{n}</option>)}
+                </select>
+              </label>
+              {confirmEnd ? (
+                <>
+                  <button className="btn danger" disabled={busy} onClick={() => { setConfirmEnd(false); act({ action: "finish" }); }}>Confirmer la fin</button>
+                  <button className="btn ghost" onClick={() => setConfirmEnd(false)}>Annuler</button>
+                </>
+              ) : (
+                <button className="btn ghost" disabled={busy} onClick={() => setConfirmEnd(true)}>🏁 Terminer la partie</button>
+              )}
+            </div>
+            <PhaseStatus r={r} act={act} busy={busy} />
+          </div>
+        </>
+      )}
+
+      {r.phase === "end" && (
         <div className="card stack">
-          <div className="row between">
-            <b>Année {r.round} / {r.settings.rounds} · {PHASE_NAMES[r.phase]}</b>
-            <PhaseClock room={r} />
-          </div>
-          <div className="row">
-            {r.paused === null ? (
-              <button className="btn secondary" disabled={busy} onClick={() => act({ action: "pause" })}>⏸ Pause</button>
-            ) : (
-              <button className="btn" disabled={busy} onClick={() => act({ action: "resume" })}>▶ Reprendre</button>
-            )}
-            <button className="btn secondary" disabled={busy} onClick={() => act({ action: "extend", seconds: 30 })}>+30 s</button>
-            <button className="btn secondary" disabled={busy} onClick={() => act({ action: "skip" })}>⏭ Terminer la phase</button>
-            {confirmEnd ? (
-              <>
-                <button className="btn danger" disabled={busy} onClick={() => { setConfirmEnd(false); act({ action: "finish" }); }}>Confirmer la fin</button>
-                <button className="btn ghost" onClick={() => setConfirmEnd(false)}>Annuler</button>
-              </>
-            ) : (
-              <button className="btn ghost" disabled={busy} onClick={() => setConfirmEnd(true)}>🏁 Terminer la partie</button>
-            )}
-          </div>
-          {(r.phase === "discussion" || r.phase === "vote") && <Plans r={r} />}
+          <h3 style={{ margin: 0 }}>🏁 Bilan final</h3>
+          <Ranking room={r} final />
+          <h4 style={{ margin: "8px 0 0" }}>Comparaison des territoires</h4>
+          <TerritoryComparison room={r} />
         </div>
       )}
 
       {r.phase !== "lobby" && (
         <>
           <div className="card"><h3 style={{ marginTop: 0 }}>Classement</h3><Ranking room={r} final={r.phase === "end"} /></div>
-          <Board room={r} />
+          <Board room={r} showDrafts />
           <div className="card">
             <h3 style={{ marginTop: 0 }}>Journal</h3>
             <ol className="log">{[...r.log].reverse().map((l, i) => <li key={i}>{l.text}</li>)}</ol>
@@ -107,16 +130,68 @@ function Panel({ r, act, busy }: { r: RoomView; act: Act; busy: boolean }) {
   );
 }
 
-/** Équipes : renommer les communes, déplacer les élèves, répartir automatiquement. */
+/** Ce que l'enseignant a besoin de voir pendant la phase en cours. */
+function PhaseStatus({ r, act, busy }: { r: RoomView; act: Act; busy: boolean }) {
+  if (r.phase === "event" || r.phase === "profiles")
+    return (
+      <div className="stack">
+        {r.event && <EventCard event={r.event} />}
+        <label className="small">🔁 Changer l'événement de l'année{" "}
+          <select value={r.event ?? ""} disabled={busy} onChange={(e) => act({ action: "event", event: e.target.value })}>
+            {EVENT_IDS.map((e) => <option key={e} value={e}>{EVENTS[e].emoji} {EVENTS[e].name}{EVENTS[e].land ? ` (${TERRITORIES[EVENTS[e].land!].name})` : ""}</option>)}
+          </select>
+        </label>
+        {r.phase === "profiles" && (
+          <div className="stack" style={{ gap: 6 }}>
+            {r.profiles.map((p, i) => (
+              <div key={p}>
+                <ProfileCard profile={p} />
+                <div className="small" style={{ paddingLeft: 12 }}>{r.teams.map((t) => <span key={t.id} style={{ marginRight: 12 }}><TeamName team={t} /> {t.checks[i]?.ok ? "✅" : "❌"}</span>)}</div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  if (r.phase === "proposals" || r.phase === "discussion" || r.phase === "vote") return <Plans r={r} />;
+  if (r.phase === "placement")
+    return (
+      <div className="stack" style={{ gap: 6 }}>
+        {r.teams.map((t) => <PlacementStatus key={t.id} t={t} r={r} />)}
+        <p className="small muted" style={{ margin: 0 }}>Si vous passez à la suite avant la fin, les bâtiments non placés le sont automatiquement au meilleur endroit.</p>
+      </div>
+    );
+  if (r.phase === "settle")
+    return <div className="re-board">{r.teams.map((t) => <div key={t.id} className="re-commune" style={{ ["--team" as string]: t.color }}><TeamName team={t} /><Arrivals room={r} teamId={t.id} /></div>)}</div>;
+  if (r.phase === "summary")
+    return <div className="re-board">{r.teams.map((t) => <div key={t.id} className="re-commune" style={{ ["--team" as string]: t.color }}><TeamName team={t} /><YearReport room={r} teamId={t.id} /></div>)}</div>;
+  return null;
+}
+
+function PlacementStatus({ t, r }: { t: TeamView; r: RoomView }) {
+  const bought = r.pending?.find((x) => x.teamId === t.id)?.bought ?? [];
+  const placed = Object.keys(t.drafts).length;
+  return (
+    <div className="small">
+      <TeamName team={t} /> ·{" "}
+      {!bought.length ? "rien acheté" : !t.reserveCount ? "✅ construit" : `📍 ${placed}/${t.reserveCount} placés · validé par ${t.approvals.length}/${t.members.length}${t.approvals.length ? ` (${t.approvals.join(", ")})` : ""}`}
+    </div>
+  );
+}
+
+/** Équipes : renommer les communes, territoires, déplacer les élèves. */
 function TeamsEditor({ r, act, busy }: { r: RoomView; act: Act; busy: boolean }) {
   const [names, setNames] = useState<Record<string, string>>({});
   return (
     <div className="card stack">
       <div className="row between">
         <h3 style={{ margin: 0 }}>Communes et équipes</h3>
-        <button className="btn secondary small" disabled={busy || !r.players.length} onClick={() => act({ action: "autoTeams" })}>🔀 Répartir automatiquement</button>
+        <span className="row">
+          <button className="btn secondary small" disabled={busy} onClick={() => act({ action: "spread" })}>🗺️ Un territoire de chaque</button>
+          <button className="btn secondary small" disabled={busy || !r.players.length} onClick={() => act({ action: "autoTeams" })}>🔀 Répartir les élèves</button>
+        </span>
       </div>
-      <p className="small muted" style={{ margin: 0 }}>Chaque élève est placé dans l'équipe la moins nombreuse en arrivant. Vous pouvez le déplacer ici. Les équipes choisissent leur territoire sur leur téléphone ; vous pouvez aussi le changer ici.</p>
+      <p className="small muted" style={{ margin: 0 }}>Les équipes choisissent leur territoire sur leur téléphone ; vous pouvez l'imposer ici. Avec au moins un territoire de chaque sorte, le bilan final compare campagne, montagne et littoral.</p>
       {r.teams.map((t) => (
         <div key={t.id} className="re-commune" style={{ ["--team" as string]: t.color }}>
           <div className="row">
@@ -150,7 +225,7 @@ function TeamsEditor({ r, act, busy }: { r: RoomView; act: Act; busy: boolean })
   );
 }
 
-/** Le formateur voit tous les plans et leurs voix. */
+/** L'enseignant voit toutes les idées et leurs voix. */
 function Plans({ r }: { r: RoomView }) {
   return (
     <div className="stack" style={{ gap: 8 }}>
@@ -158,15 +233,14 @@ function Plans({ r }: { r: RoomView }) {
         const plans = r.proposals.filter((p) => p.teamId === t.id);
         return (
           <div key={t.id} className="small">
-            <TeamName team={t} /> · {t.voted}/{t.members.length} votes
+            <TeamName team={t} /> · {plans.length} idée{plans.length > 1 ? "s" : ""}{r.phase === "vote" ? ` · ${t.voted}/${t.members.length} votes` : ""}
             {plans.map((p) => (
               <div key={p.id} style={{ paddingLeft: 18 }}>
-                • {p.author} : {p.purchases.map((x) => `${BUILDINGS[x.b].emoji} ${BUILDINGS[x.b].name}`).join(" + ")} — {kEuros(p.cost)}
+                • {p.author} : {p.buildings.map((b) => <span key={b}><BuildingIcon b={b} size={18} /> {BUILDINGS[b].name} </span>)} — {kEuros(p.cost)}
                 {r.phase === "vote" && <b> · {p.votes} 🗳️</b>}
               </div>
             ))}
-            {r.phase === "vote" && <div style={{ paddingLeft: 18 }}>• Ne rien acheter{" "}<b>· {r.noneVotes[t.id] ?? 0} 🗳️</b></div>}
-            {!plans.length && <div style={{ paddingLeft: 18 }} className="muted">aucun plan</div>}
+            {r.phase === "vote" && <div style={{ paddingLeft: 18 }}>• Ne rien acheter <b>· {r.noneVotes[t.id] ?? 0} 🗳️</b></div>}
           </div>
         );
       })}

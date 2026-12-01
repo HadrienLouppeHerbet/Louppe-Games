@@ -1,93 +1,100 @@
 /**
- * « Rural Empire » : chaque équipe dirige une commune rurale fictive (cahier des charges V1).
- * Le serveur est seul juge : budgets, plans, votes, phases, événements et scores sont calculés ici.
+ * Rural Empire V2 : chaque équipe aménage une commune rurale (campagne, montagne ou littoral).
+ * Le serveur est seul juge : budgets, propositions, votes, placements, événements et scores sont calculés ici.
  *
- * Choix d'implémentation (points non précisés par le cahier des charges) :
- *  - Les élèves se connectent avec leur compte (comme les autres jeux) ; chacun est placé dans
- *    l'équipe la moins nombreuse en arrivant, le formateur peut ensuite déplacer les élèves.
- *  - Chaque commune choisit son territoire (montagne, campagne, bord de mer) dans la salle d'attente :
- *    jauges et revenus de départ différents, et des bâtiments exclusifs.
- *  - Un plan proposé contient 1 ou 2 bâtiments, placés automatiquement sur les premiers emplacements
- *    libres ; « ne rien acheter » est toujours proposé au vote
- *    (coût 0 : il l'emporte donc en cas d'égalité, règle « le moins cher d'abord »).
- *  - Un élève ne propose qu'un plan (il peut le modifier pendant la concertation) ; un plan
- *    modifié garde son rang de dépôt.
- *  - Le vote se termine dès que tous les élèves ont voté.
- *  - Les effets des bâtiments sont ajoutés une seule fois, à la construction ; les jauges
- *    sont bornées entre 0 et 100 au bilan.
- *  - Chaque année, 2 profils d'habitants cherchent une commune (paquet mélangé des 12 profils).
+ * Une année = 8 phases, TOUJOURS passées à la main par l'enseignant (aucun chronomètre) :
+ *   1. Événement  2. Habitants  3. Mon idée (propositions privées)  4. Concertation (propositions visibles par l'équipe)
+ *   5. Vote → achat (les bâtiments vont dans la réserve)  6. Placement (brouillon partagé, validé par toute l'équipe)
+ *   7. Installation (effets de l'événement, conditions des habitants)  8. Bilan (revenus versés)
+ *
+ * Choix d'implémentation :
+ *  - Une idée = 1 à `maxPurchases` bâtiments ; « ne rien acheter » est toujours proposé au vote (coût 0 : il gagne les égalités).
+ *  - Au placement, chaque bâtiment de la réserve a UNE position de brouillon (la dernière posée gagne) ; le serveur refuse
+ *    les chevauchements. Toute modification annule les validations ; quand tous les membres ont validé, les bâtiments
+ *    sont construits. Si l'enseignant passe la phase avant, les bâtiments restants sont placés au meilleur endroit.
+ *  - Les effets de l'événement sur les indicateurs ne durent que l'année (ils comptent pour les habitants, pas pour le score).
+ *  - Chaque commune qui remplit les conditions d'un profil accueille « son » exemplaire du profil.
  */
 import { GameError, randomId, shuffle } from "../imposter/logic.ts";
 import type { AvatarConfig } from "../avatar/avatar.ts";
 import {
-  BUILDINGS, BUILDING_IDS, buildingsFor, COMMUNES, DEFAULT_DURATIONS, DEFAULT_ROUNDS, EVENTS, EVENT_IDS, INDICATORS, MAX_PLAYERS, MAX_TEAMS,
-  MIN_PLAYERS, MIN_TEAMS, PROFILES, PROFILE_IDS, PROFILES_PER_YEAR, RULES, TERRITORIES, TERRITORY_IDS,
-  type BuildingId, type Durations, type EventId, type Ind, type ProfileId, type Territory,
+  BUILDINGS, buildingsFor, COMMUNES, DEFAULT_ROUNDS, EVENTS, EVENT_IDS, INDICATORS, MAX_PLAYERS, MAX_TEAMS, MIN_PLAYERS, MIN_TEAMS,
+  PHASE_INFO, PROFILE_IDS, PROFILES, PROFILES_PER_YEAR, RULES, TERRITORIES, TERRITORY_IDS, YEAR_PHASES,
+  type BuildingId, type EventId, type Ind, type Phase, type ProfileId, type Territory,
 } from "./config.ts";
+import {
+  activeRules, around, bestSpot, cellsFor, terrainOf, checkProfile, computeStats, fitsAll, indSum, placeError, profileGap, scoreOf,
+  type ActiveRule, type Dir, type Placed, type ProfileCheck, type Stats,
+} from "./board.ts";
 
 export { MAX_PLAYERS, MIN_PLAYERS, MAX_TEAMS, MIN_TEAMS };
+export type { Phase };
 
-export type Phase = "lobby" | "event" | "discussion" | "vote" | "build" | "summary" | "end";
-export const PHASES: Phase[] = ["event", "discussion", "vote", "build", "summary"];
 export const PHASE_NAMES: Record<Phase, string> = {
-  lobby: "Salle d'attente", event: "Événement", discussion: "Concertation", vote: "Vote", build: "Construction", summary: "Bilan", end: "Partie terminée",
+  lobby: "Salle d'attente", end: "Partie terminée",
+  ...(Object.fromEntries(YEAR_PHASES.map((p) => [p, PHASE_INFO[p].name])) as Record<(typeof YEAR_PHASES)[number], string>),
 };
 
-export type Purchase = { b: BuildingId; slot: number };
-export type Proposal = { id: string; teamId: string; playerId: string; purchases: Purchase[]; at: number };
+export type Proposal = { id: string; teamId: string; playerId: string; buildings: BuildingId[]; at: number };
+export type ReserveItem = { id: string; b: BuildingId };
+export type Draft = { cells: number[]; by: string };
 
 export type Team = {
   id: string;
   name: string;
   color: string;
   symbol: string;
-  /** décor choisi : montagne, campagne ou bord de mer */
   territory: Territory;
   budget: number;
   population: number;
-  ind: Record<Ind, number>;
-  /** 12 emplacements numérotés (index 0 → emplacement 1) */
-  slots: (BuildingId | null)[];
+  /** bâtiments construits (sur la carte) */
+  buildings: Placed[];
+  /** achetés cette année, pas encore construits */
+  reserve: ReserveItem[];
+  /** placement en cours : id du bâtiment de la réserve → parcelles choisies */
+  drafts: Record<string, Draft>;
+  /** joueurs qui ont validé le placement actuel */
+  approvals: string[];
+  /** effets de l'événement de l'année sur les indicateurs (remis à zéro chaque année) */
+  mods: Partial<Record<Ind, number>>;
   score: number;
 };
 
-export type Player = {
-  id: string;
-  token: string;
-  name: string;
-  look?: AvatarConfig | null;
-  teamId: string | null;
-  joinedAt: number;
-  bot?: boolean;
-};
+export type Player = { id: string; token: string; name: string; look?: AvatarConfig | null; teamId: string | null; joinedAt: number; bot?: boolean };
 
-/** Bilan d'une commune pour une manche. */
+/** Ce qui s'est passé pour une commune pendant une année. */
 export type TeamRound = {
   teamId: string;
-  /** achats réalisés à la construction */
-  bought: Purchase[];
-  /** plan retenu (null = rien acheté) et nombre de voix */
+  /** indicateurs, budget, habitants et score au début de l'année */
+  before: { ind: Record<Ind, number>; budget: number; population: number; score: number };
+  /** plan retenu (null = rien acheté) et voix */
   winner: string | null;
   votes: number;
   voters: number;
-  income: number;
+  bought: BuildingId[];
+  /** bâtiments placés automatiquement (équipe qui n'avait pas fini) */
+  autoPlaced: BuildingId[];
+  /** effets de l'événement pour cette commune (texte), et argent gagné ou perdu */
+  eventNotes: string[];
   eventMoney: number;
-  popGain: number;
-  welcomed: boolean;
+  income: number;
+  /** habitants arrivés (profil, ou null pour l'événement « citadins ») */
+  arrivals: { profile: ProfileId | null; people: number }[];
+  /** profils qui ne sont pas venus, avec les conditions manquantes */
+  missed: { profile: ProfileId; reasons: string[] }[];
+  /** bonus et nuisances de placement à la fin de l'année */
+  rules: ActiveRule[];
   notes: string[];
-  ind: Record<Ind, number>;
-  budget: number;
-  population: number;
-  score: number;
+  after: { ind: Record<Ind, number>; budget: number; population: number; score: number } | null;
 };
 
-/** `settled[i]` : la commune où s'installe le profil `profiles[i]` (null : aucune ne convient). */
-export type RoundLog = { round: number; event: EventId; profiles: ProfileId[]; settled: (string | null)[]; teams: TeamRound[] };
+export type RoundLog = { round: number; event: EventId; profiles: ProfileId[]; teams: TeamRound[] };
 export type LogEntry = { round: number; text: string };
-
-export type Settings = { teams: number; rounds: number; durations: Durations };
+export type Settings = { teams: number; rounds: number; maxPurchases: number };
 
 export type Room = {
+  /** version des règles (2 : refonte) */
+  v: 2;
   id: string;
   name: string;
   maxPlayers: number;
@@ -95,26 +102,24 @@ export type Room = {
   settings: Settings;
   phase: Phase;
   round: number;
-  phaseEndsAt: number | null;
-  /** pause : temps restant de la phase (ms) */
-  paused: number | null;
+  paused: boolean;
   seed: number;
   deck: EventId[];
-  /** profils d'habitants, `PROFILES_PER_YEAR` par année */
   profileDeck: ProfileId[];
   teams: Team[];
   players: Player[];
   proposals: Proposal[];
-  /** vote de chaque élève : id du plan ou « none » */
+  /** vote de chaque joueur : id d'une proposition ou « none » */
   votes: Record<string, string>;
-  /** bilans des manches jouées (pour l'écran projeté et le débriefing) */
   rounds: RoundLog[];
-  /** construction en cours (manche courante) : utilisée par le bilan */
+  /** journal de l'année en cours */
   pending: TeamRound[] | null;
   log: LogEntry[];
   ranking: string[];
   winners: string[];
   gamesPlayed: number;
+  /** partie de test : un joueur seul dans sa commune, les autres communes jouées par des IA */
+  solo?: boolean;
   historyLogged?: number;
   createdAt: number;
   updatedAt: number;
@@ -134,10 +139,10 @@ export function seeded(seed: number): Rng {
   };
 }
 
-const clamp = (v: number) => Math.max(0, Math.min(100, v));
 const find = (r: Room, id: string | null | undefined) => r.players.find((p) => p.id === id);
 const teamOf = (r: Room, id: string | null | undefined) => r.teams.find((t) => t.id === id);
 const members = (r: Room, teamId: string) => r.players.filter((p) => p.teamId === teamId);
+const inGame = (r: Room) => r.phase !== "lobby" && r.phase !== "end";
 
 function say(r: Room, text: string) {
   r.log.push({ round: r.round, text });
@@ -147,19 +152,15 @@ function say(r: Room, text: string) {
 function freshTeam(i: number, name?: string, territory?: Territory): Team {
   const c = COMMUNES[i % COMMUNES.length];
   const land = territory ?? TERRITORY_IDS[i % TERRITORY_IDS.length];
-  return {
-    id: `t${i + 1}`,
-    name: name ?? c.name,
-    color: c.color,
-    symbol: c.symbol,
-    territory: land,
-    budget: RULES.startBudget,
-    population: RULES.startPopulation,
-    ind: { ...TERRITORIES[land].start },
-    slots: Array(RULES.slots).fill(null),
-    score: 0,
+  const t: Team = {
+    id: `t${i + 1}`, name: name ?? c.name, color: c.color, symbol: c.symbol, territory: land,
+    budget: RULES.startBudget, population: RULES.startPopulation, buildings: [], reserve: [], drafts: {}, approvals: [], mods: {}, score: 0,
   };
+  t.score = scoreOf(t);
+  return t;
 }
+
+export const statsOf = (t: Team, withMods = true): Stats => computeStats(t, withMods ? t.mods : {});
 
 /* ------------------------------ création / salon ------------------------------ */
 
@@ -167,35 +168,25 @@ const int = (v: unknown, def: number, min: number, max: number) => {
   const n = Math.floor(Number(v));
   return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : def;
 };
+export const MAX_ROUNDS = 10;
 
-export function createRoom(opts: {
-  name: string; maxPlayers: number; autoStart?: boolean; teams?: unknown; rounds?: unknown; discussion?: unknown; vote?: unknown;
-}): Room {
+export function createRoom(opts: { name: string; maxPlayers: number; autoStart?: boolean; teams?: unknown; rounds?: unknown; maxPurchases?: unknown }): Room {
   const name = opts.name.trim().slice(0, 40);
   if (!name) throw new GameError("Donne un nom à la salle.");
   const maxPlayers = Math.floor(opts.maxPlayers);
-  if (!(maxPlayers >= MIN_PLAYERS && maxPlayers <= MAX_PLAYERS))
-    throw new GameError(`Le nombre de joueurs doit être entre ${MIN_PLAYERS} et ${MAX_PLAYERS}.`);
-  const teams = int(opts.teams, 4, MIN_TEAMS, MAX_TEAMS);
+  if (!(maxPlayers >= MIN_PLAYERS && maxPlayers <= MAX_PLAYERS)) throw new GameError(`Le nombre de joueurs doit être entre ${MIN_PLAYERS} et ${MAX_PLAYERS}.`);
+  const teams = int(opts.teams, 3, MIN_TEAMS, MAX_TEAMS);
   const now = Date.now();
-  const r: Room = {
+  return {
+    v: 2,
     id: randomId(8),
     name,
     maxPlayers,
     autoStart: opts.autoStart ?? false,
-    settings: {
-      teams,
-      rounds: int(opts.rounds, DEFAULT_ROUNDS, 3, EVENT_IDS.length),
-      durations: {
-        ...DEFAULT_DURATIONS,
-        discussion: int(opts.discussion, DEFAULT_DURATIONS.discussion, 20, 300),
-        vote: int(opts.vote, DEFAULT_DURATIONS.vote, 10, 180),
-      },
-    },
+    settings: { teams, rounds: int(opts.rounds, DEFAULT_ROUNDS, 3, MAX_ROUNDS), maxPurchases: int(opts.maxPurchases, RULES.maxPurchases, 1, 3) },
     phase: "lobby",
     round: 0,
-    phaseEndsAt: null,
-    paused: null,
+    paused: false,
     seed: 0,
     deck: [],
     profileDeck: [],
@@ -212,7 +203,6 @@ export function createRoom(opts: {
     createdAt: now,
     updatedAt: now,
   };
-  return r;
 }
 
 /** L'équipe qui a le moins de membres (la première en cas d'égalité). */
@@ -227,31 +217,29 @@ export function join(r: Room, rawName: string, rng: Rng = Math.random) {
   if (r.players.length >= r.maxPlayers) throw new GameError("Cette salle est complète.");
   const p: Player = { id: randomId(10, rng), token: randomId(24, rng), name, teamId: smallestTeam(r).id, joinedAt: Date.now() };
   r.players.push(p);
-  if (r.autoStart && r.players.length === r.maxPlayers) startGame(r, Date.now(), rng);
+  if (r.autoStart && r.players.length === r.maxPlayers) startGame(r, rng);
   return p;
 }
 
 export function leave(r: Room, id: string) {
-  if (r.phase !== "lobby" && r.phase !== "end") throw new GameError("Tu ne peux pas quitter une partie en cours.");
+  if (inGame(r)) throw new GameError("Tu ne peux pas quitter une partie en cours.");
   r.players = r.players.filter((p) => p.id !== id);
 }
 
 /** Répartition automatique et équilibrée des élèves (ordre mélangé). */
 export function autoTeams(r: Room, rng: Rng = Math.random) {
-  if (r.phase !== "lobby" && r.phase !== "end") throw new GameError("Les équipes ne peuvent pas changer pendant la partie.");
+  if (inGame(r)) throw new GameError("Les équipes ne peuvent pas changer pendant la partie.");
   shuffle(r.players, rng).forEach((p, i) => (p.teamId = r.teams[i % r.teams.length].id));
 }
 
-/** Le formateur place un élève dans une équipe. */
 export function moveToTeam(r: Room, playerId: string, teamId: string) {
-  if (r.phase !== "lobby" && r.phase !== "end") throw new GameError("Les équipes ne peuvent pas changer pendant la partie.");
+  if (inGame(r)) throw new GameError("Les équipes ne peuvent pas changer pendant la partie.");
   const p = find(r, playerId);
   if (!p) throw new GameError("Joueur introuvable.");
   if (!teamOf(r, teamId)) throw new GameError("Équipe introuvable.");
   p.teamId = teamId;
 }
 
-/** Le formateur renomme une commune. */
 export function renameTeam(r: Room, teamId: string, raw: string) {
   const t = teamOf(r, teamId);
   if (!t) throw new GameError("Équipe introuvable.");
@@ -260,65 +248,116 @@ export function renameTeam(r: Room, teamId: string, raw: string) {
   t.name = name;
 }
 
-/** Un élève de la commune (ou le formateur, `playerId` null) choisit son territoire, avant la partie. */
+/** Un élève de la commune (ou l'enseignant, `playerId` null) choisit le territoire, avant la partie. */
 export function chooseTerritory(r: Room, playerId: string | null, teamId: string, land: string) {
-  if (r.phase !== "lobby" && r.phase !== "end") throw new GameError("Le territoire se choisit avant la partie.");
+  if (inGame(r)) throw new GameError("Le territoire se choisit avant la partie.");
   if (!TERRITORY_IDS.includes(land as Territory)) throw new GameError("Territoire inconnu.");
   const t = teamOf(r, teamId);
   if (!t) throw new GameError("Équipe introuvable.");
   if (playerId !== null && find(r, playerId)?.teamId !== teamId) throw new GameError("Tu ne peux choisir que le territoire de ta commune.");
   t.territory = land as Territory;
-  t.ind = { ...TERRITORIES[t.territory].start };
+  t.score = scoreOf(t);
+}
+
+/** L'enseignant répartit les territoires : un de chaque, dans l'ordre, pour comparer en fin de partie. */
+export function spreadTerritories(r: Room) {
+  if (inGame(r)) throw new GameError("Le territoire se choisit avant la partie.");
+  r.teams.forEach((t, i) => chooseTerritory(r, null, t.id, TERRITORY_IDS[i % TERRITORY_IDS.length]));
+}
+
+/** Paramètres modifiables (nombre d'années pendant la partie, achats par an avant). */
+export function setSettings(r: Room, b: { rounds?: unknown; maxPurchases?: unknown }) {
+  if (b.rounds !== undefined) r.settings.rounds = int(b.rounds, r.settings.rounds, Math.max(3, r.round), MAX_ROUNDS);
+  if (b.maxPurchases !== undefined) r.settings.maxPurchases = int(b.maxPurchases, r.settings.maxPurchases, 1, 3);
 }
 
 /* ------------------------------ partie ------------------------------ */
 
-export function startGame(r: Room, now = Date.now(), rng: Rng = Math.random) {
-  if (r.phase !== "lobby" && r.phase !== "end") throw new GameError("La partie est déjà en cours.");
+export function startGame(r: Room, rng: Rng = Math.random) {
+  if (inGame(r)) throw new GameError("La partie est déjà en cours.");
   if (r.players.length < MIN_PLAYERS) throw new GameError(`Il faut au moins ${MIN_PLAYERS} joueurs.`);
   if (r.players.length < r.teams.length) throw new GameError("Il faut au moins un élève par commune.");
   for (const p of r.players) if (!teamOf(r, p.teamId)) p.teamId = smallestTeam(r).id;
   if (r.teams.some((t) => members(r, t.id).length === 0)) autoTeams(r, rng);
   r.teams = r.teams.map((t, i) => ({ ...freshTeam(i, t.name, t.territory), id: t.id }));
-  for (const t of r.teams) t.score = scoreOf(t);
   r.seed = Math.floor(rng() * 2 ** 31);
   const deckRng = seeded(r.seed);
-  r.deck = shuffle(EVENT_IDS, deckRng).slice(0, r.settings.rounds);
-  // profils : paquet mélangé, rebattu quand il est épuisé (jamais deux fois le même la même année)
+  // événements : en priorité ceux qui concernent les territoires en jeu
+  const lands = new Set(r.teams.map((t) => t.territory));
+  const usable = EVENT_IDS.filter((e) => !EVENTS[e].land || lands.has(EVENTS[e].land!));
+  r.deck = shuffle(usable, deckRng).slice(0, MAX_ROUNDS);
   r.profileDeck = [];
-  while (r.profileDeck.length < r.settings.rounds * PROFILES_PER_YEAR) r.profileDeck.push(...shuffle(PROFILE_IDS, deckRng));
-  r.profileDeck.length = r.settings.rounds * PROFILES_PER_YEAR;
+  while (r.profileDeck.length < MAX_ROUNDS * PROFILES_PER_YEAR) r.profileDeck.push(...shuffle(PROFILE_IDS, deckRng));
+  r.profileDeck.length = MAX_ROUNDS * PROFILES_PER_YEAR;
   r.rounds = [];
   r.pending = null;
   r.log = [];
   r.ranking = [];
   r.winners = [];
-  r.paused = null;
+  r.paused = false;
   r.round = 0;
   r.gamesPlayed += 1;
   say(r, `🚜 La partie commence : ${r.teams.length} communes, ${r.settings.rounds} années.`);
-  nextRound(r, now);
+  nextRound(r);
 }
 
 const BOT_NAMES = ["Martin (IA)", "Léa (IA)", "Hugo (IA)", "Chloé (IA)", "Nathan (IA)", "Manon (IA)", "Louis (IA)", "Jade (IA)", "Gabin (IA)", "Inès (IA)", "Tom (IA)", "Lina (IA)"];
 
-/** Partie de test : chaque commune reçoit au moins deux joueurs (IA si besoin), puis la partie démarre. */
-export function startWithBots(r: Room, now = Date.now(), rng: Rng = Math.random) {
-  if (r.phase !== "lobby" && r.phase !== "end") throw new GameError("La partie est déjà en cours.");
-  if (!r.players.some((p) => !p.bot)) throw new GameError("Il faut au moins un vrai joueur dans la salle.");
+/** Complète les communes données jusqu'à 2 membres avec des joueurs virtuels. */
+function addBots(r: Room, teams: Team[], now = Date.now()) {
   const names = BOT_NAMES.filter((n) => !r.players.some((p) => p.name === n));
-  for (const t of r.teams)
+  for (const t of teams)
     while (members(r, t.id).length < 2 && names.length)
-      r.players.push({ id: randomId(10), token: randomId(24), name: names.shift()!, teamId: t.id, joinedAt: now, bot: true }); // identifiants toujours distincts
-  startGame(r, now, rng);
+      r.players.push({ id: randomId(10), token: randomId(24), name: names.shift()!, teamId: t.id, joinedAt: now, bot: true });
+}
+
+/** Partie de test en classe : chaque commune reçoit au moins deux joueurs (IA si besoin), puis la partie démarre. */
+export function startWithBots(r: Room, rng: Rng = Math.random) {
+  if (inGame(r)) throw new GameError("La partie est déjà en cours.");
+  if (!r.players.some((p) => !p.bot)) throw new GameError("Il faut au moins un vrai joueur dans la salle.");
+  addBots(r, r.teams);
+  startGame(r, rng);
+}
+
+/** Partie de test déjà lancée : le joueur est seul dans sa commune, chaque autre commune est jouée par 2 IA. */
+export function createSolo(playerName: string, opts: { teams?: unknown; rounds?: unknown; territory?: unknown }, rng: Rng = Math.random) {
+  const r = createRoom({ name: `Test · ${playerName}`.slice(0, 40), maxPlayers: MAX_PLAYERS, teams: opts.teams ?? 3, rounds: opts.rounds });
+  r.solo = true;
+  const me = join(r, playerName, rng);
+  me.teamId = r.teams[0].id;
+  const mine = TERRITORY_IDS.includes(opts.territory as Territory) ? (opts.territory as Territory) : "campagne";
+  // les autres territoires d'abord, pour comparer les trois
+  const others = [...TERRITORY_IDS.filter((l) => l !== mine), mine];
+  r.teams.forEach((t, i) => (t.territory = i === 0 ? mine : others[(i - 1) % others.length]));
+  addBots(r, r.teams.slice(1));
+  startGame(r, rng);
+  return { room: r, me };
+}
+
+const soloPlayer = (r: Room, playerId: string) => {
+  if (!r.solo) throw new GameError("Seul l'enseignant peut faire ça dans cette salle.");
+  const p = find(r, playerId);
+  if (!p || p.bot) throw new GameError("Tu ne fais pas partie de cette salle.");
+  return p;
+};
+
+/** Partie de test : le joueur passe lui-même à la phase suivante. */
+export function soloNext(r: Room, playerId: string) {
+  soloPlayer(r, playerId);
+  nextPhase(r);
+}
+
+export function soloReplay(r: Room, playerId: string, rng: Rng = Math.random) {
+  soloPlayer(r, playerId);
+  if (r.phase !== "end") throw new GameError("La partie n'est pas terminée.");
+  startGame(r, rng);
 }
 
 export function backToLobby(r: Room) {
   r.players = r.players.filter((p) => !p.bot);
   r.phase = "lobby";
   r.round = 0;
-  r.phaseEndsAt = null;
-  r.paused = null;
+  r.paused = false;
   r.proposals = [];
   r.votes = {};
   r.rounds = [];
@@ -329,93 +368,135 @@ export function backToLobby(r: Room) {
   r.teams = r.teams.map((t, i) => ({ ...freshTeam(i, t.name, t.territory), id: t.id }));
 }
 
-const dur = (r: Room, p: Phase) => (p === "lobby" || p === "end" ? 0 : r.settings.durations[p] * 1000);
-
-function enter(r: Room, phase: Phase, now: number) {
-  r.phase = phase;
-  r.phaseEndsAt = now + dur(r, phase);
-}
-
 export const currentEvent = (r: Room): EventId | null => (r.round >= 1 ? r.deck[r.round - 1] ?? null : null);
 export const currentProfiles = (r: Room): ProfileId[] =>
-  r.round >= 1 ? (r.profileDeck ?? []).slice((r.round - 1) * PROFILES_PER_YEAR, r.round * PROFILES_PER_YEAR) : [];
+  r.round >= 1 ? r.profileDeck.slice((r.round - 1) * PROFILES_PER_YEAR, r.round * PROFILES_PER_YEAR) : [];
 
-function nextRound(r: Room, now: number) {
+function snapshot(t: Team) {
+  return { ind: statsOf(t, false).ind, budget: t.budget, population: t.population, score: t.score };
+}
+
+function nextRound(r: Room) {
   r.round += 1;
   r.proposals = [];
   r.votes = {};
-  r.pending = null;
+  for (const t of r.teams) {
+    t.mods = {};
+    t.reserve = [];
+    t.drafts = {};
+    t.approvals = [];
+  }
+  r.pending = r.teams.map((t) => ({
+    teamId: t.id, before: snapshot(t), winner: null, votes: 0, voters: 0, bought: [], autoPlaced: [], eventNotes: [], eventMoney: 0,
+    income: 0, arrivals: [], missed: [], rules: [], notes: [], after: null,
+  }));
   const ev = EVENTS[currentEvent(r)!];
   say(r, `📅 Année ${r.round} : ${ev.emoji} ${ev.name}.`);
-  enter(r, "event", now);
+  r.phase = "event";
 }
 
-/* ------------------------------ plans et votes ------------------------------ */
+const pendingOf = (r: Room, teamId: string) => r.pending!.find((x) => x.teamId === teamId)!;
 
-export const planCost = (purchases: Purchase[]) => purchases.reduce((s, p) => s + BUILDINGS[p.b].cost, 0);
-
-/** Place les bâtiments choisis sur les premiers emplacements libres. */
-export function placeBuildings(t: Team, buildings: unknown): Purchase[] {
-  if (!Array.isArray(buildings)) return [];
-  const free = t.slots.map((b, i) => (b ? -1 : i)).filter((i) => i >= 0);
-  return buildings.map((x, i) => ({ b: (typeof x === "string" ? x : (x as Purchase)?.b) as BuildingId, slot: free[i] ?? -1 }));
-}
-
-/** Vérifie un plan pour une commune ; renvoie le message d'erreur ou null. */
-export function planError(t: Team, purchases: unknown): string | null {
-  if (!Array.isArray(purchases) || purchases.length < 1) return "Choisis au moins un bâtiment.";
-  if (purchases.length > RULES.maxPurchases) return `Au maximum ${RULES.maxPurchases} bâtiments par manche.`;
-  const seenSlots = new Set<number>();
-  const seenUnique = new Set<BuildingId>();
-  for (const raw of purchases as Purchase[]) {
-    if (!raw || !BUILDING_IDS.includes(raw.b)) return "Bâtiment inconnu.";
-    const b = BUILDINGS[raw.b];
-    if (b.land && b.land !== t.territory) return `« ${b.name} » se construit seulement en ${TERRITORIES[b.land].name.toLowerCase()}.`;
-    if (!Number.isInteger(raw.slot) || raw.slot < 0 || raw.slot >= RULES.slots) return "Plus de place dans la commune.";
-    if (seenSlots.has(raw.slot)) return "Deux bâtiments ne peuvent pas aller sur le même emplacement.";
-    seenSlots.add(raw.slot);
-    if (t.slots[raw.slot]) return `L'emplacement ${raw.slot + 1} est déjà occupé.`;
-    if (b.unique && (t.slots.includes(raw.b) || seenUnique.has(raw.b))) return `Une seule « ${b.name} » par commune.`;
-    if (b.unique) seenUnique.add(raw.b);
+/** L'enseignant (ou le joueur d'une partie de test) passe à la phase suivante. Aucun chronomètre. */
+export function nextPhase(r: Room) {
+  if (!inGame(r)) throw new GameError("Aucune partie en cours.");
+  r.paused = false;
+  switch (r.phase) {
+    case "event": r.phase = "profiles"; break;
+    case "profiles": r.phase = "proposals"; break;
+    case "proposals": r.phase = "discussion"; break;
+    case "discussion": r.phase = "vote"; break;
+    case "vote": resolvePurchases(r); r.phase = "placement"; break;
+    case "placement": resolvePlacement(r); resolveSettle(r); r.phase = "settle"; break;
+    case "settle": resolveSummary(r); r.phase = "summary"; break;
+    case "summary":
+      if (r.round >= r.settings.rounds) finish(r);
+      else nextRound(r);
+      break;
   }
-  if (planCost(purchases as Purchase[]) > t.budget) return "Budget insuffisant pour ce plan.";
+}
+
+/** L'enseignant remplace l'événement de l'année (avant que ses effets s'appliquent). */
+export function setEvent(r: Room, id: string) {
+  if (!EVENT_IDS.includes(id as EventId)) throw new GameError("Événement inconnu.");
+  if (!["event", "profiles", "proposals", "discussion", "vote"].includes(r.phase)) throw new GameError("L'événement se change en début d'année.");
+  r.deck[r.round - 1] = id as EventId;
+  say(r, `🔁 Nouvel événement : ${EVENTS[id as EventId].emoji} ${EVENTS[id as EventId].name}.`);
+}
+
+export function pause(r: Room) {
+  if (!inGame(r)) throw new GameError("Aucune partie en cours.");
+  r.paused = true;
+}
+export function resume(r: Room) {
+  r.paused = false;
+}
+
+/* ------------------------------ propositions et vote ------------------------------ */
+
+/** Prix d'un bâtiment cette année (événement « moitié prix »). */
+type PriceCtx = { round: number; deck?: EventId[]; event?: EventId | null };
+export function priceOf(r: PriceCtx, b: BuildingId) {
+  const id = r.event !== undefined ? r.event : r.round >= 1 ? r.deck?.[r.round - 1] : null;
+  const ev = id ? EVENTS[id] : null;
+  const f = ev?.discount?.b.includes(b) ? ev.discount.factor : 1;
+  return Math.round(BUILDINGS[b].cost * f);
+}
+export const planCost = (r: PriceCtx, list: BuildingId[]) => list.reduce((s, b) => s + priceOf(r, b), 0);
+
+/** Bâtiments qu'une commune peut acheter cette année (territoire + découverte progressive). */
+export const available = (land: Territory, round: number) => buildingsFor(land).filter((b) => BUILDINGS[b].from <= Math.max(1, round));
+
+const owned = (t: Team, b: BuildingId) => t.buildings.some((x) => x.b === b) || t.reserve.some((x) => x.b === b);
+
+/** Vérifie une idée pour une commune ; renvoie le message d'erreur ou null. */
+export function planError(r: Room, t: Team, list: unknown): string | null {
+  if (!Array.isArray(list) || list.length < 1) return "Choisis au moins un bâtiment.";
+  if (list.length > r.settings.maxPurchases) return `Au maximum ${r.settings.maxPurchases} bâtiment${r.settings.maxPurchases > 1 ? "s" : ""} par an.`;
+  const seen = new Set<BuildingId>();
+  for (const b of list as BuildingId[]) {
+    const B = BUILDINGS[b];
+    if (!B) return "Bâtiment inconnu.";
+    if (B.land && B.land !== t.territory) return `« ${B.name} » n'existe qu'en ${TERRITORIES[B.land].name.toLowerCase()}.`;
+    if (B.from > r.round) return `« ${B.name} » sera disponible en année ${B.from}.`;
+    if (B.unique && (owned(t, b) || seen.has(b))) return `Une seule « ${B.name} » par commune.`;
+    seen.add(b);
+  }
+  if (planCost(r, list as BuildingId[]) > t.budget) return "Budget insuffisant.";
+  if (!fitsAll(t, list as BuildingId[])) return "Pas assez de place compatible sur la carte.";
   return null;
 }
 
-/** Un élève dépose (ou modifie) son plan pendant la concertation : 1 ou 2 bâtiments (placés automatiquement). */
-export function submitPlan(r: Room, playerId: string, buildings: unknown, now = Date.now()) {
-  if (r.phase !== "discussion") throw new GameError("Les plans se proposent pendant la concertation.");
-  if (r.paused !== null) throw new GameError("La partie est en pause.");
+/** Un joueur dépose ou modifie son idée (phases « Mon idée » et « Concertation »). */
+export function propose(r: Room, playerId: string, buildings: unknown, now = Date.now()) {
+  if (r.phase !== "proposals" && r.phase !== "discussion") throw new GameError("Ce n'est pas le moment de proposer.");
+  if (r.paused) throw new GameError("La partie est en pause.");
   const p = find(r, playerId);
   const t = teamOf(r, p?.teamId);
   if (!p || !t) throw new GameError("Tu n'as pas d'équipe.");
-  const purchases = placeBuildings(t, buildings);
-  const err = planError(t, purchases);
+  const list = Array.isArray(buildings) ? buildings.map(String) : buildings;
+  const err = planError(r, t, list);
   if (err) throw new GameError(err);
-  const clean = purchases.map((x) => ({ b: x.b, slot: x.slot }));
   const mine = r.proposals.find((x) => x.playerId === playerId);
-  if (mine) mine.purchases = clean;
-  else r.proposals.push({ id: randomId(8), teamId: t.id, playerId, purchases: clean, at: now });
+  if (mine) mine.buildings = [...(list as BuildingId[])];
+  else r.proposals.push({ id: randomId(8), teamId: t.id, playerId, buildings: [...(list as BuildingId[])], at: now });
 }
 
-export function withdrawPlan(r: Room, playerId: string) {
-  if (r.phase !== "discussion") throw new GameError("Les plans se proposent pendant la concertation.");
+export function withdraw(r: Room, playerId: string) {
+  if (r.phase !== "proposals" && r.phase !== "discussion") throw new GameError("Ce n'est pas le moment de proposer.");
   r.proposals = r.proposals.filter((x) => x.playerId !== playerId);
 }
 
-/** Un élève vote pour un plan de son équipe (ou « none »), modifiable jusqu'à la clôture. */
-export function vote(r: Room, playerId: string, choice: string, now = Date.now()) {
+export function vote(r: Room, playerId: string, choice: string) {
   if (r.phase !== "vote") throw new GameError("Ce n'est pas le moment de voter.");
-  if (r.paused !== null) throw new GameError("La partie est en pause.");
+  if (r.paused) throw new GameError("La partie est en pause.");
   const p = find(r, playerId);
   if (!p?.teamId) throw new GameError("Tu n'as pas d'équipe.");
-  if (choice !== "none" && !r.proposals.some((x) => x.id === choice && x.teamId === p.teamId)) throw new GameError("Ce plan n'existe pas dans ton équipe.");
+  if (choice !== "none" && !r.proposals.some((x) => x.id === choice && x.teamId === p.teamId)) throw new GameError("Cette idée n'existe pas dans ton équipe.");
   r.votes[playerId] = choice;
-  // tout le monde a voté : on n'attend pas la fin du chrono
-  if (r.players.every((x) => !x.teamId || r.votes[x.id])) r.phaseEndsAt = Math.min(r.phaseEndsAt ?? now, now);
 }
 
-/** Plan gagnant d'une équipe : pluralité, puis le moins cher, puis le premier déposé. Aucun vote : rien. */
+/** Idée gagnante d'une équipe : le plus de voix, puis la moins chère, puis la première déposée. Aucun vote : rien. */
 export function winningPlan(r: Room, teamId: string): { winner: Proposal | null; votes: number; voters: number } {
   const voters = members(r, teamId).filter((p) => r.votes[p.id]);
   if (!voters.length) return { winner: null, votes: 0, voters: 0 };
@@ -423,167 +504,213 @@ export function winningPlan(r: Room, teamId: string): { winner: Proposal | null;
   for (const p of voters) count.set(r.votes[p.id], (count.get(r.votes[p.id]) ?? 0) + 1);
   const options = [
     { id: "none", cost: 0, at: -Infinity, prop: null as Proposal | null },
-    ...r.proposals.filter((x) => x.teamId === teamId).map((x) => ({ id: x.id, cost: planCost(x.purchases), at: x.at, prop: x as Proposal | null })),
+    ...r.proposals.filter((x) => x.teamId === teamId).map((x) => ({ id: x.id, cost: planCost(r, x.buildings), at: x.at, prop: x as Proposal | null })),
   ].map((o) => ({ ...o, n: count.get(o.id) ?? 0 }));
   options.sort((a, b) => b.n - a.n || a.cost - b.cost || a.at - b.at);
   return { winner: options[0].prop, votes: options[0].n, voters: voters.length };
 }
 
-/* ------------------------------ résolution ------------------------------ */
-
-const has = (t: Team, ...ids: BuildingId[]) => ids.some((id) => t.slots.includes(id));
-const countOf = (t: Team, id: BuildingId) => t.slots.filter((x) => x === id).length;
-export const capacityOf = (t: Team) => TERRITORIES[t.territory].capacity + t.slots.reduce((s, b) => s + (b ? BUILDINGS[b].capacity ?? 0 : 0), 0);
-const countAny = (t: Team, ...ids: BuildingId[]) => t.slots.filter((x) => x && ids.includes(x)).length;
-/** Le profil trouve-t-il ce qu'il cherche dans cette commune ? */
-export const fitsProfile = (t: Team, prof: ProfileId) =>
-  capacityOf(t) - t.population >= PROFILES[prof].people && PROFILES[prof].needs.every((g) => has(t, ...g));
-
-/** Étapes 1 et 2 : valider et débiter les achats, ajouter les effets des bâtiments. */
-function resolveBuild(r: Room) {
-  r.pending = r.teams.map((t) => {
+/** Fin du vote : l'idée gagnante est payée et ses bâtiments vont dans la réserve (pas encore sur la carte). */
+function resolvePurchases(r: Room) {
+  for (const t of r.teams) {
+    const tr = pendingOf(r, t.id);
     const { winner, votes, voters } = winningPlan(r, t.id);
-    const tr: TeamRound = {
-      teamId: t.id, bought: [], winner: winner?.id ?? null, votes, voters, income: 0, eventMoney: 0, popGain: 0, welcomed: false, notes: [],
-      ind: { ...t.ind }, budget: t.budget, population: t.population, score: t.score,
-    };
-    if (winner) {
-      const err = planError(t, winner.purchases); // revérifié à la résolution
-      if (err) tr.notes.push(`Plan refusé : ${err}`);
-      else {
-        t.budget -= planCost(winner.purchases);
-        for (const pu of winner.purchases) {
-          t.slots[pu.slot] = pu.b;
-          for (const [k, v] of Object.entries(BUILDINGS[pu.b].effects)) t.ind[k as Ind] += v!;
-        }
-        tr.bought = winner.purchases.map((x) => ({ ...x }));
-        say(r, `🏗️ ${t.symbol} ${t.name} construit : ${tr.bought.map((x) => BUILDINGS[x.b].name).join(" + ")}.`);
-      }
-    } else if (!voters) tr.notes.push("Aucun vote : aucun achat.");
-    if (winner === null && voters) tr.notes.push("L'équipe a choisi de ne rien acheter.");
-    return tr;
-  });
+    Object.assign(tr, { winner: winner?.id ?? null, votes, voters });
+    if (!winner) {
+      tr.notes.push(voters ? "L'équipe a choisi de ne rien acheter." : "Aucun vote : aucun achat.");
+      continue;
+    }
+    const err = planError(r, t, winner.buildings); // revérifié au moment d'acheter
+    if (err) {
+      tr.notes.push(`Achat refusé : ${err}`);
+      continue;
+    }
+    t.budget -= planCost(r, winner.buildings);
+    t.reserve = winner.buildings.map((b) => ({ id: randomId(6), b }));
+    tr.bought = [...winner.buildings];
+    say(r, `🛒 ${t.symbol} ${t.name} achète : ${winner.buildings.map((b) => BUILDINGS[b].name).join(" + ")}.`);
+  }
 }
 
-/** Étapes 3 à 7 : revenus, carte événement, bornes, profils d'habitants, score. */
+/* ------------------------------ placement ------------------------------ */
+
+const draftsAsPlaced = (t: Team, except?: string): Placed[] =>
+  Object.entries(t.drafts).filter(([id]) => id !== except).map(([id, d]) => ({ id, b: t.reserve.find((x) => x.id === id)!.b, cells: d.cells }));
+
+function placingTeam(r: Room, playerId: string) {
+  if (r.phase !== "placement") throw new GameError("Ce n'est pas le moment de placer.");
+  if (r.paused) throw new GameError("La partie est en pause.");
+  const t = teamOf(r, find(r, playerId)?.teamId);
+  if (!t) throw new GameError("Tu n'as pas d'équipe.");
+  return t;
+}
+
+/** Un joueur pose (ou déplace) un bâtiment de la réserve sur la carte de son équipe (brouillon partagé). */
+export function place(r: Room, playerId: string, itemId: string, anchor: number, dir: Dir = "x") {
+  const t = placingTeam(r, playerId);
+  const item = t.reserve.find((x) => x.id === itemId);
+  if (!item) throw new GameError("Ce bâtiment n'est plus dans la réserve.");
+  const cells = cellsFor(item.b, Math.floor(anchor), dir === "y" ? "y" : "x");
+  const err = placeError(t.territory, item.b, cells, [...t.buildings, ...draftsAsPlaced(t, itemId)]);
+  if (err) throw new GameError(err);
+  t.drafts[itemId] = { cells: cells!, by: playerId };
+  t.approvals = [];
+}
+
+export function unplace(r: Room, playerId: string, itemId: string) {
+  const t = placingTeam(r, playerId);
+  delete t.drafts[itemId];
+  t.approvals = [];
+}
+
+/** Un joueur valide le placement ; quand toute l'équipe a validé, les bâtiments sont construits. */
+export function approve(r: Room, playerId: string) {
+  const t = placingTeam(r, playerId);
+  if (!t.reserve.length) throw new GameError("Rien à placer.");
+  if (t.reserve.some((x) => !t.drafts[x.id])) throw new GameError("Placez d'abord tous les bâtiments de la réserve.");
+  if (!t.approvals.includes(playerId)) t.approvals.push(playerId);
+  if (members(r, t.id).every((p) => t.approvals.includes(p.id))) build(r, t);
+}
+
+/** Construit les bâtiments placés de la réserve. */
+function build(r: Room, t: Team) {
+  for (const item of t.reserve) {
+    const d = t.drafts[item.id];
+    if (d) t.buildings.push({ id: item.id, b: item.b, cells: d.cells });
+  }
+  const done = t.reserve.filter((x) => t.drafts[x.id]);
+  if (done.length) say(r, `🏗️ ${t.symbol} ${t.name} construit : ${done.map((x) => BUILDINGS[x.b].name).join(" + ")}.`);
+  t.reserve = t.reserve.filter((x) => !t.drafts[x.id]);
+  t.drafts = {};
+  t.approvals = [];
+  t.score = scoreOf(t);
+}
+
+/** Fin du placement : on construit ce qui est placé, et on place automatiquement le reste au meilleur endroit. */
+function resolvePlacement(r: Room) {
+  for (const t of r.teams) {
+    const tr = pendingOf(r, t.id);
+    if (t.reserve.length) build(r, t);
+    for (const item of [...t.reserve]) {
+      const s = bestSpot(t, item.b);
+      if (s) {
+        t.buildings.push({ id: item.id, b: item.b, cells: s.cells });
+        tr.autoPlaced.push(item.b);
+      } else {
+        t.budget += priceOf(r, item.b);
+        tr.notes.push(`${BUILDINGS[item.b].name} : plus de place, remboursé.`);
+      }
+    }
+    if (tr.autoPlaced.length) say(r, `🤖 ${t.symbol} ${t.name} : placé automatiquement (${tr.autoPlaced.map((b) => BUILDINGS[b].name).join(", ")}).`);
+    t.reserve = [];
+    t.drafts = {};
+    t.approvals = [];
+    t.score = scoreOf(t);
+  }
+}
+
+/* ------------------------------ installation et bilan ------------------------------ */
+
+const hasAny = (t: Team, list: BuildingId[]) => list.some((b) => t.buildings.some((x) => x.b === b));
+
+/** L'événement de l'année concerne-t-il cette commune ? */
+export function concerned(t: Team, ev: EventId) {
+  const E = EVENTS[ev];
+  if (E.land && E.land !== t.territory) return false;
+  if (E.with && !hasAny(t, E.with)) return false;
+  if (E.without && hasAny(t, E.without)) return false;
+  return true;
+}
+
+/** Phase 7 : effets de l'événement sur les indicateurs, puis arrivée des habitants. */
+function resolveSettle(r: Room) {
+  const ev = currentEvent(r)!;
+  const E = EVENTS[ev];
+  for (const t of r.teams) {
+    const tr = pendingOf(r, t.id);
+    if (concerned(t, ev)) {
+      if (E.ind) {
+        t.mods = { ...E.ind };
+        tr.eventNotes.push(`${E.emoji} ${Object.entries(E.ind).map(([k, v]) => `${indName(k as Ind)} ${v! > 0 ? "+" : ""}${v}`).join(", ")} cette année`);
+      }
+      if (E.people) {
+        const s = statsOf(t);
+        const add = Math.max(0, Math.min(E.people, s.capacity - t.population));
+        if (add) {
+          t.population += add;
+          tr.arrivals.push({ profile: null, people: add });
+        }
+        tr.eventNotes.push(add ? `${E.emoji} +${add} habitants` : `${E.emoji} Plus de logements libres pour les citadins`);
+      }
+    }
+    for (const p of currentProfiles(r)) {
+      const c = checkProfile(p, t, statsOf(t));
+      if (c.ok) {
+        t.population += PROFILES[p].people;
+        tr.arrivals.push({ profile: p, people: PROFILES[p].people });
+        say(r, `${PROFILES[p].emoji} ${PROFILES[p].name} s'installe à ${t.symbol} ${t.name}.`);
+      } else tr.missed.push({ profile: p, reasons: c.conditions.filter((x) => !x.ok).map((x) => x.label) });
+    }
+    t.score = scoreOf(t);
+  }
+}
+
+const indName = (k: Ind) => ({ mob: "Mobilité", san: "Santé", tou: "Tourisme", tec: "Technologie", vie: "Qualité de vie" })[k];
+
+/** Revenus de l'année (avec les effets de l'événement sur certains revenus). */
+export function yearIncome(t: Team, ev: EventId | null) {
+  const s = statsOf(t);
+  let income = s.income;
+  const E = ev ? EVENTS[ev] : null;
+  if (E?.income && concerned(t, ev!))
+    for (const p of t.buildings) if (E.income.b.includes(p.b)) income -= BUILDINGS[p.b].income * (1 - E.income.factor);
+  return Math.round(income);
+}
+
+/** Argent gagné ou perdu à cause de l'événement. */
+export function eventMoney(t: Team, ev: EventId) {
+  const E = EVENTS[ev];
+  if (!concerned(t, ev)) return 0;
+  let m = E.money ?? 0;
+  if (E.moneyPer && E.with) m += E.moneyPer * t.buildings.filter((x) => E.with!.includes(x.b)).length;
+  if (E.exposed) m += E.exposed.money * exposedBuildings(t, E.exposed.terrain).length;
+  return m;
+}
+
+/** Bâtiments qui touchent un terrain à risque (rivière, mer, rochers). */
+export function exposedBuildings(t: Pick<Team, "territory" | "buildings">, terrain: string) {
+  const land = terrainOf(t.territory);
+  return t.buildings.filter((p) => around(p.cells).some((n) => land[n] === terrain));
+}
+
+/** Phase 8 : revenus versés, bilan de l'année. */
 function resolveSummary(r: Room) {
   const ev = currentEvent(r)!;
-  const pending = r.pending ?? r.teams.map((t) => ({ teamId: t.id, bought: [], winner: null, votes: 0, voters: 0, income: 0, eventMoney: 0, popGain: 0, welcomed: false, notes: [], ind: t.ind, budget: t.budget, population: t.population, score: t.score }) as TeamRound);
   for (const t of r.teams) {
-    const tr = pending.find((x) => x.teamId === t.id)!;
-    // 3. revenus (sécheresse : fermes et coopérative à moitié ; hiver sans neige : station de ski à zéro)
-    let income = TERRITORIES[t.territory].baseIncome;
-    for (const b of t.slots) {
-      if (!b) continue;
-      let v = BUILDINGS[b].income;
-      if (ev === "secheresse" && (b === "ferme" || b === "cooperative")) v /= 2;
-      if (ev === "neige" && b === "ski") v = 0;
-      income += v;
-    }
-    t.budget += income;
-    tr.income = income;
-    // 4. autres effets de la carte
-    let money = 0;
-    const note = (s: string) => tr.notes.push(s);
-    switch (ev) {
-      case "exode": {
-        const add = Math.max(0, Math.min(15, capacityOf(t) - t.population));
-        t.population += add;
-        tr.popGain += add;
-        note(add ? `🚚 +${add} habitants` : "🚚 Plus de place pour de nouveaux habitants");
-        break;
-      }
-      case "fibre":
-        if (has(t, "fibre")) { t.ind.E += 6; note("📶 Emplois +6"); }
-        break;
-      case "tourisme":
-        money = 4000 * countAny(t, "gite", "refuge", "camping", "nautique", "equestre");
-        break;
-      case "commerce":
-        if (!has(t, "boulangerie", "marche")) { t.ind.Q -= 8; note("🏚️ Bien-être −8 (ni boulangerie ni marché)"); }
-        break;
-      case "secheresse":
-        if (has(t, "ferme", "cooperative")) note("🌵 Fermes et coopérative : revenu divisé par deux");
-        break;
-      case "producteurs":
-        money = 3000 * countAny(t, "ferme", "cooperative", "fromagerie");
-        break;
-      case "mobilite":
-        if (!has(t, "transport")) { t.ind.Q -= 5; note("🚗 Bien-être −5 (pas de bus)"); }
-        break;
-      case "patrimoine":
-        if (has(t, "parc", "sentier")) { t.ind.T += 6; note("🏰 Tourisme +6"); }
-        break;
-      case "transition":
-        if (has(t, "eolienne", "barrage", "methaniseur")) money = 5000;
-        break;
-      case "soins":
-        if (!has(t, "sante")) { t.ind.Q -= 6; note("🩺 Bien-être −6 (pas de maison de santé)"); }
-        break;
-      case "tempete":
-        if (t.territory === "plage" && !has(t, "dunes")) {
-          t.ind.N -= 8;
-          money = -5000;
-          note("🌊 Nature −8 (pas de protection des dunes)");
-        }
-        break;
-      case "neige":
-        if (has(t, "ski")) note("🫠 La station de ski ne rapporte rien cette année");
-        if (t.territory === "montagne" && !has(t, "refuge", "sentier")) { t.ind.T -= 6; note("🫠 Tourisme −6 (ni refuge ni sentier)"); }
-        break;
-    }
-    if (money) { t.budget += money; note(`${EVENTS[ev].emoji} ${money > 0 ? "+" : "−"}${Math.abs(money).toLocaleString("fr-FR")} €`); }
-    tr.eventMoney = money;
-    // 5. bornes
-    for (const k of INDICATORS) t.ind[k] = clamp(t.ind[k]);
-    t.budget = Math.max(0, t.budget);
-  }
-  // 6. profils d'habitants : chacun choisit une commune qui a ce qu'il cherche et des places (meilleur bien-être d'abord)
-  const profiles = currentProfiles(r);
-  const rng = seeded(r.seed + r.round * 7919);
-  const settled: (string | null)[] = [];
-  for (const prof of profiles) {
-    const P = PROFILES[prof];
-    const draw = new Map(r.teams.map((t) => [t.id, rng()]));
-    const cands = r.teams.filter((t) => fitsProfile(t, prof)).sort((a, b) => b.ind.Q - a.ind.Q || a.population - b.population || draw.get(a.id)! - draw.get(b.id)!);
-    const to = cands[0] ?? null;
-    settled.push(to?.id ?? null);
-    if (to) {
-      to.population += P.people;
-      const tr = pending.find((x) => x.teamId === to.id)!;
-      tr.popGain += P.people;
-      tr.welcomed = true;
-      tr.notes.push(`${P.emoji} ${P.name} s'installe (+${P.people} habitants)`);
-      say(r, `${P.emoji} ${P.name} s'installe à ${to.symbol} ${to.name} (+${P.people} habitants).`);
-    } else say(r, `${P.emoji} ${P.name} ne trouve aucune commune qui lui convient.`);
-  }
-  // 7. score et journal de manche
-  for (const t of r.teams) {
+    const tr = pendingOf(r, t.id);
+    tr.income = yearIncome(t, ev);
+    tr.eventMoney = eventMoney(t, ev);
+    const E = EVENTS[ev];
+    if (concerned(t, ev) && E.income) tr.eventNotes.push(`${E.emoji} Revenus réduits : ${E.income.b.filter((b) => t.buildings.some((x) => x.b === b)).map((b) => BUILDINGS[b].name).join(", ")}`);
+    if (tr.eventMoney) tr.eventNotes.push(`${E.emoji} ${tr.eventMoney > 0 ? "+" : "−"}${Math.abs(tr.eventMoney).toLocaleString("fr-FR")} €`);
+    t.budget = Math.max(0, t.budget + tr.income + tr.eventMoney);
     t.score = scoreOf(t);
-    const tr = pending.find((x) => x.teamId === t.id)!;
-    tr.ind = { ...t.ind };
-    tr.budget = t.budget;
-    tr.population = t.population;
-    tr.score = t.score;
+    tr.rules = activeRules(t.territory, t.buildings);
+    tr.after = { ind: statsOf(t, false).ind, budget: t.budget, population: t.population, score: t.score };
   }
-  r.rounds.push({ round: r.round, event: ev, profiles, settled, teams: pending });
-  r.pending = null;
+  r.rounds.push({ round: r.round, event: ev, profiles: currentProfiles(r), teams: structuredClone(r.pending!) });
 }
 
-/** Score : moyenne des 4 jauges + 1 point tous les 5 nouveaux habitants (non arrondi : on arrondit à l'affichage). */
-export function scoreOf(t: Pick<Team, "ind" | "population">) {
-  const mean = INDICATORS.reduce((s, k) => s + clamp(t.ind[k]), 0) / INDICATORS.length;
-  return mean + Math.max(0, t.population - RULES.startPopulation) / RULES.newcomersPerPoint;
-}
-
-const EPS = 1e-9;
-/** Classement : score, puis environnement, puis qualité de vie ; à égalité parfaite, victoire partagée. */
+/** Classement : score, puis habitants, puis qualité de vie ; à égalité parfaite, victoire partagée. */
 export function rank(teams: Team[]) {
-  const cmp = (a: Team, b: Team) =>
-    Math.abs(b.score - a.score) > EPS ? b.score - a.score : b.ind.N !== a.ind.N ? b.ind.N - a.ind.N : b.ind.Q - a.ind.Q;
+  const key = (t: Team) => [t.score, t.population, statsOf(t, false).ind.vie];
+  const cmp = (a: Team, b: Team) => {
+    const ka = key(a), kb = key(b);
+    for (let i = 0; i < ka.length; i++) if (ka[i] !== kb[i]) return kb[i] - ka[i];
+    return 0;
+  };
   const sorted = [...teams].sort(cmp);
-  const best = sorted[0];
-  return { order: sorted.map((t) => t.id), winners: sorted.filter((t) => cmp(t, best) === 0).map((t) => t.id) };
+  return { order: sorted.map((t) => t.id), winners: sorted.filter((t) => cmp(t, sorted[0]) === 0).map((t) => t.id) };
 }
 
 function finish(r: Room) {
@@ -591,130 +718,19 @@ function finish(r: Room) {
   r.ranking = order;
   r.winners = winners;
   r.phase = "end";
-  r.phaseEndsAt = null;
-  r.paused = null;
+  r.paused = false;
   const names = winners.map((id) => teamOf(r, id)!).map((t) => `${t.symbol} ${t.name}`);
   say(r, `🏆 ${names.join(" et ")} ${names.length > 1 ? "remportent" : "remporte"} la partie !`);
 }
 
-/* ------------------------------ temps et IA ------------------------------ */
-
-/** Plan aléatoire et valide pour un joueur virtuel. */
-function botPlan(t: Team, rng: Rng): Purchase[] | null {
-  const free = t.slots.filter((b) => !b).length;
-  const n = Math.min(free, rng() < 0.5 ? 1 : 2);
-  const options = buildingsFor(t.territory);
-  for (let tries = 0; tries < 20 && n > 0; tries++) {
-    const plan = placeBuildings(t, Array.from({ length: n }, () => options[Math.floor(rng() * options.length)]));
-    if (!planError(t, plan)) return plan;
-  }
-  return null;
-}
-
-function runBots(r: Room, now: number): boolean {
-  let changed = false;
-  for (const p of r.players) {
-    if (!p.bot || !p.teamId) continue;
-    const t = teamOf(r, p.teamId)!;
-    if (r.phase === "discussion" && !r.proposals.some((x) => x.playerId === p.id) && Math.random() < 0.6) {
-      const plan = botPlan(t, Math.random);
-      if (plan) {
-        submitPlan(r, p.id, plan.map((x) => x.b), now);
-        changed = true;
-      }
-    }
-    if (r.phase === "vote" && !r.votes[p.id]) {
-      const opts = ["none", ...r.proposals.filter((x) => x.teamId === p.teamId).map((x) => x.id)];
-      vote(r, p.id, opts[Math.floor(Math.random() * opts.length)], now);
-      changed = true;
-    }
-  }
-  return changed;
-}
-
-/** Fait avancer la partie selon l'horloge (appelé à chaque lecture et action). */
-export function advance(r: Room, now = Date.now()): boolean {
-  let changed = false;
-  // salle créée avant les territoires : campagne par défaut
-  for (const t of r.teams)
-    if (!t.territory) {
-      t.territory = "campagne";
-      for (const k of INDICATORS) t.ind[k] ??= TERRITORIES.campagne.start[k];
-      changed = true;
-    }
-  r.profileDeck ??= [];
-  for (let guard = 0; guard < 20; guard++) {
-    if (r.phase === "lobby" || r.phase === "end" || r.paused !== null) break;
-    if ((r.phase === "discussion" || r.phase === "vote") && r.players.some((p) => p.bot) && runBots(r, now)) changed = true;
-    if (r.phaseEndsAt === null || now < r.phaseEndsAt) break;
-    // salle restée sans lecture un moment : la phase suivante part de maintenant (pas de rafale de phases)
-    const at = Math.max(r.phaseEndsAt, now - 1500);
-    switch (r.phase) {
-      case "event":
-        enter(r, "discussion", at);
-        break;
-      case "discussion":
-        enter(r, "vote", at);
-        break;
-      case "vote":
-        resolveBuild(r);
-        enter(r, "build", at);
-        break;
-      case "build":
-        resolveSummary(r);
-        enter(r, "summary", at);
-        break;
-      case "summary":
-        if (r.round >= r.settings.rounds) finish(r);
-        else nextRound(r, at);
-        break;
-    }
-    changed = true;
-  }
-  return changed;
-}
-
-/* ------------------------------ commandes du formateur ------------------------------ */
-
-export function pause(r: Room, now = Date.now()) {
-  if (r.phase === "lobby" || r.phase === "end") throw new GameError("Aucune partie en cours.");
-  if (r.paused !== null) return;
-  r.paused = Math.max(0, (r.phaseEndsAt ?? now) - now);
-  r.phaseEndsAt = null;
-  say(r, "⏸️ Pause.");
-}
-
-export function resume(r: Room, now = Date.now()) {
-  if (r.paused === null) return;
-  r.phaseEndsAt = now + r.paused;
-  r.paused = null;
-  say(r, "▶️ Reprise.");
-}
-
-/** Termine la phase en cours tout de suite. */
-export function skipPhase(r: Room, now = Date.now()) {
-  if (r.phase === "lobby" || r.phase === "end") throw new GameError("Aucune partie en cours.");
-  if (r.paused !== null) resume(r, now);
-  r.phaseEndsAt = now;
-  advance(r, now);
-}
-
-/** Ajoute du temps à la phase en cours. */
-export function extend(r: Room, seconds: number, now = Date.now()) {
-  if (r.phase === "lobby" || r.phase === "end") throw new GameError("Aucune partie en cours.");
-  const ms = Math.max(5, Math.min(300, Math.floor(seconds) || 30)) * 1000;
-  if (r.paused !== null) r.paused += ms;
-  else r.phaseEndsAt = Math.max(r.phaseEndsAt ?? now, now) + ms;
-}
-
-/** Arrête la partie maintenant et affiche le classement. */
+/** Arrête la partie maintenant (l'année en cours n'est pas terminée) et affiche le classement. */
 export function endGame(r: Room) {
-  if (r.phase === "lobby" || r.phase === "end") throw new GameError("Aucune partie en cours.");
-  if (r.pending) resolveSummary(r); // achats déjà payés : on termine proprement la manche
+  if (!inGame(r)) throw new GameError("Aucune partie en cours.");
+  if (r.phase === "placement") resolvePlacement(r);
   finish(r);
 }
 
-export function kick(r: Room, id: string, now = Date.now()) {
+export function kick(r: Room, id: string) {
   const p = find(r, id);
   if (!p) throw new GameError("Joueur introuvable.");
   r.players = r.players.filter((x) => x.id !== id);
@@ -722,58 +738,185 @@ export function kick(r: Room, id: string, now = Date.now()) {
   r.proposals = r.proposals.filter((x) => x.playerId !== id);
   delete r.votes[id];
   for (const [voter, choice] of Object.entries(r.votes)) if (gone.has(choice)) delete r.votes[voter];
-  if (r.phase !== "lobby" && r.phase !== "end") say(r, `🚪 ${p.name} quitte la partie.`);
-  if (r.phase === "vote" && r.players.every((x) => !x.teamId || r.votes[x.id])) r.phaseEndsAt = Math.min(r.phaseEndsAt ?? now, now);
+  for (const t of r.teams) t.approvals = t.approvals.filter((x) => x !== id);
+  // l'équipe avait peut-être tout validé sauf ce joueur
+  const t = teamOf(r, p.teamId);
+  if (t && r.phase === "placement" && t.reserve.length && t.approvals.length && members(r, t.id).every((m) => t.approvals.includes(m.id))) build(r, t);
+  if (inGame(r)) say(r, `🚪 ${p.name} quitte la partie.`);
+}
+
+/* ------------------------------ IA ------------------------------ */
+
+/**
+ * Intérêt d'un achat pour une commune (en « points de score » estimés) : gain d'indicateurs à la meilleure place,
+ * places de logement, habitants qu'il rapproche, revenus sur les années restantes, moins le prix.
+ */
+export function buildingValue(r: Room, t: Team, b: BuildingId, others: Placed[] = t.buildings): number {
+  const spot = bestSpot(t, b, others);
+  if (!spot) return -Infinity;
+  const B = BUILDINGS[b];
+  const yearsLeft = Math.max(0, r.settings.rounds - r.round);
+  const before = computeStats({ ...t, buildings: others });
+  const after = computeStats({ ...t, buildings: [...others, { id: "?v", b, cells: spot.cells }] });
+  let v = indSum(after.ind) - indSum(before.ind);
+  // habitants : profils rapprochés (tous les profils, pondérés par la chance qu'ils reviennent)
+  const chance = Math.min(1, ((yearsLeft + 1) * PROFILES_PER_YEAR) / PROFILE_IDS.length);
+  const tb = { ...t, buildings: others }, ta = { ...t, buildings: [...others, { id: "?v", b, cells: spot.cells }] };
+  for (const p of PROFILE_IDS) {
+    const g0 = profileGap(p, tb, before), g1 = profileGap(p, ta, after);
+    if (g1 < g0) v += (chance * (PROFILES[p].people / 2) * (g0 - g1)) / Math.max(1, g0);
+  }
+  if (B.capacity && before.capacity - t.population < 8) v += B.capacity / 8;
+  v += ((after.income - before.income) * yearsLeft) / 8000;
+  return v - priceOf(r, b) / 10000;
+}
+
+function botPlan(r: Room, t: Team, rng: Rng): BuildingId[] | null {
+  const chosen: BuildingId[] = [];
+  let placed = [...t.buildings];
+  for (let n = 0; n < r.settings.maxPurchases; n++) {
+    const ranked = available(t.territory, r.round)
+      .map((b) => ({ b, v: buildingValue(r, t, b, placed) + (rng() - 0.5) * 1.5 }))
+      .filter((x) => x.v > 0 && !planError(r, t, [...chosen, x.b]))
+      .sort((a, b) => b.v - a.v);
+    if (!ranked.length) break;
+    chosen.push(ranked[0].b);
+    const s = bestSpot(t, ranked[0].b, placed);
+    if (s) placed = [...placed, { id: `?b${n}`, b: ranked[0].b, cells: s.cells }];
+  }
+  return chosen.length ? chosen : null;
+}
+
+const planValue = (r: Room, t: Team, list: BuildingId[]) => {
+  let placed = [...t.buildings];
+  let v = 0;
+  for (const [i, b] of list.entries()) {
+    v += buildingValue(r, t, b, placed);
+    const s = bestSpot(t, b, placed);
+    if (s) placed = [...placed, { id: `?p${i}`, b, cells: s.cells }];
+  }
+  return v;
+};
+
+function runBots(r: Room): boolean {
+  let changed = false;
+  for (const p of r.players) {
+    if (!p.bot || !p.teamId) continue;
+    const t = teamOf(r, p.teamId)!;
+    const humans = members(r, t.id).some((m) => !m.bot);
+    if ((r.phase === "proposals" || r.phase === "discussion") && !r.proposals.some((x) => x.playerId === p.id)) {
+      const plan = botPlan(r, t, Math.random);
+      if (plan) {
+        propose(r, p.id, plan);
+        changed = true;
+      }
+    }
+    if (r.phase === "vote" && !r.votes[p.id]) {
+      const best = r.proposals
+        .filter((x) => x.teamId === t.id && !planError(r, t, x.buildings))
+        .map((x) => ({ id: x.id, v: planValue(r, t, x.buildings) }))
+        .sort((a, b) => b.v - a.v)[0];
+      vote(r, p.id, best && best.v > 0 ? best.id : "none");
+      changed = true;
+    }
+    if (r.phase === "placement" && t.reserve.length) {
+      // dans une équipe d'IA, elles placent elles-mêmes ; avec des humains, elles se contentent de valider
+      if (!humans)
+        for (const item of t.reserve)
+          if (!t.drafts[item.id]) {
+            const s = bestSpot(t, item.b, [...t.buildings, ...draftsAsPlaced(t, item.id)]);
+            if (s) {
+              place(r, p.id, item.id, s.anchor, s.dir);
+              changed = true;
+            }
+          }
+      if (t.reserve.length && t.reserve.every((x) => t.drafts[x.id]) && !t.approvals.includes(p.id)) {
+        approve(r, p.id);
+        changed = true;
+      }
+    }
+  }
+  return changed;
+}
+
+/** Appelé à chaque lecture et action : migration des anciennes salles, et les IA jouent. Aucun passage automatique de phase. */
+export function advance(r: Room): boolean {
+  let changed = false;
+  if ((r as { v?: number }).v !== 2) {
+    migrate(r);
+    changed = true;
+  }
+  if (inGame(r) && !r.paused && r.players.some((p) => p.bot) && runBots(r)) changed = true;
+  return changed;
+}
+
+/** Salle créée avec la première version des règles : on la remet en salle d'attente avec les nouvelles règles. */
+function migrate(r: Room) {
+  const old = r as unknown as { teams?: { name?: string }[]; settings?: { teams?: number; rounds?: number } };
+  const n = Math.max(MIN_TEAMS, Math.min(MAX_TEAMS, old.teams?.length || old.settings?.teams || 3));
+  r.v = 2;
+  r.settings = { teams: n, rounds: Math.min(MAX_ROUNDS, Math.max(3, old.settings?.rounds ?? DEFAULT_ROUNDS)), maxPurchases: RULES.maxPurchases };
+  r.teams = Array.from({ length: n }, (_, i) => freshTeam(i, old.teams?.[i]?.name));
+  r.players = (r.players ?? []).filter((p) => !p.bot).map((p) => ({ ...p, teamId: r.teams.some((t) => t.id === p.teamId) ? p.teamId : r.teams[0].id }));
+  r.deck = [];
+  r.profileDeck = [];
+  r.gamesPlayed ??= 0;
+  backToLobby(r);
 }
 
 /* ------------------------------ vues ------------------------------ */
 
-export type RoomSummary = { id: string; name: string; players: number; maxPlayers: number; phase: Phase };
-export const summarize = (r: Room): RoomSummary => ({ id: r.id, name: r.name, players: r.players.length, maxPlayers: r.maxPlayers, phase: r.phase });
+export type RoomSummary = { id: string; name: string; players: number; maxPlayers: number; phase: Phase; solo: boolean };
+export const summarize = (r: Room): RoomSummary => ({ id: r.id, name: r.name, players: r.players.length, maxPlayers: r.maxPlayers, phase: r.phase, solo: !!r.solo });
 
 /**
- * Vue d'une salle. Les plans et les votes ne sont visibles que dans l'équipe (et par le formateur) ;
- * l'écran projeté ne voit que le nombre de votes reçus.
+ * Vue d'une salle.
+ *  - « Mon idée » : chacun ne voit que sa proposition (l'enseignant voit tout).
+ *  - À partir de la concertation : les idées et le placement en cours sont visibles par l'équipe et l'enseignant.
+ *  - L'écran projeté ne voit que les compteurs et les bâtiments construits.
  */
 export function viewFor(r: Room, viewerId: string | null, admin: boolean) {
   const me = find(r, viewerId);
-  const canSee = (teamId: string) => admin || me?.teamId === teamId;
+  const sameTeam = (teamId: string) => admin || me?.teamId === teamId;
+  const canSeeProposal = (x: Proposal) => admin || x.playerId === me?.id || (r.phase !== "proposals" && me?.teamId === x.teamId);
   const nameOfP = (id: string) => find(r, id)?.name ?? "?";
+  const profiles = currentProfiles(r);
   return {
     id: r.id,
     name: r.name,
     maxPlayers: r.maxPlayers,
     autoStart: r.autoStart,
+    solo: !!r.solo,
     settings: r.settings,
     phase: r.phase,
     round: r.round,
-    phaseEndsAt: r.phaseEndsAt,
     paused: r.paused,
-    serverNow: Date.now(),
     event: currentEvent(r),
-    profiles: currentProfiles(r),
-    teams: r.teams.map((t) => ({
-      ...t,
-      ind: Object.fromEntries(INDICATORS.map((k) => [k, clamp(t.ind[k])])) as Record<Ind, number>,
-      capacity: capacityOf(t),
-      members: members(r, t.id).map((p) => p.id),
-      voted: members(r, t.id).filter((p) => r.votes[p.id]).length,
-      plans: r.proposals.filter((x) => x.teamId === t.id).length,
-    })),
+    profiles,
+    teams: r.teams.map((t) => {
+      const stats = statsOf(t);
+      const ms = members(r, t.id);
+      return {
+        id: t.id, name: t.name, color: t.color, symbol: t.symbol, territory: t.territory,
+        budget: t.budget, population: t.population, score: t.score, buildings: t.buildings, mods: t.mods,
+        reserve: sameTeam(t.id) ? t.reserve : [],
+        reserveCount: t.reserve.length,
+        drafts: sameTeam(t.id) ? Object.fromEntries(Object.entries(t.drafts).map(([id, d]) => [id, { ...d, byName: nameOfP(d.by) }])) : {},
+        approvals: t.approvals.map(nameOfP),
+        approvedByMe: !!me && t.approvals.includes(me.id),
+        stats,
+        checks: profiles.map((p) => checkProfile(p, t, stats)) as ProfileCheck[],
+        members: ms.map((p) => p.id),
+        voted: ms.filter((p) => r.votes[p.id]).length,
+        plans: r.proposals.filter((x) => x.teamId === t.id).length,
+      };
+    }),
     players: r.players.map((p) => ({ id: p.id, name: p.name, look: p.look ?? null, teamId: p.teamId, bot: !!p.bot })),
-    proposals: r.proposals
-      .filter((x) => canSee(x.teamId))
-      .map((x) => ({
-        id: x.id,
-        teamId: x.teamId,
-        playerId: x.playerId,
-        author: nameOfP(x.playerId),
-        purchases: x.purchases,
-        cost: planCost(x.purchases),
-        votes: Object.values(r.votes).filter((v) => v === x.id).length,
-      })),
-    /** votes « ne rien acheter » de chaque équipe visible */
-    noneVotes: Object.fromEntries(r.teams.filter((t) => canSee(t.id)).map((t) => [t.id, members(r, t.id).filter((p) => r.votes[p.id] === "none").length])),
+    proposals: r.proposals.filter(canSeeProposal).map((x) => ({
+      id: x.id, teamId: x.teamId, playerId: x.playerId, author: nameOfP(x.playerId), buildings: x.buildings,
+      cost: planCost(r, x.buildings), votes: Object.values(r.votes).filter((v) => v === x.id).length,
+    })),
+    noneVotes: Object.fromEntries(r.teams.filter((t) => sameTeam(t.id)).map((t) => [t.id, members(r, t.id).filter((p) => r.votes[p.id] === "none").length])),
     pending: r.pending,
     rounds: r.rounds,
     log: r.log.slice(-40),
@@ -785,3 +928,4 @@ export function viewFor(r: Room, viewerId: string | null, admin: boolean) {
 
 export type RoomView = ReturnType<typeof viewFor>;
 export type TeamView = RoomView["teams"][number];
+export type ProposalView = RoomView["proposals"][number];
