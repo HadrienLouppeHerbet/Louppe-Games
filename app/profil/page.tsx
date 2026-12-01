@@ -5,10 +5,10 @@ import { LegalLinks } from "@/components/Legal";
 import StudentBar from "@/components/StudentBar";
 import { Modal } from "@/components/common";
 import {
-  conflictWith, DEFAULT_AVATAR, euros, findItem, priceOf, randomAvatar, skinLayer, slotDef, SLOTS,
+  conflictWith, DEFAULT_AVATAR, euros, findItem, priceOf, randomAvatar, slotDef, SLOTS,
   type AvatarConfig, type Price, type Slot, type SlotName,
 } from "@/lib/avatar/avatar";
-import { HAT_MASK, ITEMS, type Box, type PackItem } from "@/lib/avatar/pack";
+import { BASE_LAYERS, HAT_MASK, ITEMS, type Box, type PackItem } from "@/lib/avatar/pack";
 import { downloadAvatar } from "@/lib/avatar/render";
 import { GAMES } from "@/lib/games";
 import type { HistoryEntry } from "@/lib/history";
@@ -241,18 +241,17 @@ function focus(boxes: (Box | undefined)[], min = 96): View {
 /** Vignette d'un élément, posé sur le visage actuel quand c'est utile (yeux, nez, lunettes…). */
 function thumb(slot: SlotName, item: PackItem, av: AvatarConfig): { layers: { src: string }[]; view: View } {
   const face = findItem(av.face)?.item;
-  const faceL = face?.layers.face ? [{ src: face.layers.face }] : [];
+  const head = (f: PackItem | undefined) => [f?.layers.ears, f?.layers.face].filter(Boolean).map((src) => ({ src: src! }));
+  const faceL = head(face);
   const L = item.layers;
   const B = item.boxes;
   switch (slot) {
     case "face":
-      return { layers: [{ src: L.face! }], view: focus([B.face]) };
+      return { layers: head(item), view: focus([B.face, B.ears]) };
     case "hair":
-      return { layers: [L.hair_back, face?.layers.face, L.hair_front].filter(Boolean).map((src) => ({ src: src! })), view: focus([B.hair_back, B.hair_front, face?.boxes.face]) };
-    case "torso": {
-      const skin = skinLayer({ ...av, torso: item.id });
-      return { layers: [...(skin ? [{ src: skin }] : []), { src: L.torso! }], view: focus([B.torso]) };
-    }
+      return { layers: [...(L.hair_back ? [{ src: L.hair_back }] : []), ...faceL, ...(L.hair_front ? [{ src: L.hair_front }] : [])], view: focus([B.hair_back, B.hair_front, face?.boxes.face]) };
+    case "torso":
+      return { layers: [{ src: BASE_LAYERS.neck }, { src: BASE_LAYERS.hands }, { src: L.torso! }], view: focus([B.torso]) };
     case "hat":
       return { layers: [...faceL, { src: L.hat! }], view: focus([B.hat, face?.boxes.face]) };
     case "hand_left":

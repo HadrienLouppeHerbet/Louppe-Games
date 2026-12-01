@@ -1,15 +1,15 @@
 /**
- * Avatar personnalisé des élèves inscrits, d'après le pack « Avatar Pack final » (MFR).
+ * Avatar personnalisé des élèves inscrits, d'après le pack « Avatar MFR Premium V3 ».
  *
  * Règles du pack (README / manifest.json) :
  * - canevas 512 × 512, chaque PNG dessiné en (0,0) à sa taille d'origine (jamais recadré ni déformé) ;
- * - ordre des calques : LAYER_ORDER (cheveux arrière → peau → torse → visage → … → main gauche → main droite) ;
+ * - ordre des calques : LAYER_ORDER (cheveux arrière → cou → mains → tenue → oreilles → visage → … → main gauche → main droite) ;
  * - une seule coiffure (hair_m OU hair_f, deux calques indissociables pour les coiffures longues),
  *   un seul torse (torso_m OU torso_f) ;
- * - le calque de peau (cou + mains) suit la carnation du visage choisi ;
+ * - une seule carnation : cou et mains communs à tous, oreilles calées sur chaque visage (les visages 1 à 4 ont les leurs) ;
  * - les mains sont nommées côté écran, chacune peut porter un objet différent.
  */
-import { CONFLICTS, HAT_MASK, ITEMS, LAYER_ORDER, SKIN_LAYERS, type PackItem, type PackLayer } from "./pack.ts";
+import { BASE_LAYERS, CONFLICTS, HAT_MASK, ITEMS, LAYER_ORDER, type PackItem, type PackLayer } from "./pack.ts";
 
 export const AV_SIZE = 512;
 
@@ -57,43 +57,20 @@ export const assetUrl = (p: string) => `/avatar/${p}`;
 
 /* ------------------------------- composition ------------------------------- */
 
-function hex(c: string) {
-  const n = parseInt(c.replace("#", ""), 16);
-  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
-}
-
-/** Calque de peau (cou + mains) dont la carnation correspond le mieux à celle du visage. */
-export function skinLayer(av: AvatarConfig): string | null {
-  const torso = findItem(av.torso);
-  const face = findItem(av.face)?.item;
-  const list = SKIN_LAYERS[torso?.cat === "torso_f" ? "torso_f" : "torso_m"];
-  if (!face?.skin) return list[0].path;
-  const [r, g, b] = hex(face.skin);
-  let best = list[0];
-  let bestD = Infinity;
-  for (const s of list) {
-    const [r2, g2, b2] = hex(s.skin);
-    const d = (r - r2) ** 2 + (g - g2) ** 2 + (b - b2) ** 2;
-    if (d < bestD) [best, bestD] = [s, d];
-  }
-  return best.path;
-}
-
 export type DrawLayer = { layer: PackLayer; src: string; mask?: string };
 
 /** Les calques à dessiner, du fond vers l'avant, chacun en (0,0) sur 512 × 512. */
 export function layersOf(av: AvatarConfig): DrawLayer[] {
   const from: Partial<Record<PackLayer, SlotName>> = {
-    face: "face", nose: "nose", facial_hair: "facial_hair", mouth: "mouth", eyes: "eyes", brows: "brows",
+    face: "face", ears: "face", nose: "nose", facial_hair: "facial_hair", mouth: "mouth", eyes: "eyes", brows: "brows",
     face_accessory: "face_accessory", glasses: "glasses", hair_back: "hair", hair_front: "hair", torso: "torso",
     hat: "hat", hand_left: "hand_left", hand_right: "hand_right",
   };
   const hatMask = av.hat && av.tuck !== false ? HAT_MASK[av.hat] : undefined;
   const out: DrawLayer[] = [];
   for (const layer of LAYER_ORDER) {
-    if (layer === "skin") {
-      const s = skinLayer(av);
-      if (s) out.push({ layer, src: s });
+    if (layer === "neck" || layer === "hands") {
+      out.push({ layer, src: BASE_LAYERS[layer] });
       continue;
     }
     const slot = from[layer];
@@ -131,6 +108,9 @@ export const hasConflict = (av: AvatarConfig) => SLOTS.some((s) => conflictWith(
 
 /* ------------------------------- validation ------------------------------- */
 
+/** Identifiant au format du pack (ex. « eyes_09 ») d'un élément retiré entre deux versions du pack. */
+const retired = (s: Slot, v: unknown) => typeof v === "string" && s.cats.some((c) => new RegExp(`^${c}_\\d{2}$`).test(v));
+
 export function cleanAvatar(input: unknown): AvatarConfig | null {
   if (!input || typeof input !== "object") return null;
   const raw = input as Record<string, unknown>;
@@ -139,6 +119,7 @@ export function cleanAvatar(input: unknown): AvatarConfig | null {
     const v = raw[s.name];
     const found = typeof v === "string" ? findItem(v) : null;
     if (found && s.cats.includes(found.cat)) out[s.name] = v as string;
+    else if (retired(s, v)) out[s.name] = DEFAULT_AVATAR[s.name] ?? null; // l'élève garde son avatar
     else if (!s.optional) return null; // ancien format ou élément inconnu
     else out[s.name] = null;
   }
@@ -151,7 +132,7 @@ export function cleanAvatar(input: unknown): AvatarConfig | null {
 
 /** Avatar de départ (bouton « Réinitialiser ») : sans aucun accessoire. */
 export const DEFAULT_AVATAR: AvatarConfig = {
-  face: "face_01", eyes: "eyes_01", brows: "brows_01", nose: "nose_01", mouth: "mouth_01",
+  face: "face_01", eyes: "eyes_01", brows: "brows_05", nose: "nose_01", mouth: "mouth_01",
   hair: "hair_m_01", torso: "torso_m_21",
   facial_hair: null, face_accessory: null, glasses: null, hat: null, hand_left: null, hand_right: null,
 };

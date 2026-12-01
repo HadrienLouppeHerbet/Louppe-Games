@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { cleanAvatar, choices, conflictWith, DEFAULT_AVATAR, layersOf, randomAvatar, skinLayer, SLOTS } from "../lib/avatar/avatar.ts";
-import { HAT_MASK, LAYER_ORDER } from "../lib/avatar/pack.ts";
+import { cleanAvatar, choices, conflictWith, DEFAULT_AVATAR, layersOf, randomAvatar, SLOTS } from "../lib/avatar/avatar.ts";
+import { BASE_LAYERS, HAT_MASK, LAYER_ORDER } from "../lib/avatar/pack.ts";
 import { existsSync } from "node:fs";
 import { changePassword, checkStudentPassword, rawSchool, createClass, deleteClass, findStudent, publicList, register, resetPassword, setAvatar } from "../lib/school.ts";
 
@@ -42,9 +42,11 @@ test("avatar: pack files exist, random avatars are valid, old format is dropped"
   // une seule coiffure / un seul torse : les deux catégories partagent l'emplacement
   assert.ok(cleanAvatar({ ...DEFAULT_AVATAR, hair: "hair_f_03", torso: "torso_f_02" }));
   assert.equal(cleanAvatar({ ...DEFAULT_AVATAR, hair: "torso_f_02" }), null);
+  // élément retiré du pack V3 (yeux 09–12, sourcils 01–04, bouches 13–16) : remplacé, l'avatar est conservé
+  assert.deepEqual(cleanAvatar({ ...DEFAULT_AVATAR, eyes: "eyes_10", brows: "brows_01", mouth: "mouth_13" }), cleanAvatar(DEFAULT_AVATAR));
 });
 
-test("avatar: layer order, two-layer hair, skin follows the face, independent hands", () => {
+test("avatar: layer order, two-layer hair, base layers and ears, independent hands", () => {
   const av = { ...DEFAULT_AVATAR, hair: "hair_f_01", hat: "hat_01", hand_left: "hand_item_01", hand_right: "hand_item_05", face: "face_40" };
   const ls = layersOf(av);
   const order = ls.map((l) => LAYER_ORDER.indexOf(l.layer));
@@ -54,19 +56,18 @@ test("avatar: layer order, two-layer hair, skin follows the face, independent ha
   assert.ok(layersOf({ ...av, tuck: false }).every((l) => !l.mask));
   assert.match(ls.find((l) => l.layer === "hand_left")!.src, /gauche\/01_/);
   assert.match(ls.find((l) => l.layer === "hand_right")!.src, /droite\/05_/);
-  // carnation : le calque peau suit le visage, et vient du torse choisi
-  assert.notEqual(skinLayer({ ...av, face: "face_01" }), skinLayer({ ...av, face: "face_40" }));
-  assert.match(skinLayer({ ...av, torso: "torso_f_01" })!, /^torso_f\//);
+  // cou et mains communs ; oreilles propres à chaque visage, sauf visages 1–4 qui ont déjà les leurs
+  assert.ok(ls.some((l) => l.src === BASE_LAYERS.neck) && ls.some((l) => l.src === BASE_LAYERS.hands));
+  assert.match(ls.find((l) => l.layer === "ears")!.src, /oreilles_40/);
+  assert.ok(!layersOf({ ...av, face: "face_01" }).some((l) => l.layer === "ears"));
   // une coiffure dont le calque arrière est vide n'en dessine qu'un
   assert.equal(layersOf({ ...av, hair: "hair_f_15" }).filter((l) => l.layer.startsWith("hair")).length, 1);
 });
 
-test("avatar: incompatibilities from verification.json are refused", () => {
-  const av = { ...DEFAULT_AVATAR, mouth: "mouth_13" };
-  assert.equal(conflictWith(av, "nose", "nose_17"), "mouth");
-  assert.equal(conflictWith({ ...DEFAULT_AVATAR, nose: "nose_17" }, "mouth", "mouth_13"), "nose");
-  assert.equal(cleanAvatar({ ...av, nose: "nose_17" }), null);
-  assert.equal(conflictWith({ ...DEFAULT_AVATAR, glasses: "glasses_01" }, "face_accessory", "face_accessory_18"), "glasses");
+test("avatar: eye patch and glasses are incompatible", () => {
+  assert.equal(conflictWith({ ...DEFAULT_AVATAR, glasses: "glasses_01" }, "face_accessory", "face_accessory_01"), "glasses");
+  assert.equal(conflictWith({ ...DEFAULT_AVATAR, face_accessory: "face_accessory_01" }, "glasses", "glasses_02"), "face_accessory");
+  assert.equal(cleanAvatar({ ...DEFAULT_AVATAR, glasses: "glasses_01", face_accessory: "face_accessory_01" }), null);
 });
 
 test("old plain-text records are encrypted on first read", async () => {
