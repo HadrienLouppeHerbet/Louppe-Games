@@ -18,7 +18,7 @@ export const rummyGame: GameDef<Room> = {
   leave,
   playerActions: {
     draw: (r, pid, b) => draw(r, pid, b.from === "discard" ? "discard" : "deck"),
-    discard: (r, pid, b) => discard(r, pid, Number(b.card), b.goOut === true),
+    discard: (r, pid, b) => discard(r, pid, Number(b.card), b.goOut === true, Date.now(), Array.isArray(b.order) ? b.order.map(Number) : []),
     replay: (r, pid) => replaySolo(r, pid),
   },
   adminActions: {

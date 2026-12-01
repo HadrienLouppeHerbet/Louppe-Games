@@ -17,7 +17,7 @@ export const TOTAL_ROUNDS = 11;
 /** mode solo : l'élève contre 2 joueurs virtuels */
 export const SOLO_PLAYERS = 3;
 /** pause avant chaque coup d'un joueur virtuel (le temps de suivre) */
-export const BOT_DELAY_MS = 2000;
+export const BOT_DELAY_MS = 2600;
 const BOT_NAMES = ["Robot Ada", "Robot Max"];
 
 export const SUITS = [
@@ -284,8 +284,25 @@ export function draw(r: Room, playerId: string, from: "deck" | "discard", rng: R
   r.lastActionAt = Date.now();
 }
 
-/** Défausser une carte ; `goOut` = annoncer sa sortie (toute la main restante doit être combinée). */
-export function discard(r: Room, playerId: string, cardId: number, goOut = false, now = Date.now()) {
+/**
+ * La main, dans l'ordre où le joueur l'a rangée, se découpe-t-elle entièrement
+ * en combinaisons de cartes côte à côte ? (la sortie n'est pas trouvée à sa place)
+ */
+export function isLinedUp(ordered: number[], wildRank: number): boolean {
+  const n = ordered.length;
+  const ok = new Array<boolean>(n + 1).fill(false);
+  ok[0] = true;
+  for (let end = 3; end <= n; end++)
+    for (let start = 0; start <= end - 3 && !ok[end]; start++)
+      if (ok[start] && isMeld(ordered.slice(start, end), wildRank)) ok[end] = true;
+  return ok[n];
+}
+
+/**
+ * Défausser une carte ; `goOut` = annoncer sa sortie : la main restante, dans l'ordre
+ * `arranged` choisi par le joueur, doit être rangée en combinaisons côte à côte.
+ */
+export function discard(r: Room, playerId: string, cardId: number, goOut = false, now = Date.now(), arranged: number[] = []) {
   requireTurn(r, playerId, "discard");
   const p = find(r, playerId)!;
   const i = p.hand.indexOf(cardId);
@@ -294,7 +311,9 @@ export function discard(r: Room, playerId: string, cardId: number, goOut = false
   const wild = wildRankForRound(r.round);
   if (goOut) {
     if (r.outPlayer) throw new GameError("Un joueur est déjà sorti : c'est ton dernier tour.");
-    if (bestArrangement(rest, wild).penalty !== 0) throw new GameError("Toutes tes cartes ne sont pas encore combinées.");
+    const same = arranged.length === rest.length && [...arranged].sort((a, b) => a - b).join() === [...rest].sort((a, b) => a - b).join();
+    if (!same || !isLinedUp(arranged, wild))
+      throw new GameError("Pour sortir, range toutes tes cartes en combinaisons côte à côte (au moins 3 cartes chacune).");
   }
   p.hand = rest;
   r.discard.push(cardId);
@@ -377,7 +396,9 @@ function botTurn(r: Room, now: number, rng: Rng) {
     draw(r, id, useful ? "discard" : "deck", rng);
   }
   const d = bestDiscard(p.hand, wild);
-  discard(r, id, d.id, d.pen === 0 && !r.outPlayer, now);
+  const rest = [...p.hand];
+  rest.splice(rest.indexOf(d.id), 1);
+  discard(r, id, d.id, d.pen === 0 && !r.outPlayer, now, bestArrangement(rest, wild).melds.flat());
 }
 
 /** Crée une partie solo déjà lancée : l'élève contre 2 joueurs virtuels. */
@@ -489,24 +510,9 @@ export function viewFor(r: Room, viewerId: string | null, admin: boolean) {
           id: me.id,
           name: me.name,
           hand: me.hand,
-          // aide : meilleure combinaison actuelle (et meilleure sortie possible si 1 carte en trop)
-          help: r.phase === "lobby" || !me.hand.length ? null : helpFor(me.hand, wild, r.phase === "discard" && currentId(r) === me.id),
         }
       : null,
   };
-}
-
-/** Aide au joueur : combinaisons actuelles et, avant de défausser, la défausse qui minimise la pénalité. */
-function helpFor(hand: number[], wild: number, beforeDiscard: boolean) {
-  if (!beforeDiscard) return { ...bestArrangement(hand, wild), bestDiscard: null as number | null, canGoOut: false };
-  let best: { id: number; a: Arrangement } | null = null;
-  for (const id of new Set(hand)) {
-    const rest = [...hand];
-    rest.splice(rest.indexOf(id), 1);
-    const a = bestArrangement(rest, wild);
-    if (!best || a.penalty < best.a.penalty) best = { id, a };
-  }
-  return { ...best!.a, bestDiscard: best!.id, canGoOut: best!.a.penalty === 0 };
 }
 
 export type RoomView = ReturnType<typeof viewFor>;

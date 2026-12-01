@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  advance, BOT_DELAY_MS, createSolo, replaySolo, bestArrangement, card, createRoom, currentId, DECK_SIZE, discard, draw, isMeld, join, penalty, startGame, viewFor, type Room,
+  advance, BOT_DELAY_MS, isLinedUp, createSolo, replaySolo, bestArrangement, card, createRoom, currentId, DECK_SIZE, discard, draw, isMeld, join, penalty, startGame, viewFor, type Room,
 } from "../lib/rummy/logic.ts";
 
 /** id d'une carte : famille s (0..4), valeur v (3..13), exemplaire c (0/1). */
@@ -80,8 +80,9 @@ test("going out requires a fully combined hand, then everyone plays one last tur
   p.hand = [C(0, 8), C(1, 8), C(2, 8)];
   r.deck.unshift(C(3, 13));
   draw(r, cur, "deck");
-  assert.throws(() => discard(r, cur, C(0, 8), true));
-  discard(r, cur, C(3, 13), true);
+  assert.throws(() => discard(r, cur, C(0, 8), true, Date.now(), [C(1, 8), C(2, 8), C(3, 13)]));
+  assert.throws(() => discard(r, cur, C(3, 13), true), /range/); // sans l'ordre de la main
+  discard(r, cur, C(3, 13), true, Date.now(), [C(2, 8), C(0, 8), C(1, 8)]);
   assert.equal(r.outPlayer, cur);
   for (let i = 0; i < 2; i++) {
     const id = currentId(r)!;
@@ -96,15 +97,15 @@ test("going out requires a fully combined hand, then everyone plays one last tur
   assert.ok(r.players.every((x) => x.hand.length === 4));
 });
 
-test("view hides other hands and helps the current player", () => {
+test("view hides other hands and gives no hint", () => {
   const r = room(2);
   const cur = currentId(r)!;
   const v = viewFor(r, cur, false);
   assert.equal(v.me?.hand.length, 3);
   assert.ok(v.players.every((p) => p.hand === null));
   draw(r, cur, "discard");
-  const v2 = viewFor(r, cur, false) as { me: { help: { bestDiscard: number | null } } };
-  assert.notEqual(v2.me.help.bestDiscard, null);
+  const v2 = viewFor(r, cur, false);
+  assert.ok(!("help" in (v2.me ?? {})));
 });
 
 test("14-card hand is solved quickly", () => {
@@ -148,4 +149,14 @@ test("a bot waits before playing", () => {
   r.lastActionAt = 1000;
   assert.equal(advance(r, 1000 + BOT_DELAY_MS - 1), false);
   assert.equal(advance(r, 1000 + BOT_DELAY_MS), true);
+});
+
+test("going out: the hand must be lined up as side-by-side combinations", () => {
+  const W = 3;
+  const run = [C(1, 5), C(1, 6), C(1, 7)], set = [C(0, 9), C(2, 9), C(4, 9)];
+  assert.ok(isLinedUp([...run, ...set], W));
+  assert.ok(isLinedUp([...set, C(1, 7), C(1, 5), C(1, 6)], W)); // ordre libre dans une combinaison
+  assert.ok(!isLinedUp([C(1, 5), C(0, 9), C(1, 6), C(2, 9), C(1, 7), C(4, 9)], W)); // mélangées
+  assert.ok(isLinedUp([C(1, 5), C(1, 6), C(1, 7), C(1, 8), C(0, 9), C(2, 9), C(4, 9)], W)); // suite de 4
+  assert.ok(!isLinedUp([C(1, 5), C(1, 6)], W));
 });
