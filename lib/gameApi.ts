@@ -105,9 +105,12 @@ export function actionRoute<R extends BaseRoom & { name: string; players: P[] }>
       if (action === "join") {
         const student = await currentStudent();
         if (!student) return fail("Connecte-toi d'abord avec ton prénom et ton nom.", 401);
+        // joueur qui a aussi une session formateur ouverte : marqué « formateur » (ex. tchat des tables entre formateurs)
+        const staff = await isAdmin();
         const { room, result } = await g.repo.mutateRoom(id, (r) => {
           const p = g.join(r, student.name);
           (p as P & { look?: unknown }).look = student.avatar ?? null;
+          (p as P & { staff?: boolean }).staff = staff;
           return p;
         });
         return ok({ pid: result.id, token: result.token, room: await viewOf(g, room, result.id, false) });

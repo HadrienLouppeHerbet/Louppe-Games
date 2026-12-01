@@ -31,6 +31,7 @@ function Gate({ children }: { children: React.ReactNode }) {
               <Link className="btn ghost small" href="/admin">Jeux</Link>
               <Link className="btn ghost small" href="/admin/classes">Classes</Link>
               <Link className="btn ghost small" href="/admin/securite">Sécurité</Link>
+              <Link className="btn ghost small" href="/jeux" title="Rejoindre les parties comme un joueur">🎮 Jouer</Link>
               <button className="btn secondary small" onClick={() => logout("formateur")}>Déconnexion</button>
             </>
           )

@@ -5,6 +5,7 @@ import StudentBar from "@/components/StudentBar";
 import { api, loadCreds, saveCreds, usePoll, useSession } from "@/lib/client";
 import { useLang } from "@/lib/i18n";
 import { Who } from "@/components/AvatarView";
+import TeacherPanel from "@/components/TeacherPanel";
 
 type Summary = { id: string; name: string; players: number; maxPlayers: number; phase: string; solo?: boolean };
 
@@ -43,7 +44,7 @@ export function RulesButton({ children }: { children: React.ReactNode }) {
 /** Page « liste des salles » d'un jeu. `tools` remplace le bouton Règles si fourni ; `before` s'affiche au-dessus des salles (ex. mode solo). */
 export function RoomList({ slug, title, intro, rules, tools, before }: { slug: string; title: React.ReactNode; intro: React.ReactNode; rules?: React.ReactNode; tools?: React.ReactNode; before?: React.ReactNode }) {
   const router = useRouter();
-  const { session } = useSession();
+  const { session, reload } = useSession();
   const { t } = useLang();
   const { data, error } = usePoll(() => api<{ rooms: Summary[] }>(`/api/${slug}/rooms`), 3000);
   const [busy, setBusy] = useState<string | null>(null);
@@ -74,6 +75,7 @@ export function RoomList({ slug, title, intro, rules, tools, before }: { slug: s
           <div className="row" style={{ justifyContent: "center" }}>{tools ?? <RulesButton>{rules}</RulesButton>}</div>
         </div>
         {err && <div className="error">{err}</div>}
+        <TeacherPanel slug={slug} session={session} reload={reload} />
         {before}
         <div className="card">
           <h2>{t("Salles", "Rooms")}</h2>

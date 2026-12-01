@@ -144,7 +144,12 @@ export type Player = {
   wins: number;
   /** joueur virtuel (mode solo) */
   bot?: boolean;
+  /** a rejoint avec une session formateur ouverte */
+  staff?: boolean;
 };
+
+export type ChatMessage = { pid: string; name: string; text: string; at: number };
+export const CHAT_MAX = 200;
 
 export type Phase = "lobby" | "draw" | "discard" | "roundEnd" | "end";
 
@@ -177,6 +182,8 @@ export type Room = {
   solo?: boolean;
   /** heure du dernier coup joué (rythme des joueurs virtuels) */
   lastActionAt?: number;
+  /** tchat, seulement entre formateurs */
+  chat?: ChatMessage[];
   createdAt: number;
   updatedAt: number;
 };
@@ -427,6 +434,21 @@ export function nextRound(r: Room, rng: Rng = Math.random) {
   advance(r, Date.now(), rng);
 }
 
+/** Le tchat n'existe que si tous les joueurs (hors robots) sont des formateurs. */
+export const staffOnly = (r: Room) => {
+  const humans = r.players.filter((p) => !p.bot);
+  return humans.length > 0 && humans.every((p) => p.staff);
+};
+
+export function sendChat(r: Room, playerId: string, raw: string, now = Date.now()) {
+  if (!staffOnly(r)) throw new GameError("Le tchat est réservé aux tables entre formateurs.");
+  const p = find(r, playerId);
+  if (!p) throw new GameError("Tu ne fais pas partie de cette salle.");
+  const text = raw.replace(/\s+/g, " ").trim().slice(0, CHAT_MAX);
+  if (!text) throw new GameError("Message vide.");
+  r.chat = [...(r.chat ?? []), { pid: p.id, name: p.name, text, at: now }].slice(-50);
+}
+
 export function backToLobby(r: Room) {
   r.phase = "lobby";
   r.round = 0;
@@ -504,6 +526,8 @@ export function viewFor(r: Room, viewerId: string | null, admin: boolean) {
     phaseEndsAt: r.phaseEndsAt,
     serverNow: Date.now(),
     log: r.log.slice(-12),
+    // null : pas de tchat dans cette salle (des élèves y jouent)
+    chat: staffOnly(r) ? r.chat ?? [] : null,
     winners: r.winners,
     me: me
       ? {

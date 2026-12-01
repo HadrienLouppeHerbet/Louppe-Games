@@ -2,6 +2,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import StudentBar from "@/components/StudentBar";
+import TeacherPanel from "@/components/TeacherPanel";
 import { api, loadCreds, saveCreds, usePoll, useSession } from "@/lib/client";
 import type { RoomSummary } from "@/lib/werewolf/logic";
 import { useLang } from "@/lib/i18n";
@@ -10,7 +11,7 @@ type JoinRes = { askGm?: boolean; pid?: string; token?: string };
 
 export default function WerewolfRooms() {
   const router = useRouter();
-  const { session } = useSession();
+  const { session, reload } = useSession();
   const { t } = useLang();
   const { data, error } = usePoll(() => api<{ rooms: RoomSummary[] }>("/api/werewolf/rooms"), 3000);
   const [busy, setBusy] = useState<string | null>(null);
@@ -52,6 +53,7 @@ export default function WerewolfRooms() {
           </p>
         </div>
         {err && <div className="error">{err}</div>}
+        <TeacherPanel slug="werewolf" session={session} reload={reload} />
         <div className="card">
           <h2>{t("Villages", "Villages")}</h2>
           {error && <div className="error">{error.message}</div>}
