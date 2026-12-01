@@ -184,7 +184,6 @@ table.tally td { padding: 4px 6px; border-bottom: 1px solid var(--glass-line); }
 .game-hero .art img { width: clamp(130px, 38vw, 210px); height: auto; display: block; }
 .game-hero:hover .art, .game-hero:focus-visible .art { transform: scale(1.12) rotate(-4deg); filter: drop-shadow(0 0 40px rgba(255, 213, 107, 0.8)) drop-shadow(0 14px 18px rgba(0, 6, 25, 0.6)); }
 .game-hero .name { font-family: var(--type); font-size: clamp(1.7rem, 6vw, 2.8rem); line-height: 1.05; margin-top: 10px; text-shadow: 0 0 18px rgba(156, 195, 255, 0.7), 0 2px 6px rgba(0, 6, 25, 0.9); }
-.game-hero .tagline { color: #dfe8f7; font-size: .95rem; max-width: 30ch; background: rgba(7, 20, 49, 0.72); padding: 3px 12px; border-radius: 12px; text-shadow: 0 1px 4px rgba(0, 6, 25, 0.95), 0 0 12px rgba(0, 6, 25, 0.8); }
 .game-hero:hover .name { color: var(--glow); }
 @keyframes bob { 50% { transform: translateY(-10px); } }
 @media (max-width: 600px) {
@@ -192,7 +191,6 @@ table.tally td { padding: 4px 6px; border-bottom: 1px solid var(--glass-line); }
   .heroes { gap: 12px; padding-bottom: 22vh; }
   .game-hero { width: calc(50% - 8px); }
   .game-hero .art { font-size: 5.5rem; }
-  .game-hero .tagline { font-size: .85rem; }
 }
 
 

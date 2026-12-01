@@ -19,7 +19,6 @@ export default function GameHero({ game, index, href, action }: { game: GameInfo
       </span>
       <span className="name">{txt.name}</span>
       <span className="badge gold">{txt.subject}</span>
-      <span className="tagline">{txt.short}</span>
       {action && <span className="btn small" style={{ marginTop: 6 }}>{action}</span>}
     </Link>
   );
