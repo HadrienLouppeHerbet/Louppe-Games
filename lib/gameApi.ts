@@ -5,6 +5,7 @@ import { currentStudent, isAdmin } from "./auth.ts";
 import { body, fail, handle, ok } from "./http.ts";
 import { GameError } from "./imposter/logic.ts";
 import type { BaseRoom, createRepo } from "./rooms.ts";
+import { kv } from "./store.ts";
 
 type Repo<R extends BaseRoom> = ReturnType<typeof createRepo<R>>;
 type P = { id: string; token: string; name: string };
@@ -20,7 +21,18 @@ export type GameDef<R extends BaseRoom & { name: string; players: P[] }> = {
   playerActions: Record<string, (r: R, playerId: string, b: Body) => void>;
   adminActions: Record<string, (r: R, b: Body) => void>;
   defaultName: string;
+  /** clé du signal « écran de classe ouvert » : la vue reçoit alors `screenOn` */
+  screenKey?: (id: string) => string;
 };
+
+/** Durée pendant laquelle l'écran de classe est considéré ouvert après son dernier appel (il interroge chaque seconde). */
+const SCREEN_TTL = 6;
+
+async function viewOf<R extends BaseRoom & { name: string; players: P[] }>(g: GameDef<R>, r: R, viewerId: string | null, admin: boolean) {
+  const v = g.view(r, viewerId, admin);
+  if (!g.screenKey) return v;
+  return { ...(v as object), screenOn: !!(await kv.get(g.screenKey(r.id))) };
+}
 
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -67,7 +79,9 @@ export function roomRoutes<R extends BaseRoom & { name: string; players: P[] }>(
       const token = u.searchParams.get("token");
       const me = room.players.find((p) => p.id === pid && p.token === token);
       const admin = u.searchParams.get("admin") === "1" && (await isAdmin());
-      return ok({ room: g.view(room, me?.id ?? null, admin) });
+      // l'écran de classe se signale à chaque appel
+      if (g.screenKey && u.searchParams.get("screen") === "1" && (await isAdmin())) await kv.set(g.screenKey(id), 1, SCREEN_TTL);
+      return ok({ room: await viewOf(g, room, me?.id ?? null, admin) });
     });
   }
   async function DELETE(_req: Request, { params }: Ctx) {
@@ -96,7 +110,7 @@ export function actionRoute<R extends BaseRoom & { name: string; players: P[] }>
           (p as P & { look?: unknown }).look = student.avatar ?? null;
           return p;
         });
-        return ok({ pid: result.id, token: result.token, room: g.view(room, result.id, false) });
+        return ok({ pid: result.id, token: result.token, room: await viewOf(g, room, result.id, false) });
       }
 
       // une action qui existe des deux côtés (ex. « reveal ») : sans identifiant joueur, c'est le formateur
@@ -108,14 +122,14 @@ export function actionRoute<R extends BaseRoom & { name: string; players: P[] }>
           if (action === "leave") g.leave(r, pid);
           else g.playerActions[action](r, pid, b);
         });
-        return ok({ room: g.view(room, action === "leave" ? null : pid, false) });
+        return ok({ room: await viewOf(g, room, action === "leave" ? null : pid, false) });
       }
 
       const adminFn = g.adminActions[action];
       if (adminFn) {
         if (!(await isAdmin())) return fail("Accès réservé au formateur.", 401);
         const { room } = await g.repo.mutateRoom(id, (r) => adminFn(r, b));
-        return ok({ room: g.view(room, null, true) });
+        return ok({ room: await viewOf(g, room, null, true) });
       }
       return fail("Action inconnue.");
     });

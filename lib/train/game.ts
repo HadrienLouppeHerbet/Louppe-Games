@@ -17,6 +17,7 @@ export const repo = createRepo<Room>(
 export const trainGame: GameDef<Room> = {
   repo,
   defaultName: "Train",
+  screenKey: (id) => `train:screen:${id}`,
   create: (b, name) =>
     createRoom({ name, maxPlayers: Number(b.maxPlayers), autoStart: b.autoStart !== false, reflex: b.reflex === true, horse: b.horse === true, level: String(b.level ?? "2nd") }),
   summarize,

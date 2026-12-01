@@ -695,4 +695,5 @@ export function viewFor(r: Room, viewerId: string | null, admin: boolean) {
   };
 }
 
-export type RoomView = ReturnType<typeof viewFor>;
+/** `screenOn` : l'écran de classe est ouvert (ajouté par la route, voir lib/gameApi.ts) */
+export type RoomView = ReturnType<typeof viewFor> & { screenOn?: boolean };

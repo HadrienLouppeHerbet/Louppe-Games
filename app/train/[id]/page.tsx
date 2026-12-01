@@ -64,8 +64,9 @@ function Playing({ room, act }: { room: RoomView; act: (b: Record<string, unknow
   const { t, lang } = useLang();
   const me = room.me;
   const myPlayer = room.players.find((p) => p.id === me?.id);
-  // révélation : un bandit encore en jeu ne voit que ses cartes à révéler, rien d'autre
-  if (room.phase === "resolving" && me?.plan && myPlayer && myPlayer.status !== "eliminated") return <Reveal room={room} act={act} mineOnly />;
+  // révélation : si l'écran de classe est projeté, un bandit encore en jeu ne voit que ses cartes à révéler ;
+  // sinon (pas d'écran, plusieurs salles en parallèle…) il suit tout le déroulé sur son téléphone
+  if (room.phase === "resolving" && room.screenOn && me?.plan && myPlayer && myPlayer.status !== "eliminated") return <Reveal room={room} act={act} mineOnly />;
   return (
     <>
       {room.phase === "end" && (
@@ -241,9 +242,11 @@ function Reveal({ room, act, mineOnly }: { room: RoomView; act: (b: Record<strin
               {Array.from({ length: room.planSize }, (_, i) => {
                 const isTurn = turn?.playerId === id && turn.pass === i;
                 const isCur = cur?.playerId === id && cur.pass === i;
-                const card = p.shown?.[i] ?? null;
+                // ma ligne : mes cartes pas encore révélées restent visibles pour moi (atténuées)
+                const mine = id === room.me?.id && !p.shown?.[i] ? room.me?.plan?.[i] ?? null : null;
+                const card = p.shown?.[i] ?? mine;
                 return (
-                  <span key={i} className={isTurn ? "turn-slot" : ""}>
+                  <span key={i} className={isTurn ? "turn-slot" : ""} style={mine ? { opacity: 0.45 } : undefined}>
                     <CardChip card={card} dim={!isCur && !isTurn} />
                   </span>
                 );

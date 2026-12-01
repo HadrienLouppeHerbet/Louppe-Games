@@ -23,7 +23,7 @@ export default function ClassScreen() {
 function Screen() {
   const { id } = useParams<{ id: string }>();
   const { session } = useSession();
-  const { data: room, error } = usePoll(() => api<{ room: RoomView }>(`/api/train/rooms/${id}`).then((d) => d.room), 1000);
+  const { data: room, error } = usePoll(() => api<{ room: RoomView }>(`/api/train/rooms/${id}?screen=1`).then((d) => d.room), 1000);
   const [full, setFull] = useState(false);
 
   useEffect(() => {
