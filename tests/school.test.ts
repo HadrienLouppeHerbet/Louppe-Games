@@ -105,3 +105,10 @@ test("shop: some parts show a price or a dare, faces never", async () => {
   assert.ok(priced.some((k) => priceOf(k)!.kind === "gage") && priced.some((k) => priceOf(k)!.kind === "euros"));
   assert.ok(choices("face").every((i) => !priceOf(i.id)));
 });
+
+test("classes are listed in the school's order, then A before B / 1 before 2", async () => {
+  const { compareClasses } = await import("../lib/school.ts");
+  const names = ["BM", "TCV", "1CF", "3B", "2CV", "4ème B", "Toil", "2CF 2", "3A", "TCF", "BTM", "1CV", "4ème A", "2CF 1", "Autre"];
+  assert.deepEqual([...names].sort(compareClasses), ["4ème A", "4ème B", "3A", "3B", "2CF 1", "2CF 2", "1CF", "TCF", "2CV", "1CV", "TCV", "Toil", "BTM", "BM", "Autre"]);
+  assert.deepEqual(["2nde CV", "Terminale CF", "1ère CF"].sort(compareClasses), ["1ère CF", "Terminale CF", "2nde CV"]);
+});

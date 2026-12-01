@@ -92,12 +92,38 @@ function friendlyPassword() {
 
 /* -------------------------------- vues -------------------------------- */
 
+/** Ordre des niveaux de l'établissement (le plus long préfixe reconnu l'emporte). */
+const CLASS_ORDER = ["4", "3", "2cf", "1cf", "tcf", "2cv", "1cv", "tcv", "toil", "btm", "bm"];
+const BY_LENGTH = [...CLASS_ORDER].sort((a, b) => b.length - a.length);
+
+/** « 4ème A », « 2nde CF 1 », « Terminale CV »… → « 4a », « 2cf1 », « tcv ». */
+function classKey(name: string) {
+  return name
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/terminale|term\b/g, "t")
+    .replace(/^(\d)\s*(?:eme|e|nde|de|ere|re|er)(?![a-z])/, "$1")
+    .replace(/[^a-z0-9]/g, "");
+}
+
+/** Tri des classes : 4, 3, 2CF, 1CF, TCF, 2CV, 1CV, TCV, TOIL, BTM, BM ; puis A avant B, 1 avant 2 ; les autres à la fin. */
+export function compareClasses(a: string, b: string) {
+  const rank = (name: string) => {
+    const k = classKey(name);
+    const p = BY_LENGTH.find((x) => k.startsWith(x));
+    return { i: p ? CLASS_ORDER.indexOf(p) : CLASS_ORDER.length, rest: p ? k.slice(p.length) : k };
+  };
+  const A = rank(a), B = rank(b);
+  return A.i - B.i || A.rest.localeCompare(B.rest, "fr", { numeric: true }) || a.localeCompare(b, "fr", { numeric: true });
+}
+
 /** Ce que tout le monde peut voir (écran de connexion) : classes et prénoms/noms. */
 export async function publicList() {
   const s = await getSchool();
   return {
     classes: [...s.classes]
-      .sort((a, b) => a.name.localeCompare(b.name, "fr"))
+      .sort((a, b) => compareClasses(a.name, b.name))
       .map((c) => ({
         id: c.id,
         name: c.name,
@@ -115,7 +141,7 @@ export async function adminList() {
   return {
     /** false : les noms sont chiffrés avec une clé tirée du mot de passe formateur (le changer les rendrait illisibles) */
     dedicatedKey: dedicatedKey(),
-    classes: [...s.classes].sort((a, b) => a.name.localeCompare(b.name, "fr")),
+    classes: [...s.classes].sort((a, b) => compareClasses(a.name, b.name)),
     students: s.students
       .map(({ id, prenom, nom, name, classId, avatar, createdAt }) => ({ id, prenom, nom, name, classId, avatar, createdAt }))
       .sort((a, b) => a.nom.localeCompare(b.nom, "fr") || a.prenom.localeCompare(b.prenom, "fr")),
