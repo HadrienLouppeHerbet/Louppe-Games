@@ -5,7 +5,6 @@
  *    servie uniquement au formateur (route /api/admin/avatar-diagnostic), jamais au navigateur des élèves.
  * Le script s'arrête si un fichier copié ressemble à un secret (mot de passe, clé, jeton écrit en clair).
  */
-import { execSync } from "node:child_process";
 import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 
@@ -18,14 +17,11 @@ function walk(dir) {
 
 /* ---------- fichiers du pack ---------- */
 const files = walk(join(root, "public/avatar")).map((p) => ({ path: relative(join(root, "public/avatar"), p).split(sep).join("/"), bytes: statSync(p).size })).sort((a, b) => a.path.localeCompare(b.path));
-let commit = process.env.VERCEL_GIT_COMMIT_SHA || "";
-try {
-  commit ||= execSync("git rev-parse HEAD", { stdio: ["ignore", "pipe", "ignore"] }).toString().trim();
-} catch {}
-const build = { commit: commit || null, builtAt: new Date().toISOString() };
+// version et date seulement sur Vercel (en local, le fichier généré reste stable d'une compilation à l'autre)
+const build = { commit: process.env.VERCEL_GIT_COMMIT_SHA || null, builtAt: process.env.VERCEL ? new Date().toISOString() : null };
 writeFileSync(
   join(root, "lib/avatar/avatar-files.generated.ts"),
-  `/* Généré par scripts/avatar-diagnostic-sources.mjs — ne pas modifier à la main. */\n/* eslint-disable */\nexport const AVATAR_FILES: { path: string; bytes: number }[] = ${JSON.stringify(files)};\n/** version du site au moment de la compilation (commit git précédent la compilation) */\nexport const BUILD_INFO: { commit: string | null; builtAt: string } = ${JSON.stringify(build)};\n`,
+  `/* Généré par scripts/avatar-diagnostic-sources.mjs — ne pas modifier à la main. */\n/* eslint-disable */\nexport const AVATAR_FILES: { path: string; bytes: number }[] = ${JSON.stringify(files)};\n/** version du site au moment de la compilation (commit git précédent la compilation) */\nexport const BUILD_INFO: { commit: string | null; builtAt: string | null } = ${JSON.stringify(build)};\n`,
 );
 
 /* ---------- sources liées aux avatars ---------- */

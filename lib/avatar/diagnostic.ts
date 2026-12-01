@@ -320,7 +320,7 @@ export function readme(info: { generatedAt: string; users: number; tests: number
   return `# Diagnostic des avatars — Louppe Games
 
 Archive générée le ${info.generatedAt} depuis l'espace formateur (bouton « Exporter le diagnostic complet des avatars »).
-Version du diagnostic : ${DIAGNOSTIC_VERSION}. Site compilé le ${BUILD_INFO.builtAt}${BUILD_INFO.commit ? ` (commit ${BUILD_INFO.commit.slice(0, 7)})` : ""}.
+Version du diagnostic : ${DIAGNOSTIC_VERSION}.${BUILD_INFO.builtAt ? ` Site compilé le ${BUILD_INFO.builtAt}` : " Site compilé en local"}${BUILD_INFO.commit ? ` (commit ${BUILD_INFO.commit.slice(0, 7)})` : ""}.
 
 Sections présentes dans cette archive : ${info.sections.join(", ")}.
 
