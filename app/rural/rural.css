@@ -75,7 +75,7 @@
 /* ---------- commune / plateau ---------- */
 .re-commune { background: var(--wood-deep, rgba(4, 14, 38, .5)); border: 3px solid var(--team); border-radius: 16px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .re-commune.mine { box-shadow: 0 0 0 3px var(--glow), 0 0 18px rgba(242, 195, 91, .5); }
-.re-commune-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.re-commune-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
 .re-stats { display: flex; gap: 12px; flex-wrap: wrap; font-weight: 700; font-size: .95rem; }
 .re-stats small { opacity: .7; }
 .re-score { color: var(--glow); font-weight: 900; white-space: nowrap; }
@@ -125,6 +125,11 @@
 .re-build:disabled { opacity: .4; cursor: not-allowed; }
 .re-build.on { border-color: var(--glow); background: rgba(242, 195, 91, .18); }
 .re-build-icon { font-size: 1.9rem; grid-row: span 3; }
+.re-build > .re-bicon { grid-row: span 5; align-self: start; }
+.re-build > :not(.re-bicon) { grid-column: 2; }
+.re-build.exclusive { border-style: dashed; }
+.re-build-only { font-size: .75rem; font-weight: 800; color: var(--glow); }
+.re-build-hint { font-size: .78rem; color: var(--muted); font-style: italic; }
 .re-build-name { font-weight: 800; }
 .re-build-meta { font-size: .8rem; color: var(--muted); }
 .re-plan { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border-radius: 12px; border: 2px solid var(--glass-line); background: rgba(12, 30, 16, .5); color: var(--snow); font: inherit; text-align: left; width: 100%; }
@@ -163,3 +168,21 @@ button.re-plan { cursor: pointer; }
 
 @media (prefers-reduced-motion: reduce) { .re-slot.pick .re-tile, .re-slot.fresh { animation: none; } }
 .container .re-commune > .re-map { max-width: 560px; margin: 0 auto; }
+
+/* version simplifiée : territoires, icônes de bâtiments, cartes sans illustration */
+.re-bicon { display: inline-flex; align-items: center; justify-content: center; object-fit: contain; flex-shrink: 0; }
+.re-land { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; font-size: .8rem; font-weight: 800; color: #1d2a1a; }
+.re-land.campagne { background: #d8ec9c; }
+.re-land.montagne { background: #cfdbe8; }
+.re-land.plage { background: #f6e2a4; }
+.re-lands { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); }
+.re-land-card { display: flex; flex-direction: column; gap: 6px; text-align: left; padding: 12px; border-radius: 14px; border: 2px solid var(--glass-line); background: rgba(12, 30, 16, .5); color: var(--snow); font: inherit; cursor: pointer; }
+.re-land-card:disabled { cursor: default; }
+.re-land-card.on { border-color: var(--glow); background: rgba(242, 195, 91, .18); }
+.re-land-card.campagne { box-shadow: inset 0 4px 0 #b9d96a; }
+.re-land-card.montagne { box-shadow: inset 0 4px 0 #9fb3c8; }
+.re-land-card.plage { box-shadow: inset 0 4px 0 #4fa3d9; }
+.re-land-title { font-size: 1.15rem; font-weight: 800; }
+.re-event-emoji { display: flex; align-items: center; justify-content: center; width: 96px; height: 96px; font-size: 3.6rem; }
+.re-event.big .re-event-emoji { width: clamp(140px, 16vw, 240px); height: clamp(140px, 16vw, 240px); font-size: clamp(5rem, 9vw, 9rem); }
+.re-profile-emoji { display: flex; align-items: center; justify-content: center; width: 64px; height: 64px; font-size: 2.4rem; }

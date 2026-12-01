@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useState } from "react";
 import SimpleAdmin, { type AdminDef } from "@/components/admin/SimpleAdmin";
 import { Board, kEuros, PhaseClock, Ranking, TeamName } from "@/components/rural/Rural";
-import { BUILDINGS, DEFAULT_DURATIONS, DEFAULT_ROUNDS } from "@/lib/rural/config";
+import { BUILDINGS, DEFAULT_DURATIONS, DEFAULT_ROUNDS, TERRITORIES, TERRITORY_IDS } from "@/lib/rural/config";
 import { MAX_PLAYERS, MAX_TEAMS, MIN_PLAYERS, MIN_TEAMS, PHASE_NAMES, type RoomView } from "@/lib/rural/logic";
 
 type Settings = { teams: number; rounds: number; discussion: number; vote: number };
@@ -29,11 +29,11 @@ const def: AdminDef<RoomView, Settings> = {
       </div>
       <div className="field">
         <label>Concertation ({s.discussion} s)</label>
-        <input type="range" min={20} max={180} step={10} value={s.discussion} onChange={(e) => set({ ...s, discussion: Number(e.target.value) })} />
+        <input type="range" min={30} max={240} step={10} value={s.discussion} onChange={(e) => set({ ...s, discussion: Number(e.target.value) })} />
       </div>
       <div className="field">
         <label>Vote ({s.vote} s)</label>
-        <input type="range" min={10} max={90} step={5} value={s.vote} onChange={(e) => set({ ...s, vote: Number(e.target.value) })} />
+        <input type="range" min={15} max={120} step={5} value={s.vote} onChange={(e) => set({ ...s, vote: Number(e.target.value) })} />
       </div>
       <p className="small muted" style={{ margin: "6px 0 0" }}>
         Une année ≈ {Math.round((DEFAULT_DURATIONS.event + s.discussion + s.vote + DEFAULT_DURATIONS.build + DEFAULT_DURATIONS.summary) / 6) / 10} min,
@@ -116,7 +116,7 @@ function TeamsEditor({ r, act, busy }: { r: RoomView; act: Act; busy: boolean })
         <h3 style={{ margin: 0 }}>Communes et équipes</h3>
         <button className="btn secondary small" disabled={busy || !r.players.length} onClick={() => act({ action: "autoTeams" })}>🔀 Répartir automatiquement</button>
       </div>
-      <p className="small muted" style={{ margin: 0 }}>Chaque élève est placé dans l'équipe la moins nombreuse en arrivant. Vous pouvez le déplacer ici.</p>
+      <p className="small muted" style={{ margin: 0 }}>Chaque élève est placé dans l'équipe la moins nombreuse en arrivant. Vous pouvez le déplacer ici. Les équipes choisissent leur territoire sur leur téléphone ; vous pouvez aussi le changer ici.</p>
       {r.teams.map((t) => (
         <div key={t.id} className="re-commune" style={{ ["--team" as string]: t.color }}>
           <div className="row">
@@ -129,6 +129,9 @@ function TeamsEditor({ r, act, busy }: { r: RoomView; act: Act; busy: boolean })
               onChange={(e) => setNames({ ...names, [t.id]: e.target.value })}
               onBlur={() => names[t.id] !== undefined && names[t.id] !== t.name && act({ action: "rename", team: t.id, name: names[t.id] })}
             />
+            <select value={t.territory} disabled={busy} onChange={(e) => act({ action: "territory", team: t.id, territory: e.target.value })} aria-label={`Territoire de ${t.name}`}>
+              {TERRITORY_IDS.map((l) => <option key={l} value={l}>{TERRITORIES[l].emoji} {TERRITORIES[l].name}</option>)}
+            </select>
           </div>
           <div className="stack" style={{ gap: 4 }}>
             {r.players.filter((p) => p.teamId === t.id).map((p) => (
@@ -158,7 +161,7 @@ function Plans({ r }: { r: RoomView }) {
             <TeamName team={t} /> · {t.voted}/{t.members.length} votes
             {plans.map((p) => (
               <div key={p.id} style={{ paddingLeft: 18 }}>
-                • {p.author} : {p.purchases.map((x) => `${BUILDINGS[x.b].emoji} ${BUILDINGS[x.b].name} (${x.slot + 1})`).join(" + ")} — {kEuros(p.cost)}
+                • {p.author} : {p.purchases.map((x) => `${BUILDINGS[x.b].emoji} ${BUILDINGS[x.b].name}`).join(" + ")} — {kEuros(p.cost)}
                 {r.phase === "vote" && <b> · {p.votes} 🗳️</b>}
               </div>
             ))}

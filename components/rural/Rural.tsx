@@ -1,21 +1,19 @@
 "use client";
 /**
  * Rural Empire : composants partagés (téléphone, écran projeté, espace formateur).
- * Carte isométrique en SVG ; illustrations (bâtiments, événements, profils) dans /public/games/rural,
- * ART = false pour revenir aux emoji.
+ * Carte vue de dessus en SVG, décor selon le territoire (montagne, campagne, bord de mer) ;
+ * illustrations dans /public/games/rural quand elles existent (sinon emoji), ART = false pour tout passer en emoji.
  */
 import { useEffect, useState } from "react";
-import { BUILDINGS, EVENTS, IND_INFO, INDICATORS, PROFILES, RULES, type BuildingId, type EventId, type Ind, type ProfileId } from "@/lib/rural/config";
+import {
+  BUILDINGS, buildingsFor, EVENTS, IND_INFO, INDICATORS, needsText, PROFILES, PROFILE_IDS, RULES, TERRITORIES, TERRITORY_IDS,
+  type BuildingId, type EventId, type Ind, type ProfileId, type Territory,
+} from "@/lib/rural/config";
 import { PHASE_NAMES, type Purchase, type RoomView, type TeamView } from "@/lib/rural/logic";
 
-/** Illustrations de /public/games/rural (false : retour aux emoji). */
+/** Illustrations de /public/games/rural (false : tout en emoji). */
 export const ART = true;
 const art = (path: string) => `/games/rural/${path}.webp`;
-
-/** Bâtiment illustré : son socle d'herbe se cale sur le losange de l'emplacement. */
-function BuildingArt({ b, x, y, planned }: { b: BuildingId; x: number; y: number; planned?: boolean }) {
-  return <image href={art(`batiments/${b}`)} x={x - 42} y={y - 61} width="84" height="84" opacity={planned ? 0.55 : 1}><title>{BUILDINGS[b].name}</title></image>;
-}
 
 export const euros = (v: number) => `${Math.round(v).toLocaleString("fr-FR")} €`;
 export const kEuros = (v: number) => `${Math.round(v / 1000)} k€`;
@@ -32,73 +30,110 @@ export function TeamName({ team, big }: { team: Pick<TeamView, "name" | "symbol"
   );
 }
 
-/* ------------------------------ carte isométrique ------------------------------ */
+export function TerritoryBadge({ land }: { land: Territory }) {
+  return <span className={`re-land ${land}`}>{TERRITORIES[land].emoji} {TERRITORIES[land].name}</span>;
+}
+
+/** Icône d'un bâtiment : illustration si elle existe, sinon emoji. */
+export function BuildingIcon({ b, size = 40 }: { b: BuildingId; size?: number }) {
+  const B = BUILDINGS[b];
+  // eslint-disable-next-line @next/next/no-img-element
+  if (ART && B.art) return <img className="re-bicon" src={art(`batiments/${b}`)} alt="" width={size} height={size} />;
+  return <span className="re-bicon emoji" style={{ fontSize: size * 0.7, width: size, height: size }} aria-hidden="true">{B.emoji}</span>;
+}
+
+/* ------------------------------ carte vue de dessus ------------------------------ */
 
 const COLS = 4;
-const TW = 84; // largeur d'une case
-const TH = 42; // hauteur d'une case
-const OX = 186;
-const OY = 92;
-/** Centre de l'emplacement i (0 → 11) : 4 colonnes × 3 rangées en perspective isométrique. */
-const tile = (i: number) => {
-  const c = i % COLS;
-  const r = Math.floor(i / COLS);
-  return { x: OX + ((c - r) * TW) / 2, y: OY + ((c + r) * TH) / 2 };
-};
-const diamond = (x: number, y: number, w = TW, h = TH) => `${x},${y - h / 2} ${x + w / 2},${y} ${x},${y + h / 2} ${x - w / 2},${y}`;
+const CW = 78; // pas horizontal d'une case
+const CH = 58; // pas vertical
+const TWD = 68; // taille d'une case
+const THT = 50;
+const GX = (400 - COLS * CW) / 2 + (CW - TWD) / 2;
+const GY = 40;
+const cell = (i: number) => ({ x: GX + (i % COLS) * CW, y: GY + Math.floor(i / COLS) * CH });
 
-export type SlotMark = "free" | "pick" | "planned";
+const LAND_COLORS: Record<Territory, { ground: string; tile: string; built: string }> = {
+  campagne: { ground: "#8cc46a", tile: "#b7da98", built: "#d9ecc4" },
+  montagne: { ground: "#93b979", tile: "#bcd6a6", built: "#e3eedb" },
+  plage: { ground: "#e8d6a0", tile: "#f3e6bf", built: "#fbf3dc" },
+};
+
+/** Décor sans effet sur le jeu : champs et rivière, sommets enneigés, ou plage et mer. */
+function Scenery({ land }: { land: Territory }) {
+  if (land === "montagne")
+    return (
+      <g aria-hidden="true">
+        {[[0, 70], [60, 120], [140, 90], [210, 130], [290, 100], [350, 80]].map(([x, w], i) => {
+          const top = i % 2 ? 2 : 8;
+          return (
+            <g key={i}>
+              <polygon points={`${x},36 ${x + w / 2},${top} ${x + w},36`} fill="#7c8a99" />
+              <polygon points={`${x + w / 2 - 11},${top + 10} ${x + w / 2},${top} ${x + w / 2 + 11},${top + 10}`} fill="#fff" />
+            </g>
+          );
+        })}
+        <path d="M0 232 Q 90 214 180 230 T 400 226" fill="none" stroke="#5fb4e3" strokeWidth="6" strokeLinecap="round" />
+        {[[16, 70], [16, 160], [384, 110], [384, 190], [120, 248], [300, 250]].map(([x, y], i) => <text key={i} x={x} y={y} fontSize="16" textAnchor="middle">🌲</text>)}
+      </g>
+    );
+  if (land === "plage")
+    return (
+      <g aria-hidden="true">
+        <rect x="0" y="0" width="400" height="34" fill="#9cc77e" />
+        {[[30, 26], [110, 24], [250, 26], [360, 24]].map(([x, y], i) => <text key={i} x={x} y={y} fontSize="16" textAnchor="middle">🌳</text>)}
+        <rect x="0" y="214" width="400" height="40" fill="#4fa3d9" />
+        <path d="M0 222 q 20 -6 40 0 t 40 0 t 40 0 t 40 0 t 40 0 t 40 0 t 40 0 t 40 0 t 40 0 t 40 0" fill="none" stroke="#bfe6fb" strokeWidth="2.5" />
+        <path d="M0 238 q 20 -6 40 0 t 40 0 t 40 0 t 40 0 t 40 0 t 40 0 t 40 0 t 40 0 t 40 0 t 40 0" fill="none" stroke="#bfe6fb" strokeWidth="2" opacity=".7" />
+        {[[16, 90], [384, 150], [16, 190]].map(([x, y], i) => <text key={i} x={x} y={y} fontSize="16" textAnchor="middle">🌴</text>)}
+        <text x="352" y="246" fontSize="15" textAnchor="middle">⛵</text>
+      </g>
+    );
+  return (
+    <g aria-hidden="true">
+      {[0, 1, 2, 3, 4].map((i) => <rect key={i} x={i * 79 + 6} y="6" width="72" height="24" rx="3" fill={i % 2 ? "#e2c062" : "#c9a44e"} />)}
+      {[0, 1, 2, 3, 4].map((i) => <line key={`l${i}`} x1={i * 79 + 10} y1="18" x2={i * 79 + 74} y2="18" stroke="#b88f3c" strokeWidth="1.5" />)}
+      <path d="M0 236 Q 100 216 200 234 T 400 228" fill="none" stroke="#4fa3d9" strokeWidth="7" strokeLinecap="round" />
+      {[[16, 80], [384, 120], [16, 180], [384, 200], [110, 250], [290, 252]].map(([x, y], i) => <text key={i} x={x} y={y} fontSize="16" textAnchor="middle">🌳</text>)}
+    </g>
+  );
+}
 
 /**
- * Plan de la commune : 12 emplacements numérotés, décor rural (champs, bois, rivière, route) sans effet sur le jeu.
- * `planned` : bâtiments d'un plan affichés en transparence ; `onPick` rend les emplacements libres cliquables.
+ * Plan de la commune vu de dessus : 12 emplacements, décor du territoire.
+ * `planned` : bâtiments d'un plan affichés en transparence.
  */
-export function CommuneMap({ team, planned = [], onPick, picking, fresh = [] }: {
-  team: Pick<TeamView, "slots" | "color" | "id">;
+export function CommuneMap({ team, planned = [], fresh = [] }: {
+  team: Pick<TeamView, "slots" | "id" | "territory">;
   planned?: Purchase[];
-  onPick?: (slot: number) => void;
-  /** un bâtiment attend son emplacement : on met en avant les cases libres */
-  picking?: boolean;
   /** emplacements construits à l'instant (animation) */
   fresh?: number[];
 }) {
   const plannedAt = new Map(planned.map((p) => [p.slot, p.b]));
-  const order = Array.from({ length: RULES.slots }, (_, i) => i).sort((a, b) => tile(a).y - tile(b).y || tile(a).x - tile(b).x);
-  const gid = `g-${team.id}`;
+  const c = LAND_COLORS[team.territory];
   return (
-    <svg className="re-map" viewBox={ART ? "16 28 384 214" : "16 44 384 198"} role="img" aria-label="Plan de la commune">
-      <defs>
-        <linearGradient id={`${gid}-grass`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#8cc46a" />
-          <stop offset="1" stopColor="#5f9e47" />
-        </linearGradient>
-      </defs>
-      {/* terrain */}
-      <polygon points="181,53 391,158 233,236 23,131" fill={`url(#${gid}-grass)`} stroke="#3f7a32" strokeWidth="2" strokeLinejoin="round" />
-      {/* décor sans effet sur le jeu : champ de blé, bois, rivière, route */}
-      <polygon points={diamond(124, 93, 46, 18)} fill="#e0bb5e" />
-      <polygon points={diamond(160, 76, 34, 13)} fill="#b98b4e" />
-      {[[250, 99], [272, 110], [312, 128], [334, 140], [365, 152]].map(([x, y], i) => (
-        <text key={i} x={x} y={y} fontSize="15" textAnchor="middle" aria-hidden="true">🌳</text>
-      ))}
-      <path d="M246 224 Q 300 196 380 166" fill="none" stroke="#4fa3d9" strokeWidth="7" strokeLinecap="round" />
-      <path d="M60 142 L 210 217" fill="none" stroke="#d8c39b" strokeWidth="6" strokeLinecap="round" strokeDasharray="1 0" />
-
-      {order.map((i) => {
-        const { x, y } = tile(i);
+    <svg className="re-map" viewBox="0 0 400 254" role="img" aria-label={`Plan de la commune (${TERRITORIES[team.territory].name})`}>
+      <rect x="0" y="0" width="400" height="254" rx="10" fill={c.ground} />
+      <Scenery land={team.territory} />
+      {Array.from({ length: RULES.slots }, (_, i) => {
+        const { x, y } = cell(i);
         const b = team.slots[i] as BuildingId | null;
         const plan = plannedAt.get(i);
-        const free = !b && !plan;
-        const clickable = !!onPick && !b;
+        const shown = b ?? plan;
+        const B = shown ? BUILDINGS[shown] : null;
         return (
-          <g key={i} className={`re-slot ${clickable ? "clickable" : ""} ${picking && free ? "pick" : ""} ${fresh.includes(i) ? "fresh" : ""}`} onClick={clickable ? () => onPick!(i) : undefined}>
-            <polygon points={diamond(x, y, TW - 6, TH - 3)} className="re-tile" style={{ fill: b ? "#c7d9a8" : plan ? "#fff3c4" : undefined }} />
-            {b ? (
-              ART ? <BuildingArt b={b} x={x} y={y} /> : <text x={x} y={y + 2} fontSize="34" textAnchor="middle" className="re-emoji">{BUILDINGS[b].emoji}</text>
-            ) : plan ? (
-              ART ? <BuildingArt b={plan} x={x} y={y} planned /> : <text x={x} y={y + 2} fontSize="32" textAnchor="middle" className="re-emoji planned">{BUILDINGS[plan].emoji}</text>
+          <g key={i} className={`re-slot ${fresh.includes(i) ? "fresh" : ""}`}>
+            <rect x={x} y={y} width={TWD} height={THT} rx="7" className="re-tile" style={{ fill: b ? c.built : plan ? "#fff3c4" : c.tile }} />
+            {B && shown ? (
+              <g opacity={plan && !b ? 0.6 : 1}>
+                {ART && B.art ? (
+                  <image href={art(`batiments/${shown}`)} x={x + TWD / 2 - 27} y={y - 6} width="54" height="54"><title>{B.name}</title></image>
+                ) : (
+                  <text x={x + TWD / 2} y={y + THT / 2 + 2} fontSize="30" textAnchor="middle" className="re-emoji"><title>{B.name}</title>{B.emoji}</text>
+                )}
+              </g>
             ) : (
-              <text x={x} y={y + 6} fontSize="15" textAnchor="middle" className="re-num">{i + 1}</text>
+              <text x={x + TWD / 2} y={y + THT / 2 + 5} fontSize="14" textAnchor="middle" className="re-num">{i + 1}</text>
             )}
           </g>
         );
@@ -107,14 +142,14 @@ export function CommuneMap({ team, planned = [], onPick, picking, fresh = [] }: 
   );
 }
 
-/* ------------------------------ indicateurs ------------------------------ */
+/* ------------------------------ jauges ------------------------------ */
 
 export function IndicatorBars({ ind, compact }: { ind: Record<Ind, number>; compact?: boolean }) {
   return (
     <div className={`re-inds ${compact ? "compact" : ""}`}>
       {INDICATORS.map((k) => (
         <div key={k} className="re-ind" title={`${IND_INFO[k].name} : ${ind[k]}/100`}>
-          <span className="re-ind-label">{IND_INFO[k].emoji} {compact ? k : IND_INFO[k].name}</span>
+          <span className="re-ind-label">{IND_INFO[k].emoji} {IND_INFO[k].name}</span>
           <span className="re-bar"><span style={{ width: `${ind[k]}%` }} /></span>
           <b>{Math.round(ind[k])}</b>
         </div>
@@ -135,13 +170,36 @@ export function BuildingEffects({ b }: { b: BuildingId }) {
   );
 }
 
+/* ------------------------------ territoires ------------------------------ */
+
+/** Choix du territoire d'une commune (salle d'attente) : avantage, inconvénient, bâtiments exclusifs. */
+export function TerritoryPicker({ team, onPick, busy }: { team: Pick<TeamView, "territory">; onPick?: (land: Territory) => void; busy?: boolean }) {
+  return (
+    <div className="re-lands">
+      {TERRITORY_IDS.map((land) => {
+        const T = TERRITORIES[land];
+        const only = buildingsFor(land).filter((b) => BUILDINGS[b].land);
+        return (
+          <button key={land} type="button" className={`re-land-card ${land} ${team.territory === land ? "on" : ""}`} disabled={!onPick || busy} onClick={() => onPick?.(land)}>
+            <span className="re-land-title">{team.territory === land ? "✅ " : ""}{T.emoji} {T.name}</span>
+            <span className="small">👍 {T.plus}</span>
+            <span className="small">👎 {T.minus}</span>
+            <span className="small muted">Bâtiments en plus : {only.map((b) => `${BUILDINGS[b].emoji} ${BUILDINGS[b].name}`).join(", ")}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 /* ------------------------------ cartes ------------------------------ */
 
 export function EventCard({ event, big }: { event: EventId; big?: boolean }) {
   const e = EVENTS[event];
   return (
     <div className={`re-event ${big ? "big" : ""}`}>
-      <div className="re-event-icon" aria-hidden="true">{ART ? <img src={art(`evenements/${event}`)} alt="" /> : e.emoji}</div>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <div className="re-event-icon" aria-hidden="true">{ART && e.art ? <img src={art(`evenements/${event}`)} alt="" /> : <span className="re-event-emoji">{e.emoji}</span>}</div>
       <div>
         <div className="re-event-kicker">Événement de l'année</div>
         <div className="re-event-name">{e.name}</div>
@@ -156,12 +214,24 @@ export function ProfileCard({ profile, to, room }: { profile: ProfileId; to?: st
   const team = to && room ? teamById(room, to) : null;
   return (
     <div className="re-profile">
-      <span className="re-profile-icon" aria-hidden="true">{ART ? <img src={art(`profils/${profile}`)} alt="" /> : p.emoji}</span>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <span className="re-profile-icon" aria-hidden="true">{ART && p.art ? <img src={art(`profils/${profile}`)} alt="" /> : <span className="re-profile-emoji">{p.emoji}</span>}</span>
       <div>
-        <b>{p.name} (+{p.people} hab.)</b> cherche une commune
-        <div className="small muted">Conditions : {p.text}, et des places libres.</div>
-        {to !== undefined && <div className="small" style={{ marginTop: 2 }}>{team ? <>➡️ s'installe à <TeamName team={team} /></> : "➡️ aucune commune ne convient cette année"}</div>}
+        <b>{p.name} (+{p.people} hab.)</b> cherche un village
+        <div className="small muted">Veut : {needsText(p.needs)}, et des places libres.</div>
+        {to !== undefined && <div className="small" style={{ marginTop: 2 }}>{team ? <>➡️ s'installe à <TeamName team={team} /></> : "➡️ aucun village ne convient"}</div>}
       </div>
+    </div>
+  );
+}
+
+/** Les habitants qui cherchent un village cette année (avec, au bilan, où ils s'installent). */
+export function Profiles({ room, result }: { room: RoomView; result?: boolean }) {
+  const last = room.rounds.at(-1);
+  const settled = result && last?.round === room.round ? last.settled : null;
+  return (
+    <div className="stack" style={{ gap: 8 }}>
+      {room.profiles.map((p, i) => <ProfileCard key={p + i} profile={p} to={settled ? settled[i] ?? null : undefined} room={room} />)}
     </div>
   );
 }
@@ -180,7 +250,7 @@ export function PhaseClock({ room }: { room: RoomView }) {
   return <span className={`re-clock ${left <= 5 ? "soon" : ""}`}>⏱ {left} s</span>;
 }
 
-/** Bandeau : année, phase, chrono, et les 5 étapes de la manche. */
+/** Bandeau : année, phase, chrono, et les 5 étapes de l'année. */
 export function PhaseBar({ room }: { room: RoomView }) {
   const steps = ["event", "discussion", "vote", "build", "summary"] as const;
   return (
@@ -198,17 +268,18 @@ export function PhaseBar({ room }: { room: RoomView }) {
 
 /* ------------------------------ plateau ------------------------------ */
 
-/** Une commune sur le plateau partagé : nom, couleur, population, budget, score, carte. */
+/** Une commune sur le plateau partagé : nom, territoire, population, budget, score, carte. */
 export function CommuneCard({ room, team, mine, children }: { room: RoomView; team: TeamView; mine?: boolean; children?: React.ReactNode }) {
   const built = room.phase === "build" || room.phase === "summary" ? room.pending?.find((x) => x.teamId === team.id)?.bought ?? room.rounds.at(-1)?.teams.find((x) => x.teamId === team.id)?.bought ?? [] : [];
   return (
     <div className={`re-commune ${mine ? "mine" : ""}`} style={{ ["--team" as string]: team.color }}>
       <div className="re-commune-head">
         <TeamName team={team} />
-        <span className="re-score" title="Score territorial sur 100">⭐ {score1(team.score)}</span>
+        <TerritoryBadge land={team.territory} />
+        <span className="re-score" title="Score">⭐ {score1(team.score)}</span>
       </div>
       <div className="re-stats">
-        <span title="Population / places">👥 {team.population}<small>/{team.capacity}</small></span>
+        <span title="Habitants / places">👥 {team.population}<small>/{team.capacity}</small></span>
         <span title="Budget">💶 {kEuros(team.budget)}</span>
         <span title="Bâtiments">🏗️ {team.slots.filter(Boolean).length}/{RULES.slots}</span>
       </div>
@@ -237,7 +308,7 @@ export function Ranking({ room, final }: { room: RoomView; final?: boolean }) {
         <li key={t.id} className={room.winners.includes(t.id) ? "win" : ""} style={{ ["--team" as string]: t.color }}>
           <span className="re-rank">{room.winners.includes(t.id) ? "🏆" : i + 1}</span>
           <TeamName team={t} />
-          <span className="re-rank-stats small">👥 {t.population} · 💶 {kEuros(t.budget)} · 🌿 {t.ind.N} · 😊 {t.ind.Q}</span>
+          <span className="re-rank-stats small">{TERRITORIES[t.territory].emoji} · 👥 {t.population} · 😊 {t.ind.Q} · 🌿 {t.ind.N}</span>
           <b className="re-score">{score1(t.score)}</b>
         </li>
       ))}
@@ -245,7 +316,7 @@ export function Ranking({ room, final }: { room: RoomView; final?: boolean }) {
   );
 }
 
-/** Ce qui s'est passé pour une commune pendant la dernière manche. */
+/** Ce qui s'est passé pour une commune pendant la dernière année. */
 export function RoundResult({ room, teamId }: { room: RoomView; teamId: string }) {
   const last = room.rounds.at(-1);
   const tr = last?.teams.find((x) => x.teamId === teamId);
@@ -254,9 +325,8 @@ export function RoundResult({ room, teamId }: { room: RoomView; teamId: string }
   const delta = tr.score - (prev?.score ?? 0);
   return (
     <ul className="re-result">
-      <li>🏗️ {tr.bought.length ? tr.bought.map((b) => `${BUILDINGS[b.b].emoji} ${BUILDINGS[b.b].name} (empl. ${b.slot + 1})`).join(", ") : "Aucune construction"}</li>
-      <li>💶 Revenus : +{euros(tr.income)}{tr.eventMoney ? ` et ${euros(tr.eventMoney)} grâce à l'événement` : ""}</li>
-      {tr.popGain > 0 && <li>👥 +{tr.popGain} habitants{tr.welcomed ? ` (${PROFILES[last.profile].name.toLowerCase()} s'installe !)` : ""}</li>}
+      <li>🏗️ {tr.bought.length ? tr.bought.map((b) => `${BUILDINGS[b.b].emoji} ${BUILDINGS[b.b].name}`).join(", ") : "Aucune construction"}</li>
+      <li>💶 Revenus : +{euros(tr.income)}</li>
       {tr.notes.map((n, i) => <li key={i}>{n}</li>)}
       {prev && <li>⭐ Score : {score1(tr.score)} ({delta >= 0 ? "+" : ""}{score1(delta)})</li>}
     </ul>
@@ -269,35 +339,42 @@ export function RuralRules() {
   return (
     <>
       <h3>🎯 Le but</h3>
-      <p>Votre équipe dirige une commune rurale pendant plusieurs années (10 en général). Construisez, attirez des habitants, développez l'économie et protégez l'environnement : la commune la plus <b>équilibrée</b> gagne.</p>
-      <h3>📅 Une année, en 5 étapes</h3>
+      <p>Ton équipe dirige un village pendant 10 ans. Construisez des bâtiments pour rendre le village agréable et attirer des habitants. Le meilleur score gagne.</p>
+      <h3>🗺️ Votre territoire</h3>
+      <p>Avant la partie, chaque équipe choisit son décor. Chacun a un avantage, un inconvénient et des bâtiments qu'on ne trouve que là :</p>
+      <ul>
+        {TERRITORY_IDS.map((l) => (
+          <li key={l}><b>{TERRITORIES[l].emoji} {TERRITORIES[l].name}</b> : 👍 {TERRITORIES[l].plus} 👎 {TERRITORIES[l].minus}</li>
+        ))}
+      </ul>
+      <h3>📅 Chaque année</h3>
       <ol>
-        <li><b>Événement</b> : une carte révèle ce qui arrive à toutes les communes.</li>
-        <li><b>Concertation</b> : discutez en équipe. Chacun peut proposer un plan d'un ou deux bâtiments, avec leur emplacement.</li>
-        <li><b>Vote</b> : chacun vote pour un plan de son équipe ou « ne rien acheter ». On peut changer d'avis jusqu'à la fin.</li>
-        <li><b>Construction</b> : le plan qui a le plus de voix est construit (égalité : le moins cher l'emporte).</li>
-        <li><b>Bilan</b> : revenus, effets de l'événement, et peut-être de nouveaux habitants.</li>
+        <li><b>Événement</b> : une surprise pour tous les villages.</li>
+        <li><b>Concertation</b> : chacun propose 1 ou 2 bâtiments.</li>
+        <li><b>Vote</b> : l'équipe vote pour une proposition (ou « ne rien acheter »).</li>
+        <li><b>Construction</b> : la proposition qui a le plus de voix est construite.</li>
+        <li><b>Bilan</b> : on gagne de l'argent, et de nouveaux habitants arrivent peut-être.</li>
       </ol>
-      <h3>🏘️ Votre commune</h3>
-      <p>Départ : 100 000 €, 100 habitants, 120 places, et six indicateurs à 30/100 : qualité de vie 😊, économie 💼, environnement 🌿, services 🏥, accessibilité 🚌, tourisme 🧳. Chaque année : 5 000 € de revenu de base, plus le revenu des bâtiments.</p>
+      <h3>📊 Les 4 jauges</h3>
+      <p>{INDICATORS.map((k) => `${IND_INFO[k].emoji} ${IND_INFO[k].name}`).join(" · ")}. Chaque bâtiment les fait monter (ou parfois descendre).</p>
+      <h3>👥 Les nouveaux habitants</h3>
+      <p>Chaque année, 2 nouveaux habitants cherchent un village. Ils vont dans celui qui a <b>ce qu'ils veulent</b> et des <b>places libres</b> (les logements ajoutent 20 places). S'il y en a plusieurs, ils choisissent le meilleur 😊 bien-être.</p>
+      <ul>
+        {PROFILE_IDS.map((p) => <li key={p}>{PROFILES[p].emoji} <b>{PROFILES[p].name}</b> (+{PROFILES[p].people}) veut : {needsText(PROFILES[p].needs)}</li>)}
+      </ul>
+      <h3>⭐ Le score</h3>
+      <p>La moyenne des 4 jauges, plus 1 point tous les {RULES.newcomersPerPoint} nouveaux habitants.</p>
       <h3>🏗️ Les bâtiments</h3>
       <table className="tally"><tbody>
         {(Object.keys(BUILDINGS) as BuildingId[]).map((b) => (
           <tr key={b}>
-            <td style={{ whiteSpace: "nowrap" }}>{BUILDINGS[b].emoji} <b>{BUILDINGS[b].name}</b>{BUILDINGS[b].unique ? " ①" : ""}</td>
+            <td style={{ whiteSpace: "nowrap" }}>{BUILDINGS[b].emoji} <b>{BUILDINGS[b].name}</b>{BUILDINGS[b].unique ? " ①" : ""}{BUILDINGS[b].land ? ` ${TERRITORIES[BUILDINGS[b].land!].emoji}` : ""}</td>
             <td style={{ whiteSpace: "nowrap" }}>{kEuros(BUILDINGS[b].cost)}{BUILDINGS[b].income ? ` · +${kEuros(BUILDINGS[b].income)}/an` : ""}</td>
             <td><BuildingEffects b={b} /></td>
           </tr>
         ))}
       </tbody></table>
-      <p className="small muted">① : un seul par commune. 12 emplacements, 2 constructions au maximum par année, pas de démolition.</p>
-      <h3>👥 Les nouveaux habitants</h3>
-      <p>Chaque année, un profil cherche à s'installer. Il choisit <b>une seule</b> commune qui remplit ses conditions et qui a des places libres (les logements ajoutent 20 places) :</p>
-      <ul>
-        {(Object.keys(PROFILES) as ProfileId[]).map((p) => <li key={p}>{PROFILES[p].emoji} <b>{PROFILES[p].name}</b> (+{PROFILES[p].people}) : {PROFILES[p].text}</li>)}
-      </ul>
-      <h3>⭐ Le score sur 100</h3>
-      <p>25 % qualité de vie + 20 % économie + 20 % environnement + 15 % services et accessibilité + 15 % habitants gagnés + 5 % budget. Le tourisme rapporte de l'argent mais ne compte pas directement.</p>
+      <p className="small muted">① : un seul par village. ⛰️ 🌾 🏖️ : seulement dans ce territoire. 12 places de construction, 2 bâtiments au maximum par an.</p>
     </>
   );
 }
