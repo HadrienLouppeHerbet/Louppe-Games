@@ -18,12 +18,12 @@
 import { GameError, randomId, shuffle } from "../imposter/logic.ts";
 import type { AvatarConfig } from "../avatar/avatar.ts";
 import {
-  BUILDINGS, buildingsFor, COMMUNES, DEFAULT_ROUNDS, EVENTS, EVENT_IDS, INDICATORS, MAX_PLAYERS, MAX_TEAMS, MIN_PLAYERS, MIN_TEAMS,
+  BUILDINGS, buildingsFor, COMMUNES, DEFAULT_ROUNDS, EVENTS, EVENT_IDS, INDICATORS, MAP_VARIANTS, MAX_PLAYERS, MAX_TEAMS, MIN_PLAYERS, MIN_TEAMS,
   PHASE_INFO, PROFILE_IDS, PROFILES, PROFILES_PER_YEAR, RULES, TERRITORIES, TERRITORY_IDS, YEAR_PHASES,
   type BuildingId, type EventId, type Ind, type Phase, type ProfileId, type Territory,
 } from "./config.ts";
 import {
-  activeRules, around, bestSpot, cellsFor, terrainOf, checkProfile, computeStats, fitsAll, indSum, placeError, profileGap, scoreOf,
+  activeRules, around, bestSpot, cellsFor, landOf, checkProfile, computeStats, fitsAll, indSum, placeError, profileGap, scoreOf,
   type ActiveRule, type Dir, type Placed, type ProfileCheck, type Stats,
 } from "./board.ts";
 
@@ -45,6 +45,8 @@ export type Team = {
   color: string;
   symbol: string;
   territory: Territory;
+  /** configuration de la carte (0, 1 ou 2) */
+  variant: number;
   budget: number;
   population: number;
   /** bâtiments construits (sur la carte) */
@@ -149,11 +151,11 @@ function say(r: Room, text: string) {
   if (r.log.length > 200) r.log.splice(0, r.log.length - 200);
 }
 
-function freshTeam(i: number, name?: string, territory?: Territory): Team {
+function freshTeam(i: number, name?: string, territory?: Territory, variant?: number): Team {
   const c = COMMUNES[i % COMMUNES.length];
   const land = territory ?? TERRITORY_IDS[i % TERRITORY_IDS.length];
   const t: Team = {
-    id: `t${i + 1}`, name: name ?? c.name, color: c.color, symbol: c.symbol, territory: land,
+    id: `t${i + 1}`, name: name ?? c.name, color: c.color, symbol: c.symbol, territory: land, variant: variant ?? Math.floor(i / TERRITORY_IDS.length) % MAP_VARIANTS,
     budget: RULES.startBudget, population: RULES.startPopulation, buildings: [], reserve: [], drafts: {}, approvals: [], mods: {}, score: 0,
   };
   t.score = scoreOf(t);
@@ -255,7 +257,23 @@ export function chooseTerritory(r: Room, playerId: string | null, teamId: string
   const t = teamOf(r, teamId);
   if (!t) throw new GameError("Équipe introuvable.");
   if (playerId !== null && find(r, playerId)?.teamId !== teamId) throw new GameError("Tu ne peux choisir que le territoire de ta commune.");
-  t.territory = land as Territory;
+  if (t.territory !== land) {
+    t.territory = land as Territory;
+    // configuration de carte la moins utilisée par les autres communes du même territoire
+    const used = (v: number) => r.teams.filter((o) => o !== t && o.territory === land && o.variant === v).length;
+    t.variant = [...Array(MAP_VARIANTS).keys()].sort((a, b) => used(a) - used(b) || a - b)[0];
+  }
+  t.score = scoreOf(t);
+}
+
+/** L'enseignant choisit la configuration de carte d'une commune (avant la partie). */
+export function setMapVariant(r: Room, teamId: string, variant: unknown) {
+  if (inGame(r)) throw new GameError("La carte se choisit avant la partie.");
+  const t = teamOf(r, teamId);
+  if (!t) throw new GameError("Équipe introuvable.");
+  const v = Math.floor(Number(variant));
+  if (!(v >= 0 && v < MAP_VARIANTS)) throw new GameError("Carte inconnue.");
+  t.variant = v;
   t.score = scoreOf(t);
 }
 
@@ -279,7 +297,7 @@ export function startGame(r: Room, rng: Rng = Math.random) {
   if (r.players.length < r.teams.length) throw new GameError("Il faut au moins un élève par commune.");
   for (const p of r.players) if (!teamOf(r, p.teamId)) p.teamId = smallestTeam(r).id;
   if (r.teams.some((t) => members(r, t.id).length === 0)) autoTeams(r, rng);
-  r.teams = r.teams.map((t, i) => ({ ...freshTeam(i, t.name, t.territory), id: t.id }));
+  r.teams = r.teams.map((t, i) => ({ ...freshTeam(i, t.name, t.territory, t.variant), id: t.id }));
   r.seed = Math.floor(rng() * 2 ** 31);
   const deckRng = seeded(r.seed);
   // événements : en priorité ceux qui concernent les territoires en jeu
@@ -328,7 +346,10 @@ export function createSolo(playerName: string, opts: { teams?: unknown; rounds?:
   const mine = TERRITORY_IDS.includes(opts.territory as Territory) ? (opts.territory as Territory) : "campagne";
   // les autres territoires d'abord, pour comparer les trois
   const others = [...TERRITORY_IDS.filter((l) => l !== mine), mine];
-  r.teams.forEach((t, i) => (t.territory = i === 0 ? mine : others[(i - 1) % others.length]));
+  r.teams.forEach((t, i) => {
+    t.territory = i === 0 ? mine : others[(i - 1) % others.length];
+    t.variant = Math.floor(rng() * MAP_VARIANTS);
+  });
   addBots(r, r.teams.slice(1));
   startGame(r, rng);
   return { room: r, me };
@@ -365,7 +386,7 @@ export function backToLobby(r: Room) {
   r.log = [];
   r.ranking = [];
   r.winners = [];
-  r.teams = r.teams.map((t, i) => ({ ...freshTeam(i, t.name, t.territory), id: t.id }));
+  r.teams = r.teams.map((t, i) => ({ ...freshTeam(i, t.name, t.territory, t.variant), id: t.id }));
 }
 
 export const currentEvent = (r: Room): EventId | null => (r.round >= 1 ? r.deck[r.round - 1] ?? null : null);
@@ -551,7 +572,7 @@ export function place(r: Room, playerId: string, itemId: string, anchor: number,
   const item = t.reserve.find((x) => x.id === itemId);
   if (!item) throw new GameError("Ce bâtiment n'est plus dans la réserve.");
   const cells = cellsFor(item.b, Math.floor(anchor), dir === "y" ? "y" : "x");
-  const err = placeError(t.territory, item.b, cells, [...t.buildings, ...draftsAsPlaced(t, itemId)]);
+  const err = placeError(t, item.b, cells, [...t.buildings, ...draftsAsPlaced(t, itemId)]);
   if (err) throw new GameError(err);
   t.drafts[itemId] = { cells: cells!, by: playerId };
   t.approvals = [];
@@ -678,8 +699,8 @@ export function eventMoney(t: Team, ev: EventId) {
 }
 
 /** Bâtiments qui touchent un terrain à risque (rivière, mer, rochers). */
-export function exposedBuildings(t: Pick<Team, "territory" | "buildings">, terrain: string) {
-  const land = terrainOf(t.territory);
+export function exposedBuildings(t: Pick<Team, "territory" | "variant" | "buildings">, terrain: string) {
+  const land = landOf(t);
   return t.buildings.filter((p) => around(p.cells).some((n) => land[n] === terrain));
 }
 
@@ -695,7 +716,7 @@ function resolveSummary(r: Room) {
     if (tr.eventMoney) tr.eventNotes.push(`${E.emoji} ${tr.eventMoney > 0 ? "+" : "−"}${Math.abs(tr.eventMoney).toLocaleString("fr-FR")} €`);
     t.budget = Math.max(0, t.budget + tr.income + tr.eventMoney);
     t.score = scoreOf(t);
-    tr.rules = activeRules(t.territory, t.buildings);
+    tr.rules = activeRules(t, t.buildings);
     tr.after = { ind: statsOf(t, false).ind, budget: t.budget, population: t.population, score: t.score };
   }
   r.rounds.push({ round: r.round, event: ev, profiles: currentProfiles(r), teams: structuredClone(r.pending!) });
@@ -846,6 +867,12 @@ export function advance(r: Room): boolean {
     migrate(r);
     changed = true;
   }
+  // salle créée avant les configurations de carte : première configuration
+  for (const t of r.teams)
+    if (t.variant === undefined) {
+      t.variant = 0;
+      changed = true;
+    }
   if (inGame(r) && !r.paused && r.players.some((p) => p.bot) && runBots(r)) changed = true;
   return changed;
 }
@@ -897,7 +924,7 @@ export function viewFor(r: Room, viewerId: string | null, admin: boolean) {
       const stats = statsOf(t);
       const ms = members(r, t.id);
       return {
-        id: t.id, name: t.name, color: t.color, symbol: t.symbol, territory: t.territory,
+        id: t.id, name: t.name, color: t.color, symbol: t.symbol, territory: t.territory, variant: t.variant ?? 0,
         budget: t.budget, population: t.population, score: t.score, buildings: t.buildings, mods: t.mods,
         reserve: sameTeam(t.id) ? t.reserve : [],
         reserveCount: t.reserve.length,

@@ -14,7 +14,9 @@ import {
 
 export type Dir = "x" | "y";
 export type Placed = { id: string; b: BuildingId; cells: number[] };
-export type TeamLike = { territory: Territory; buildings: Placed[]; population: number };
+export type TeamLike = { territory: Territory; variant?: number; buildings: Placed[]; population: number };
+/** Une carte : un territoire seul (configuration 0) ou un territoire et sa configuration. */
+export type Where = Territory | { territory: Territory; variant?: number };
 
 export const CELLS = GRID * GRID;
 export const xy = (i: number) => ({ x: i % GRID, y: Math.floor(i / GRID) });
@@ -41,11 +43,14 @@ export function around(cells: number[]): number[] {
   return [...new Set(cells.flatMap(neighborsOf))].filter((n) => !own.has(n));
 }
 
-const terrainsCache = new Map<Territory, Terrain[]>();
-export const terrainOf = (land: Territory) => {
-  if (!terrainsCache.has(land)) terrainsCache.set(land, mapOf(land));
-  return terrainsCache.get(land)!;
+const terrainsCache = new Map<string, Terrain[]>();
+export const terrainOf = (land: Territory, variant = 0) => {
+  const key = `${land}:${variant}`;
+  if (!terrainsCache.has(key)) terrainsCache.set(key, mapOf(land, variant));
+  return terrainsCache.get(key)!;
 };
+/** Terrains de la carte désignée (territoire seul = configuration 0). */
+export const landOf = (w: Where) => (typeof w === "string" ? terrainOf(w) : terrainOf(w.territory, w.variant ?? 0));
 
 /** Parcelle → bâtiment posé (bâtiments construits et brouillons de placement mélangés). */
 export function occupancy(placed: Placed[]) {
@@ -67,8 +72,8 @@ function ruleActive(rule: Neighbor, cells: number[], land: Terrain[], occ: Map<n
 }
 
 /** Toutes les règles de voisinage actives d'une commune. */
-export function activeRules(territory: Territory, placed: Placed[]): ActiveRule[] {
-  const land = terrainOf(territory);
+export function activeRules(where: Where, placed: Placed[]): ActiveRule[] {
+  const land = landOf(where);
   const occ = occupancy(placed);
   const out: ActiveRule[] = [];
   for (const p of placed)
@@ -105,13 +110,13 @@ export function computeStats(t: TeamLike, mods: Partial<Record<Ind, number>> = {
     income += B.income;
     capacity += B.capacity ?? 0;
   }
-  const rules = activeRules(t.territory, t.buildings);
+  const rules = activeRules(t, t.buildings);
   for (const r of rules) {
     for (const [k, v] of Object.entries(r.ind)) raw[k as Ind] += v!;
     income += r.money;
   }
   for (const [k, v] of Object.entries(mods)) raw[k as Ind] += v!;
-  const land = terrainOf(t.territory);
+  const land = landOf(t);
   const occ = occupancy(t.buildings);
   const freeLand = land.filter((x, i) => x === "constructible" && !occ.has(i)).length;
   const ind = Object.fromEntries(INDICATORS.map((k) => [k, clampInd(raw[k])])) as Record<Ind, number>;
@@ -144,10 +149,10 @@ export type Preview = {
 };
 
 /** Le bâtiment peut-il aller sur ces parcelles ? (terrain, place libre, terrain à toucher) */
-export function placeError(territory: Territory, b: BuildingId, cells: number[] | null, others: Placed[]): string | null {
+export function placeError(where: Where, b: BuildingId, cells: number[] | null, others: Placed[]): string | null {
   const B = BUILDINGS[b];
   if (!cells || cells.length !== B.size) return "Le bâtiment dépasse de la carte.";
-  const land = terrainOf(territory);
+  const land = landOf(where);
   const occ = occupancy(others);
   for (const c of cells) {
     if (occ.has(c)) return `Parcelle déjà prise par : ${BUILDINGS[occ.get(c)!.b].name}.`;
@@ -161,16 +166,16 @@ export function placeError(territory: Territory, b: BuildingId, cells: number[] 
 /** Ce qui se passe si on pose `b` sur `cells` (prévisualisation colorée). */
 export function preview(t: TeamLike, b: BuildingId, cells: number[] | null, others: Placed[] = t.buildings): Preview {
   const zero = Object.fromEntries(INDICATORS.map((k) => [k, 0])) as Record<Ind, number>;
-  const err = placeError(t.territory, b, cells, others);
+  const err = placeError(t, b, cells, others);
   if (err || !cells) return { ok: false, tone: "no", reason: err ?? "Impossible.", gained: [], delta: zero, money: 0 };
   const probe: Placed = { id: "?probe", b, cells };
   const key = (r: ActiveRule) => `${r.owner}:${r.rule}`;
-  const before = new Set(activeRules(t.territory, others).map(key));
-  const gained = activeRules(t.territory, [...others, probe]).filter((r) => !before.has(key(r)));
+  const before = new Set(activeRules(t, others).map(key));
+  const gained = activeRules(t, [...others, probe]).filter((r) => !before.has(key(r)));
   const s0 = computeStats({ ...t, buildings: others });
   const s1 = computeStats({ ...t, buildings: [...others, probe] });
   const delta = Object.fromEntries(INDICATORS.map((k) => [k, s1.ind[k] - s0.ind[k]])) as Record<Ind, number>;
-  const land = terrainOf(t.territory);
+  const land = landOf(t);
   const riskT = around(cells).map((n) => land[n]).find((x) => RISKS[x]);
   const risk = riskT ? `${TERRAINS[riskT].emoji} ${RISKS[riskT]}` : undefined;
   const bad = gained.some((r) => !r.good) || !!risk;
@@ -185,7 +190,7 @@ export function spots(t: TeamLike, b: BuildingId, others: Placed[] = t.buildings
   for (let a = 0; a < CELLS; a++)
     for (const dir of dirs) {
       const cells = cellsFor(b, a, dir);
-      if (!placeError(t.territory, b, cells, others)) out.push({ anchor: a, dir, cells: cells! });
+      if (!placeError(t, b, cells, others)) out.push({ anchor: a, dir, cells: cells! });
     }
   return out;
 }

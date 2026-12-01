@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useState } from "react";
 import SimpleAdmin, { type AdminDef } from "@/components/admin/SimpleAdmin";
 import { Arrivals, Board, BuildingIcon, EventCard, kEuros, nextPhaseName, PhaseBar, ProfileCard, Ranking, TeamName, TerritoryComparison, YearReport } from "@/components/rural/Rural";
-import { BUILDINGS, DEFAULT_ROUNDS, EVENTS, EVENT_IDS, PHASE_INFO, RULES, TERRITORIES, TERRITORY_IDS } from "@/lib/rural/config";
+import { BUILDINGS, DEFAULT_ROUNDS, EVENTS, EVENT_IDS, MAP_VARIANTS, mapName, PHASE_INFO, RULES, TERRITORIES, TERRITORY_IDS } from "@/lib/rural/config";
 import { MAX_PLAYERS, MAX_ROUNDS, MAX_TEAMS, MIN_PLAYERS, MIN_TEAMS, PHASE_NAMES, type RoomView, type TeamView } from "@/lib/rural/logic";
 
 type Settings = { teams: number; rounds: number; maxPurchases: number };
@@ -206,6 +206,9 @@ function TeamsEditor({ r, act, busy }: { r: RoomView; act: Act; busy: boolean })
             />
             <select value={t.territory} disabled={busy} onChange={(e) => act({ action: "territory", team: t.id, territory: e.target.value })} aria-label={`Territoire de ${t.name}`}>
               {TERRITORY_IDS.map((l) => <option key={l} value={l}>{TERRITORIES[l].emoji} {TERRITORIES[l].name}</option>)}
+            </select>
+            <select value={t.variant} disabled={busy} onChange={(e) => act({ action: "map", team: t.id, variant: Number(e.target.value) })} aria-label={`Carte de ${t.name}`}>
+              {Array.from({ length: MAP_VARIANTS }, (_, v) => <option key={v} value={v}>🗺️ Carte {v + 1} : {mapName(t.territory, v)}</option>)}
             </select>
           </div>
           <div className="stack" style={{ gap: 4 }}>

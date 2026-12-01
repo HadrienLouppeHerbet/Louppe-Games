@@ -2,7 +2,7 @@ import type { GameDef } from "../gameApi.ts";
 import { createRepo } from "../rooms.ts";
 import {
   advance, approve, autoTeams, backToLobby, chooseTerritory, createRoom, endGame, join, kick, leave, moveToTeam, nextPhase, pause, place,
-  propose, renameTeam, resume, setEvent, setSettings, soloNext, soloReplay, spreadTerritories, startGame, startWithBots, summarize, unplace,
+  propose, renameTeam, resume, setEvent, setMapVariant, setSettings, soloNext, soloReplay, spreadTerritories, startGame, startWithBots, summarize, unplace,
   viewFor, vote, withdraw, type Room,
 } from "./logic.ts";
 
@@ -48,6 +48,7 @@ export const ruralGame: GameDef<Room> = {
     rename: (r, b) => renameTeam(r, String(b.team ?? ""), String(b.name ?? "")),
     territory: (r, b) => chooseTerritory(r, null, String(b.team ?? ""), String(b.territory ?? "")),
     spread: (r) => spreadTerritories(r),
+    map: (r, b) => setMapVariant(r, String(b.team ?? ""), b.variant),
     settings: (r, b) => setSettings(r, b as { rounds?: unknown; maxPurchases?: unknown }),
     event: (r, b) => setEvent(r, String(b.event ?? "")),
     next: (r) => nextPhase(r),

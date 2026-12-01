@@ -152,7 +152,7 @@ function WaitingRoom({ room }: { room: RoomView }) {
         {room.teams.map((t) => (
           <div key={t.id} className="re-commune" style={{ ["--team" as string]: t.color }}>
             <div className="re-commune-head"><TeamName team={t} big /> <TerritoryBadge land={t.territory} /></div>
-            <IsoMap territory={t.territory} buildings={[]} />
+            <IsoMap territory={t.territory} variant={t.variant} buildings={[]} />
             <div className="small">👍 {TERRITORIES[t.territory].plus.join(" · ")}</div>
             <div className="small">👎 {TERRITORIES[t.territory].minus.join(" · ")}</div>
             <div className="players">
@@ -208,7 +208,7 @@ function Debrief({ room }: { room: RoomView }) {
         {room.teams.map((t) => (
           <div key={t.id} className="re-commune" style={{ ["--team" as string]: t.color }}>
             <div className="re-commune-head"><TeamName team={t} /> <TerritoryBadge land={t.territory} /> <span className="re-score">⭐ {t.score}</span></div>
-            <IsoMap territory={t.territory} buildings={t.buildings} />
+            <IsoMap territory={t.territory} variant={t.variant} buildings={t.buildings} />
             <div className="small">{[...new Set(t.buildings.map((b) => b.b))].map((b) => `${BUILDINGS[b].emoji} ${BUILDINGS[b].name}`).join(" · ") || "rien"}</div>
           </div>
         ))}

@@ -209,8 +209,8 @@ function Playing({ room, act }: { room: RoomView; act: Act }) {
 function MapCard({ team }: { team: TeamView }) {
   return (
     <div className="card stack">
-      <IsoMap territory={team.territory} buildings={team.buildings} />
-      <TerrainLegend territory={team.territory} />
+      <IsoMap territory={team.territory} variant={team.variant} buildings={team.buildings} />
+      <TerrainLegend territory={team.territory} variant={team.variant} />
     </div>
   );
 }
@@ -377,7 +377,7 @@ function Placement({ room, team, act }: { room: RoomView; team: TeamView; act: A
       <div className="card stack center">
         <h2 style={{ margin: 0 }}>📍 Placement</h2>
         <p className="muted" style={{ margin: 0 }}>{room.pending?.find((x) => x.teamId === team.id)?.bought.length ? "✅ Vos bâtiments sont construits ! Attendez la suite." : "Rien à placer cette année."}</p>
-        <IsoMap territory={team.territory} buildings={team.buildings} />
+        <IsoMap territory={team.territory} variant={team.variant} buildings={team.buildings} />
       </div>
     );
 
@@ -400,7 +400,7 @@ function Placement({ room, team, act }: { room: RoomView; team: TeamView; act: A
           <span>Touche une parcelle de la carte pour voir l'effet de <b>{BUILDINGS[item.b].emoji} {BUILDINGS[item.b].name}</b>.</span>
           {BUILDINGS[item.b].size === 2 && <button className="btn secondary small" onClick={() => setDir(dir === "x" ? "y" : "x")}>↻ Tourner ({dir === "x" ? "↘" : "↙"})</button>}
           <button className="btn secondary small" onClick={() => {
-            const s = bestSpot({ territory: team.territory, population: team.population, buildings: others }, item.b, others);
+            const s = bestSpot({ territory: team.territory, variant: team.variant, population: team.population, buildings: others }, item.b, others);
             if (!s) return setErr("Plus aucune place possible pour ce bâtiment.");
             setErr(null);
             setDir(s.dir);
@@ -417,6 +417,7 @@ function Placement({ room, team, act }: { room: RoomView; team: TeamView; act: A
       <div className="re-zoom" ref={zoomBox}>
         <IsoMap
           territory={team.territory}
+          variant={team.variant}
           buildings={team.buildings}
           drafts={drafts.filter((d) => !(item && d.id === item.id && cursor !== null))}
           placing={item ? { b: item.b, dir, others, population: team.population } : null}
@@ -425,7 +426,7 @@ function Placement({ room, team, act }: { room: RoomView; team: TeamView; act: A
           style={zoom > 1 ? { width: `${zoom * 100}%`, maxWidth: "none" } : undefined}
         />
       </div>
-      <TerrainLegend territory={team.territory} />
+      <TerrainLegend territory={team.territory} variant={team.variant} />
       {item && cursor !== null && (
         <div className="re-place-bar">
           <PreviewInfo team={team} b={item.b} cells={cells} others={others} profiles={room.profiles} mods={team.mods} />

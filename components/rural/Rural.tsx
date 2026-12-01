@@ -9,6 +9,7 @@ import {
   BUILDINGS, EVENTS, GRID, IND_INFO, IND_MAX, INDICATORS, PHASE_INFO, PROFILES, RISKS, SCORE, TERRAINS, TERRITORIES, TERRITORY_IDS, YEAR_PHASES,
   type BuildingId, type EventId, type Ind, type ProfileId, type Terrain, type Territory,
 } from "@/lib/rural/config";
+import { mapTiles, tilePath, type Sprite } from "@/lib/rural/tiles";
 import { cellsFor, checkProfile, computeStats, indSum, preview, profileGap, terrainOf, xy, type Dir, type Placed, type ProfileCheck, type Stats, type Tone } from "@/lib/rural/board";
 import { concerned, PHASE_NAMES, type RoomView, type Team, type TeamView } from "@/lib/rural/logic";
 
@@ -16,6 +17,8 @@ import { concerned, PHASE_NAMES, type RoomView, type Team, type TeamView } from 
 export const ART = true;
 /** Illustrations des parcelles (/public/games/rural/terrains) ; false : losanges de couleur. */
 export const TERRAIN_ART = true;
+/** Tuiles raccordées (rivières, côtes, massifs : /public/games/rural/terrains/v2) ; à passer à true quand elles seront livrées. */
+export const TILES_V2 = false;
 const art = (path: string) => `/games/rural/${path}.webp`;
 
 export const euros = (v: number) => `${Math.round(v).toLocaleString("fr-FR")} €`;
@@ -219,14 +222,29 @@ function MapBuilding({ p, ghost, label, fresh }: { p: Placed; ghost?: boolean; l
   );
 }
 
+/** Montagne dessinée sur plusieurs parcelles (massif 2 × 2, crête de 2 parcelles) ou pic isolé. */
+function MapSprite({ s, dim }: { s: Sprite; dim: boolean }) {
+  const ps = s.cells.map(pos);
+  const mid = (Math.min(...ps.map((q) => q.sx)) + Math.max(...ps.map((q) => q.sx))) / 2;
+  const centerY = ps.reduce((a, q) => a + q.sy, 0) / ps.length;
+  const bottom = Math.max(...ps.map((q) => q.sy)) + H / 2;
+  // même gabarit que les tuiles : massif = losange 2 fois plus grand ; crête = gabarit des bâtiments de 2 parcelles
+  const w = s.kind === "massif" ? W * 2.04 : s.kind === "pic" ? W * 1.02 : W * 1.5;
+  const top = s.kind === "massif" || s.kind === "pic" ? centerY - CY * w : bottom - w * 0.99;
+  // eslint-disable-next-line jsx-a11y/alt-text
+  return <image className={`re-sprite ${dim ? "dim" : ""}`} href={art(`terrains/v2/${s.file}`)} x={mid - w / 2} y={top} width={w} height={w} />;
+}
+
 /**
  * Carte isométrique d'une commune.
  *  - `drafts` : bâtiments placés mais pas encore validés (en transparence, avec le prénom de qui les a placés) ;
  *  - `placing` : bâtiment en cours de placement → chaque parcelle est colorée selon la prévisualisation ;
  *  - `cursor` : position choisie (bâtiment fantôme) ; `onCell` : parcelle touchée.
  */
-export function IsoMap({ territory, buildings, drafts = [], placing, cursor, onCell, fresh = [], small, style }: {
+export function IsoMap({ territory, variant = 0, buildings, drafts = [], placing, cursor, onCell, fresh = [], small, style }: {
   territory: Territory;
+  /** configuration de la carte (0, 1 ou 2) */
+  variant?: number;
   buildings: Placed[];
   drafts?: (Placed & { label?: string })[];
   placing?: { b: BuildingId; dir: Dir; others: Placed[]; population: number } | null;
@@ -236,13 +254,18 @@ export function IsoMap({ territory, buildings, drafts = [], placing, cursor, onC
   small?: boolean;
   style?: React.CSSProperties;
 }) {
-  const land = terrainOf(territory);
+  const land = terrainOf(territory, variant);
+  const tiles = mapTiles(land, variant);
   const tones = placing
-    ? land.map((_, i) => preview({ territory, buildings: placing.others, population: placing.population }, placing.b, cellsFor(placing.b, i, placing.dir), placing.others).tone)
+    ? land.map((_, i) => preview({ territory, variant, buildings: placing.others, population: placing.population }, placing.b, cellsFor(placing.b, i, placing.dir), placing.others).tone)
     : null;
-  const all = [...buildings.map((p) => ({ p, ghost: false, label: undefined as string | undefined })), ...drafts.map((p) => ({ p, ghost: true, label: p.label }))];
+  // bâtiments et montagnes sur plusieurs parcelles, dessinés de l'arrière vers l'avant
+  type Item = { p: Placed; ghost: boolean; label?: string; sprite?: Sprite };
+  const all: Item[] = [...buildings.map((p) => ({ p, ghost: false })), ...drafts.map((p) => ({ p, ghost: true, label: p.label }))];
   if (placing && cursor) all.push({ p: { id: "?cursor", b: placing.b, cells: cursor }, ghost: true, label: "ici ?" });
-  all.sort((a, b) => Math.max(...a.p.cells.map((c) => xy(c).x + xy(c).y)) - Math.max(...b.p.cells.map((c) => xy(c).x + xy(c).y)));
+  if (TILES_V2) for (const s of tiles.sprites) all.push({ p: { id: `?${s.kind}${s.cells[0]}`, b: "parc", cells: s.cells }, ghost: false, sprite: s });
+  const depth = (it: Item) => Math.max(...it.p.cells.map((c) => xy(c).x + xy(c).y)) - (it.sprite ? 0.5 : 0);
+  all.sort((a, b) => depth(a) - depth(b));
   const order = land.map((_, i) => i).sort((a, b) => xy(a).x + xy(a).y - (xy(b).x + xy(b).y));
   return (
     <svg className={`re-iso ${small ? "small" : ""} ${onCell ? "interactive" : ""} ${territory}`} style={style} viewBox={`${-GRID * W / 2 - 4} ${-H / 2 - 52} ${GRID * W + 8} ${GRID * H + 52 + DEPTH + 18}`} role="img" aria-label={`Carte de la commune (${TERRITORIES[territory].name})`}>
@@ -260,7 +283,7 @@ export function IsoMap({ territory, buildings, drafts = [], placing, cursor, onC
             )}
             {TERRAIN_ART ? (
               // eslint-disable-next-line jsx-a11y/alt-text
-              <image href={art(`terrains/${land[i]}`)} x={sx - W * 0.51} y={sy - CY * W * 1.02} width={W * 1.02} height={W * 1.02} />
+              <image href={art(tilePath(tiles.base[i], TILES_V2))} x={sx - W * 0.51} y={sy - CY * W * 1.02} width={W * 1.02} height={W * 1.02} />
             ) : (
               <>
                 <polygon points={diamond(sx, sy)} style={{ fill: T.color }} className="re-tile" />
@@ -272,7 +295,9 @@ export function IsoMap({ territory, buildings, drafts = [], placing, cursor, onC
           </g>
         );
       })}
-      {all.map(({ p, ghost, label }) => <MapBuilding key={p.id} p={p} ghost={ghost} label={label} fresh={fresh.includes(p.id)} />)}
+      {all.map(({ p, ghost, label, sprite }) =>
+        sprite ? <MapSprite key={p.id} s={sprite} dim={!!placing} /> : <MapBuilding key={p.id} p={p} ghost={ghost} label={label} fresh={fresh.includes(p.id)} />,
+      )}
       {/* parcelle choisie : contour bien visible */}
       {cursor?.map((c) => {
         const { sx, sy } = pos(c);
@@ -293,8 +318,8 @@ export function IsoMap({ territory, buildings, drafts = [], placing, cursor, onC
 
 
 /** Légende des terrains présents sur une carte. */
-export function TerrainLegend({ territory }: { territory: Territory }) {
-  const present = [...new Set(terrainOf(territory))];
+export function TerrainLegend({ territory, variant = 0 }: { territory: Territory; variant?: number }) {
+  const present = [...new Set(terrainOf(territory, variant))];
   return (
     <div className="re-legend small">
       {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -305,7 +330,7 @@ export function TerrainLegend({ territory }: { territory: Territory }) {
 
 /** Explication d'une prévisualisation de placement. */
 export function PreviewInfo({ team, b, cells, others, profiles = [], mods = {} }: {
-  team: { territory: Territory; population: number }; b: BuildingId; cells: number[] | null; others: Placed[]; profiles?: ProfileId[]; mods?: Partial<Record<Ind, number>>;
+  team: { territory: Territory; variant?: number; population: number }; b: BuildingId; cells: number[] | null; others: Placed[]; profiles?: ProfileId[]; mods?: Partial<Record<Ind, number>>;
 }) {
   const p = preview({ ...team, buildings: others }, b, cells, others);
   const deltas = INDICATORS.filter((k) => p.delta[k]);
@@ -339,7 +364,7 @@ export function PreviewInfo({ team, b, cells, others, profiles = [], mods = {} }
 
 /* ------------------------------ territoires ------------------------------ */
 
-export function TerritoryPicker({ team, onPick, busy }: { team: Pick<TeamView, "territory">; onPick?: (land: Territory) => void; busy?: boolean }) {
+export function TerritoryPicker({ team, onPick, busy }: { team: Pick<TeamView, "territory" | "variant">; onPick?: (land: Territory) => void; busy?: boolean }) {
   return (
     <div className="re-lands">
       {TERRITORY_IDS.map((land) => {
@@ -349,7 +374,7 @@ export function TerritoryPicker({ team, onPick, busy }: { team: Pick<TeamView, "
             <span className="re-land-title">{team.territory === land ? "✅ " : ""}{T.emoji} {T.name}</span>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             {ART && <img className="re-land-art" src={art(`territoires/${land}`)} alt={`Village : ${T.name.toLowerCase()}`} />}
-            <IsoMap territory={land} buildings={[]} small />
+            <IsoMap territory={land} variant={team.territory === land ? team.variant : 0} buildings={[]} small />
             {T.plus.map((s) => <span key={s} className="small">👍 {s}</span>)}
             {T.minus.map((s) => <span key={s} className="small">👎 {s}</span>)}
           </button>
@@ -446,7 +471,7 @@ export function ProfilesReminder({ room, team, open = true }: { room: RoomView; 
 
 /** Habitants de l'année que ce bâtiment rapproche (sans compter le voisinage), et ceux qu'il suffirait à faire venir. */
 export function profileHelp(team: TeamView, b: BuildingId, profiles: ProfileId[], extra: BuildingId[] = []) {
-  const t0 = { territory: team.territory, population: team.population, buildings: [...team.buildings, ...extra.map((x, i) => ({ id: `?e${i}`, b: x, cells: [] as number[] }))] };
+  const t0 = { territory: team.territory, variant: team.variant, population: team.population, buildings: [...team.buildings, ...extra.map((x, i) => ({ id: `?e${i}`, b: x, cells: [] as number[] }))] };
   const t1 = { ...t0, buildings: [...t0.buildings, { id: "?h", b, cells: [] as number[] }] };
   const s0 = computeStats(t0, team.mods), s1 = computeStats(t1, team.mods);
   const helps: ProfileId[] = [], unlocks: ProfileId[] = [];
@@ -530,7 +555,7 @@ export function CommuneCard({ room, team, mine, children, showDrafts }: { room: 
         <TerritoryBadge land={team.territory} />
       </div>
       <Resources team={team} />
-      <IsoMap territory={team.territory} buildings={team.buildings} drafts={drafts as never} fresh={fresh} />
+      <IsoMap territory={team.territory} variant={team.variant} buildings={team.buildings} drafts={drafts as never} fresh={fresh} />
       <Indicators ind={team.stats.ind} compact />
       {children}
     </div>
@@ -613,7 +638,7 @@ export function YearReport({ room, teamId }: { room: RoomView; teamId: string })
 
 /** Effets d'une idée (sans le voisinage, qui dépend du placement) et habitants qu'elle permettrait d'accueillir. */
 export function forecast(team: TeamView, list: BuildingId[], profiles: ProfileId[]) {
-  const t0 = { territory: team.territory, population: team.population, buildings: team.buildings };
+  const t0 = { territory: team.territory, variant: team.variant, population: team.population, buildings: team.buildings };
   const t1 = { ...t0, buildings: [...team.buildings, ...list.map((b, i) => ({ id: `?f${i}`, b, cells: [] as number[] }))] };
   const s0: Stats = computeStats(t0, team.mods);
   const s1: Stats = computeStats(t1, team.mods);

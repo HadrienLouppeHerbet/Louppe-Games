@@ -311,3 +311,4 @@ button.re-bcard { cursor: pointer; }
 .re-reminder-item.ok .re-reminder-need { color: #b9f09a; }
 .re-helps { display: flex; flex-direction: column; gap: 2px; font-size: .78rem; font-weight: 800; color: #9fe0ff; }
 @media (prefers-reduced-motion: reduce) { .re-selected { animation: none; } }
+.re-sprite { pointer-events: none; } .re-sprite.dim { opacity: .45; }

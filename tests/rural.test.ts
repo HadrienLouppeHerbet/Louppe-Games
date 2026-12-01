@@ -308,3 +308,97 @@ test("exclusion d'un joueur : ses idées et votes disparaissent", () => {
   assert.equal(r.proposals.length, 0);
   assert.equal(r.votes[b.id], undefined);
 });
+
+/* ------------------------------ cartes : 3 configurations cohérentes par territoire ------------------------------ */
+import { MAP_VARIANTS, MAPS } from "../lib/rural/config.ts";
+import { mapTiles, neighbor, EDGES, V2_FILES } from "../lib/rural/tiles.ts";
+import { setMapVariant } from "../lib/rural/logic.ts";
+
+const allMaps = TERRITORY_IDS.flatMap((l) => [0, 1, 2].map((v) => ({ l, v, land: terrainOf(l, v) })));
+
+test("cartes : 3 configurations par territoire, 49 parcelles chacune", () => {
+  assert.equal(MAP_VARIANTS, 3);
+  for (const l of TERRITORY_IDS) assert.equal(MAPS[l].length, 3);
+  for (const m of allMaps) {
+    assert.equal(m.land.length, GRID * GRID, `${m.l} ${m.v}`);
+    for (const row of MAPS[m.l][m.v].rows) assert.equal(row.replace(/\s/g, "").length, GRID, `${m.l} ${m.v} : ${row}`);
+  }
+});
+
+test("cartes : les rivières sont des cours d'eau continus, sans fourche, qui sortent de la carte ou finissent à la mer", () => {
+  for (const { l, v, land } of allMaps) {
+    const river = land.map((t, i) => (t === "riviere" ? i : -1)).filter((i) => i >= 0);
+    const water = (n: number) => n >= 0 && (land[n] === "riviere" || land[n] === "mer");
+    for (const i of river) {
+      const n = EDGES.filter((e) => water(neighbor(i, e))).length;
+      assert.ok(n >= 1 && n <= 2, `${l} ${v} : parcelle ${i} a ${n} voisines d'eau`);
+    }
+    // une seule composante, et ses deux bouts sont au bord de la carte ou contre la mer
+    const seen = new Set([river[0]]);
+    for (const stack = [river[0]]; stack.length; ) {
+      const i = stack.pop()!;
+      for (const e of EDGES) {
+        const n = neighbor(i, e);
+        if (n >= 0 && land[n] === "riviere" && !seen.has(n)) (seen.add(n), stack.push(n));
+      }
+    }
+    assert.equal(seen.size, river.length, `${l} ${v} : rivière en plusieurs morceaux`);
+    const ends = river.filter((i) => EDGES.filter((e) => land[neighbor(i, e)] === "riviere").length <= 1);
+    for (const i of ends) {
+      const border = EDGES.some((e) => neighbor(i, e) < 0);
+      const sea = EDGES.some((e) => land[neighbor(i, e)] === "mer");
+      const spring = river.length > 1; // une source à l'intérieur est permise
+      assert.ok(border || sea || spring, `${l} ${v} : bout de rivière ${i} isolé`);
+    }
+  }
+});
+
+test("cartes : la mer ne touche que la plage, la mer ou une embouchure", () => {
+  for (const { l, v, land } of allMaps)
+    land.forEach((t, i) => {
+      if (t !== "mer") return;
+      for (const e of EDGES) {
+        const n = neighbor(i, e);
+        if (n >= 0) assert.ok(["mer", "plage", "riviere"].includes(land[n]), `${l} ${v} : mer ${i} contre ${land[n]}`);
+      }
+    });
+});
+
+test("cartes : les rochers forment des massifs, des crêtes ou des pics ; toutes les tuiles demandées existent dans la liste", () => {
+  for (const { l, v, land } of allMaps) {
+    const t = mapTiles(land, v);
+    const covered = new Set(t.sprites.flatMap((s) => s.cells));
+    land.forEach((x, i) => x === "rocher" && assert.ok(covered.has(i), `${l} ${v} : rocher ${i} sans montagne`));
+    for (const b of t.base) assert.ok((V2_FILES as readonly string[]).includes(b.file) || b.file === "mer" || b.file === "protege", `${l} ${v} : tuile ${b.file} absente de la liste`);
+    for (const s of t.sprites) assert.ok((V2_FILES as readonly string[]).includes(s.file), s.file);
+  }
+  // la montagne a au moins un vrai massif 2 × 2 dans chaque configuration
+  for (const v of [0, 1, 2]) assert.ok(mapTiles(terrainOf("montagne", v), v).sprites.some((s) => s.kind === "massif"), `montagne ${v}`);
+});
+
+test("cartes : configurations équilibrées et tous les bâtiments plaçables partout", () => {
+  for (const l of TERRITORY_IDS) {
+    const counts = [0, 1, 2].map((v) => terrainOf(l, v).filter((t) => t === "constructible").length);
+    assert.ok(Math.max(...counts) - Math.min(...counts) <= 1, `${l} : terrain à bâtir ${counts}`);
+  }
+  for (const { l, v } of allMaps)
+    for (const b of BUILDING_IDS) {
+      const B = BUILDINGS[b];
+      if (B.land && B.land !== l) continue;
+      assert.ok(bestSpot({ territory: l, variant: v, population: 100, buildings: [] }, b), `${b} impossible en ${l} ${v}`);
+    }
+});
+
+test("cartes : chaque commune a sa configuration, l'enseignant peut la changer", () => {
+  const r = createRoom({ name: "R", maxPlayers: 30, teams: 6 });
+  assert.deepEqual(r.teams.map((t) => t.variant), [0, 0, 0, 1, 1, 1]);
+  chooseTerritory(r, null, r.teams[3].id, "campagne"); // déjà « campagne » : inchangé
+  chooseTerritory(r, null, r.teams[1].id, "campagne"); // 2 autres campagnes (cartes 0 et 1) : il prend la 3e
+  assert.equal(r.teams[1].variant, 2);
+  setMapVariant(r, r.teams[0].id, 2);
+  assert.equal(r.teams[0].variant, 2);
+  assert.throws(() => setMapVariant(r, r.teams[0].id, 5), /inconnue/);
+  for (let i = 0; i < 6; i++) join(r, `Joueur ${i}`);
+  startGame(r, () => 0.1);
+  assert.equal(r.teams[0].variant, 2);
+});

@@ -66,44 +66,40 @@ export const TERRITORY_IDS: Territory[] = ["campagne", "montagne", "littoral"];
 export const GRID = 7;
 
 /**
- * Cartes (une ligne = une rangée, de l'arrière vers l'avant). Lettres :
+ * Cartes : 3 configurations par territoire (une ligne = une rangée y, de l'arrière vers l'avant ; x de gauche à droite).
+ * À l'écran, x avance vers le bas à droite et y vers le bas à gauche. Lettres :
  * c terrain à bâtir · a agricole · f forêt · r rivière · m montagne (pente) · o rocher · p plage · e mer · n protégé
+ *
+ * Règles de cohérence (vérifiées par les tests) : une rivière est un seul cours d'eau sans fourche, qui sort de la carte
+ * ou se jette dans la mer ; la mer ne touche que la plage, la mer ou une embouchure ; les rochers forment des massifs
+ * (2 × 2), des crêtes (2 parcelles) ou des pics isolés ; d'une configuration à l'autre, le terrain à bâtir est à ±1 près.
  */
-const MAPS: Record<Territory, string[]> = {
+export const MAPS: Record<Territory, { name: string; rows: string[] }[]> = {
   campagne: [
-    "faaccaa",
-    "aacccaa",
-    "rrcccca",
-    "arrcccf",
-    "aarccaa",
-    "farrcaf",
-    "faarraa",
+    { name: "La rivière en lacets", rows: ["f a a c c a a", "a a c c c a a", "r r c c c c a", "a r r c c c f", "a a r c c a a", "f a r r c a f", "f a a r r a a"] },
+    { name: "Le moulin au coude", rows: ["a a a c c f f", "a a c c c c f", "a a c c c a a", "r r r r c a a", "a f c r c c a", "a f c r r a a", "a a a c r a a"] },
+    { name: "Les bocages", rows: ["f f a a a c c", "f a a a c c c", "a a a c c c a", "a a c c c a a", "r r c c a a f", "a r r c a a f", "a a r r r a c"] },
   ],
   montagne: [
-    "oommmoo",
-    "ommfmmo",
-    "mmccfmm",
-    "fccccmr",
-    "fccacrr",
-    "ffcarrf",
-    "nfrrfnn",
+    { name: "Les deux sommets", rows: ["o o m m m o o", "o o m f m o o", "m m c c f m m", "f c c c c m r", "f c c a c r r", "f f c r r r f", "n f r r f n n"] },
+    { name: "Le col", rows: ["m m o o m m f", "m f o o m f f", "m m c c m m n", "r r c c c m n", "f r c a c c m", "f r r c c f m", "n f r o o f m"] },
+    { name: "La vallée", rows: ["f m m m o o o", "f f m m o o m", "n m c c m m m", "n m c c c f r", "f c c a c r r", "m c c r r r f", "o o r r f f n"] },
   ],
   littoral: [
-    "fnccaaf",
-    "nncccaa",
-    "nccccnf",
-    "npcccrr",
-    "pppcprp",
-    "eppppre",
-    "eeeeeee",
+    { name: "La grande plage", rows: ["f n c c a a f", "n n c c c a a", "n c c c c n f", "n p c c c r r", "p p p c p r p", "e p p p p r p", "e e e e e e e"] },
+    { name: "La côte d'Émeraude", rows: ["f a c c r p e", "n c c c r p e", "n c c c r r e", "n c c c n p e", "n n c c f p e", "f n c a a p e", "f f a a p p e"] },
+    { name: "La pointe", rows: ["f n c c a a f", "n n c c c a n", "a c c r c n p", "n c c r c p e", "f p c r c p e", "n p p r p p e", "p e e e e e e"] },
   ],
 };
+/** Nombre de configurations de carte par territoire. */
+export const MAP_VARIANTS = 3;
 const LETTERS: Record<string, Terrain> = {
   c: "constructible", a: "agricole", f: "foret", r: "riviere", m: "pente", o: "rocher", p: "plage", e: "mer", n: "protege",
 };
 /** Carte d'un territoire : GRID × GRID terrains (index = y * GRID + x). */
-export const mapOf = (land: Territory): Terrain[] =>
-  MAPS[land].flatMap((row) => row.replace(/\s/g, "").toLowerCase().slice(0, GRID).split("").map((ch) => LETTERS[ch] ?? "constructible"));
+export const mapOf = (land: Territory, variant = 0): Terrain[] =>
+  MAPS[land][((variant % MAP_VARIANTS) + MAP_VARIANTS) % MAP_VARIANTS].rows.flatMap((row) => row.replace(/\s/g, "").toLowerCase().slice(0, GRID).split("").map((ch) => LETTERS[ch] ?? "constructible"));
+export const mapName = (land: Territory, variant = 0) => MAPS[land][((variant % MAP_VARIANTS) + MAP_VARIANTS) % MAP_VARIANTS].name;
 
 export const TERRITORIES: Record<Territory, {
   name: string;
