@@ -1,16 +1,21 @@
 "use client";
 /**
  * Rural Empire : composants partagés (téléphone, écran projeté, espace formateur).
- * Illustrations provisoires : emoji dans une carte isométrique en SVG. Quand le pack d'images
- * sera prêt, passer ART à true (voir lib/rural/config.ts et /public/games/rural).
+ * Carte isométrique en SVG ; illustrations (bâtiments, événements, profils) dans /public/games/rural,
+ * ART = false pour revenir aux emoji.
  */
 import { useEffect, useState } from "react";
 import { BUILDINGS, EVENTS, IND_INFO, INDICATORS, PROFILES, RULES, type BuildingId, type EventId, type Ind, type ProfileId } from "@/lib/rural/config";
 import { PHASE_NAMES, type Purchase, type RoomView, type TeamView } from "@/lib/rural/logic";
 
-/** Passer à true quand les images définitives sont dans /public/games/rural. */
-export const ART = false;
+/** Illustrations de /public/games/rural (false : retour aux emoji). */
+export const ART = true;
 const art = (path: string) => `/games/rural/${path}.webp`;
+
+/** Bâtiment illustré : son socle d'herbe se cale sur le losange de l'emplacement. */
+function BuildingArt({ b, x, y, planned }: { b: BuildingId; x: number; y: number; planned?: boolean }) {
+  return <image href={art(`batiments/${b}`)} x={x - 42} y={y - 61} width="84" height="84" opacity={planned ? 0.55 : 1}><title>{BUILDINGS[b].name}</title></image>;
+}
 
 export const euros = (v: number) => `${Math.round(v).toLocaleString("fr-FR")} €`;
 export const kEuros = (v: number) => `${Math.round(v / 1000)} k€`;
@@ -61,7 +66,7 @@ export function CommuneMap({ team, planned = [], onPick, picking, fresh = [] }: 
   const order = Array.from({ length: RULES.slots }, (_, i) => i).sort((a, b) => tile(a).y - tile(b).y || tile(a).x - tile(b).x);
   const gid = `g-${team.id}`;
   return (
-    <svg className="re-map" viewBox="16 44 384 198" role="img" aria-label="Plan de la commune">
+    <svg className="re-map" viewBox={ART ? "16 28 384 214" : "16 44 384 198"} role="img" aria-label="Plan de la commune">
       <defs>
         <linearGradient id={`${gid}-grass`} x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stopColor="#8cc46a" />
@@ -89,9 +94,9 @@ export function CommuneMap({ team, planned = [], onPick, picking, fresh = [] }: 
           <g key={i} className={`re-slot ${clickable ? "clickable" : ""} ${picking && free ? "pick" : ""} ${fresh.includes(i) ? "fresh" : ""}`} onClick={clickable ? () => onPick!(i) : undefined}>
             <polygon points={diamond(x, y, TW - 6, TH - 3)} className="re-tile" style={{ fill: b ? "#c7d9a8" : plan ? "#fff3c4" : undefined }} />
             {b ? (
-              ART ? <image href={art(`batiments/${b}`)} x={x - 34} y={y - 52} width="68" height="68" /> : <text x={x} y={y + 2} fontSize="34" textAnchor="middle" className="re-emoji">{BUILDINGS[b].emoji}</text>
+              ART ? <BuildingArt b={b} x={x} y={y} /> : <text x={x} y={y + 2} fontSize="34" textAnchor="middle" className="re-emoji">{BUILDINGS[b].emoji}</text>
             ) : plan ? (
-              <text x={x} y={y + 2} fontSize="32" textAnchor="middle" className="re-emoji planned">{BUILDINGS[plan].emoji}</text>
+              ART ? <BuildingArt b={plan} x={x} y={y} planned /> : <text x={x} y={y + 2} fontSize="32" textAnchor="middle" className="re-emoji planned">{BUILDINGS[plan].emoji}</text>
             ) : (
               <text x={x} y={y + 6} fontSize="15" textAnchor="middle" className="re-num">{i + 1}</text>
             )}
