@@ -14,6 +14,11 @@ export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 7;
 export const ROUND_END_MS = 14000;
 export const TOTAL_ROUNDS = 11;
+/** mode solo : l'élève contre 2 joueurs virtuels */
+export const SOLO_PLAYERS = 3;
+/** pause avant chaque coup d'un joueur virtuel (le temps de suivre) */
+export const BOT_DELAY_MS = 2000;
+const BOT_NAMES = ["Robot Ada", "Robot Max"];
 
 export const SUITS = [
   { symbol: "♠", name: "pique", en: "spades", color: "black" },
@@ -137,6 +142,8 @@ export type Player = {
   total: number;
   scores: number[];
   wins: number;
+  /** joueur virtuel (mode solo) */
+  bot?: boolean;
 };
 
 export type Phase = "lobby" | "draw" | "discard" | "roundEnd" | "end";
@@ -166,6 +173,10 @@ export type Room = {
   log: [string, string][];
   winners: string[];
   gamesPlayed: number;
+  /** partie solo (élève + joueurs virtuels), hors de la liste des tables des autres */
+  solo?: boolean;
+  /** heure du dernier coup joué (rythme des joueurs virtuels) */
+  lastActionAt?: number;
   createdAt: number;
   updatedAt: number;
 };
@@ -241,6 +252,7 @@ function deal(r: Room, rng: Rng = Math.random) {
   r.results = [];
   r.phase = "draw";
   r.phaseEndsAt = null;
+  r.lastActionAt = Date.now();
   say(r, [`🃏 Manche ${r.round} : ${n} cartes chacun, les ${rankLabel(wildRankForRound(r.round))} sont jokers.`, `🃏 Round ${r.round}: ${n} cards each, ${rankLabelEn(wildRankForRound(r.round))}s are wild.`]);
 }
 
@@ -269,6 +281,7 @@ export function draw(r: Room, playerId: string, from: "deck" | "discard", rng: R
     say(r, [`${p.name} pioche une carte.`, `${p.name} draws a card.`]);
   }
   r.phase = "discard";
+  r.lastActionAt = Date.now();
 }
 
 /** Défausser une carte ; `goOut` = annoncer sa sortie (toute la main restante doit être combinée). */
@@ -285,6 +298,7 @@ export function discard(r: Room, playerId: string, cardId: number, goOut = false
   }
   p.hand = rest;
   r.discard.push(cardId);
+  r.lastActionAt = now;
   const c = card(cardId);
   if (!goOut) say(r, [`${p.name} défausse ${c.joker ? "un joker 🃏" : `${rankLabel(c.rank)} ${SUITS[c.suit].symbol}`}.`, `${p.name} discards ${c.joker ? "a joker 🃏" : `${rankLabelEn(c.rank)} ${SUITS[c.suit].symbol}`}.`]);
   if (goOut) {
@@ -329,7 +343,60 @@ export function advance(r: Room, now = Date.now(), rng: Rng = Math.random): bool
     deal(r, rng);
     return true;
   }
+  // joueur virtuel : il joue tout son tour (pioche + défausse) après une courte pause
+  if ((r.phase === "draw" || r.phase === "discard") && find(r, currentId(r))?.bot && now >= (r.lastActionAt ?? 0) + BOT_DELAY_MS) {
+    botTurn(r, now, rng);
+    return true;
+  }
   return false;
+}
+
+/** Plus petite pénalité possible après avoir défaussé une carte (et laquelle), en gardant si possible les jokers. */
+function bestDiscard(hand: number[], wild: number, keep?: number) {
+  let best: { id: number; pen: number } | null = null;
+  for (const id of new Set(hand)) {
+    if (id === keep && hand.length > 1) continue;
+    const rest = [...hand];
+    rest.splice(rest.indexOf(id), 1);
+    const pen = bestArrangement(rest, wild).penalty;
+    // à pénalité égale : jeter la carte qui coûte le plus, jamais un joker si on peut l'éviter
+    const better = !best || pen < best.pen || (pen === best.pen && (isWild(best.id, wild) ? !isWild(id, wild) || penalty(id, wild) > penalty(best.id, wild) : !isWild(id, wild) && penalty(id, wild) > penalty(best.id, wild)));
+    if (better) best = { id, pen };
+  }
+  return best!;
+}
+
+/** Tour d'un joueur virtuel : prend la défausse si elle l'aide, défausse au mieux et sort dès qu'il le peut. */
+function botTurn(r: Room, now: number, rng: Rng) {
+  const id = currentId(r)!;
+  const p = find(r, id)!;
+  const wild = wildRankForRound(r.round);
+  if (r.phase === "draw") {
+    const top = r.discard[r.discard.length - 1];
+    const useful = top !== undefined && bestDiscard([...p.hand, top], wild, top).pen < bestArrangement(p.hand, wild).penalty;
+    draw(r, id, useful ? "discard" : "deck", rng);
+  }
+  const d = bestDiscard(p.hand, wild);
+  discard(r, id, d.id, d.pen === 0 && !r.outPlayer, now);
+}
+
+/** Crée une partie solo déjà lancée : l'élève contre 2 joueurs virtuels. */
+export function createSolo(studentName: string, rounds: number, rng: Rng = Math.random) {
+  const r = createRoom({ name: `Solo · ${studentName}`.slice(0, 40), maxPlayers: SOLO_PLAYERS, autoStart: false, rounds });
+  r.solo = true;
+  const me = join(r, studentName, rng);
+  for (const name of BOT_NAMES.slice(0, SOLO_PLAYERS - 1))
+    r.players.push({ id: randomId(10, rng), token: randomId(24, rng), name, joinedAt: Date.now(), hand: [], total: 0, scores: [], wins: 0, bot: true });
+  startGame(r, rng);
+  return { room: r, me };
+}
+
+/** Partie solo terminée : l'élève relance une nouvelle partie. */
+export function replaySolo(r: Room, playerId: string, rng: Rng = Math.random) {
+  if (!r.solo) throw new GameError("Seul le formateur peut relancer cette partie.");
+  if (r.phase !== "end") throw new GameError("La partie n'est pas terminée.");
+  if (!find(r, playerId)) throw new GameError("Tu ne fais pas partie de cette salle.");
+  startGame(r, rng);
 }
 
 /** Le formateur passe la manche suivante tout de suite. */
@@ -376,8 +443,8 @@ export function kick(r: Room, id: string, now = Date.now()) {
 
 /* --------------------------------- vues --------------------------------- */
 
-export type RoomSummary = { id: string; name: string; players: number; maxPlayers: number; phase: Phase };
-export const summarize = (r: Room): RoomSummary => ({ id: r.id, name: r.name, players: r.players.length, maxPlayers: r.maxPlayers, phase: r.phase });
+export type RoomSummary = { id: string; name: string; players: number; maxPlayers: number; phase: Phase; solo: boolean };
+export const summarize = (r: Room): RoomSummary => ({ id: r.id, name: r.name, players: r.players.length, maxPlayers: r.maxPlayers, phase: r.phase, solo: !!r.solo });
 
 export function viewFor(r: Room, viewerId: string | null, admin: boolean) {
   const me = find(r, viewerId);
@@ -389,6 +456,7 @@ export function viewFor(r: Room, viewerId: string | null, admin: boolean) {
     maxPlayers: r.maxPlayers,
     autoStart: r.autoStart,
     rounds: r.rounds,
+    solo: !!r.solo,
     phase: r.phase,
     round: r.round,
     cardsThisRound: cardsForRound(r.round || 1),
@@ -408,6 +476,7 @@ export function viewFor(r: Room, viewerId: string | null, admin: boolean) {
       total: p.total,
       scores: p.scores,
       wins: p.wins,
+      bot: !!p.bot,
       hand: admin ? p.hand : null,
     })),
     results: showResults ? r.results : [],

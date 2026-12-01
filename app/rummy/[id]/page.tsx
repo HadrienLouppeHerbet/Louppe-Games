@@ -123,6 +123,10 @@ function Table({ room, act }: { room: RoomView; act: (b: Record<string, unknown>
           <div style={{ fontSize: "3rem" }}>👑</div>
           <div className="big-result">{room.winners.map((w) => nameOf(room, w)).join(t(" et ", " and "))} {room.winners.length > 1 ? t("gagnent", "win") : t("gagne", "wins")}{t(" !", "!")}</div>
           <ScoreTable room={room} />
+          {room.solo && me && (
+            <button className="btn" disabled={busy} onClick={() => run({ action: "replay" })}>🔁 {t("Rejouer contre les robots", "Play the robots again")}</button>
+          )}
+          {err && <div className="error">{err}</div>}
         </div>
       )}
 

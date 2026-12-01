@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  advance, bestArrangement, card, createRoom, currentId, DECK_SIZE, discard, draw, isMeld, join, penalty, startGame, viewFor, type Room,
+  advance, BOT_DELAY_MS, createSolo, replaySolo, bestArrangement, card, createRoom, currentId, DECK_SIZE, discard, draw, isMeld, join, penalty, startGame, viewFor, type Room,
 } from "../lib/rummy/logic.ts";
 
 /** id d'une carte : famille s (0..4), valeur v (3..13), exemplaire c (0/1). */
@@ -115,3 +115,37 @@ test("14-card hand is solved quickly", () => {
 });
 
 export type _ = Room;
+
+test("solo mode: the student plays a full game against 2 bots", () => {
+  let seed = 7;
+  const rng = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const { room: r, me } = createSolo("Léa Martin", 3, rng);
+  assert.equal(r.players.length, 3);
+  assert.equal(r.players.filter((p) => p.bot).length, 2);
+  assert.equal(r.phase, "draw");
+  const phase = (): string => r.phase;
+  let now = Date.now();
+  for (let guard = 0; guard < 2000 && phase() !== "end"; guard++) {
+    now += BOT_DELAY_MS + 100;
+    if (phase() === "roundEnd") { r.phaseEndsAt = now; advance(r, now, rng); continue; }
+    if (currentId(r) === me.id) {
+      // l'élève joue simplement : pioche puis jette sa première carte
+      draw(r, me.id, "deck", rng);
+      discard(r, me.id, r.players.find((p) => p.id === me.id)!.hand[0], false, now);
+    } else assert.ok(advance(r, now, rng), "the bot plays its turn");
+  }
+  assert.equal(phase(), "end");
+  assert.equal(r.round, 3);
+  assert.ok(r.players.every((p) => p.scores.length === 3));
+  replaySolo(r, me.id, rng);
+  assert.equal(phase(), "draw");
+  assert.equal(r.round, 1);
+});
+
+test("a bot waits before playing", () => {
+  const { room: r } = createSolo("Léa Martin", 1);
+  while (!r.players.find((p) => p.id === currentId(r))!.bot) r.turnIdx = (r.turnIdx + 1) % r.order.length;
+  r.lastActionAt = 1000;
+  assert.equal(advance(r, 1000 + BOT_DELAY_MS - 1), false);
+  assert.equal(advance(r, 1000 + BOT_DELAY_MS), true);
+});

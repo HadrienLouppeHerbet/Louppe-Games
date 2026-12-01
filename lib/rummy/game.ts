@@ -1,6 +1,6 @@
 import type { GameDef } from "../gameApi.ts";
 import { createRepo } from "../rooms.ts";
-import { advance, backToLobby, createRoom, discard, draw, join, kick, leave, nextRound, startGame, summarize, viewFor, type Room } from "./logic.ts";
+import { advance, replaySolo, backToLobby, createRoom, discard, draw, join, kick, leave, nextRound, startGame, summarize, viewFor, type Room } from "./logic.ts";
 
 export const repo = createRepo<Room>(
   "rummy",
@@ -19,6 +19,7 @@ export const rummyGame: GameDef<Room> = {
   playerActions: {
     draw: (r, pid, b) => draw(r, pid, b.from === "discard" ? "discard" : "deck"),
     discard: (r, pid, b) => discard(r, pid, Number(b.card), b.goOut === true),
+    replay: (r, pid) => replaySolo(r, pid),
   },
   adminActions: {
     start: (r) => startGame(r),

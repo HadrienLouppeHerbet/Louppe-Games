@@ -6,7 +6,7 @@ import { api, loadCreds, saveCreds, usePoll, useSession } from "@/lib/client";
 import { useLang } from "@/lib/i18n";
 import { Who } from "@/components/AvatarView";
 
-type Summary = { id: string; name: string; players: number; maxPlayers: number; phase: string };
+type Summary = { id: string; name: string; players: number; maxPlayers: number; phase: string; solo?: boolean };
 
 /** Fenêtre modale simple (Échap / clic dehors pour fermer). */
 export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
@@ -40,8 +40,8 @@ export function RulesButton({ children }: { children: React.ReactNode }) {
   );
 }
 
-/** Page « liste des salles » d'un jeu. `tools` remplace le bouton Règles si fourni. */
-export function RoomList({ slug, title, intro, rules, tools }: { slug: string; title: React.ReactNode; intro: React.ReactNode; rules?: React.ReactNode; tools?: React.ReactNode }) {
+/** Page « liste des salles » d'un jeu. `tools` remplace le bouton Règles si fourni ; `before` s'affiche au-dessus des salles (ex. mode solo). */
+export function RoomList({ slug, title, intro, rules, tools, before }: { slug: string; title: React.ReactNode; intro: React.ReactNode; rules?: React.ReactNode; tools?: React.ReactNode; before?: React.ReactNode }) {
   const router = useRouter();
   const { session } = useSession();
   const { t } = useLang();
@@ -62,7 +62,8 @@ export function RoomList({ slug, title, intro, rules, tools }: { slug: string; t
     }
   }
 
-  const rooms = data?.rooms ?? [];
+  // les parties solo des autres élèves ne sont pas affichées
+  const rooms = (data?.rooms ?? []).filter((r) => !r.solo || !!loadCreds(slug, r.id));
   return (
     <>
       <StudentBar session={session} back={{ href: "/jeux", label: t("← Jeux", "← Games") }} />
@@ -73,6 +74,7 @@ export function RoomList({ slug, title, intro, rules, tools }: { slug: string; t
           <div className="row" style={{ justifyContent: "center" }}>{tools ?? <RulesButton>{rules}</RulesButton>}</div>
         </div>
         {err && <div className="error">{err}</div>}
+        {before}
         <div className="card">
           <h2>{t("Salles", "Rooms")}</h2>
           {error && <div className="error">{error.message}</div>}
