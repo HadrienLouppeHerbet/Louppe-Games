@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import AdminGate from "@/components/AdminGate";
+import AvatarDiagnostic from "@/components/admin/AvatarDiagnostic";
 import AvatarExport from "@/components/admin/AvatarExport";
 import AvatarView from "@/components/AvatarView";
 import type { AvatarConfig } from "@/lib/avatar/avatar";
@@ -88,6 +89,7 @@ function Classes() {
       )}
 
       <AvatarExport students={data.students.map((s) => ({ classe: data.classes.find((c) => c.id === s.classId)?.name ?? "Sans classe", avatar: s.avatar }))} />
+      <AvatarDiagnostic students={data.students.map((s) => ({ classe: data.classes.find((c) => c.id === s.classId)?.name ?? "Sans classe", avatar: s.avatar }))} />
 
       {data.classes.length === 0 && <p className="muted center">Aucune classe pour l'instant : crée la première ci-dessus.</p>}
 
