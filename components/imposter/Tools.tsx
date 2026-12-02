@@ -89,7 +89,7 @@ function RulesFr() {
       <h3>🎯 Le but</h3>
       <p>Tous les joueurs reçoivent le même mot secret en anglais… sauf un : <b>l'imposteur</b>. Les joueurs doivent le démasquer, l'imposteur doit se fondre dans le groupe.</p>
       <p className="small muted">Selon la salle, l'imposteur ne reçoit rien, reçoit seulement la catégorie du mot, ou reçoit un mot proche (dans ce cas, il ne sait même pas qu'il est l'imposteur !).</p>
-      <p className="small muted">Le formateur peut mettre <b>plusieurs imposteurs</b> (jusqu'à 3) : ils ne savent pas qui sont les autres. Leur nombre est affiché au début de la partie.</p>
+      <p className="small muted">Le formateur peut mettre <b>plusieurs imposteurs</b> (jusqu'à 7 dans une grande partie) : ils ne savent pas qui sont les autres. Leur nombre est affiché au début de la partie.</p>
       <p className="small muted">Tu ne peux être que dans <b>une seule salle à la fois</b> : en rejoignant une salle, tu quittes celle où tu attendais.</p>
       <h3>🔁 Une manche</h3>
       <ol>
@@ -128,7 +128,7 @@ function RulesEn() {
       <h3>🎯 The goal</h3>
       <p>All players get the same secret word in English… except one: <b>the imposter</b>. The players must unmask them, the imposter must blend in.</p>
       <p className="small muted">Depending on the room, the imposter gets nothing, only the category of the word, or a similar word (in that case, they don't even know they are the imposter!).</p>
-      <p className="small muted">Your teacher can add <b>several imposters</b> (up to 3): they don't know who the others are. Their number is shown at the start of the game.</p>
+      <p className="small muted">Your teacher can add <b>several imposters</b> (up to 7 in a big game): they don't know who the others are. Their number is shown at the start of the game.</p>
       <p className="small muted">You can only be in <b>one room at a time</b>: joining a room makes you leave the one you were waiting in.</p>
       <h3>🔁 A round</h3>
       <ol>

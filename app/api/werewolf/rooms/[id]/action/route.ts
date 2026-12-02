@@ -1,4 +1,4 @@
-import { currentStudent, isAdmin } from "@/lib/auth";
+import { currentStudent, isStaff } from "@/lib/auth";
 import { body, fail, handle, ok } from "@/lib/http";
 import { GameError } from "@/lib/imposter/logic";
 import {
@@ -48,7 +48,7 @@ export async function POST(req: Request, { params }: Ctx) {
       return ok({ pid: result.id, token: result.token, room: viewFor(room, result.id, false) });
     }
 
-    const admin = await isAdmin();
+    const admin = await isStaff();
     const { room } = await mutateRoom(id, (r) => {
       const isGm = !!r.gm && r.gm.id === b.pid && r.gm.token === b.token;
       const player = r.players.find((p) => p.id === b.pid && p.token === b.token);

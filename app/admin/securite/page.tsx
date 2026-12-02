@@ -5,7 +5,7 @@ import { api } from "@/lib/client";
 
 export default function Security() {
   return (
-    <AdminGate>
+    <AdminGate adminOnly>
       <TotpSetup />
     </AdminGate>
   );

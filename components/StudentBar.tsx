@@ -24,7 +24,7 @@ export default function StudentBar({ session, back }: { session: Session | null;
           {session?.student && (
             <button className="btn secondary small" onClick={() => logout("eleve")}>{t("Déconnexion", "Log out")}</button>
           )}
-          {!session?.student && session?.admin && <Link className="btn secondary small" href="/admin">{t("Espace formateur", "Teacher area")}</Link>}
+          {session?.staff && <Link className="btn secondary small" href="/admin">{t("Espace formateur", "Teacher area")}</Link>}
           <LangSwitch />
         </>
       }

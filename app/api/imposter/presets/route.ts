@@ -1,4 +1,4 @@
-import { isAdmin } from "@/lib/auth";
+import { isStaff } from "@/lib/auth";
 import { body, fail, handle, ok } from "@/lib/http";
 import { deletePreset, listPresets, PresetError, savePreset, type Preset } from "@/lib/imposter/presets";
 
@@ -6,7 +6,7 @@ export const dynamic = "force-dynamic";
 
 const guard = async (fn: () => Promise<Response>) =>
   handle(async () => {
-    if (!(await isAdmin())) return fail("Accès réservé au formateur.", 401);
+    if (!(await isStaff())) return fail("Accès réservé au formateur.", 401);
     try {
       return await fn();
     } catch (e) {

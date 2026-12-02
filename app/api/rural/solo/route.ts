@@ -1,5 +1,5 @@
 /** Partie de test de Rural Empire : le formateur joue seul sa commune contre des communes jouées par des IA. */
-import { currentStudent, isAdmin } from "@/lib/auth";
+import { currentStudent, isStaff } from "@/lib/auth";
 import { body, fail, handle, ok } from "@/lib/http";
 import { repo } from "@/lib/rural/game";
 import { createSolo } from "@/lib/rural/logic";
@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 
 export async function POST(req: Request) {
   return handle(async () => {
-    if (!(await isAdmin())) return fail("La partie de test est réservée au formateur.", 401);
+    if (!(await isStaff())) return fail("La partie de test est réservée au formateur.", 401);
     const student = await currentStudent();
     const name = student?.name ?? "Formateur";
     const b = await body<{ teams?: number; rounds?: number; territory?: string }>(req);

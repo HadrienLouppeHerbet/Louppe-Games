@@ -6,7 +6,7 @@
  *   - Every imposter has been voted out                        → crew wins
  *   - Crew left ≤ imposters left + 1 (1 imposter: 3 players)   → imposters win
  *   - Tie                                                      → nobody is eliminated, next round
- * Le formateur choisit le nombre d'imposteurs (1 à 3) ; ils ne se connaissent pas entre eux.
+ * Le formateur choisit le nombre d'imposteurs (1 à 7 ; au-delà de 3, salle sans limite de places) ; ils ne se connaissent pas entre eux.
  */
 import { BUILTIN_WORDS, type WordEntry } from "./words.ts";
 import type { AvatarConfig } from "../avatar/avatar.ts";
@@ -18,7 +18,7 @@ export type ClueMode = "written" | "oral";
 export const MIN_PLAYERS = 4;
 export const MAX_PLAYERS = 8;
 export const REVEAL_MS = 8000;
-export const MAX_IMPOSTERS = 3;
+export const MAX_IMPOSTERS = 7;
 /** « Places » d'une salle sans limite (toute la classe) : le formateur lance la partie lui-même. */
 export const NO_LIMIT = 99;
 export const unlimited = (maxPlayers: number) => maxPlayers >= NO_LIMIT;

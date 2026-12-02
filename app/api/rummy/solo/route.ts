@@ -1,5 +1,5 @@
 /** Mode solo du rami : l'élève lance une partie contre 2 joueurs virtuels. */
-import { currentStudent, isAdmin } from "@/lib/auth";
+import { currentStudent, isStaff } from "@/lib/auth";
 import { body, fail, handle, ok } from "@/lib/http";
 import { repo } from "@/lib/rummy/game";
 import { createSolo, TOTAL_ROUNDS } from "@/lib/rummy/logic";
@@ -18,7 +18,7 @@ export async function POST(req: Request) {
       if (r.solo && r.players.some((p) => !p.bot && p.name.toLowerCase() === name)) await repo.deleteRoom(r.id);
     const { room, me } = createSolo(student.name, rounds);
     me.look = student.avatar ?? null;
-    me.staff = await isAdmin();
+    me.staff = await isStaff();
     await repo.saveRoom(room);
     return ok({ id: room.id, pid: me.id, token: me.token });
   });

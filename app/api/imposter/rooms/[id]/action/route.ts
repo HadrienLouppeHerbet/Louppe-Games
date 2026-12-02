@@ -1,4 +1,4 @@
-import { currentStudent, isAdmin } from "@/lib/auth";
+import { currentStudent, isStaff } from "@/lib/auth";
 import { body, fail, handle, ok } from "@/lib/http";
 import {
   backToLobby,
@@ -69,7 +69,7 @@ export async function POST(req: Request, { params }: Ctx) {
     }
 
     if (ADMIN_ACTIONS.has(action)) {
-      if (!(await isAdmin())) return fail("Accès réservé au formateur.", 401);
+      if (!(await isStaff())) return fail("Accès réservé au formateur.", 401);
       const { room } = await mutateRoom(id, (r) => {
         if (action === "start") startGame(r);
         else if (action === "skip") skipTurn(r);

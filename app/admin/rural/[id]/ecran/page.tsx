@@ -25,7 +25,7 @@ export default function RuralScreen() {
     return () => document.removeEventListener("fullscreenchange", on);
   }, []);
   useEffect(() => {
-    if (session && !session.admin) window.location.href = "/?formateur=1";
+    if (session && !session.staff) window.location.href = "/?formateur=1";
   }, [session]);
   const toggleFull = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {});
 

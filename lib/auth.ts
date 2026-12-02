@@ -147,6 +147,21 @@ export async function currentStudent(): Promise<Student | null> {
   }
 }
 
+/* ------------------- Formateur (compte formateur ou classe « Formateur ») ------------------- */
+
+/** Classe des formateurs inscrits comme élèves (« Formateur », « Formateurs », sans tenir compte des accents ni de la casse). */
+export const isStaffClass = (name?: string | null) =>
+  !!name && /^formateurs?$/i.test(name.normalize("NFD").replace(/\p{M}/gu, "").trim());
+
+/** Élève inscrit dans la classe Formateur. */
+export const isStaffStudent = async () => isStaffClass((await currentStudent())?.classe);
+
+/**
+ * Peut créer et piloter les salles des jeux, et compte comme formateur dans les parties (tchat entre formateurs) :
+ * le compte formateur, ou un élève inscrit dans la classe Formateur. Classes, élèves et sécurité restent au seul compte formateur.
+ */
+export const isStaff = async () => (await isAdmin()) || (await isStaffStudent());
+
 const cookieOpts = (maxAge: number) => ({ httpOnly: true, sameSite: "lax" as const, secure: process.env.NODE_ENV === "production", path: "/", maxAge });
 
 /** Ouvre la session élève (invité : prénom + nom ; inscrit : en plus l'identifiant signé). */

@@ -1,7 +1,7 @@
 /**
  * Fabrique des routes API d'un jeu « simple » (salles, rejoindre, actions joueur / formateur).
  */
-import { currentStudent, isAdmin } from "./auth.ts";
+import { currentStudent, isStaff } from "./auth.ts";
 import { body, fail, handle, ok } from "./http.ts";
 import { GameError } from "./imposter/logic.ts";
 import type { BaseRoom, createRepo } from "./rooms.ts";
@@ -40,14 +40,14 @@ export function roomsRoutes<R extends BaseRoom & { name: string; players: P[] }>
   async function GET(req: Request) {
     return handle(async () => {
       const rooms = await g.repo.listRooms();
-      if (new URL(req.url).searchParams.get("admin") === "1" && (await isAdmin()))
+      if (new URL(req.url).searchParams.get("admin") === "1" && (await isStaff()))
         return ok({ rooms: rooms.map((r) => g.view(r, null, true)) });
       return ok({ rooms: rooms.map(g.summarize) });
     });
   }
   async function POST(req: Request) {
     return handle(async () => {
-      if (!(await isAdmin())) return fail("Accès réservé au formateur.", 401);
+      if (!(await isStaff())) return fail("Accès réservé au formateur.", 401);
       const b = await body<Body>(req);
       const count = Math.min(10, Math.max(1, Math.floor(Number(b.count) || 1)));
       const base = String(b.name ?? "").trim() || g.defaultName;
@@ -78,15 +78,15 @@ export function roomRoutes<R extends BaseRoom & { name: string; players: P[] }>(
       const pid = u.searchParams.get("pid");
       const token = u.searchParams.get("token");
       const me = room.players.find((p) => p.id === pid && p.token === token);
-      const admin = u.searchParams.get("admin") === "1" && (await isAdmin());
+      const admin = u.searchParams.get("admin") === "1" && (await isStaff());
       // l'écran de classe se signale à chaque appel
-      if (g.screenKey && u.searchParams.get("screen") === "1" && (await isAdmin())) await kv.set(g.screenKey(id), 1, SCREEN_TTL);
+      if (g.screenKey && u.searchParams.get("screen") === "1" && (await isStaff())) await kv.set(g.screenKey(id), 1, SCREEN_TTL);
       return ok({ room: await viewOf(g, room, me?.id ?? null, admin) });
     });
   }
   async function DELETE(_req: Request, { params }: Ctx) {
     return handle(async () => {
-      if (!(await isAdmin())) return fail("Accès réservé au formateur.", 401);
+      if (!(await isStaff())) return fail("Accès réservé au formateur.", 401);
       const { id } = await params;
       await g.repo.deleteRoom(id);
       return ok({ deleted: true });
@@ -105,8 +105,8 @@ export function actionRoute<R extends BaseRoom & { name: string; players: P[] }>
       if (action === "join") {
         const student = await currentStudent();
         if (!student) return fail("Connecte-toi d'abord avec ton prénom et ton nom.", 401);
-        // joueur qui a aussi une session formateur ouverte : marqué « formateur » (ex. tchat des tables entre formateurs)
-        const staff = await isAdmin();
+        // formateur (session formateur ouverte ou élève de la classe Formateur) : marqué « formateur » (ex. tchat des tables entre formateurs)
+        const staff = await isStaff();
         const { room, result } = await g.repo.mutateRoom(id, (r) => {
           const p = g.join(r, student.name);
           (p as P & { look?: unknown }).look = student.avatar ?? null;
@@ -130,7 +130,7 @@ export function actionRoute<R extends BaseRoom & { name: string; players: P[] }>
 
       const adminFn = g.adminActions[action];
       if (adminFn) {
-        if (!(await isAdmin())) return fail("Accès réservé au formateur.", 401);
+        if (!(await isStaff())) return fail("Accès réservé au formateur.", 401);
         const { room } = await g.repo.mutateRoom(id, (r) => adminFn(r, b));
         return ok({ room: await viewOf(g, room, null, true) });
       }

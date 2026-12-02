@@ -13,7 +13,7 @@ type Data = { classes: Classe[]; students: Eleve[]; password?: string; dedicated
 
 export default function AdminClasses() {
   return (
-    <AdminGate>
+    <AdminGate adminOnly>
       <Classes />
     </AdminGate>
   );

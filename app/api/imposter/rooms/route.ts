@@ -1,4 +1,4 @@
-import { isAdmin } from "@/lib/auth";
+import { isStaff } from "@/lib/auth";
 import { body, fail, handle, ok } from "@/lib/http";
 import { createRoom, summarize, viewFor, type ClueMode, type ImposterMode, type Room } from "@/lib/imposter/logic";
 import { listRooms, readRoom, saveRoom } from "@/lib/imposter/repo";
@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 export async function GET(req: Request) {
   return handle(async () => {
     const rooms = await listRooms();
-    if (new URL(req.url).searchParams.get("admin") === "1" && (await isAdmin())) {
+    if (new URL(req.url).searchParams.get("admin") === "1" && (await isStaff())) {
       // apply pending time-based transitions (end of reveal screen)
       const fresh = await Promise.all(rooms.map((r) => (r.phase === "reveal" ? readRoom(r.id) : r)));
       return ok({ rooms: fresh.filter((r): r is Room => !!r).map((r) => viewFor(r, null, true)) });
@@ -24,7 +24,7 @@ const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 /** Teacher creates one or several rooms. */
 export async function POST(req: Request) {
   return handle(async () => {
-    if (!(await isAdmin())) return fail("Accès réservé au formateur.", 401);
+    if (!(await isStaff())) return fail("Accès réservé au formateur.", 401);
     const b = await body<{
       name?: string;
       count?: number;

@@ -307,7 +307,7 @@ function CreateRoom({ onCreated }: { onCreated: () => void }) {
         <select value={s.imposterCount} onChange={(e) => set("imposterCount", Number(e.target.value))}>
           {Array.from({ length: MAX_IMPOSTERS }, (_, i) => i + 1).map((k) => (
             <option key={k} value={k} disabled={k > maxImpostersFor(s.maxPlayers)}>
-              {k} imposteur{k > 1 ? "s" : ""}{k > maxImpostersFor(s.maxPlayers) ? ` (${minPlayersFor(k)} places minimum)` : ""}
+              {k} imposteur{k > 1 ? "s" : ""}{k > maxImpostersFor(s.maxPlayers) ? (minPlayersFor(k) > MAX_PLAYERS ? ` (salle sans limite, ${minPlayersFor(k)} joueurs minimum)` : ` (${minPlayersFor(k)} places minimum)`) : ""}
             </option>
           ))}
         </select>

@@ -1,4 +1,4 @@
-import { isAdmin } from "@/lib/auth";
+import { isStaff } from "@/lib/auth";
 import { body, fail, handle, ok } from "@/lib/http";
 import { createRoom, summarize, viewFor, type Config } from "@/lib/werewolf/logic";
 import { listRooms, saveRoom } from "@/lib/werewolf/repo";
@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 export async function GET(req: Request) {
   return handle(async () => {
     const rooms = await listRooms();
-    if (new URL(req.url).searchParams.get("admin") === "1" && (await isAdmin()))
+    if (new URL(req.url).searchParams.get("admin") === "1" && (await isStaff()))
       return ok({ rooms: rooms.map((r) => viewFor(r, null, true)) });
     return ok({ rooms: rooms.map(summarize) });
   });
@@ -19,7 +19,7 @@ const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 export async function POST(req: Request) {
   return handle(async () => {
-    if (!(await isAdmin())) return fail("Accès réservé au formateur.", 401);
+    if (!(await isStaff())) return fail("Accès réservé au formateur.", 401);
     const b = await body<{ name?: string; count?: number; maxPlayers?: number; autoStart?: boolean; config?: Partial<Config> }>(req);
     const count = Math.min(10, Math.max(1, Math.floor(Number(b.count) || 1)));
     const base = String(b.name ?? "").trim() || "Village";

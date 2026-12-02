@@ -245,3 +245,15 @@ test("room without seat limit: never full, never auto-starts, teacher starts it"
   assert.equal(roundOrder(r).length, 25);
   assert.throws(() => createRoom({ name: "x", maxPlayers: 50 }));
 });
+
+test("up to 7 imposters in a room without seat limit, fewer if players are missing", () => {
+  assert.throws(() => createRoom({ name: "x", maxPlayers: 99, imposterCount: 8 }));
+  const r = createRoom({ name: "Classe", maxPlayers: 99, imposterCount: 7 });
+  for (let i = 0; i < 16; i++) joinRoom(r, `Eleve${i}`);
+  startGame(r);
+  assert.equal(r.imposterIds.length, 7);
+  const s = createRoom({ name: "Petit groupe", maxPlayers: 99, imposterCount: 7 });
+  for (let i = 0; i < 11; i++) joinRoom(s, `Eleve${i}`);
+  startGame(s);
+  assert.equal(s.imposterIds.length, 4);
+});

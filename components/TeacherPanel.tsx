@@ -14,7 +14,7 @@ export default function TeacherPanel({ slug, session, reload }: { slug: string; 
   const [nom, setNom] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  if (!session?.admin) return null;
+  if (!session?.staff) return null;
 
   async function setName(e: React.FormEvent) {
     e.preventDefault();
