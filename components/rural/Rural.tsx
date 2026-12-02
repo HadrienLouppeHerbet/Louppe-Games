@@ -10,6 +10,7 @@ import {
   type BuildingId, type EventId, type Ind, type ProfileId, type Terrain, type Territory,
 } from "@/lib/rural/config";
 import { mapTiles, tilePath, type Sprite } from "@/lib/rural/tiles";
+import { fitOf, type Fit } from "@/lib/rural/tile-fit";
 import { cellsFor, checkProfile, computeStats, indSum, preview, profileGap, terrainOf, xy, type Dir, type Placed, type ProfileCheck, type Stats, type Tone } from "@/lib/rural/board";
 import { concerned, PHASE_NAMES, type RoomView, type Team, type TeamView } from "@/lib/rural/logic";
 
@@ -160,12 +161,45 @@ const W = 64; // largeur d'une parcelle (losange)
 /** proportions des illustrations livrées : losange 1024 × 468, centré en (512, 788) dans l'image 1024 × 1024 */
 const H = (W * 468) / 1024;
 const CY = 788 / 1024;
+type Pt = readonly [number, number];
 /**
- * Hauteur du centre du losange dans chaque famille d'illustrations des tuiles raccordées (mesurée sur les fichiers livrés :
- * les coins gauche et droit du losange sont à mi-hauteur). Les sols illustrés ont un socle épais, leur surface est plus haute.
+ * Transformation qui pose une illustration sur son emprise : les coins gauche, bas et droit de la surface dessinée
+ * (mesurés dans tile-fit.ts) tombent exactement sur ceux de la (des) parcelle(s). Les illustrations n'ont pas toutes
+ * le même angle ni le même socle : sans cela, les surfaces ne sont pas à la même hauteur et les montagnes débordent.
  */
-const TILE_CY = { eau: 787 / 1024, sol: 695 / 1024, massif: 684 / 1024, pic: 684 / 1024, crete: 700 / 1024 };
-const tileCy = (file: string, v2: boolean) => (!v2 ? CY : /^(riviere|plage|embouchure)/.test(file) ? TILE_CY.eau : /^(pente|foret|agricole|constructible)_/.test(file) ? TILE_CY.sol : CY);
+function fitMatrix(fit: Fit, L: Pt, B: Pt, R: Pt) {
+  const [, , lx, ly, bx, by, rx, ry] = fit;
+  const u = [bx - lx, by - ly], v = [rx - bx, ry - by];
+  const U = [B[0] - L[0], B[1] - L[1]], V = [R[0] - B[0], R[1] - B[1]];
+  const det = u[0] * v[1] - u[1] * v[0];
+  const i00 = v[1] / det, i01 = -v[0] / det, i10 = -u[1] / det, i11 = u[0] / det;
+  const a = U[0] * i00 + V[0] * i10, c = U[0] * i01 + V[0] * i11;
+  const b = U[1] * i00 + V[1] * i10, d = U[1] * i01 + V[1] * i11;
+  const r = (n: number) => Math.round(n * 10000) / 10000;
+  return `matrix(${r(a)} ${r(b)} ${r(c)} ${r(d)} ${r(L[0] - (a * lx + c * ly))} ${r(L[1] - (b * lx + d * ly))})`;
+}
+/** Coins gauche, bas et droit de l'emprise d'une ou plusieurs parcelles (losange ou parallélogramme). */
+function footprint(cells: number[]): [Pt, Pt, Pt] {
+  const ps = cells.map(pos);
+  const left = ps.reduce((m, q) => (q.sx < m.sx ? q : m)), right = ps.reduce((m, q) => (q.sx > m.sx ? q : m)), low = ps.reduce((m, q) => (q.sy > m.sy ? q : m));
+  return [[left.sx - W / 2, left.sy], [low.sx, low.sy + H / 2], [right.sx + W / 2, right.sy]];
+}
+/** Illustration de parcelle posée sur son emprise (ou, sans mesure, centrée comme les tuiles d'origine). */
+function TileImage({ file, cells, clip }: { file: string; cells: number[]; clip?: string }) {
+  const fit = fitOf(file);
+  const [L, B, R] = footprint(cells);
+  if (!fit) {
+    const { sx, sy } = pos(cells[0]);
+    // eslint-disable-next-line jsx-a11y/alt-text
+    return <image href={art(`terrains/${file}`)} x={sx - W * 0.51} y={sy - CY * W * 1.02} width={W * 1.02} height={W * 1.02} clipPath={clip} />;
+  }
+  return (
+    <g clipPath={clip}>
+      {/* eslint-disable-next-line jsx-a11y/alt-text */}
+      <image href={art(`terrains/${file}`)} width={fit[0]} height={fit[1]} transform={fitMatrix(fit, L, B, R)} />
+    </g>
+  );
+}
 /** sens dans lequel chaque bâtiment de 2 parcelles est dessiné (« x » : ↘, « y » : ↙) ; l'autre sens = image retournée */
 const ART_DIR: Partial<Record<BuildingId, Dir>> = { gare: "y", ski: "y", exploitation: "y", amphi: "x", port: "x", equestre: "x" };
 const DEPTH = 7; // épaisseur du socle
@@ -212,7 +246,7 @@ function MapBuilding({ p, ghost, label, fresh }: { p: Placed; ghost?: boolean; l
   const top = two ? bottom - w * 0.99 : centerY - CY * w;
   return (
     <g className={`re-mb ${ghost ? "ghost" : ""} ${fresh ? "fresh" : ""}`}>
-      <title>{B.name}{label ? ` (${label})` : ""}</title>
+      <title>{`${B.name}${label ? ` (${label})` : ""}`}</title>
       {p.cells.map((c) => {
         const q = pos(c);
         return <polygon key={c} points={diamond(q.sx, q.sy)} className="re-foot" />;
@@ -231,12 +265,6 @@ function MapBuilding({ p, ghost, label, fresh }: { p: Placed; ghost?: boolean; l
 /** Montagne dessinée sur plusieurs parcelles (massif 2 × 2, crête de 2 parcelles) ou pic isolé. */
 function MapSprite({ s, dim }: { s: Sprite; dim: boolean }) {
   const ps = s.cells.map(pos);
-  const mid = (Math.min(...ps.map((q) => q.sx)) + Math.max(...ps.map((q) => q.sx))) / 2;
-  const centerY = ps.reduce((a, q) => a + q.sy, 0) / ps.length;
-  // massif = losange 2 fois plus grand qu'une parcelle ; crête = 1,5 parcelle de large, centrée sur ses 2 parcelles
-  const w = s.kind === "massif" ? W * 2.04 : s.kind === "pic" ? W * 1.02 : W * 1.5;
-  const cy = s.kind === "massif" ? TILE_CY.massif : s.kind === "pic" ? TILE_CY.pic : TILE_CY.crete;
-  const top = centerY - cy * w;
   // découpe : tout ce qui est au-dessus de ses parcelles reste visible, mais son socle ne déborde pas sur les parcelles de devant
   const id = `re-clip-${s.cells.join("-")}`;
   return (
@@ -244,8 +272,12 @@ function MapSprite({ s, dim }: { s: Sprite; dim: boolean }) {
       <clipPath id={id}>
         {ps.map((q, k) => <polygon key={k} points={`${q.sx - W / 2},${q.sy} ${q.sx - W / 2},-2000 ${q.sx + W / 2},-2000 ${q.sx + W / 2},${q.sy} ${q.sx},${q.sy + H / 2}`} />)}
       </clipPath>
-      {/* eslint-disable-next-line jsx-a11y/alt-text */}
-      <image href={art(`terrains/v2/${s.file}`)} x={mid - w / 2} y={top} width={w} height={w} clipPath={`url(#${id})`} />
+      {s.kind === "massif" ? (
+        <TileImage file={`v2/${s.file}`} cells={s.cells} clip={`url(#${id})`} />
+      ) : (
+        // crête : la même arête sur chacune de ses parcelles, alignées dans son sens (de l'arrière vers l'avant)
+        s.cells.map((c) => <TileImage key={c} file={`v2/${s.file}`} cells={[c]} clip={`url(#${id})`} />)
+      )}
     </g>
   );
 }
@@ -297,8 +329,7 @@ export function IsoMap({ territory, variant = 0, buildings, drafts = [], placing
               </>
             )}
             {TERRAIN_ART ? (
-              // eslint-disable-next-line jsx-a11y/alt-text
-              <image href={art(tilePath(tiles.base[i], TILES_V2))} x={sx - W * 0.51} y={sy - tileCy(tiles.base[i].file, TILES_V2 && tilePath(tiles.base[i], true).includes("/v2/")) * W * 1.02} width={W * 1.02} height={W * 1.02} />
+              <TileImage file={tilePath(tiles.base[i], TILES_V2).replace(/^terrains\//, "")} cells={[i]} />
             ) : (
               <>
                 <polygon points={diamond(sx, sy)} style={{ fill: T.color }} className="re-tile" />
@@ -306,7 +337,7 @@ export function IsoMap({ territory, variant = 0, buildings, drafts = [], placing
               </>
             )}
             {tones && <polygon points={diamond(sx, sy)} fill={TONE_FILL[tones[i]]} className={`re-tone ${tones[i]}`} />}
-            <title>{T.name}{RISKS[land[i]] ? ` — ${RISKS[land[i]]} à côté` : ""}</title>
+            <title>{`${T.name}${RISKS[land[i]] ? ` — ${RISKS[land[i]]} à côté` : ""}`}</title>
           </g>
         );
       })}
@@ -323,7 +354,7 @@ export function IsoMap({ territory, variant = 0, buildings, drafts = [], placing
         const { sx, sy } = pos(i);
         return (
           <polygon key={`hit${i}`} points={diamond(sx, sy)} className="re-hit" onClick={() => onCell(i)}>
-            <title>{TERRAINS[land[i]].name}{RISKS[land[i]] ? ` — ${RISKS[land[i]]} à côté` : ""}</title>
+            <title>{`${TERRAINS[land[i]].name}${RISKS[land[i]] ? ` — ${RISKS[land[i]]} à côté` : ""}`}</title>
           </polygon>
         );
       })}
