@@ -1,20 +1,21 @@
 import { logIfEnded } from "../history.ts";
 import { kv, withLock } from "../store.ts";
-import { advanceIfDue, type Room } from "./logic.ts";
+import { advanceIfDue, GameError, isImposter, kickPlayer, migrate, type Room } from "./logic.ts";
 
 const INDEX = "imposter:rooms";
 const key = (id: string) => `imposter:room:${id}`;
 const TTL = 60 * 60 * 24; // rooms vanish 24h after their last activity
 
 export async function getRoom(id: string): Promise<Room | null> {
-  return kv.get<Room>(key(id));
+  const r = await kv.get<Room>(key(id));
+  return r ? migrate(r) : null;
 }
 
 export async function saveRoom(room: Room) {
   room.updatedAt = Date.now();
   await logIfEnded("imposter", room, (r) =>
     r.players.map((p) => {
-      const imp = p.id === r.imposterId;
+      const imp = isImposter(r, p.id);
       return {
         name: p.name,
         result: (imp ? r.winner === "imposter" : r.winner === "crew") ? "win" : "lose",
@@ -66,6 +67,30 @@ export async function readRoom(id: string): Promise<Room | null> {
     }
   }
   return room;
+}
+
+/**
+ * Un élève ne peut être que dans une seule partie : avant de rejoindre la salle `roomId`, il quitte les autres salles
+ * en attente ou terminées. S'il joue encore dans une partie en cours, il ne peut pas rejoindre une autre salle.
+ * `check` : vérifie seulement (avant de rejoindre) ; sinon, le retire des autres salles (après avoir rejoint).
+ */
+export async function leaveOtherRooms(name: string, roomId: string, check: boolean) {
+  const same = (n: string) => n.toLowerCase() === name.toLowerCase();
+  for (const r of await listRooms()) {
+    if (r.id === roomId) continue;
+    const p = r.players.find((x) => same(x.name));
+    if (!p) continue;
+    const playing = r.phase !== "lobby" && r.phase !== "end";
+    if (playing) {
+      if (p.alive && check) throw new GameError(`Tu joues déjà dans la salle « ${r.name} ». Termine cette partie avant d'en rejoindre une autre.`);
+      continue; // éliminé : il reste affiché dans l'ancienne partie jusqu'à la fin
+    }
+    if (check) continue;
+    await mutateRoom(r.id, (room) => {
+      const me = room.players.find((x) => same(x.name));
+      if (me && (room.phase === "lobby" || room.phase === "end")) kickPlayer(room, me.id);
+    }).catch(() => {});
+  }
 }
 
 export class NotFound extends Error {

@@ -32,6 +32,7 @@ export async function POST(req: Request) {
       autoStart?: boolean;
       clueMode?: ClueMode;
       imposterMode?: ImposterMode;
+      imposterCount?: number;
       words?: string;
       presetName?: string | null;
     }>(req);
@@ -55,6 +56,7 @@ export async function POST(req: Request) {
         autoStart: b.autoStart !== false,
         clueMode: b.clueMode === "oral" ? "oral" : "written",
         imposterMode: b.imposterMode === "category" || b.imposterMode === "decoy" ? b.imposterMode : "nothing",
+        imposterCount: Math.floor(Number(b.imposterCount) || 1),
         customWords,
         presetName: b.presetName ? String(b.presetName) : null,
       }),

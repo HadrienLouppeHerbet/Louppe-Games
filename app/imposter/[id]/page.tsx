@@ -4,7 +4,7 @@ import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import StudentBar from "@/components/StudentBar";
 import ImposterTools from "@/components/imposter/Tools";
-import { EndPanel, History, nameOf, OrderPanel, RevealPanel } from "@/components/imposter/Board";
+import { EndPanel, History, impostersLeft, nameOf, OrderPanel, RevealPanel } from "@/components/imposter/Board";
 import { api, loadCreds, saveCreds, usePoll, useSession, type Creds } from "@/lib/client";
 import type { RoomView } from "@/lib/imposter/logic";
 import { useLang } from "@/lib/i18n";
@@ -141,6 +141,7 @@ function Lobby({
             ? t("En attente des joueurs… La partie démarre quand la salle est complète.", "Waiting for players… The game starts when the room is full.")
             : t("En attente des joueurs… Le formateur lancera la partie.", "Waiting for players… Your teacher will start the game.")}
       </p>
+      {room.imposters > 1 && <div className="badge red" style={{ alignSelf: "center" }}>🕵️ {t(`${room.imposters} imposteurs dans cette partie`, `${room.imposters} imposters in this game`)}</div>}
       <div className="players" style={{ justifyContent: "center" }}>
         {room.players.map((p) => (
           <span key={p.id} className={`chip ${room.me?.id === p.id ? "me" : ""}`}><Who p={p} /></span>
@@ -167,10 +168,11 @@ function SecretCard({ room }: { room: RoomView }) {
       {isImp ? (
         <>
           <div className="label">{t("Ton rôle", "Your role")}</div>
-          <div className="word">{t("Tu es l'IMPOSTEUR", "You are the IMPOSTER")}</div>
+          <div className="word">{room.imposters > 1 ? t("Tu es un IMPOSTEUR", "You are an IMPOSTER") : t("Tu es l'IMPOSTEUR", "You are the IMPOSTER")}</div>
           <div className="muted">
             {s.hint ? <>{t("Catégorie", "Category")} : <b className="gold">{s.hint}</b>. </> : null}
             {t("Écoute bien les autres et fonds-toi dans le groupe !", "Listen carefully and blend in!")}
+            {room.imposters > 1 && <> {t(`Vous êtes ${room.imposters} imposteurs, mais tu ne sais pas qui sont les autres.`, `There are ${room.imposters} imposters, but you don't know who the others are.`)}</>}
           </div>
         </>
       ) : (
@@ -179,8 +181,12 @@ function SecretCard({ room }: { room: RoomView }) {
           <div className="word">{s.word}</div>
           <div className="muted small">
             {s.isImposter === null
-              ? t("Attention : un joueur a un mot différent… peut-être toi ?", "Careful: one player has a different word… maybe you?")
-              : t("Ne le dis pas ! Trouve l'imposteur.", "Don't say it! Find the imposter.")}
+              ? room.imposters > 1
+                ? t(`Attention : ${room.imposters} joueurs ont un mot différent… peut-être toi ?`, `Careful: ${room.imposters} players have a different word… maybe you?`)
+                : t("Attention : un joueur a un mot différent… peut-être toi ?", "Careful: one player has a different word… maybe you?")
+              : room.imposters > 1
+                ? t(`Ne le dis pas ! Trouve les ${room.imposters} imposteurs.`, `Don't say it! Find the ${room.imposters} imposters.`)
+                : t("Ne le dis pas ! Trouve l'imposteur.", "Don't say it! Find the imposter.")}
           </div>
         </>
       )}
@@ -271,7 +277,7 @@ function InGame({ room, act, tv }: { room: RoomView; act: (b: Record<string, unk
 
       {room.phase === "voting" && (
         <div className="card stack">
-          <h2 style={{ margin: 0 }}>🗳️ {t("Qui est l'imposteur ?", "Who is the imposter?")}</h2>
+          <h2 style={{ margin: 0 }}>🗳️ {room.imposters > 1 ? t(`Qui est un imposteur ? (encore ${impostersLeft(room)} en jeu)`, `Who is an imposter? (${impostersLeft(room)} still in play)`) : t("Qui est l'imposteur ?", "Who is the imposter?")}</h2>
           {room.clueMode === "written" && <OrderPanel room={room} />}
           {me?.alive ? (
             <>

@@ -35,7 +35,7 @@ test("TOTP matches RFC 6238 test vector", () => {
 test("room auto-starts when full and only one imposter", () => {
   const r = fullRoom(5);
   assert.equal(r.phase, "clues");
-  assert.ok(r.imposterId);
+  assert.ok(r.imposterIds[0]);
   const views = r.players.map((p) => viewFor(r, p.id, false));
   assert.equal(views.filter((v) => v.secret?.isImposter).length, 1);
   assert.equal(views.filter((v) => v.secret?.word === r.word).length, 4);
@@ -63,7 +63,7 @@ test("turn order is enforced", () => {
 test("cannot write the secret word", () => {
   const r = fullRoom(4);
   r.word = "cat";
-  const crew = roundOrder(r).find((id) => id !== r.imposterId)!;
+  const crew = roundOrder(r).find((id) => id !== r.imposterIds[0])!;
   // make crew member speak first
   r.seating = [crew, ...r.seating.filter((id) => id !== crew)];
   assert.throws(() => submitClue(r, crew, "Cats are cute"));
@@ -74,14 +74,14 @@ test("crew wins when the imposter is voted out", () => {
   const r = fullRoom(5);
   playClues(r);
   assert.equal(r.phase, "voting");
-  voteAllFor(r, r.imposterId!);
+  voteAllFor(r, r.imposterIds[0]);
   assert.equal(r.phase, "end");
   assert.equal(r.winner, "crew");
 });
 
 test("wrong vote continues, imposter wins at 3 players", () => {
   const r = fullRoom(5);
-  const crew = () => r.players.filter((p) => p.alive && p.id !== r.imposterId);
+  const crew = () => r.players.filter((p) => p.alive && p.id !== r.imposterIds[0]);
   playClues(r);
   voteAllFor(r, crew()[0].id);
   assert.equal(r.phase, "reveal");
@@ -113,14 +113,14 @@ test("kicking the current speaker passes the turn", () => {
   const order = roundOrder(r);
   submitClue(r, order[0], "one");
   const speaker = currentSpeaker(r)!;
-  if (speaker === r.imposterId) return; // covered elsewhere
+  if (speaker === r.imposterIds[0]) return; // covered elsewhere
   kickPlayer(r, speaker);
   assert.equal(currentSpeaker(r), order[2]);
 });
 
 test("decoy mode: imposter gets another word and doesn't know", () => {
   const r = fullRoom(4, { imposterMode: "decoy" });
-  const v = viewFor(r, r.imposterId, false);
+  const v = viewFor(r, r.imposterIds[0], false);
   assert.equal(v.secret?.isImposter, null);
   assert.equal(v.secret?.word, r.decoy);
   assert.notEqual(r.decoy, r.word);
@@ -130,7 +130,7 @@ test("restart picks a new word", () => {
   const r = fullRoom(4);
   const first = r.word;
   playClues(r);
-  voteAllFor(r, r.imposterId!);
+  voteAllFor(r, r.imposterIds[0]);
   startGame(r);
   assert.equal(r.phase, "clues");
   assert.notEqual(r.word, first);
@@ -140,7 +140,7 @@ test("restart picks a new word", () => {
 test("points: good voters +1, crew win +2 each", () => {
   const r = fullRoom(5);
   playClues(r);
-  const imp = r.imposterId!;
+  const imp = r.imposterIds[0];
   voteAllFor(r, imp);
   // 4 crew voted imposter (+1) and win (+2) → 3 each ; imposter 0
   for (const p of r.players) assert.equal(p.score, p.id === imp ? 0 : 3, p.name);
@@ -150,7 +150,7 @@ test("points: good voters +1, crew win +2 each", () => {
 
 test("points: imposter +1 per survived round, +4 on win, scores kept on replay", () => {
   const r = fullRoom(5);
-  const imp = r.imposterId!;
+  const imp = r.imposterIds[0];
   const crew = () => r.players.filter((p) => p.alive && p.id !== imp);
   playClues(r);
   voteAllFor(r, crew()[0].id); // nobody votes imposter
@@ -180,8 +180,57 @@ test("the imposter never speaks first", () => {
     const r = fullRoom(5);
     for (let round = 1; round <= 5; round++) {
       r.round = round;
-      assert.notEqual(roundOrder(r)[0], r.imposterId);
+      assert.notEqual(roundOrder(r)[0], r.imposterIds[0]);
       assert.equal(roundOrder(r).length, 5);
     }
   }
+});
+
+test("several imposters: chosen at start, never first, each one sees the imposter screen", () => {
+  const r = fullRoom(8, { imposterCount: 3 });
+  assert.equal(r.imposterIds.length, 3);
+  assert.equal(new Set(r.imposterIds).size, 3);
+  const views = r.players.map((p) => viewFor(r, p.id, false));
+  assert.equal(views.filter((v) => v.secret?.isImposter).length, 3);
+  assert.ok(views.every((v) => v.imposters === 3));
+  for (let round = 1; round <= 8; round++) {
+    r.round = round;
+    assert.ok(!r.imposterIds.includes(roundOrder(r)[0]));
+  }
+});
+
+test("several imposters: room size is checked, count reduced when few players", () => {
+  assert.throws(() => createRoom({ name: "x", maxPlayers: 5, imposterCount: 2 }));
+  assert.throws(() => createRoom({ name: "x", maxPlayers: 8, imposterCount: 4 }));
+  const r = createRoom({ name: "x", maxPlayers: 8, imposterCount: 3, autoStart: false });
+  for (let i = 0; i < 5; i++) joinRoom(r, `P${i}`);
+  startGame(r);
+  assert.equal(r.imposterIds.length, 1); // 5 joueurs : un seul imposteur possible
+});
+
+test("several imposters: crew must find them all, imposters win when the crew is too small", () => {
+  const r = fullRoom(6, { imposterCount: 2 });
+  const [i1, i2] = r.imposterIds;
+  playClues(r);
+  voteAllFor(r, i1);
+  assert.equal(r.phase, "reveal"); // il en reste un
+  advanceIfDue(r, Date.now() + 60_000);
+  playClues(r);
+  voteAllFor(r, i2);
+  assert.equal(r.winner, "crew");
+
+  const s = fullRoom(6, { imposterCount: 2 });
+  const crew = () => s.players.filter((p) => p.alive && !s.imposterIds.includes(p.id));
+  playClues(s);
+  voteAllFor(s, crew()[0].id); // 2 imposteurs, 3 de l'équipe : 3 > 2 + 1 ? non → fini
+  assert.equal(s.winner, "imposter");
+  for (const id of s.imposterIds) assert.equal(s.players.find((p) => p.id === id)!.score, 1 + 4);
+});
+
+test("several imposters: kicking one imposter does not end the game", () => {
+  const r = fullRoom(8, { imposterCount: 2 });
+  kickPlayer(r, r.imposterIds[0]);
+  assert.equal(r.phase, "clues");
+  kickPlayer(r, r.imposterIds[1]);
+  assert.equal(r.winner, "crew");
 });

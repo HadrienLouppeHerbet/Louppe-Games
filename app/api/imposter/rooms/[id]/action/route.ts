@@ -16,7 +16,7 @@ import {
   viewFor,
   type Player,
 } from "@/lib/imposter/logic";
-import { mutateRoom } from "@/lib/imposter/repo";
+import { leaveOtherRooms, mutateRoom } from "@/lib/imposter/repo";
 
 export const dynamic = "force-dynamic";
 
@@ -42,6 +42,8 @@ export async function POST(req: Request, { params }: Ctx) {
     if (action === "join") {
       const student = await currentStudent();
       if (!student) return fail("Connecte-toi d'abord avec ton prénom et ton nom.", 401);
+      // une seule partie à la fois
+      await leaveOtherRooms(student.name, id, true);
       const { room, result } = await mutateRoom(id, (r) => {
         // Same student coming back (closed tab, other device…): give back their seat.
         const existing = r.players.find((p) => p.name.toLowerCase() === student.name.toLowerCase());
@@ -50,6 +52,7 @@ export async function POST(req: Request, { params }: Ctx) {
         return p;
       });
       const p = result as Player;
+      await leaveOtherRooms(student.name, id, false);
       return ok({ pid: p.id, token: p.token, room: viewFor(room, p.id, false) });
     }
 

@@ -11,7 +11,14 @@ const END_REASON_EN: Record<string, string> = {
   "L'imposteur a quitté la partie.": "The imposter left the game.",
   "L'imposteur a été démasqué !": "The imposter was unmasked!",
   "Il ne reste que 3 joueurs : l'imposteur a survécu !": "Only 3 players left: the imposter survived!",
+  "Le dernier imposteur a quitté la partie.": "The last imposter left the game.",
+  "Tous les imposteurs ont été démasqués !": "All the imposters were unmasked!",
 };
+const endReasonEn = (r: string) =>
+  END_REASON_EN[r] ?? r.replace(/^Il ne reste que (d+) joueurs? de l'équipe : les imposteurs ont gagné !$/, (_, n) => `Only ${n} crew member${n === "1" ? "" : "s"} left: the imposters win!`);
+
+/** Imposteurs encore en jeu (compté sans dévoiler qui ils sont). */
+export const impostersLeft = (room: RoomView) => room.imposters - room.history.filter((h) => h.wasImposter).length;
 
 /** Ordre de passage de la manche en cours, avec les indices déjà donnés. */
 export function OrderPanel({ room }: { room: RoomView }) {
@@ -67,8 +74,12 @@ export function History({ room }: { room: RoomView }) {
                 {elim.tie
                   ? t("Égalité — personne n'a été éliminé.", "Tie — nobody was eliminated.")
                   : elim.wasImposter
-                    ? t(`${who} a été éliminé·e (c'était l'imposteur !).`, `${who} was voted out (the imposter!).`)
-                    : t(`${who} a été éliminé·e (ce n'était pas l'imposteur).`, `${who} was voted out (not the imposter).`)}
+                    ? room.imposters > 1
+                      ? t(`${who} a été éliminé·e (c'était un imposteur !).`, `${who} was voted out (an imposter!).`)
+                      : t(`${who} a été éliminé·e (c'était l'imposteur !).`, `${who} was voted out (the imposter!).`)
+                    : room.imposters > 1
+                      ? t(`${who} a été éliminé·e (ce n'était pas un imposteur).`, `${who} was voted out (not an imposter).`)
+                      : t(`${who} a été éliminé·e (ce n'était pas l'imposteur).`, `${who} was voted out (not the imposter).`)}
               </div>
             )}
           </div>
@@ -141,7 +152,15 @@ export function RevealPanel({ room }: { room: RoomView }) {
       ) : (
         <>
           <div className="big-result">{t(`${who} est éliminé·e…`, `${who} is eliminated…`)}</div>
-          <div className="big-result" style={{ color: "var(--red)" }}>{t("…et ce n'était PAS l'imposteur 😱", "…and was NOT the imposter 😱")}</div>
+          {last.wasImposter ? (
+            <div className="big-result" style={{ color: "var(--green)" }}>
+              {t(`…et c'était un imposteur ! 🎯 Il en reste ${impostersLeft(room)}.`, `…and was an imposter! 🎯 ${impostersLeft(room)} left.`)}
+            </div>
+          ) : (
+            <div className="big-result" style={{ color: "var(--red)" }}>
+              {room.imposters > 1 ? t("…et ce n'était PAS un imposteur 😱", "…and was NOT an imposter 😱") : t("…et ce n'était PAS l'imposteur 😱", "…and was NOT the imposter 😱")}
+            </div>
+          )}
         </>
       )}
       <Tally room={room} votes={last.votes} />
@@ -156,9 +175,11 @@ export function RevealPanel({ room }: { room: RoomView }) {
 export function EndPanel({ room }: { room: RoomView }) {
   const { t, lang } = useLang();
   const crew = room.winner === "crew";
-  const imposter = nameOf(room, room.reveal?.imposterId);
+  const ids = room.reveal?.imposterIds ?? [];
+  const several = ids.length > 1;
+  const imposter = ids.map((id) => nameOf(room, id)).join(lang === "en" ? " and " : " et ");
   const last = room.history[room.history.length - 1];
-  const reason = room.endReason && lang === "en" ? END_REASON_EN[room.endReason] ?? room.endReason : room.endReason;
+  const reason = room.endReason && lang === "en" ? endReasonEn(room.endReason) : room.endReason;
   return (
     <div className="card center stack">
       <div>
@@ -178,18 +199,18 @@ export function EndPanel({ room }: { room: RoomView }) {
         </span>
       </div>
       <div className="big-result" style={{ color: crew ? "var(--green)" : "var(--red)" }}>
-        {crew ? t("Les joueurs ont gagné !", "The players win!") : t("L'imposteur a gagné !", "The imposter wins!")}
+        {crew ? t("Les joueurs ont gagné !", "The players win!") : several ? t("Les imposteurs ont gagné !", "The imposters win!") : t("L'imposteur a gagné !", "The imposter wins!")}
       </div>
       <div className="muted">{reason}</div>
       <div>
-        {t("L'imposteur était", "The imposter was")} <b className="gold">{imposter}</b>.
+        {several ? t("Les imposteurs étaient", "The imposters were") : t("L'imposteur était", "The imposter was")} <b className="gold">{imposter}</b>.
       </div>
       <div>
         {t("Le mot secret était", "The secret word was")} <b className="gold">{room.reveal?.word}</b>
         {room.reveal?.decoy && (
           <>
             {" "}
-            ({t("l'imposteur avait", "the imposter had")} <b className="gold">{room.reveal.decoy}</b>)
+            ({several ? t("les imposteurs avaient", "the imposters had") : t("l'imposteur avait", "the imposter had")} <b className="gold">{room.reveal.decoy}</b>)
           </>
         )}
         .

@@ -4,7 +4,7 @@ import AdminGate from "@/components/AdminGate";
 import ImposterTools from "@/components/imposter/Tools";
 import { EndPanel, History, nameOf, OrderPanel, RevealPanel, Tally } from "@/components/imposter/Board";
 import { api, usePoll } from "@/lib/client";
-import { MAX_PLAYERS, MIN_PLAYERS, type RoomSummary, type RoomView } from "@/lib/imposter/logic";
+import { MAX_IMPOSTERS, MAX_PLAYERS, maxImpostersFor, MIN_PLAYERS, minPlayersFor, type RoomSummary, type RoomView } from "@/lib/imposter/logic";
 import type { Preset } from "@/lib/imposter/presets";
 import { BUILTIN_WORDS, CATEGORIES } from "@/lib/imposter/words";
 import { Who } from "@/components/AvatarView";
@@ -135,7 +135,7 @@ function Overview({ rooms, onOpen, onChanged }: { rooms: RoomView[] | null; onOp
 function OverviewCard({ room, onOpen }: { room: RoomView; onOpen: () => void }) {
   const alive = room.players.filter((p) => p.alive);
   const voted = room.players.filter((p) => p.voted).length;
-  const imposter = room.reveal?.imposterId;
+  const imposters = room.reveal?.imposterIds ?? [];
   let status: React.ReactNode = null;
   if (room.phase === "lobby") status = <>{room.players.length}/{room.maxPlayers} joueurs{room.players.length < MIN_PLAYERS ? " (min. 4)" : ""}</>;
   else if (room.phase === "clues") status = <>Au tour de <b>{nameOf(room, room.currentSpeaker)}</b></>;
@@ -150,12 +150,13 @@ function OverviewCard({ room, onOpen }: { room: RoomView; onOpen: () => void }) 
         <PhaseBadge room={room} />
       </div>
       {room.presetName && <div className="small muted">⚙️ {room.presetName}</div>}
+      {room.imposters > 1 && <div className="small muted">🕵️ {room.imposters} imposteurs</div>}
       {room.reveal?.word && (
         <div className="small">
           Mot :<b className="gold">{room.reveal.word}</b>
           {room.reveal.decoy && <> / <span className="gold">{room.reveal.decoy}</span></>}
           <br />
-          Imposteur : <b style={{ color: "var(--red)" }}>{nameOf(room, imposter)}</b>
+          {imposters.length > 1 ? "Imposteurs" : "Imposteur"} : <b style={{ color: "var(--red)" }}>{imposters.map((i) => nameOf(room, i)).join(", ")}</b>
         </div>
       )}
       <div className="small muted">{status}</div>
@@ -175,10 +176,11 @@ type Settings = {
   autoStart: boolean;
   clueMode: "written" | "oral";
   imposterMode: "nothing" | "category" | "decoy";
+  imposterCount: number;
   words: string;
 };
 
-const DEFAULTS: Settings = { maxPlayers: 6, autoStart: true, clueMode: "written", imposterMode: "nothing", words: "" };
+const DEFAULTS: Settings = { maxPlayers: 6, autoStart: true, clueMode: "written", imposterMode: "nothing", imposterCount: 1, words: "" };
 
 const countWords = (w: string) => w.split("\n").filter((l) => l.trim()).length;
 
@@ -202,6 +204,7 @@ function CreateRoom({ onCreated }: { onCreated: () => void }) {
       preset.autoStart !== s.autoStart ||
       preset.clueMode !== s.clueMode ||
       preset.imposterMode !== s.imposterMode ||
+      (preset.imposterCount ?? 1) !== s.imposterCount ||
       preset.words.trim() !== s.words.trim());
 
   const set = <K extends keyof Settings>(k: K, v: Settings[K]) => setS((x) => ({ ...x, [k]: v }));
@@ -213,7 +216,7 @@ function CreateRoom({ onCreated }: { onCreated: () => void }) {
     setConfirmDel(false);
     setSaveAs(null);
     const p = presets.data?.find((x) => x.id === id);
-    setS(p ? { maxPlayers: p.maxPlayers, autoStart: p.autoStart, clueMode: p.clueMode, imposterMode: p.imposterMode, words: p.words } : DEFAULTS);
+    setS(p ? { maxPlayers: p.maxPlayers, autoStart: p.autoStart, clueMode: p.clueMode, imposterMode: p.imposterMode, imposterCount: p.imposterCount ?? 1, words: p.words } : DEFAULTS);
   }
 
   async function run(fn: () => Promise<void>) {
@@ -289,7 +292,21 @@ function CreateRoom({ onCreated }: { onCreated: () => void }) {
       </div>
       <div className="field">
         <label>Places par salle ({s.maxPlayers})</label>
-        <input type="range" min={MIN_PLAYERS} max={MAX_PLAYERS} value={s.maxPlayers} onChange={(e) => set("maxPlayers", Number(e.target.value))} style={{ padding: 0 }} />
+        <input type="range" min={MIN_PLAYERS} max={MAX_PLAYERS} value={s.maxPlayers} onChange={(e) => {
+          const n = Number(e.target.value);
+          setS((x) => ({ ...x, maxPlayers: n, imposterCount: Math.min(x.imposterCount, maxImpostersFor(n)) }));
+        }} style={{ padding: 0 }} />
+      </div>
+      <div className="field">
+        <label>Nombre d'imposteurs</label>
+        <select value={s.imposterCount} onChange={(e) => set("imposterCount", Number(e.target.value))}>
+          {Array.from({ length: MAX_IMPOSTERS }, (_, i) => i + 1).map((k) => (
+            <option key={k} value={k} disabled={k > maxImpostersFor(s.maxPlayers)}>
+              {k} imposteur{k > 1 ? "s" : ""}{k > maxImpostersFor(s.maxPlayers) ? ` (${minPlayersFor(k)} places minimum)` : ""}
+            </option>
+          ))}
+        </select>
+        {s.imposterCount > 1 && <p className="small muted" style={{ margin: "4px 0 0" }}>Les imposteurs ne savent pas qui sont les autres. S'il manque des joueurs au lancement, il y en aura moins.</p>}
       </div>
       <div className="field">
         <label>Indices</label>
@@ -397,7 +414,7 @@ function RoomPanel({ id, onDeleted }: { id: string; onDeleted: () => void }) {
   if (!room) return <div className="card muted pulse">Chargement…</div>;
 
   const link = typeof window !== "undefined" ? `${window.location.origin}/imposter/${room.id}` : "";
-  const imposter = room.reveal?.imposterId;
+  const imposters = room.reveal?.imposterIds ?? [];
 
   return (
     <div className="stack">
@@ -408,6 +425,7 @@ function RoomPanel({ id, onDeleted }: { id: string; onDeleted: () => void }) {
         </div>
         <div className="small muted">
           {room.presetName && <>⚙️ {room.presetName} · </>}
+          🕵️ {room.imposters} imposteur{room.imposters > 1 ? "s" : ""} · 
           Lien direct : <a href={link} target="_blank" rel="noreferrer">{link}</a> ·{" "}
           <a href={`/imposter/${room.id}?tv=1`} target="_blank" rel="noreferrer">Vue projection 📺</a>
         </div>
@@ -418,7 +436,7 @@ function RoomPanel({ id, onDeleted }: { id: string; onDeleted: () => void }) {
             {room.reveal.decoy && <> · mot de l'imposteur : <b className="gold">{room.reveal.decoy}</b></>}
             {room.reveal.category && <> · catégorie : {room.reveal.category}</>}
             <br />
-            Imposteur : <b style={{ color: "var(--red)" }}>{nameOf(room, imposter)}</b>
+            {imposters.length > 1 ? "Imposteurs" : "Imposteur"} : <b style={{ color: "var(--red)" }}>{imposters.map((i) => nameOf(room, i)).join(", ")}</b>
           </div>
         )}
 
@@ -456,7 +474,7 @@ function RoomPanel({ id, onDeleted }: { id: string; onDeleted: () => void }) {
         {room.players.map((p) => (
           <div key={p.id} className="row between" style={{ padding: "6px 0", borderBottom: "1px solid var(--navy-600)" }}>
             <span className={!p.alive ? "muted" : ""} style={{ fontWeight: 700, textDecoration: p.alive ? "none" : "line-through" }}>
-              <Who p={p} /> <span className="badge gold">⭐ {p.score}</span> {p.id === imposter && <span className="badge red">imposteur</span>}{" "}
+              <Who p={p} /> <span className="badge gold">⭐ {p.score}</span> {imposters.includes(p.id) && <span className="badge red">imposteur</span>}{" "}
               {room.phase === "voting" && p.alive && (p.voted ? "✅" : "⏳")}
             </span>
             {p.alive && (

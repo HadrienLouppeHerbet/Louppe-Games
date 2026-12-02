@@ -3,9 +3,10 @@
  *
  * Flow:
  *   lobby → (room full or teacher starts) → clues → voting → reveal → clues → …
- *   - Vote finds the imposter                  → crew wins
- *   - Wrong vote and only 3 players remain     → imposter wins
- *   - Tie                                      → nobody is eliminated, next round
+ *   - Every imposter has been voted out                        → crew wins
+ *   - Crew left ≤ imposters left + 1 (1 imposter: 3 players)   → imposters win
+ *   - Tie                                                      → nobody is eliminated, next round
+ * Le formateur choisit le nombre d'imposteurs (1 à 3) ; ils ne se connaissent pas entre eux.
  */
 import { BUILTIN_WORDS, type WordEntry } from "./words.ts";
 import type { AvatarConfig } from "../avatar/avatar.ts";
@@ -17,6 +18,11 @@ export type ClueMode = "written" | "oral";
 export const MIN_PLAYERS = 4;
 export const MAX_PLAYERS = 8;
 export const REVEAL_MS = 8000;
+export const MAX_IMPOSTERS = 3;
+/** Nombre de places minimum pour k imposteurs (il faut plus de k + 1 joueurs de l'équipe au départ). */
+export const minPlayersFor = (k: number) => 2 * k + 2;
+/** Nombre d'imposteurs possible avec n joueurs. */
+export const maxImpostersFor = (n: number) => Math.max(1, Math.min(MAX_IMPOSTERS, Math.floor((n - 2) / 2)));
 
 export type Player = {
   /** avatar personnalisé de l'élève inscrit (copié en rejoignant la salle) */
@@ -51,6 +57,8 @@ export type Room = {
   autoStart: boolean;
   clueMode: ClueMode;
   imposterMode: ImposterMode;
+  /** nombre d'imposteurs voulu par le formateur (réduit au lancement s'il manque des joueurs) */
+  imposterCount: number;
   customWords: WordEntry[];
   /** nom de la configuration utilisée pour créer la salle */
   presetName?: string | null;
@@ -63,7 +71,10 @@ export type Room = {
   word: string | null;
   decoy: string | null;
   category: string | null;
-  imposterId: string | null;
+  /** imposteurs de la partie en cours */
+  imposterIds: string[];
+  /** ancien format (un seul imposteur), converti à la lecture */
+  imposterId?: string | null;
   /** effective mode for the current game (decoy falls back if no decoy word) */
   gameImposterMode: ImposterMode;
   clues: Clue[];
@@ -122,6 +133,7 @@ export function createRoom(opts: {
   autoStart?: boolean;
   clueMode?: ClueMode;
   imposterMode?: ImposterMode;
+  imposterCount?: number;
   customWords?: WordEntry[];
   presetName?: string | null;
 }): Room {
@@ -130,6 +142,11 @@ export function createRoom(opts: {
   const maxPlayers = Math.floor(opts.maxPlayers);
   if (!(maxPlayers >= MIN_PLAYERS && maxPlayers <= MAX_PLAYERS))
     throw new GameError(`Le nombre de places doit être entre ${MIN_PLAYERS} et ${MAX_PLAYERS}.`);
+  const imposterCount = Math.floor(opts.imposterCount ?? 1);
+  if (!(imposterCount >= 1 && imposterCount <= MAX_IMPOSTERS))
+    throw new GameError(`Le nombre d'imposteurs doit être entre 1 et ${MAX_IMPOSTERS}.`);
+  if (maxPlayers < minPlayersFor(imposterCount))
+    throw new GameError(`Avec ${imposterCount} imposteurs, il faut au moins ${minPlayersFor(imposterCount)} places.`);
   const now = Date.now();
   return {
     id: randomId(8),
@@ -138,6 +155,7 @@ export function createRoom(opts: {
     autoStart: opts.autoStart ?? true,
     clueMode: opts.clueMode ?? "written",
     imposterMode: opts.imposterMode ?? "nothing",
+    imposterCount,
     customWords: opts.customWords ?? [],
     presetName: opts.presetName?.slice(0, 50) || null,
     usedWords: [],
@@ -149,7 +167,7 @@ export function createRoom(opts: {
     word: null,
     decoy: null,
     category: null,
-    imposterId: null,
+    imposterIds: [],
     gameImposterMode: opts.imposterMode ?? "nothing",
     clues: [],
     votes: {},
@@ -165,13 +183,29 @@ export function createRoom(opts: {
 
 export const alivePlayers = (r: Room) => r.players.filter((p) => p.alive);
 const findPlayer = (r: Room, id: string) => r.players.find((p) => p.id === id);
+export const isImposter = (r: Room, id: string | null | undefined) => !!id && r.imposterIds.includes(id);
+const aliveImposters = (r: Room) => alivePlayers(r).filter((p) => isImposter(r, p.id));
 
-/** Speaking order for the current round: alive players, rotated each round ; the imposter never speaks first. */
+/** Salles enregistrées avant les imposteurs multiples : un seul imposteur. */
+export function migrate(r: Room): Room {
+  if (!Array.isArray(r.imposterIds)) r.imposterIds = r.imposterId ? [r.imposterId] : [];
+  delete r.imposterId;
+  r.imposterCount ??= 1;
+  return r;
+}
+
+/** La partie est-elle terminée (plus d'imposteur, ou plus assez de joueurs de l'équipe) ? */
+function decided(r: Room) {
+  const imps = aliveImposters(r).length;
+  return imps === 0 || alivePlayers(r).length - imps <= imps + 1;
+}
+
+/** Speaking order for the current round: alive players, rotated each round ; an imposter never speaks first. */
 export function roundOrder(r: Room): string[] {
   const alive = r.seating.filter((id) => findPlayer(r, id)?.alive);
   if (alive.length === 0) return [];
   let shift = (r.round - 1) % alive.length;
-  if (alive[shift] === r.imposterId && alive.length > 1) shift = (shift + 1) % alive.length;
+  for (let k = 0; k < alive.length && isImposter(r, alive[shift]); k++) shift = (shift + 1) % alive.length;
   return [...alive.slice(shift), ...alive.slice(0, shift)];
 }
 
@@ -227,7 +261,8 @@ export function startGame(r: Room, rng: Rng = Math.random) {
   r.decoy = entry.decoy ?? null;
   r.category = entry.category ?? null;
   r.gameImposterMode = r.imposterMode === "decoy" && !r.decoy ? "nothing" : r.imposterMode;
-  r.imposterId = r.players[Math.floor(rng() * r.players.length)].id;
+  const count = Math.min(r.imposterCount ?? 1, maxImpostersFor(r.players.length));
+  r.imposterIds = shuffle(r.players.map((p) => p.id), rng).slice(0, count);
   r.seating = shuffle(r.players.map((p) => p.id), rng);
   r.round = 1;
   r.turnIndex = 0;
@@ -250,7 +285,8 @@ export function resetScores(r: Room) {
 export function backToLobby(r: Room) {
   r.phase = "lobby";
   r.players.forEach((p) => (p.alive = true));
-  r.word = r.decoy = r.category = r.imposterId = null;
+  r.word = r.decoy = r.category = null;
+  r.imposterIds = [];
   r.seating = [];
   r.round = 0;
   r.turnIndex = 0;
@@ -279,7 +315,7 @@ export function submitClue(r: Room, playerId: string, rawText: string | null) {
     if (!text) throw new GameError("Écris d'abord ton indice.");
     // Only forbid the word this player can see (never leak the other one).
     const own =
-      playerId !== r.imposterId ? r.word : r.gameImposterMode === "decoy" ? r.decoy : null;
+      !isImposter(r, playerId) ? r.word : r.gameImposterMode === "decoy" ? r.decoy : null;
     if (own) {
       const w = own;
       const esc = w.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -318,11 +354,11 @@ export function resolveVotes(r: Room, now = Date.now()) {
   const top = Object.keys(tally).filter((id) => tally[id] === max);
   const tie = top.length !== 1;
   const eliminatedId = tie ? null : top[0];
-  const wasImposter = eliminatedId !== null && eliminatedId === r.imposterId;
+  const wasImposter = eliminatedId !== null && isImposter(r, eliminatedId);
   const gains: Record<string, number> = {};
   for (const [voter, target] of Object.entries(r.votes))
-    if (target === r.imposterId && voter !== r.imposterId) addPoints(r, gains, voter, POINTS.goodVote);
-  if (!wasImposter) addPoints(r, gains, r.imposterId, POINTS.imposterSurvives);
+    if (isImposter(r, target) && !isImposter(r, voter)) addPoints(r, gains, voter, POINTS.goodVote);
+  for (const imp of aliveImposters(r)) if (imp.id !== eliminatedId) addPoints(r, gains, imp.id, POINTS.imposterSurvives);
   r.history.push({
     round: r.round,
     playerId: eliminatedId,
@@ -338,17 +374,23 @@ export function resolveVotes(r: Room, now = Date.now()) {
 
 function checkEnd(r: Room, now: number) {
   const last = r.history[r.history.length - 1];
-  const imposterAlive = !!(r.imposterId && findPlayer(r, r.imposterId)?.alive);
+  const imps = aliveImposters(r).length;
+  const crew = alivePlayers(r).length - imps;
+  const several = r.imposterIds.length > 1;
   const gains = last ? (last.gains ??= {}) : {};
-  if (!imposterAlive) {
-    for (const p of r.players) if (p.id !== r.imposterId) addPoints(r, gains, p.id, POINTS.crewWin);
+  if (imps === 0) {
+    for (const p of r.players) if (!isImposter(r, p.id)) addPoints(r, gains, p.id, POINTS.crewWin);
     r.winner = "crew";
-    r.endReason = last?.kicked ? "L'imposteur a quitté la partie." : "L'imposteur a été démasqué !";
+    r.endReason = last?.kicked
+      ? several ? "Le dernier imposteur a quitté la partie." : "L'imposteur a quitté la partie."
+      : several ? "Tous les imposteurs ont été démasqués !" : "L'imposteur a été démasqué !";
     r.phase = "end";
-  } else if (alivePlayers(r).length <= 3) {
-    addPoints(r, gains, r.imposterId, POINTS.imposterWin);
+  } else if (crew <= imps + 1) {
+    for (const id of r.imposterIds) addPoints(r, gains, id, POINTS.imposterWin);
     r.winner = "imposter";
-    r.endReason = "Il ne reste que 3 joueurs : l'imposteur a survécu !";
+    r.endReason = several
+      ? `Il ne reste que ${crew} joueur${crew > 1 ? "s" : ""} de l'équipe : les imposteurs ont gagné !`
+      : "Il ne reste que 3 joueurs : l'imposteur a survécu !";
     r.phase = "end";
   } else {
     r.phase = "reveal";
@@ -389,8 +431,8 @@ export function kickPlayer(r: Room, playerId: string, now = Date.now()) {
   delete r.votes[playerId];
   for (const [v, t] of Object.entries(r.votes)) if (t === playerId) delete r.votes[v];
 
-  if (playerId === r.imposterId || alivePlayers(r).length <= 3) {
-    r.history.push({ round: r.round, playerId, wasImposter: playerId === r.imposterId, tie: false, tally: {}, votes: {}, kicked: true });
+  if (decided(r)) {
+    r.history.push({ round: r.round, playerId, wasImposter: isImposter(r, playerId), tie: false, tally: {}, votes: {}, kicked: true });
     checkEnd(r, now); // always ends the game in this branch
     return;
   }
@@ -432,7 +474,7 @@ export const summarize = (r: Room): RoomSummary => ({
 export function viewFor(r: Room, playerId: string | null, admin: boolean) {
   const me = playerId ? findPlayer(r, playerId) ?? null : null;
   const revealAll = admin || r.phase === "end";
-  const imImposter = !!me && me.id === r.imposterId;
+  const imImposter = !!me && isImposter(r, me.id);
 
   let secret: { word: string | null; isImposter: boolean | null; hint: string | null } | null = null;
   if (me && r.phase !== "lobby") {
@@ -454,6 +496,9 @@ export function viewFor(r: Room, playerId: string | null, admin: boolean) {
     maxPlayers: r.maxPlayers,
     clueMode: r.clueMode,
     imposterMode: r.imposterMode,
+    /** imposteurs de la partie en cours (ou prévus, avant le lancement) */
+    imposters: r.imposterIds.length || Math.min(r.imposterCount ?? 1, maxImpostersFor(Math.max(r.players.length, r.maxPlayers))),
+    imposterCount: r.imposterCount ?? 1,
     autoStart: r.autoStart,
     presetName: r.presetName ?? null,
     round: r.round,
@@ -477,7 +522,7 @@ export function viewFor(r: Room, playerId: string | null, admin: boolean) {
     me: me ? { id: me.id, name: me.name, alive: me.alive } : null,
     secret,
     reveal: revealAll
-      ? { word: r.word, decoy: r.gameImposterMode === "decoy" ? r.decoy : null, category: r.category, imposterId: r.imposterId }
+      ? { word: r.word, decoy: r.gameImposterMode === "decoy" ? r.decoy : null, category: r.category, imposterIds: r.imposterIds }
       : null,
     admin: admin ? { votes: r.votes, customWordsCount: r.customWords.length, gamesPlayed: r.gamesPlayed } : null,
   };

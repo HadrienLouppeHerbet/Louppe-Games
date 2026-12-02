@@ -89,6 +89,8 @@ function RulesFr() {
       <h3>🎯 Le but</h3>
       <p>Tous les joueurs reçoivent le même mot secret en anglais… sauf un : <b>l'imposteur</b>. Les joueurs doivent le démasquer, l'imposteur doit se fondre dans le groupe.</p>
       <p className="small muted">Selon la salle, l'imposteur ne reçoit rien, reçoit seulement la catégorie du mot, ou reçoit un mot proche (dans ce cas, il ne sait même pas qu'il est l'imposteur !).</p>
+      <p className="small muted">Le formateur peut mettre <b>plusieurs imposteurs</b> (jusqu'à 3) : ils ne savent pas qui sont les autres. Leur nombre est affiché au début de la partie.</p>
+      <p className="small muted">Tu ne peux être que dans <b>une seule salle à la fois</b> : en rejoignant une salle, tu quittes celle où tu attendais.</p>
       <h3>🔁 Une manche</h3>
       <ol>
         <li><b>Indices</b> : chacun son tour, dans l'ordre affiché, donne un mot ou une courte expression <b>en anglais</b> en rapport avec le mot secret. Interdit de dire le mot lui-même !</li>
@@ -97,17 +99,17 @@ function RulesFr() {
       </ol>
       <h3>🏁 Fin de la partie</h3>
       <ul>
-        <li>Si l'imposteur est éliminé, <b>les joueurs gagnent</b>.</li>
-        <li>S'il ne reste que <b>3 joueurs</b> et que l'imposteur est toujours là, <b>l'imposteur gagne</b>.</li>
+        <li>Si l'imposteur est éliminé (ou <b>tous</b> les imposteurs, s'il y en a plusieurs), <b>les joueurs gagnent</b>.</li>
+        <li>S'il ne reste que <b>3 joueurs</b> et que l'imposteur est toujours là, <b>l'imposteur gagne</b>. Avec plusieurs imposteurs : ils gagnent quand il ne reste pas plus d'un joueur de l'équipe de plus qu'eux (par exemple 2 imposteurs contre 3).</li>
         <li>Sinon, une nouvelle manche commence.</li>
       </ul>
       <h3>⭐ Les points</h3>
       <table className="tally">
         <tbody>
-          <tr><td>Tu votes pour l'imposteur</td><td className="gold">+{POINTS.goodVote}</td></tr>
+          <tr><td>Tu votes pour un imposteur</td><td className="gold">+{POINTS.goodVote}</td></tr>
           <tr><td>Imposteur : tu survis à un vote</td><td className="gold">+{POINTS.imposterSurvives}</td></tr>
           <tr><td>Les joueurs gagnent (chaque membre de l'équipe, même éliminé)</td><td className="gold">+{POINTS.crewWin}</td></tr>
-          <tr><td>L'imposteur gagne</td><td className="gold">+{POINTS.imposterWin}</td></tr>
+          <tr><td>L'imposteur gagne (chaque imposteur, même éliminé)</td><td className="gold">+{POINTS.imposterWin}</td></tr>
         </tbody>
       </table>
       <p className="small muted">Les points s'additionnent d'une partie à l'autre dans la même salle. Il faut au moins {MIN_PLAYERS} joueurs pour jouer.</p>
@@ -126,6 +128,8 @@ function RulesEn() {
       <h3>🎯 The goal</h3>
       <p>All players get the same secret word in English… except one: <b>the imposter</b>. The players must unmask them, the imposter must blend in.</p>
       <p className="small muted">Depending on the room, the imposter gets nothing, only the category of the word, or a similar word (in that case, they don't even know they are the imposter!).</p>
+      <p className="small muted">Your teacher can add <b>several imposters</b> (up to 3): they don't know who the others are. Their number is shown at the start of the game.</p>
+      <p className="small muted">You can only be in <b>one room at a time</b>: joining a room makes you leave the one you were waiting in.</p>
       <h3>🔁 A round</h3>
       <ol>
         <li><b>Clues</b>: one at a time, in the order shown, each player gives a word or a short phrase <b>in English</b> related to the secret word. Saying the word itself is not allowed!</li>
@@ -134,17 +138,17 @@ function RulesEn() {
       </ol>
       <h3>🏁 End of the game</h3>
       <ul>
-        <li>If the imposter is eliminated, <b>the players win</b>.</li>
-        <li>If only <b>3 players</b> are left and the imposter is still there, <b>the imposter wins</b>.</li>
+        <li>If the imposter is eliminated (or <b>all</b> the imposters, if there are several), <b>the players win</b>.</li>
+        <li>If only <b>3 players</b> are left and the imposter is still there, <b>the imposter wins</b>. With several imposters: they win when the crew outnumbers them by one player at most (for example 2 imposters against 3).</li>
         <li>Otherwise, a new round starts.</li>
       </ul>
       <h3>⭐ Points</h3>
       <table className="tally">
         <tbody>
-          <tr><td>You vote for the imposter</td><td className="gold">+{POINTS.goodVote}</td></tr>
+          <tr><td>You vote for an imposter</td><td className="gold">+{POINTS.goodVote}</td></tr>
           <tr><td>Imposter: you survive a vote</td><td className="gold">+{POINTS.imposterSurvives}</td></tr>
           <tr><td>The players win (each team member, even if eliminated)</td><td className="gold">+{POINTS.crewWin}</td></tr>
-          <tr><td>The imposter wins</td><td className="gold">+{POINTS.imposterWin}</td></tr>
+          <tr><td>The imposter wins (each imposter, even eliminated)</td><td className="gold">+{POINTS.imposterWin}</td></tr>
         </tbody>
       </table>
       <p className="small muted">Points add up from one game to the next in the same room. At least {MIN_PLAYERS} players are needed.</p>
