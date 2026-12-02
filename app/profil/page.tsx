@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import AvatarView, { LayerStack, type View } from "@/components/AvatarView";
+import AvatarView, { LayerStack, type StackLayer, type View } from "@/components/AvatarView";
 import { LegalLinks } from "@/components/Legal";
 import StudentBar from "@/components/StudentBar";
 import { Modal } from "@/components/common";
@@ -10,6 +10,7 @@ import {
 } from "@/lib/avatar/avatar";
 import { BASE_LAYERS, HAT_MASK, ITEMS, type Box, type PackItem } from "@/lib/avatar/pack";
 import { downloadAvatar } from "@/lib/avatar/render";
+import { transformFor } from "@/lib/avatar/transforms";
 import { GAMES } from "@/lib/games";
 import type { HistoryEntry } from "@/lib/history";
 import { api, usePoll, useSession } from "@/lib/client";
@@ -239,7 +240,14 @@ function focus(boxes: (Box | undefined)[], min = 96): View {
 }
 
 /** Vignette d'un élément, posé sur le visage actuel quand c'est utile (yeux, nez, lunettes…). */
-function thumb(slot: SlotName, item: PackItem, av: AvatarConfig): { layers: { src: string }[]; view: View } {
+function thumb(slot: SlotName, item: PackItem, av: AvatarConfig): { layers: StackLayer[]; view: View } {
+  const t = rawThumb(slot, item, av);
+  // mêmes recalages V3.2 que l’avatar complet, pour le visage montré dans la vignette
+  const faceId = slot === "face" ? item.id : av.face;
+  return { ...t, layers: t.layers.map((l) => ({ ...l, transform: transformFor(l.src, faceId) })) };
+}
+
+function rawThumb(slot: SlotName, item: PackItem, av: AvatarConfig): { layers: { src: string }[]; view: View } {
   const face = findItem(av.face)?.item;
   const head = (f: PackItem | undefined) => [f?.layers.ears, f?.layers.face].filter(Boolean).map((src) => ({ src: src! }));
   const faceL = head(face);

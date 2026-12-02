@@ -5,7 +5,7 @@
  *  - une planche PNG de tous les avatars, numérotés comme dans le rapport (A001…).
  */
 import { useState } from "react";
-import { assetUrl, AV_SIZE, layersOf, type AvatarConfig } from "@/lib/avatar/avatar";
+import { renderAvatar } from "@/lib/avatar/render";
 import { avatarRef, buildAvatarReport, withAvatars, type ExportStudent } from "@/lib/avatar/export";
 
 const stamp = () => new Date().toISOString().slice(0, 10);
@@ -19,40 +19,6 @@ function download(blob: Blob, name: string) {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 2000);
-}
-
-const cache = new Map<string, Promise<HTMLImageElement>>();
-function load(src: string) {
-  if (!cache.has(src))
-    cache.set(src, new Promise((ok, ko) => {
-      const img = new Image();
-      img.onload = () => ok(img);
-      img.onerror = () => ko(new Error(`Image introuvable : ${src}`));
-      img.src = assetUrl(src);
-    }));
-  return cache.get(src)!;
-}
-
-/** Dessine un avatar 512 × 512 (calques dans l'ordre, mèches masquées sous le chapeau). */
-async function drawAvatar(av: AvatarConfig) {
-  const c = document.createElement("canvas");
-  c.width = c.height = AV_SIZE;
-  const ctx = c.getContext("2d")!;
-  for (const l of layersOf(av)) {
-    const img = await load(l.src);
-    if (!l.mask) {
-      ctx.drawImage(img, 0, 0);
-      continue;
-    }
-    const tmp = document.createElement("canvas");
-    tmp.width = tmp.height = AV_SIZE;
-    const t = tmp.getContext("2d")!;
-    t.drawImage(img, 0, 0);
-    t.globalCompositeOperation = "destination-in";
-    t.drawImage(await load(l.mask), 0, 0, AV_SIZE, AV_SIZE);
-    ctx.drawImage(tmp, 0, 0);
-  }
-  return c;
 }
 
 async function contactSheet(students: ExportStudent[], onProgress: (n: number) => void) {
@@ -71,7 +37,9 @@ async function contactSheet(students: ExportStudent[], onProgress: (n: number) =
     const x = (i % COLS) * CELL, y = Math.floor(i / COLS) * (CELL + LABEL);
     ctx.fillStyle = i % 2 ? "#e9e4d6" : "#efeadd";
     ctx.fillRect(x, y, CELL, CELL + LABEL);
-    ctx.drawImage(await drawAvatar(a.avatar), x, y, CELL, CELL);
+    const c = await renderAvatar(a.avatar); // même moteur que l’export PNG et l’affichage
+    ctx.drawImage(c, x, y, CELL, CELL);
+    c.width = c.height = 0;
     ctx.fillStyle = "#2b2b2b";
     ctx.font = "bold 18px system-ui, sans-serif";
     ctx.fillText(`${avatarRef(i)} · ${a.classe}`, x + CELL / 2, y + CELL + LABEL / 2);

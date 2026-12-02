@@ -7,6 +7,7 @@
 import { ANCHORS, BASE_LAYERS, CONFLICTS, HAT_MASK, ITEMS, LAYER_ORDER, type Box, type PackItem, type PackLayer } from "./pack.ts";
 import { AV_SIZE, choices, DEFAULT_AVATAR, findItem, hasConflict, SLOTS, type AvatarConfig, type Category, type SlotName } from "./avatar.ts";
 import { AVATAR_FILES, BUILD_INFO } from "./avatar-files.generated.ts";
+import { GRIP_MASKS, GRIP_OVERLAYS } from "./adjustments.generated.ts";
 import { MEASURED_PROPORTIONS } from "./diagnostic-proportions.ts";
 import { avatarRef, buildAvatarReport, withAvatars, type ExportStudent } from "./export.ts";
 
@@ -47,7 +48,17 @@ export function assetCatalog(): AssetFile[] {
       for (const [layer, path] of Object.entries(it.layers)) add(path!, { itemId: it.id, category: cat, slot: CATEGORY_SLOT[cat], layer: layer as PackLayer });
   add(BASE_LAYERS.neck, { itemId: null, category: "base", slot: null, layer: "neck" });
   add(BASE_LAYERS.hands, { itemId: null, category: "base", slot: null, layer: "hands" });
-  for (const [hat, path] of Object.entries(HAT_MASK)) add(path, { itemId: hat, category: "mask", slot: "hat", layer: "mask" });
+  for (const [hat, path] of Object.entries(HAT_MASK)) {
+    add(path, { itemId: hat, category: "mask", slot: "hat", layer: "mask" });
+    add(path.replace(/^masques\//,"masques_v32/"), { itemId: hat, category: "mask", slot: "hat", layer: "mask" }); // V3.2, celui utilisé
+  }
+  // V3.2 : calques « prise » des objets tenus et masques des prises par tenue
+  for (const cat of Object.keys(ITEMS) as Category[])
+    for (const it of ITEMS[cat])
+      for (const [layer, path] of Object.entries(it.layers)) {
+        if ((layer === "hand_left" || layer === "hand_right") && GRIP_OVERLAYS[path!]) add(GRIP_OVERLAYS[path!], { itemId: it.id, category: cat, slot: CATEGORY_SLOT[cat], layer });
+        if (layer === "torso" && GRIP_MASKS[path!]) add(GRIP_MASKS[path!], { itemId: it.id, category: "mask", slot: "torso", layer: "mask" });
+      }
   for (const f of AVATAR_FILES)
     if (!map.has(f.path) && f.path.toLowerCase().endsWith(".png"))
       map.set(f.path, { path: f.path, folder: LAYER_FOLDER.unused, zipPath: `01_Assets_Originaux/${LAYER_FOLDER.unused}/${f.path}`, uses: [], referenced: false });

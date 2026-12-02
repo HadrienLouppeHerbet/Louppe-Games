@@ -9,7 +9,7 @@ import { VIEWS } from "@/components/AvatarView";
 import { api } from "@/lib/client";
 import { assetUrl, AV_SIZE, findItem, layersOf, SLOTS, type AvatarConfig, type DrawLayer } from "@/lib/avatar/avatar";
 import { ANCHORS, CONFLICTS, HAT_MASK, ITEMS, LAYER_ORDER, type Box, type PackItem, type PackLayer } from "@/lib/avatar/pack";
-import { renderAvatar } from "@/lib/avatar/render";
+import { paintLayer, renderAvatar } from "@/lib/avatar/render";
 import {
   anchorsFor, assetCatalog, avatarRef, BUILD_INFO, CATEGORY_SLOT, currentProportions, DISPLAY_VIEWS, enrichedStats, groupOf, packConfig, PACK_VERSION, readme,
   REQUESTED_ANCHORS, staticChecks, STAFF_CLASS, testAvatars, type Anomaly, type AssetFile,
@@ -252,20 +252,8 @@ async function buildArchive(students: ExportStudent[], on: Set<SectionId>, say: 
   }
 
   /* ---------- rendu calque par calque (mêmes opérations que lib/avatar/render.ts) ---------- */
-  const drawLayer = (ctx: CanvasRenderingContext2D, l: { src: string; mask?: string }) => {
-    if (!l.mask) {
-      ctx.drawImage(bmp(l.src), 0, 0, AV_SIZE, AV_SIZE);
-      return;
-    }
-    const tmp = canvas(AV_SIZE);
-    const t = ctx2d(tmp);
-    t.drawImage(bmp(l.src), 0, 0, AV_SIZE, AV_SIZE);
-    t.globalCompositeOperation = "destination-in";
-    t.drawImage(bmp(l.mask), 0, 0, AV_SIZE, AV_SIZE);
-    ctx.drawImage(tmp, 0, 0);
-    free(tmp);
-  };
-  const compose = (layers: { src: string; mask?: string }[]) => {
+  const drawLayer = (ctx: CanvasRenderingContext2D, l: Omit<DrawLayer, "layer">) => paintLayer(ctx, l, bmp(l.src), l.mask ? bmp(l.mask) : null);
+  const compose = (layers: Omit<DrawLayer, "layer">[]) => {
     const c = canvas(AV_SIZE);
     const ctx = ctx2d(c);
     for (const l of layers) drawLayer(ctx, l);

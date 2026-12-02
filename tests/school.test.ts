@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { cleanAvatar, choices, conflictWith, DEFAULT_AVATAR, layersOf, randomAvatar, SLOTS } from "../lib/avatar/avatar.ts";
-import { BASE_LAYERS, HAT_MASK, LAYER_ORDER } from "../lib/avatar/pack.ts";
+import { BASE_LAYERS, HAT_MASK, ITEMS, LAYER_ORDER } from "../lib/avatar/pack.ts";
+import { IDENTITY, transformFor } from "../lib/avatar/transforms.ts";
 import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { changePassword, checkStudentPassword, rawSchool, createClass, deleteClass, findStudent, publicList, register, resetPassword, setAvatar } from "../lib/school.ts";
 
 test("classes, registration, passwords", async () => {
@@ -52,9 +54,14 @@ test("avatar: layer order, two-layer hair, base layers and ears, independent han
   const order = ls.map((l) => LAYER_ORDER.indexOf(l.layer));
   assert.deepEqual(order, [...order].sort((a, b) => a - b));
   assert.ok(ls.some((l) => l.layer === "hair_back") && ls.some((l) => l.layer === "hair_front"));
-  assert.ok(ls.filter((l) => l.layer.startsWith("hair")).every((l) => l.mask === HAT_MASK.hat_01));
-  assert.ok(layersOf({ ...av, tuck: false }).every((l) => !l.mask));
+  assert.ok(ls.filter((l) => l.layer.startsWith("hair")).every((l) => l.mask === HAT_MASK.hat_01.replace("masques/", "masques_v32/")));
+  assert.ok(layersOf({ ...av, tuck: false }).filter((l) => l.layer.startsWith("hair")).every((l) => !l.mask));
   assert.match(ls.find((l) => l.layer === "hand_left")!.src, /gauche\/01_/);
+  // V3.2 : la loupe est suivie de sa prise (doigts sur l'objet), effacée là où la tenue passe devant
+  const left = ls.filter((l) => l.layer === "hand_left");
+  assert.equal(left.length, 2);
+  assert.equal(left[1].src, "prises/hand_item_01_gauche.png");
+  assert.match(left[1].mask ?? "", /^prises\/masques_tenues\//);
   assert.match(ls.find((l) => l.layer === "hand_right")!.src, /droite\/05_/);
   // cou et mains communs ; oreilles propres à chaque visage, sauf visages 1–4 qui ont déjà les leurs
   assert.ok(ls.some((l) => l.src === BASE_LAYERS.neck) && ls.some((l) => l.src === BASE_LAYERS.hands));
@@ -111,4 +118,28 @@ test("classes are listed in the school's order, then A before B / 1 before 2", a
   const names = ["BM", "TCV", "1CF", "3B", "2CV", "4ème B", "Toil", "2CF 2", "3A", "TCF", "BTM", "1CV", "4ème A", "2CF 1", "Autre"];
   assert.deepEqual([...names].sort(compareClasses), ["4ème A", "4ème B", "3A", "3B", "2CF 1", "2CF 2", "1CF", "TCF", "2CV", "1CV", "TCV", "Toil", "BTM", "BM", "Autre"]);
   assert.deepEqual(["2nde CV", "Terminale CF", "1ère CF"].sort(compareClasses), ["1ère CF", "Terminale CF", "2nde CV"]);
+});
+
+test("avatar V3.2: recalages valides pour chaque visage, cheveux avant/arrière synchronisés, fichiers présents", () => {
+  const faces = ITEMS.face.map((f) => f.id);
+  for (const face of faces)
+    for (const items of Object.values(ITEMS))
+      for (const it of items)
+        for (const [layer, src] of Object.entries(it.layers)) {
+          const t = transformFor(src!, face);
+          const ok = [t.sx, t.sy, t.dx, t.dy].every(Number.isFinite) && Math.abs(t.sx - 1) < 0.25 && Math.abs(t.sy - 1) < 0.25 && Math.abs(t.dx) < 40 && Math.abs(t.dy) < 40;
+          assert.ok(ok, `${face} ${src}`);
+          if (layer === "hair_front" && it.layers.hair_back) assert.deepEqual(transformFor(it.layers.hair_back, face), t, `${face} ${it.id}`);
+        }
+  // les données sont bien branchées : recalage selon le visage, rien sans visage
+  assert.notDeepEqual(transformFor(ITEMS.eyes[0].layers.eyes!, "face_01"), IDENTITY);
+  assert.deepEqual(transformFor(ITEMS.eyes[0].layers.eyes!), IDENTITY);
+  // tous les PNG et masques utilisés existent
+  const files = new Set<string>();
+  for (const face of faces)
+    for (const hat of ITEMS.hat)
+      for (const torso of [...ITEMS.torso_m, ...ITEMS.torso_f])
+        for (const l of layersOf({ ...DEFAULT_AVATAR, face, hat: hat.id, torso: torso.id, hair: "hair_f_01", hand_left: "hand_item_01", hand_right: "hand_item_17" }))
+          for (const p of [l.src, l.mask]) if (p) files.add(p);
+  for (const p of files) assert.ok(existsSync(join("public/avatar", p)), p);
 });

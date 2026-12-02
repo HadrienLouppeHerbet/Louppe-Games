@@ -10,6 +10,8 @@
  * - les mains sont nommées côté écran, chacune peut porter un objet différent.
  */
 import { BASE_LAYERS, CONFLICTS, HAT_MASK, ITEMS, LAYER_ORDER, type PackItem, type PackLayer } from "./pack.ts";
+import { GRIP_MASKS, GRIP_OVERLAYS } from "./adjustments.generated.ts";
+import { transformFor, type Transform } from "./transforms.ts";
 
 export const AV_SIZE = 512;
 
@@ -57,27 +59,49 @@ export const assetUrl = (p: string) => `/avatar/${p}`;
 
 /* ------------------------------- composition ------------------------------- */
 
-export type DrawLayer = { layer: PackLayer; src: string; mask?: string };
+/**
+ * Un calque : PNG 512 × 512 posé avec `transform` (identité si absent).
+ * `mask` (PNG 512 × 512 posé avec `maskTransform`) ne garde que les pixels du calque où le masque est opaque.
+ */
+export type DrawLayer = { layer: PackLayer; src: string; mask?: string; transform?: Transform; maskTransform?: Transform };
 
-/** Les calques à dessiner, du fond vers l'avant, chacun en (0,0) sur 512 × 512. */
+/** Masques de chapeau V3.2 (mêmes noms, dossier masques_v32 ; les anciens restent en place). */
+const hatMaskOf = (hat: string) => HAT_MASK[hat]?.replace(/^masques\//,"masques_v32/");
+
+/**
+ * Les calques à dessiner, du fond vers l'avant, sur 512 × 512.
+ * V3.2 : chaque calque reçoit le recalage prévu pour le visage choisi, et un objet tenu en main
+ * est suivi de son calque « prise » (les doigts sur l'objet), effacé là où la tenue passe devant.
+ */
 export function layersOf(av: AvatarConfig): DrawLayer[] {
   const from: Partial<Record<PackLayer, SlotName>> = {
     face: "face", ears: "face", nose: "nose", facial_hair: "facial_hair", mouth: "mouth", eyes: "eyes", brows: "brows",
     face_accessory: "face_accessory", glasses: "glasses", hair_back: "hair", hair_front: "hair", torso: "torso",
     hat: "hat", hand_left: "hand_left", hand_right: "hand_right",
   };
-  const hatMask = av.hat && av.tuck !== false ? HAT_MASK[av.hat] : undefined;
+  const hatMask = av.hat && av.tuck !== false ? hatMaskOf(av.hat) : undefined;
+  const hatSrc = av.hat ? findItem(av.hat)?.item.layers.hat : undefined;
+  const torsoSrc = av.torso ? findItem(av.torso)?.item.layers.torso : undefined;
+  const face = av.face;
   const out: DrawLayer[] = [];
   for (const layer of LAYER_ORDER) {
     if (layer === "neck" || layer === "hands") {
-      out.push({ layer, src: BASE_LAYERS[layer] });
+      out.push({ layer, src: BASE_LAYERS[layer], transform: transformFor(BASE_LAYERS[layer], face) });
       continue;
     }
     const slot = from[layer];
     const it = slot ? findItem(av[slot])?.item : null;
     const p = it?.layers[layer];
     if (!p) continue;
-    out.push({ layer, src: p, mask: layer === "hair_back" || layer === "hair_front" ? hatMask : undefined });
+    const masked = (layer === "hair_back" || layer === "hair_front") && hatMask;
+    out.push({
+      layer,
+      src: p,
+      transform: transformFor(p, face),
+      ...(masked && { mask: hatMask, maskTransform: hatSrc ? transformFor(hatSrc, face) : undefined }),
+    });
+    const grip = (layer === "hand_left" || layer === "hand_right") && GRIP_OVERLAYS[p];
+    if (grip) out.push({ layer, src: grip, mask: torsoSrc ? GRIP_MASKS[torsoSrc] : undefined });
   }
   return out;
 }

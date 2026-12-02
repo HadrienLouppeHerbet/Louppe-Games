@@ -1,5 +1,6 @@
 /** Export de l'avatar en PNG transparent 512 × 512 (côté navigateur), avec les mêmes calques que l'affichage. */
-import { assetUrl, AV_SIZE, layersOf, type AvatarConfig } from "./avatar.ts";
+import { assetUrl, AV_SIZE, layersOf, type AvatarConfig, type DrawLayer } from "./avatar.ts";
+import { IDENTITY, type Transform } from "./transforms.ts";
 
 function load(src: string) {
   return new Promise<HTMLImageElement>((ok, ko) => {
@@ -10,27 +11,37 @@ function load(src: string) {
   });
 }
 
+/** Pose un PNG 512 × 512 avec sa transformation (agrandissement puis décalage, en pixels du canevas). */
+function place(ctx: CanvasRenderingContext2D, img: CanvasImageSource, t: Transform = IDENTITY) {
+  ctx.drawImage(img, t.dx, t.dy, AV_SIZE * t.sx, AV_SIZE * t.sy);
+}
+
+/**
+ * Dessine un calque sur ctx (512 × 512). Calque masqué (cheveux sous le chapeau, prise de main) :
+ * découpé à part avec son masque avant d'être posé. Même règle que l'affichage HTML (components/AvatarView.tsx).
+ */
+export function paintLayer(ctx: CanvasRenderingContext2D, l: Pick<DrawLayer, "transform" | "maskTransform"> & { mask?: string }, img: CanvasImageSource, mask?: CanvasImageSource | null) {
+  if (!l.mask || !mask) {
+    place(ctx, img, l.transform);
+    return;
+  }
+  const tmp = document.createElement("canvas");
+  tmp.width = tmp.height = AV_SIZE;
+  const t = tmp.getContext("2d")!;
+  place(t, img, l.transform);
+  t.globalCompositeOperation = "destination-in";
+  place(t, mask, l.maskTransform);
+  ctx.drawImage(tmp, 0, 0);
+  tmp.width = tmp.height = 0; // libère sa mémoire tout de suite (exports de centaines d'avatars)
+}
+
 export async function renderAvatar(av: AvatarConfig): Promise<HTMLCanvasElement> {
   const layers = layersOf(av);
   const imgs = await Promise.all(layers.map((l) => Promise.all([load(l.src), l.mask ? load(l.mask) : null])));
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = AV_SIZE;
   const ctx = canvas.getContext("2d")!;
-  for (const [img, mask] of imgs) {
-    if (!mask) {
-      ctx.drawImage(img, 0, 0, AV_SIZE, AV_SIZE);
-      continue;
-    }
-    // calque masqué (cheveux sous le chapeau) : on le découpe à part avant de le poser
-    const tmp = document.createElement("canvas");
-    tmp.width = tmp.height = AV_SIZE;
-    const t = tmp.getContext("2d")!;
-    t.drawImage(img, 0, 0, AV_SIZE, AV_SIZE);
-    t.globalCompositeOperation = "destination-in";
-    t.drawImage(mask, 0, 0, AV_SIZE, AV_SIZE);
-    ctx.drawImage(tmp, 0, 0);
-    tmp.width = tmp.height = 0; // libère sa mémoire tout de suite (exports de centaines d'avatars)
-  }
+  for (const [i, [img, mask]] of imgs.entries()) paintLayer(ctx, layers[i], img, mask);
   return canvas;
 }
 
