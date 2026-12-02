@@ -2,10 +2,10 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   advance, approve, chooseTerritory, createRoom, createSolo, eventMoney, join, kick, nextPhase, place, planCost, priceOf, propose, setEvent,
-  soloNext, soloReplay, startGame, startWithBots, statsOf, unplace, viewFor, vote, winningPlan, yearIncome, type Room,
+  soloNext, soloReplay, startGame, currentProfiles, ensureReachableProfiles, reachableProfiles, startWithBots, statsOf, unplace, viewFor, vote, winningPlan, yearIncome, type Room,
 } from "../lib/rural/logic.ts";
 import { activeRules, at, bestSpot, cellsFor, CELLS, checkProfile, computeStats, placeError, preview, scoreOf, terrainOf } from "../lib/rural/board.ts";
-import { BUILDINGS, BUILDING_IDS, EVENT_IDS, GRID, PROFILES, TERRITORY_IDS, type Territory } from "../lib/rural/config.ts";
+import { BUILDINGS, BUILDING_IDS, EVENT_IDS, GRID, PROFILE_IDS, PROFILES, TERRITORY_IDS, type Territory } from "../lib/rural/config.ts";
 
 /** Salle de 2 communes × 2 élèves, lancée (année 1, phase « Événement »). */
 function room(lands: Territory[] = ["campagne", "campagne"], players = 4) {
@@ -401,4 +401,35 @@ test("cartes : chaque commune a sa configuration, l'enseignant peut la changer",
   for (let i = 0; i < 6; i++) join(r, `Joueur ${i}`);
   startGame(r, () => 0.1);
   assert.equal(r.teams[0].variant, 2);
+});
+
+test("début d'année : chaque commune peut accueillir au moins un des habitants présentés (si l'argent suit)", () => {
+  const r = room(["campagne", "littoral"]);
+  const reach = reachableProfiles(r, r.teams[0]);
+  const out = PROFILE_IDS.filter((p) => !reach.has(p));
+  assert.ok(reach.size > 0 && out.length >= 3, "il faut des habitants inaccessibles en année 1 pour ce test");
+  r.profileDeck.splice(0, 3, ...out.slice(0, 3));
+  const deck = [...r.profileDeck].sort();
+  ensureReachableProfiles(r);
+  for (const t of r.teams) assert.ok(currentProfiles(r).some((p) => reachableProfiles(r, t).has(p)), t.territory);
+  // échange dans la pioche : les mêmes habitants au total
+  assert.deepEqual([...r.profileDeck].sort(), deck);
+});
+
+test("partie complète : chaque année, chaque commune a au moins un habitant accessible", () => {
+  for (const land of ["campagne", "montagne", "littoral"] as const) {
+    let seed = land.length * 97;
+    const rng = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const { room: r, me } = createSolo("Formateur", { teams: 3, rounds: 8, territory: land }, rng);
+    let last = 0;
+    for (let i = 0; i < 400 && r.phase !== "end"; i++) {
+      if (r.phase === "event" && r.round !== last) {
+        last = r.round;
+        for (const t of r.teams) assert.ok(currentProfiles(r).some((p) => reachableProfiles(r, t).has(p)), `${t.territory}, année ${r.round}`);
+      }
+      advance(r);
+      soloNext(r, me.id);
+    }
+    assert.equal(r.phase, "end");
+  }
 });

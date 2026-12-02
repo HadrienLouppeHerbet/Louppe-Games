@@ -393,6 +393,81 @@ export const currentEvent = (r: Room): EventId | null => (r.round >= 1 ? r.deck[
 export const currentProfiles = (r: Room): ProfileId[] =>
   r.round >= 1 ? r.profileDeck.slice((r.round - 1) * PROFILES_PER_YEAR, r.round * PROFILES_PER_YEAR) : [];
 
+/* ------------------------------ habitants accessibles ------------------------------ */
+
+/**
+ * Ce que pourrait devenir la commune à la fin de l'année : sans rien acheter, ou avec chaque achat possible
+ * (1 à `maxPurchases` bâtiments disponibles, posés au meilleur endroit), SANS tenir compte du budget.
+ * Effets de l'événement de l'année et arrivées qu'il provoque compris.
+ */
+function yearOutcomes(r: Room, t: Team) {
+  const ev = currentEvent(r);
+  const E = ev ? EVENTS[ev] : null;
+  const outcome = (buildings: Placed[]) => {
+    const tb = { ...t, buildings };
+    const hit = !!ev && concerned(tb, ev);
+    let population = t.population;
+    if (hit && E!.people) population += Math.max(0, Math.min(E!.people, computeStats(tb).capacity - population));
+    const after = { ...tb, population };
+    return { team: after, stats: computeStats(after, hit && E!.ind ? E!.ind : {}) };
+  };
+  const out = [outcome(t.buildings)];
+  const cands = available(t.territory, r.round).filter((b) => !(BUILDINGS[b].unique && owned(t, b)));
+  const singles: { b: BuildingId; placed: Placed }[] = [];
+  for (const b of cands) {
+    const spot = bestSpot(t, b);
+    if (!spot) continue;
+    const placed = { id: "?r1", b, cells: spot.cells };
+    singles.push({ b, placed });
+    out.push(outcome([...t.buildings, placed]));
+  }
+  if (r.settings.maxPurchases >= 2)
+    for (let i = 0; i < singles.length; i++)
+      for (let j = i; j < singles.length; j++) {
+        const a = singles[i], b = singles[j];
+        if (i === j && BUILDINGS[a.b].unique) continue;
+        const with1 = [...t.buildings, a.placed];
+        // le 2e à sa meilleure place si elle est libre, sinon à la meilleure place restante
+        const cells = placeError(t, b.b, b.placed.cells, with1) ? bestSpot(t, b.b, with1)?.cells : b.placed.cells;
+        if (cells) out.push(outcome([...with1, { id: "?r2", b: b.b, cells }]));
+      }
+  return out;
+}
+
+/** Habitants que la commune peut accueillir cette année si elle a l'argent qu'il faut. */
+export function reachableProfiles(r: Room, t: Team, among: readonly ProfileId[] = PROFILE_IDS): Set<ProfileId> {
+  const outs = yearOutcomes(r, t);
+  return new Set(among.filter((p) => outs.some((o) => checkProfile(p, o.team, o.stats).ok)));
+}
+
+/**
+ * Début d'année : chaque commune doit pouvoir accueillir au moins un des habitants présentés (si l'argent le permet).
+ * Sinon, on échange un habitant de l'année contre un profil accessible (pris plus loin dans la pioche quand c'est possible),
+ * en gardant ceux dont une autre commune a besoin.
+ */
+export function ensureReachableProfiles(r: Room) {
+  if (r.round < 1) return;
+  const start = (r.round - 1) * PROFILES_PER_YEAR;
+  const reach = new Map(r.teams.map((t) => [t.id, reachableProfiles(r, t)]));
+  for (let guard = 0; guard < PROFILES_PER_YEAR; guard++) {
+    const year = currentProfiles(r);
+    const lacking = r.teams.filter((t) => reach.get(t.id)!.size > 0 && !year.some((p) => reach.get(t.id)!.has(p)));
+    if (!lacking.length) return;
+    // profil qui sert au plus grand nombre de communes en manque (puis au plus de communes en tout)
+    const score = (p: ProfileId, list: Team[]) => list.filter((t) => reach.get(t.id)!.has(p)).length;
+    const pick = PROFILE_IDS.filter((p) => !year.includes(p) && score(p, lacking) > 0)
+      .sort((a, b) => score(b, lacking) - score(a, lacking) || score(b, r.teams) - score(a, r.teams))[0];
+    if (!pick) return;
+    // place remplacée : le profil dont le moins de communes dépendent (seul profil accessible pour elles)
+    const needed = (p: ProfileId) => r.teams.filter((t) => { const s = reach.get(t.id)!; return s.has(p) && year.filter((q) => s.has(q)).length === 1; }).length;
+    const slot = year.map((p, i) => ({ i, n: needed(p), all: score(p, r.teams) })).sort((a, b) => a.n - b.n || a.all - b.all)[0].i;
+    const old = r.profileDeck[start + slot];
+    const later = r.profileDeck.indexOf(pick, start + PROFILES_PER_YEAR);
+    if (later >= 0) r.profileDeck[later] = old;
+    r.profileDeck[start + slot] = pick;
+  }
+}
+
 function snapshot(t: Team) {
   return { ind: statsOf(t, false).ind, budget: t.budget, population: t.population, score: t.score };
 }
@@ -414,6 +489,7 @@ function nextRound(r: Room) {
   const ev = EVENTS[currentEvent(r)!];
   say(r, `📅 Année ${r.round} : ${ev.emoji} ${ev.name}.`);
   r.phase = "event";
+  ensureReachableProfiles(r);
 }
 
 const pendingOf = (r: Room, teamId: string) => r.pending!.find((x) => x.teamId === teamId)!;
@@ -442,6 +518,8 @@ export function setEvent(r: Room, id: string) {
   if (!EVENT_IDS.includes(id as EventId)) throw new GameError("Événement inconnu.");
   if (!["event", "profiles", "proposals", "discussion", "vote"].includes(r.phase)) throw new GameError("L'événement se change en début d'année.");
   r.deck[r.round - 1] = id as EventId;
+  // les habitants ne sont pas encore présentés : on revérifie qu'ils restent accessibles avec le nouvel événement
+  if (r.phase === "event") ensureReachableProfiles(r);
   say(r, `🔁 Nouvel événement : ${EVENTS[id as EventId].emoji} ${EVENTS[id as EventId].name}.`);
 }
 
