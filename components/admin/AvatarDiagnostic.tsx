@@ -18,6 +18,7 @@ import { MEASURED_PROPORTIONS } from "@/lib/avatar/diagnostic-proportions";
 import { withAvatars, type ExportStudent } from "@/lib/avatar/export";
 import type { Category } from "@/lib/avatar/avatar";
 import { ZipWriter } from "@/lib/avatar/zip";
+import { encodePng } from "@/lib/avatar/png";
 
 type SectionId = "01" | "02" | "03" | "04" | "05" | "06" | "07" | "08";
 const SECTIONS: { id: SectionId; dir: string; label: string }[] = [
@@ -103,13 +104,18 @@ const canvas = (w: number, h = w) => {
   c.height = h;
   return c;
 };
+/** Libère tout de suite la mémoire d'un canevas (sinon elle s'accumule jusqu'au ramasse-miettes et fait planter l'onglet). */
+const free = (...cs: (HTMLCanvasElement | null | undefined)[]) => {
+  for (const c of cs) if (c) c.width = c.height = 0;
+};
 const ctx2d = (c: HTMLCanvasElement) => c.getContext("2d", { willReadFrequently: true })!;
 const pixels = (c: HTMLCanvasElement) => ctx2d(c).getImageData(0, 0, c.width, c.height).data;
-const toPng = (c: HTMLCanvasElement) => new Promise<Blob>((ok, ko) => c.toBlob((b) => (b ? ok(b) : ko(new Error("Encodage PNG impossible."))), "image/png"));
+const toPng = encodePng; // bien plus rapide que canvas.toBlob (voir lib/avatar/png.ts)
 const json = (v: unknown) => JSON.stringify(v, null, 2);
 const tick = () => new Promise((r) => setTimeout(r, 0));
 
-type Asset = { file: AssetFile; status: number; bytes: Uint8Array | null; bmp: ImageBitmap | null; png: PngInfo | null; m: Measure | null; error?: string };
+// image du pack : élément <img> (le navigateur gère et libère lui-même les pixels décodés, contrairement à 451 ImageBitmap gardés en mémoire)
+type Asset = { file: AssetFile; status: number; bytes: Uint8Array | null; bmp: HTMLImageElement | null; png: PngInfo | null; m: Measure | null; error?: string };
 
 /* ------------------------------ composant ------------------------------ */
 
@@ -190,10 +196,14 @@ async function buildArchive(students: ExportStudent[], on: Set<SectionId>, say: 
       if (res.ok) {
         a.bytes = new Uint8Array(await res.arrayBuffer());
         a.png = pngInfo(a.bytes);
-        a.bmp = await createImageBitmap(new Blob([a.bytes as BlobPart], { type: "image/png" }));
-        const c = canvas(a.bmp.width, a.bmp.height);
-        ctx2d(c).drawImage(a.bmp, 0, 0);
+        const img = new Image();
+        img.src = URL.createObjectURL(new Blob([a.bytes as BlobPart], { type: "image/png" }));
+        await img.decode();
+        a.bmp = img;
+        const c = canvas(img.naturalWidth, img.naturalHeight);
+        ctx2d(c).drawImage(img, 0, 0);
         a.m = measureData(pixels(c), c.width, c.height);
+        free(c);
       }
     } catch (e) {
       a.error = (e as Error).message;
@@ -253,6 +263,7 @@ async function buildArchive(students: ExportStudent[], on: Set<SectionId>, say: 
     t.globalCompositeOperation = "destination-in";
     t.drawImage(bmp(l.mask), 0, 0, AV_SIZE, AV_SIZE);
     ctx.drawImage(tmp, 0, 0);
+    free(tmp);
   };
   const compose = (layers: { src: string; mask?: string }[]) => {
     const c = canvas(AV_SIZE);
@@ -260,10 +271,17 @@ async function buildArchive(students: ExportStudent[], on: Set<SectionId>, say: 
     for (const l of layers) drawLayer(ctx, l);
     return c;
   };
-  const crop = (src: HTMLCanvasElement, view: readonly [number, number, number], size: number) => {
+  /** Recadre (et libère la source, sauf keep). */
+  const crop = (src: HTMLCanvasElement, view: readonly [number, number, number], size: number, keep = false) => {
     const c = canvas(size);
     ctx2d(c).drawImage(src, view[0], view[1], view[2], view[2], 0, 0, size, size);
+    if (!keep) free(src);
     return c;
+  };
+  /** Ajoute un canevas en PNG à l'archive, puis le libère. */
+  const addPng = async (path: string, c: HTMLCanvasElement) => {
+    await zip.add(path, await toPng(c));
+    free(c);
   };
 
   /* ---------- 2. code source ---------- */
@@ -428,7 +446,8 @@ async function buildArchive(students: ExportStudent[], on: Set<SectionId>, say: 
   /* ---------- 4. avatars des utilisateurs ---------- */
   const users = withAvatars(students);
   let equal = "non vérifié (section 04 non exportée)";
-  const userFinal = new Map<string, HTMLCanvasElement>();
+  // vignettes des avatars des utilisateurs pour la planche 9 (pas les rendus 512 × 512 complets)
+  const userThumb = new Map<string, HTMLCanvasElement>();
   if (has("04") || has("05")) {
     let maxDiff = 0, diffPixels = 0;
     for (const [i, u] of users.entries()) {
@@ -436,7 +455,7 @@ async function buildArchive(students: ExportStudent[], on: Set<SectionId>, say: 
       await tick();
       const ref = avatarRef(i);
       const final = await renderAvatar(u.avatar); // le vrai moteur d'export
-      userFinal.set(ref, final);
+      if (has("05")) userThumb.set(ref, crop(final, DISPLAY_VIEWS.full, 240, true));
       // contrôle : le rendu calque par calque du diagnostic = le moteur
       const mine = compose(layersOf(u.avatar));
       const p1 = pixels(final), p2 = pixels(mine);
@@ -447,10 +466,14 @@ async function buildArchive(students: ExportStudent[], on: Set<SectionId>, say: 
           if (d > maxDiff) maxDiff = d;
         }
       }
-      if (!has("04")) continue;
+      free(mine);
+      if (!has("04")) {
+        free(final);
+        continue;
+      }
       const dir = `04_Avatars_Utilisateurs/${ref}`;
       const layers = layersOf(u.avatar);
-      await zip.add(`${dir}/avatar.png`, await toPng(final));
+      await zip.add(`${dir}/avatar.png`, await toPng(final)); // gardé jusqu'aux superpositions ci-dessous
       const elements = SLOTS.map((s) => {
         const f = findItem(u.avatar[s.name]);
         return { emplacement: s.name, id: u.avatar[s.name] ?? null, nom: f?.item.label ?? null, categorie: f?.cat ?? null, groupe: f ? groupOf(f.cat, f.item) : null };
@@ -472,11 +495,13 @@ async function buildArchive(students: ExportStudent[], on: Set<SectionId>, say: 
       for (const [k, l] of layers.entries()) {
         const c = canvas(AV_SIZE);
         drawLayer(ctx2d(c), l);
-        await zip.add(`${dir}/calques/${String(k + 1).padStart(2, "0")}_${l.layer}.png`, await toPng(c));
+        await addPng(`${dir}/calques/${String(k + 1).padStart(2, "0")}_${l.layer}.png`, c);
       }
-      await zip.add(`${dir}/ancrages.png`, await toPng(anchorOverlay(final)));
-      await zip.add(`${dir}/rectangles.png`, await toPng(boxesOverlay(final, layers, assets)));
-      await zip.add(`${dir}/depassements.png`, await toPng(overflowOverlay(final, compose(layers.filter((l) => !["torso", "neck", "hands", "hand_left", "hand_right"].includes(l.layer))))));
+      await addPng(`${dir}/ancrages.png`, anchorOverlay(final));
+      await addPng(`${dir}/rectangles.png`, boxesOverlay(final, layers, assets));
+      const headC = compose(layers.filter((l) => !["torso", "neck", "hands", "hand_left", "hand_right"].includes(l.layer)));
+      await addPng(`${dir}/depassements.png`, overflowOverlay(final, headC));
+      free(headC, final);
     }
     equal = users.length
       ? diffPixels ? `écart de ${diffPixels} valeurs de pixels (max ${maxDiff}/255) entre le moteur et le rendu calque par calque` : `identique au pixel près sur les ${users.length} avatars des utilisateurs`
@@ -492,7 +517,8 @@ async function buildArchive(students: ExportStudent[], on: Set<SectionId>, say: 
     const add = async (file: string, title: string, cells: Cell[], cols: number, size = 220) => {
       say(`Planche : ${title}`);
       await tick();
-      await zip.add(`${sheetDir}/${file}`, await toPng(sheet(title, cells, cols, size)));
+      await addPng(`${sheetDir}/${file}`, sheet(title, cells, cols, size));
+      free(...cells.map((x) => x.c));
     };
     // 1. visages
     await add("01_visages.png", "Planche 1 — Visages vierges (oreilles + visage)", ITEMS.face.map((f) => ({ c: crop(compose(layersOf({ face: f.id }).filter((l) => l.layer === "face" || l.layer === "ears")), head, 220), label: f.id, sub: f.label })), 10);
@@ -539,6 +565,7 @@ async function buildArchive(students: ExportStudent[], on: Set<SectionId>, say: 
           const yMid = Math.round((hb[1] + hb[3]) / 2);
           let poke = 0;
           for (let y = 0; y < yMid; y++) for (let x = 0; x < AV_SIZE; x++) { const k = (y * AV_SIZE + x) * 4 + 3; if (ph[k] > 8 && pt[k] <= 8) poke++; }
+          free(hairC, hatC);
           if (poke > 60) flag("meches-au-dessus-du-chapeau", "suspectée", `${h.id} + ${hair.id}`, `${poke} pixels de cheveux visibles au-dessus du milieu du chapeau${HAT_MASK[h.id] ? " malgré le masque" : " (chapeau sans masque)"}`);
         }
       }
@@ -561,7 +588,7 @@ async function buildArchive(students: ExportStudent[], on: Set<SectionId>, say: 
           accCells.push({ c: crop(compose(layersOf({ ...refHead(girl), [side]: it.id })), full, 200), label: it.id, sub: `${it.label} · ${side === "hand_left" ? "gauche" : "droite"} · ${girl ? "torso_f" : "torso_m"}` });
     await add("08_accessoires.png", "Planche 8 — Accessoires de main, à gauche et à droite, sur deux tenues", accCells, 12, 200);
     // 9. avatars existants
-    await add("09_avatars_existants.png", "Planche 9 — Avatars créés par les utilisateurs", users.map((u, i) => ({ c: crop(userFinal.get(avatarRef(i)) ?? compose(layersOf(u.avatar)), full, 240), label: avatarRef(i), sub: u.classe })), 10, 240);
+    await add("09_avatars_existants.png", "Planche 9 — Avatars créés par les utilisateurs", users.map((u, i) => ({ c: userThumb.get(avatarRef(i)) ?? crop(compose(layersOf(u.avatar)), full, 240), label: avatarRef(i), sub: u.classe })), 10, 240);
     // 10. points d'ancrage
     const sample = users.length ? users.slice(0, 6).map((u, i) => ({ av: u.avatar, label: avatarRef(i) })) : [false, true].map((g) => ({ av: refHead(g), label: g ? "réf. fille" : "réf. garçon" }));
     const missing = REQUESTED_ANCHORS.filter((a) => !a.key).map((a) => a.name).join(", ");
@@ -571,7 +598,17 @@ async function buildArchive(students: ExportStudent[], on: Set<SectionId>, say: 
   /* ---------- 6. avatars de test ---------- */
   if (has("06")) {
     const tests = testAvatars();
-    const cells: { c: HTMLCanvasElement; label: string; sub?: string }[] = [];
+    // planches de 100 avatars, faites au fur et à mesure (on ne garde pas 275 vignettes en mémoire)
+    let cells: { c: HTMLCanvasElement; label: string; sub?: string }[] = [];
+    let first = 1;
+    const flush = async () => {
+      if (!cells.length) return;
+      const last = first + cells.length - 1;
+      await addPng(`06_Avatars_Test/planche_${String(Math.ceil(last / 100)).padStart(2, "0")}.png`, sheet(`Avatars de test ${first} à ${last}`, cells, 10, 200));
+      free(...cells.map((x) => x.c));
+      first = last + 1;
+      cells = [];
+    };
     const croppedHead: { ref: string; outside: number }[] = [];
     for (const [i, t] of tests.entries()) {
       if (i % 10 === 0) {
@@ -587,11 +624,12 @@ async function buildArchive(students: ExportStudent[], on: Set<SectionId>, say: 
       const [vx, vy, vs] = VIEWS.tete;
       let out = 0;
       for (let y = 0; y < AV_SIZE; y++) for (let x = 0; x < AV_SIZE; x++) if (p[(y * AV_SIZE + x) * 4 + 3] > 8 && (x < vx || y < vy || x >= vx + vs || y >= vy + vs)) out++;
+      free(headOnly);
       if (out > 200) croppedHead.push({ ref: t.ref, outside: out });
+      if (cells.length === 100) await flush();
     }
+    await flush();
     await zip.add("06_Avatars_Test/configurations.json", json({ graine: 20261201, generateur: "testAvatars() — lib/avatar/diagnostic.ts", nombre: tests.length, avatars: tests }));
-    for (let k = 0; k * 100 < cells.length; k++)
-      await zip.add(`06_Avatars_Test/planche_${String(k + 1).padStart(2, "0")}.png`, await toPng(sheet(`Avatars de test ${k * 100 + 1} à ${Math.min(cells.length, (k + 1) * 100)}`, cells.slice(k * 100, (k + 1) * 100), 10, 200)));
     for (const c of croppedHead.sort((a, b) => b.outside - a.outside).slice(0, 40))
       flag("coupe-dans-les-pastilles", "suspectée", c.ref, `${c.outside} pixels de la tête (cheveux, chapeau…) hors du cadrage « tete » [${VIEWS.tete}] utilisé dans les jeux`);
   }

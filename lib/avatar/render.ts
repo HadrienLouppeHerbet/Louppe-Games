@@ -29,6 +29,7 @@ export async function renderAvatar(av: AvatarConfig): Promise<HTMLCanvasElement>
     t.globalCompositeOperation = "destination-in";
     t.drawImage(mask, 0, 0, AV_SIZE, AV_SIZE);
     ctx.drawImage(tmp, 0, 0);
+    tmp.width = tmp.height = 0; // libère sa mémoire tout de suite (exports de centaines d'avatars)
   }
   return canvas;
 }
