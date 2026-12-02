@@ -6,7 +6,7 @@ import StudentBar from "@/components/StudentBar";
 import ImposterTools from "@/components/imposter/Tools";
 import { EndPanel, History, impostersLeft, nameOf, OrderPanel, RevealPanel } from "@/components/imposter/Board";
 import { api, loadCreds, saveCreds, usePoll, useSession, type Creds } from "@/lib/client";
-import type { RoomView } from "@/lib/imposter/logic";
+import { seats, type RoomView } from "@/lib/imposter/logic";
 import { useLang } from "@/lib/i18n";
 import { Who } from "@/components/AvatarView";
 
@@ -132,7 +132,7 @@ function Lobby({
   return (
     <div className="card stack center">
       <div className="big-result">
-        {room.players.length} / {room.maxPlayers}
+        {seats(room.players.length, room.maxPlayers).replace("/", " / ")}
       </div>
       <p className="muted pulse">
         {full

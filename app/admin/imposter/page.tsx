@@ -4,7 +4,7 @@ import AdminGate from "@/components/AdminGate";
 import ImposterTools from "@/components/imposter/Tools";
 import { EndPanel, History, nameOf, OrderPanel, RevealPanel, Tally } from "@/components/imposter/Board";
 import { api, usePoll } from "@/lib/client";
-import { MAX_IMPOSTERS, MAX_PLAYERS, maxImpostersFor, MIN_PLAYERS, minPlayersFor, type RoomSummary, type RoomView } from "@/lib/imposter/logic";
+import { MAX_IMPOSTERS, MAX_PLAYERS, maxImpostersFor, MIN_PLAYERS, minPlayersFor, NO_LIMIT, seats, unlimited, type RoomSummary, type RoomView } from "@/lib/imposter/logic";
 import type { Preset } from "@/lib/imposter/presets";
 import { BUILTIN_WORDS, CATEGORIES } from "@/lib/imposter/words";
 import { Who } from "@/components/AvatarView";
@@ -62,7 +62,7 @@ function Manager() {
               <div key={r.id} className={`room-item ${selected === r.id ? "selected" : ""}`} style={{ cursor: "pointer" }} onClick={() => setSelected(r.id)}>
                 <div>
                   <div style={{ fontWeight: 800 }}>{r.name}</div>
-                  <div className="small muted">{r.players.length}/{r.maxPlayers} joueurs</div>
+                  <div className="small muted">{seats(r.players.length, r.maxPlayers)} joueurs</div>
                 </div>
                 <PhaseBadge room={r} />
               </div>
@@ -137,7 +137,7 @@ function OverviewCard({ room, onOpen }: { room: RoomView; onOpen: () => void }) 
   const voted = room.players.filter((p) => p.voted).length;
   const imposters = room.reveal?.imposterIds ?? [];
   let status: React.ReactNode = null;
-  if (room.phase === "lobby") status = <>{room.players.length}/{room.maxPlayers} joueurs{room.players.length < MIN_PLAYERS ? " (min. 4)" : ""}</>;
+  if (room.phase === "lobby") status = <>{seats(room.players.length, room.maxPlayers)} joueurs{room.players.length < MIN_PLAYERS ? " (min. 4)" : ""}</>;
   else if (room.phase === "clues") status = <>Au tour de <b>{nameOf(room, room.currentSpeaker)}</b></>;
   else if (room.phase === "voting") status = <>Votes : {voted}/{alive.length}</>;
   else if (room.phase === "reveal") status = <>Résultat du vote affiché</>;
@@ -291,11 +291,16 @@ function CreateRoom({ onCreated }: { onCreated: () => void }) {
         {count > 1 && <p className="small muted" style={{ margin: "4px 0 0" }}>Numérotées automatiquement : {name.trim() || "Groupe"} 1, {name.trim() || "Groupe"} 2…</p>}
       </div>
       <div className="field">
-        <label>Places par salle ({s.maxPlayers})</label>
-        <input type="range" min={MIN_PLAYERS} max={MAX_PLAYERS} value={s.maxPlayers} onChange={(e) => {
+        <label>Places par salle ({unlimited(s.maxPlayers) ? "sans limite" : s.maxPlayers})</label>
+        <label className="check">
+          <input type="checkbox" checked={unlimited(s.maxPlayers)} onChange={(e) => setS((x) => ({ ...x, maxPlayers: e.target.checked ? NO_LIMIT : 6, autoStart: !e.target.checked && x.autoStart }))} />
+          Sans limite de places (toute la classe dans la même partie)
+        </label>
+        {!unlimited(s.maxPlayers) && <input type="range" min={MIN_PLAYERS} max={MAX_PLAYERS} value={s.maxPlayers} onChange={(e) => {
           const n = Number(e.target.value);
           setS((x) => ({ ...x, maxPlayers: n, imposterCount: Math.min(x.imposterCount, maxImpostersFor(n)) }));
-        }} style={{ padding: 0 }} />
+        }} style={{ padding: 0 }} />}
+        {unlimited(s.maxPlayers) && <p className="small muted" style={{ margin: "4px 0 0" }}>Les élèves rejoignent tant que la salle est en attente ; c'est vous qui lancez la partie. Pensez à mettre plusieurs imposteurs si le groupe est grand.</p>}
       </div>
       <div className="field">
         <label>Nombre d'imposteurs</label>
@@ -325,7 +330,7 @@ function CreateRoom({ onCreated }: { onCreated: () => void }) {
       </div>
       <div className="field">
         <label className="check">
-          <input type="checkbox" checked={s.autoStart} onChange={(e) => set("autoStart", e.target.checked)} />
+          <input type="checkbox" checked={s.autoStart && !unlimited(s.maxPlayers)} disabled={unlimited(s.maxPlayers)} onChange={(e) => set("autoStart", e.target.checked)} />
           Lancer automatiquement quand la salle est pleine
         </label>
       </div>
@@ -469,7 +474,7 @@ function RoomPanel({ id, onDeleted }: { id: string; onDeleted: () => void }) {
       </div>
 
       <div className="card">
-        <h3>Joueurs ({room.players.length}/{room.maxPlayers})</h3>
+        <h3>Joueurs ({seats(room.players.length, room.maxPlayers)})</h3>
         {room.players.length === 0 && <p className="muted small">Personne n'a encore rejoint.</p>}
         {room.players.map((p) => (
           <div key={p.id} className="row between" style={{ padding: "6px 0", borderBottom: "1px solid var(--navy-600)" }}>

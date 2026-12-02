@@ -234,3 +234,14 @@ test("several imposters: kicking one imposter does not end the game", () => {
   kickPlayer(r, r.imposterIds[1]);
   assert.equal(r.winner, "crew");
 });
+
+test("room without seat limit: never full, never auto-starts, teacher starts it", () => {
+  const r = createRoom({ name: "Classe", maxPlayers: 99, imposterCount: 3, autoStart: true });
+  assert.equal(r.autoStart, false);
+  for (let i = 0; i < 25; i++) joinRoom(r, `Eleve${i}`);
+  assert.equal(r.phase, "lobby");
+  startGame(r);
+  assert.equal(r.imposterIds.length, 3);
+  assert.equal(roundOrder(r).length, 25);
+  assert.throws(() => createRoom({ name: "x", maxPlayers: 50 }));
+});

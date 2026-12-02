@@ -7,6 +7,9 @@ import { useLang } from "@/lib/i18n";
 import { Who } from "@/components/AvatarView";
 import TeacherPanel from "@/components/TeacherPanel";
 
+/** Nombre de places à partir duquel une salle est « sans limite » (L'Imposteur, NO_LIMIT). */
+const NO_LIMIT = 99;
+
 type Summary = { id: string; name: string; players: number; maxPlayers: number; phase: string; solo?: boolean };
 
 /** Fenêtre modale simple (Échap / clic dehors pour fermer). */
@@ -91,7 +94,7 @@ export function RoomList({ slug, title, intro, rules, tools, before }: { slug: s
                 <div>
                   <div style={{ fontWeight: 800 }}>{r.name}</div>
                   <div className="small muted">
-                    {r.players}/{r.maxPlayers} {t("joueurs", "players")} ·{" "}
+                    {r.maxPlayers >= NO_LIMIT ? `${r.players} ${t("joueurs, sans limite", "players, no limit")}` : `${r.players}/${r.maxPlayers} ${t("joueurs", "players")}`} ·{" "}
                     {r.phase === "lobby" ? (full ? t("complète", "full") : t("en attente", "waiting")) : r.phase === "end" ? t("terminée", "finished") : t("en cours", "in progress")}
                   </div>
                 </div>
@@ -179,7 +182,7 @@ export function Lobby({ players, maxPlayers, autoStart, meId, canJoin, onJoin, o
   const full = players.length >= maxPlayers;
   return (
     <div className="card stack center">
-      <div className="big-result">{players.length} / {maxPlayers}</div>
+      <div className="big-result">{maxPlayers >= NO_LIMIT ? players.length : `${players.length} / ${maxPlayers}`}</div>
       <p className="muted pulse" style={{ margin: 0 }}>
         {full
           ? t("La salle est complète — le formateur va lancer la partie…", "The room is full — your teacher will start the game…")

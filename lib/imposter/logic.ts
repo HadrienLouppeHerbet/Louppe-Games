@@ -19,6 +19,11 @@ export const MIN_PLAYERS = 4;
 export const MAX_PLAYERS = 8;
 export const REVEAL_MS = 8000;
 export const MAX_IMPOSTERS = 3;
+/** « Places » d'une salle sans limite (toute la classe) : le formateur lance la partie lui-même. */
+export const NO_LIMIT = 99;
+export const unlimited = (maxPlayers: number) => maxPlayers >= NO_LIMIT;
+/** « 5/8 » ou « 5 » (salle sans limite). */
+export const seats = (players: number, maxPlayers: number) => (unlimited(maxPlayers) ? `${players}` : `${players}/${maxPlayers}`);
 /** Nombre de places minimum pour k imposteurs (il faut plus de k + 1 joueurs de l'équipe au départ). */
 export const minPlayersFor = (k: number) => 2 * k + 2;
 /** Nombre d'imposteurs possible avec n joueurs. */
@@ -140,7 +145,7 @@ export function createRoom(opts: {
   const name = opts.name.trim().slice(0, 40);
   if (!name) throw new GameError("Donne un nom à la salle.");
   const maxPlayers = Math.floor(opts.maxPlayers);
-  if (!(maxPlayers >= MIN_PLAYERS && maxPlayers <= MAX_PLAYERS))
+  if (!(maxPlayers >= MIN_PLAYERS && maxPlayers <= MAX_PLAYERS) && maxPlayers !== NO_LIMIT)
     throw new GameError(`Le nombre de places doit être entre ${MIN_PLAYERS} et ${MAX_PLAYERS}.`);
   const imposterCount = Math.floor(opts.imposterCount ?? 1);
   if (!(imposterCount >= 1 && imposterCount <= MAX_IMPOSTERS))
@@ -152,7 +157,7 @@ export function createRoom(opts: {
     id: randomId(8),
     name,
     maxPlayers,
-    autoStart: opts.autoStart ?? true,
+    autoStart: unlimited(maxPlayers) ? false : opts.autoStart ?? true,
     clueMode: opts.clueMode ?? "written",
     imposterMode: opts.imposterMode ?? "nothing",
     imposterCount,

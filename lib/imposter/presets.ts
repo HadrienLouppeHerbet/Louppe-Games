@@ -3,7 +3,7 @@
  * choisies par le formateur au moment de créer des salles.
  */
 import { kv, withLock } from "../store.ts";
-import { MAX_IMPOSTERS, MAX_PLAYERS, MIN_PLAYERS, minPlayersFor, randomId, type ClueMode, type ImposterMode } from "./logic.ts";
+import { MAX_IMPOSTERS, MAX_PLAYERS, MIN_PLAYERS, minPlayersFor, NO_LIMIT, randomId, type ClueMode, type ImposterMode } from "./logic.ts";
 import { parseWordList } from "./words.ts";
 
 export type Preset = {
@@ -94,7 +94,7 @@ export function cleanPreset(input: Partial<Preset>): Omit<Preset, "id" | "update
   const name = String(input.name ?? "").trim().slice(0, 50);
   if (!name) throw new PresetError("Donne un nom à la configuration.");
   const maxPlayers = Math.floor(Number(input.maxPlayers));
-  if (!(maxPlayers >= MIN_PLAYERS && maxPlayers <= MAX_PLAYERS))
+  if (!(maxPlayers >= MIN_PLAYERS && maxPlayers <= MAX_PLAYERS) && maxPlayers !== NO_LIMIT)
     throw new PresetError(`Le nombre de places doit être entre ${MIN_PLAYERS} et ${MAX_PLAYERS}.`);
   const imposterCount = Math.min(MAX_IMPOSTERS, Math.max(1, Math.floor(Number(input.imposterCount) || 1)));
   if (maxPlayers < minPlayersFor(imposterCount))
@@ -103,7 +103,7 @@ export function cleanPreset(input: Partial<Preset>): Omit<Preset, "id" | "update
   return {
     name,
     maxPlayers,
-    autoStart: input.autoStart !== false,
+    autoStart: maxPlayers !== NO_LIMIT && input.autoStart !== false,
     clueMode: input.clueMode === "oral" ? "oral" : "written",
     imposterMode: input.imposterMode === "category" || input.imposterMode === "decoy" ? input.imposterMode : "nothing",
     imposterCount,
