@@ -17,8 +17,8 @@ import { concerned, PHASE_NAMES, type RoomView, type Team, type TeamView } from 
 export const ART = true;
 /** Illustrations des parcelles (/public/games/rural/terrains) ; false : losanges de couleur. */
 export const TERRAIN_ART = true;
-/** Tuiles raccordées (rivières, côtes, massifs : /public/games/rural/terrains/v2) ; à passer à true quand elles seront livrées. */
-export const TILES_V2 = false;
+/** Tuiles raccordées (rivières, côtes, massifs : /public/games/rural/terrains/v2) ; false : tuiles d'origine, une par terrain. */
+export const TILES_V2 = true;
 const art = (path: string) => `/games/rural/${path}.webp`;
 
 export const euros = (v: number) => `${Math.round(v).toLocaleString("fr-FR")} €`;
@@ -160,6 +160,12 @@ const W = 64; // largeur d'une parcelle (losange)
 /** proportions des illustrations livrées : losange 1024 × 468, centré en (512, 788) dans l'image 1024 × 1024 */
 const H = (W * 468) / 1024;
 const CY = 788 / 1024;
+/**
+ * Hauteur du centre du losange dans chaque famille d'illustrations des tuiles raccordées (mesurée sur les fichiers livrés :
+ * les coins gauche et droit du losange sont à mi-hauteur). Les sols illustrés ont un socle épais, leur surface est plus haute.
+ */
+const TILE_CY = { eau: 787 / 1024, sol: 695 / 1024, massif: 684 / 1024, pic: 684 / 1024, crete: 700 / 1024 };
+const tileCy = (file: string, v2: boolean) => (!v2 ? CY : /^(riviere|plage|embouchure)/.test(file) ? TILE_CY.eau : /^(pente|foret|agricole|constructible)_/.test(file) ? TILE_CY.sol : CY);
 /** sens dans lequel chaque bâtiment de 2 parcelles est dessiné (« x » : ↘, « y » : ↙) ; l'autre sens = image retournée */
 const ART_DIR: Partial<Record<BuildingId, Dir>> = { gare: "y", ski: "y", exploitation: "y", amphi: "x", port: "x", equestre: "x" };
 const DEPTH = 7; // épaisseur du socle
@@ -227,12 +233,21 @@ function MapSprite({ s, dim }: { s: Sprite; dim: boolean }) {
   const ps = s.cells.map(pos);
   const mid = (Math.min(...ps.map((q) => q.sx)) + Math.max(...ps.map((q) => q.sx))) / 2;
   const centerY = ps.reduce((a, q) => a + q.sy, 0) / ps.length;
-  const bottom = Math.max(...ps.map((q) => q.sy)) + H / 2;
-  // même gabarit que les tuiles : massif = losange 2 fois plus grand ; crête = gabarit des bâtiments de 2 parcelles
+  // massif = losange 2 fois plus grand qu'une parcelle ; crête = 1,5 parcelle de large, centrée sur ses 2 parcelles
   const w = s.kind === "massif" ? W * 2.04 : s.kind === "pic" ? W * 1.02 : W * 1.5;
-  const top = s.kind === "massif" || s.kind === "pic" ? centerY - CY * w : bottom - w * 0.99;
-  // eslint-disable-next-line jsx-a11y/alt-text
-  return <image className={`re-sprite ${dim ? "dim" : ""}`} href={art(`terrains/v2/${s.file}`)} x={mid - w / 2} y={top} width={w} height={w} />;
+  const cy = s.kind === "massif" ? TILE_CY.massif : s.kind === "pic" ? TILE_CY.pic : TILE_CY.crete;
+  const top = centerY - cy * w;
+  // découpe : tout ce qui est au-dessus de ses parcelles reste visible, mais son socle ne déborde pas sur les parcelles de devant
+  const id = `re-clip-${s.cells.join("-")}`;
+  return (
+    <g className={`re-sprite ${dim ? "dim" : ""}`}>
+      <clipPath id={id}>
+        {ps.map((q, k) => <polygon key={k} points={`${q.sx - W / 2},${q.sy} ${q.sx - W / 2},-2000 ${q.sx + W / 2},-2000 ${q.sx + W / 2},${q.sy} ${q.sx},${q.sy + H / 2}`} />)}
+      </clipPath>
+      {/* eslint-disable-next-line jsx-a11y/alt-text */}
+      <image href={art(`terrains/v2/${s.file}`)} x={mid - w / 2} y={top} width={w} height={w} clipPath={`url(#${id})`} />
+    </g>
+  );
 }
 
 /**
@@ -283,7 +298,7 @@ export function IsoMap({ territory, variant = 0, buildings, drafts = [], placing
             )}
             {TERRAIN_ART ? (
               // eslint-disable-next-line jsx-a11y/alt-text
-              <image href={art(tilePath(tiles.base[i], TILES_V2))} x={sx - W * 0.51} y={sy - CY * W * 1.02} width={W * 1.02} height={W * 1.02} />
+              <image href={art(tilePath(tiles.base[i], TILES_V2))} x={sx - W * 0.51} y={sy - tileCy(tiles.base[i].file, TILES_V2 && tilePath(tiles.base[i], true).includes("/v2/")) * W * 1.02} width={W * 1.02} height={W * 1.02} />
             ) : (
               <>
                 <polygon points={diamond(sx, sy)} style={{ fill: T.color }} className="re-tile" />
