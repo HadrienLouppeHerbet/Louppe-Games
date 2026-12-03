@@ -1,4 +1,5 @@
-import { isStaff } from "@/lib/auth";
+import { currentStudent, isStaff } from "@/lib/auth";
+import { createHosted, hostedName, purgeHosted } from "@/lib/hosted";
 import { body, fail, handle, ok } from "@/lib/http";
 import { createRoom, summarize, viewFor, type ClueMode, type ImposterMode, type Room } from "@/lib/imposter/logic";
 import { listRooms, readRoom, saveRoom } from "@/lib/imposter/repo";
@@ -9,13 +10,14 @@ export const dynamic = "force-dynamic";
 /** Public list of rooms (students), or full views of every room (teacher, ?admin=1). */
 export async function GET(req: Request) {
   return handle(async () => {
+    await purgeHosted();
     const rooms = await listRooms();
     if (new URL(req.url).searchParams.get("admin") === "1" && (await isStaff())) {
       // apply pending time-based transitions (end of reveal screen)
       const fresh = await Promise.all(rooms.map((r) => (r.phase === "reveal" ? readRoom(r.id) : r)));
-      return ok({ rooms: fresh.filter((r): r is Room => !!r).map((r) => viewFor(r, null, true)) });
+      return ok({ rooms: fresh.filter((r): r is Room => !!r).map((r) => ({ ...viewFor(r, null, true), host: r.host ?? null })) });
     }
-    return ok({ rooms: rooms.map(summarize) });
+    return ok({ rooms: rooms.map((r) => ({ ...summarize(r), host: r.host ?? null })) });
   });
 }
 
@@ -24,7 +26,9 @@ const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 /** Teacher creates one or several rooms. */
 export async function POST(req: Request) {
   return handle(async () => {
-    if (!(await isStaff())) return fail("Accès réservé au formateur.", 401);
+    const staff = await isStaff();
+    const student = staff ? null : await currentStudent();
+    if (!staff && !student) return fail("Connecte-toi d'abord avec ton prénom et ton nom.", 401);
     const b = await body<{
       name?: string;
       count?: number;
@@ -36,6 +40,25 @@ export async function POST(req: Request) {
       words?: string;
       presetName?: string | null;
     }>(req);
+    const options = {
+      maxPlayers: Number(b.maxPlayers),
+      autoStart: b.autoStart !== false,
+      clueMode: b.clueMode === "oral" ? ("oral" as const) : ("written" as const),
+      imposterMode: b.imposterMode === "category" || b.imposterMode === "decoy" ? b.imposterMode : ("nothing" as const),
+      imposterCount: Math.floor(Number(b.imposterCount) || 1),
+      customWords: parseWordList(String(b.words ?? "")),
+      presetName: b.presetName ? String(b.presetName) : null,
+    };
+    if (student) {
+      // un élève crée une salle temporaire dont il est l'hôte (lancée par lui, mots du jeu)
+      const room = await createHosted("imposter", student.name, async () => {
+        const r = createRoom({ ...options, name: hostedName(b.name, student.name), autoStart: false, customWords: [], presetName: null });
+        r.host = student.name;
+        await saveRoom(r);
+        return r;
+      });
+      return ok({ rooms: [{ ...summarize(room), host: student.name }] });
+    }
     const count = Math.min(10, Math.max(1, Math.floor(Number(b.count) || 1)));
     const base = String(b.name ?? "").trim() || "Groupe";
 
@@ -48,19 +71,7 @@ export async function POST(req: Request) {
       names = Array.from({ length: count }, (_, i) => `${base} ${start + i}`);
     }
 
-    const customWords = parseWordList(String(b.words ?? ""));
-    const rooms = names.map((name) =>
-      createRoom({
-        name,
-        maxPlayers: Number(b.maxPlayers),
-        autoStart: b.autoStart !== false,
-        clueMode: b.clueMode === "oral" ? "oral" : "written",
-        imposterMode: b.imposterMode === "category" || b.imposterMode === "decoy" ? b.imposterMode : "nothing",
-        imposterCount: Math.floor(Number(b.imposterCount) || 1),
-        customWords,
-        presetName: b.presetName ? String(b.presetName) : null,
-      }),
-    );
+    const rooms = names.map((name) => createRoom({ ...options, name }));
     for (const r of rooms) await saveRoom(r);
     return ok({ rooms: rooms.map(summarize) });
   });

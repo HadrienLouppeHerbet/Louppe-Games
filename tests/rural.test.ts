@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  addTeam, advance, approve, chooseTerritory, moveToTeam, pickTeam, removeTeam, setSettings, createRoom, createSolo, eventMoney, join, kick, nextPhase, place, placerOf, planCost, priceOf, propose, setEvent,
+  addTeam, advance, approve, timerAdd, chooseTerritory, moveToTeam, pickTeam, removeTeam, setSettings, createRoom, createSolo, eventMoney, join, kick, nextPhase, place, placerOf, planCost, priceOf, propose, setEvent,
   soloNext, soloReplay, startGame, currentProfiles, ensureReachableProfiles, reachableProfiles, startWithBots, statsOf, unplace, viewFor, vote, winningPlan, yearIncome, type Room,
 } from "../lib/rural/logic.ts";
 import { activeRules, at, bestSpot, cellsFor, CELLS, checkProfile, computeStats, placeError, preview, scoreOf, terrainOf } from "../lib/rural/board.ts";
@@ -505,8 +505,8 @@ test("équipes : les élèves choisissent leur commune, l'enseignant peut verrou
 
 test("équipes : ajouter et retirer des communes avant la partie, déplacer un élève pendant la partie", () => {
   const r = createRoom({ name: "R", maxPlayers: 30, teams: 2, rounds: 5 });
-  for (const n of ["Ana", "Bob", "Cléo", "Dan"]) join(r, n);
-  const added = addTeam(r);
+  for (const n of ["Ana", "Bob", "Cléo", "Dan", "Eve", "Fred"]) join(r, n);
+  const added = addTeam(r)!;
   assert.equal(r.teams.length, 3);
   assert.equal(new Set(r.teams.map((t) => t.id)).size, 3);
   assert.equal(new Set(r.teams.map((t) => t.symbol)).size, 3);
@@ -516,10 +516,9 @@ test("équipes : ajouter et retirer des communes avant la partie, déplacer un �
   assert.ok(r.players.every((p) => r.teams.some((t) => t.id === p.teamId)));
   assert.throws(() => removeTeam(r, r.teams[0].id), /au moins/);
   // la commune ajoutée de nouveau reprend la place libre, sans doublon
-  const again = addTeam(r);
+  const again = addTeam(r)!;
   assert.equal(again.symbol, firstSymbol);
   assert.equal(new Set(r.teams.map((t) => t.id)).size, 3);
-  removeTeam(r, again.id);
   startGame(r, () => 0.5);
   assert.ok(r.teams.some((t) => t.id === added.id && t.symbol === added.symbol)); // couleur et symbole gardés
   assert.throws(() => addTeam(r));
@@ -537,4 +536,66 @@ test("équipes : ajouter et retirer des communes avant la partie, déplacer un �
   // une commune ne peut pas rester vide pendant la partie
   const alone = r.teams.map((t) => r.players.filter((p) => p.teamId === t.id)).find((m) => m.length === 1)!;
   assert.throws(() => moveToTeam(r, alone[0].id, r.teams.find((t) => t.id !== alone[0].teamId)!.id), /sans élève/);
+});
+
+test("équipes : 2, 3… jusqu'à la moitié des joueurs, puis une commune par joueur", () => {
+  const r = createRoom({ name: "R", maxPlayers: 30, teams: 2, rounds: 5 });
+  for (const n of ["Ana", "Bob", "Cléo", "Dan", "Eve", "Fred", "Gus", "Hugo"]) join(r, n);
+  assert.ok(addTeam(r)); // 3
+  assert.ok(addTeam(r)); // 4 = la moitié de 8
+  assert.equal(r.teams.length, 4);
+  assert.equal(addTeam(r), null); // puis d'un coup : une commune par joueur
+  assert.ok(r.settings.oneEach);
+  assert.equal(r.teams.length, 8);
+  assert.equal(new Set(r.players.map((p) => p.teamId)).size, 8);
+  assert.throws(() => addTeam(r), /déjà une commune par joueur/);
+  assert.equal(viewFor(r, r.players[0].id, false).teamChoice, false);
+  // un joueur de plus : sa propre commune ; un joueur part : sa commune disparaît
+  join(r, "Inès");
+  assert.equal(r.teams.length, 9);
+  assert.equal(new Set(r.players.map((p) => p.teamId)).size, 9);
+  kick(r, r.players[0].id);
+  assert.equal(r.teams.length, 8);
+  // retirer une commune : retour à la moitié des joueurs
+  removeTeam(r, r.teams[0].id);
+  assert.ok(!r.settings.oneEach);
+  assert.equal(r.teams.length, 4);
+  assert.ok(r.players.every((p) => r.teams.some((t) => t.id === p.teamId)));
+  // chacun sa commune, puis lancement : une commune par joueur
+  addTeam(r);
+  startGame(r, () => 0.5);
+  assert.equal(r.teams.length, 8);
+  assert.ok(r.teams.every((t) => r.players.filter((p) => p.teamId === t.id).length === 1));
+});
+
+test("chrono : chaque étape a son temps, puis phase suivante ; pause et temps ajouté", () => {
+  const r = createRoom({ name: "R", maxPlayers: 30, teams: 2, rounds: 5, speed: "rapide" });
+  for (const n of ["Ana", "Bob", "Cléo", "Dan"]) join(r, n);
+  startGame(r, () => 0.5);
+  const t0 = 1_000_000;
+  advance(r, t0);
+  assert.equal(r.phase, "event");
+  assert.equal(r.timer!.total, 25_000); // 40 s × 0,6 arrondi à 5 s
+  advance(r, t0 + 24_000);
+  assert.equal(r.phase, "event");
+  advance(r, t0 + 25_000);
+  assert.equal(r.phase, "profiles");
+  assert.equal(r.timer!.endsAt, t0 + 25_000 + 35_000);
+  // pause : le temps ne passe plus
+  r.timerPaused = true;
+  advance(r, t0 + 30_000);
+  assert.equal(r.timer!.left, 30_000);
+  advance(r, t0 + 500_000);
+  assert.equal(r.phase, "profiles");
+  r.timerPaused = false;
+  advance(r, t0 + 500_000);
+  assert.equal(r.timer!.endsAt, t0 + 530_000);
+  timerAdd(r);
+  assert.equal(r.timer!.endsAt, t0 + 560_000);
+  advance(r, t0 + 560_000);
+  assert.equal(r.phase, "proposals");
+  // partie de test : pas de chrono
+  const { room: solo } = createSolo("Léa", { teams: 2 });
+  advance(solo, t0);
+  assert.ok(!solo.timer);
 });

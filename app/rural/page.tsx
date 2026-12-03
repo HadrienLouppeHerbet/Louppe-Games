@@ -10,6 +10,7 @@ export default function RuralRooms() {
   const { session } = useSession();
   return (
     <RoomList
+      hosting={{ min: 2, max: 30, def: 8, timed: true }}
       slug="rural"
       title="🚜 Rural Empire"
       intro="En équipe, dirigez une commune rurale : construisez, attirez des habitants et trouvez le bon équilibre entre économie, services et environnement."
@@ -50,7 +51,7 @@ function Solo() {
       <div className="row">
         <label className="small">Communes{" "}
           <select value={teams} onChange={(e) => setTeams(Number(e.target.value))}>
-            {Array.from({ length: MAX_TEAMS - MIN_TEAMS + 1 }, (_, i) => MIN_TEAMS + i).map((n) => <option key={n} value={n}>{n} (vous + {n - 1} IA)</option>)}
+            {Array.from({ length: Math.min(6, MAX_TEAMS) - MIN_TEAMS + 1 }, (_, i) => MIN_TEAMS + i).map((n) => <option key={n} value={n}>{n} (vous + {n - 1} IA)</option>)}
           </select>
         </label>
         <label className="small">Années{" "}

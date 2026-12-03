@@ -9,6 +9,7 @@ export default function ImposterRooms() {
   const { session } = useSession();
   return (
     <RoomList
+      hosting={{ min: 4, max: 8, def: 6 }}
       slug="imposter"
       title={`🕵️ ${t("L'Imposteur", "The Imposter")}`}
       intro={t(

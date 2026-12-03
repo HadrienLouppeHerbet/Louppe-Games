@@ -22,6 +22,7 @@ export const rummyGame: GameDef<Room> = {
     replay: (r, pid) => replaySolo(r, pid),
     chat: (r, pid, b) => sendChat(r, pid, String(b.text ?? "")),
   },
+  hostActions: ["start", "lobby", "kick"],
   adminActions: {
     start: (r) => startGame(r),
     next: (r) => nextRound(r),

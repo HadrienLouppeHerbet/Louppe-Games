@@ -11,6 +11,7 @@ export default function RummyRooms() {
   const { t } = useLang();
   return (
     <RoomList
+      hosting={{ min: 2, max: 7, def: 4 }}
       slug="rummy"
       title={`👑 ${t("Rami Royal", "Royal Rummy")}`}
       intro={t("Forme des groupes et des suites, méfie-toi du joker qui change à chaque manche, et finis avec le moins de points !", "Make sets and runs, watch out for the wild card that changes every round, and finish with the fewest points!")}

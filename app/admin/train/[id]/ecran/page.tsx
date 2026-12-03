@@ -4,6 +4,7 @@
  * Vue « spectateur » : les cartes ne sont visibles qu'une fois révélées.
  */
 import { useParams } from "next/navigation";
+import { StepTimer } from "@/components/StepTimer";
 import { useEffect, useState } from "react";
 import { Countdown } from "@/components/common";
 import TrainStage from "@/components/train/Stage";
@@ -53,6 +54,10 @@ function Screen() {
           <button className="btn secondary small" onClick={toggleFull}>{full ? "↙ Quitter le plein écran" : "⛶ Plein écran"}</button>
         </div>
       </header>
+
+      {(room.phase === "planning" || room.phase === "resolving") && (
+        <StepTimer timer={room.timer} serverNow={room.serverNow} speed={room.speed} lobby={false} canManage={false} act={async () => {}} />
+      )}
 
       {room.phase !== "lobby" && (
         // train en grand (replié sur 2-3 lignes si besoin), animations ralenties pour être suivies au tableau

@@ -6,11 +6,12 @@ import { api, loadCreds, saveCreds, usePoll, useSession } from "@/lib/client";
 import { useLang } from "@/lib/i18n";
 import { Who } from "@/components/AvatarView";
 import TeacherPanel from "@/components/TeacherPanel";
+import { HostCreate } from "@/components/HostRoom";
 
 /** Nombre de places à partir duquel une salle est « sans limite » (L'Imposteur, NO_LIMIT). */
 const NO_LIMIT = 99;
 
-type Summary = { id: string; name: string; players: number; maxPlayers: number; phase: string; solo?: boolean };
+type Summary = { id: string; name: string; players: number; maxPlayers: number; phase: string; solo?: boolean; host?: string | null };
 
 /** Fenêtre modale simple (Échap / clic dehors pour fermer). */
 export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
@@ -45,7 +46,11 @@ export function RulesButton({ children }: { children: React.ReactNode }) {
 }
 
 /** Page « liste des salles » d'un jeu. `tools` remplace le bouton Règles si fourni ; `before` s'affiche au-dessus des salles (ex. mode solo). */
-export function RoomList({ slug, title, intro, rules, tools, before }: { slug: string; title: React.ReactNode; intro: React.ReactNode; rules?: React.ReactNode; tools?: React.ReactNode; before?: React.ReactNode }) {
+export function RoomList({ slug, title, intro, rules, tools, before, hosting }: {
+  slug: string; title: React.ReactNode; intro: React.ReactNode; rules?: React.ReactNode; tools?: React.ReactNode; before?: React.ReactNode;
+  /** les élèves peuvent créer leur propre salle (nombre de joueurs : min, max, par défaut) */
+  hosting?: { min: number; max: number; def: number; timed?: boolean };
+}) {
   const router = useRouter();
   const { session, reload } = useSession();
   const { t } = useLang();
@@ -53,7 +58,7 @@ export function RoomList({ slug, title, intro, rules, tools, before }: { slug: s
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
 
-  async function join(room: Summary) {
+  async function join(room: Pick<Summary, "id">) {
     setErr(null);
     setBusy(room.id);
     try {
@@ -79,12 +84,13 @@ export function RoomList({ slug, title, intro, rules, tools, before }: { slug: s
         </div>
         {err && <div className="error">{err}</div>}
         <TeacherPanel slug={slug} session={session} reload={reload} />
+        {hosting && <HostCreate slug={slug} session={session} {...hosting} onCreated={join} />}
         {before}
         <div className="card">
           <h2>{t("Salles", "Rooms")}</h2>
           {error && <div className="error">{error.message}</div>}
           {!data && !error && <p className="muted pulse">{t("Chargement…", "Loading…")}</p>}
-          {data && rooms.length === 0 && <p className="muted">{t("Aucune salle n'est ouverte pour l'instant. Attends ton formateur !", "No room is open yet. Wait for your teacher!")}</p>}
+          {data && rooms.length === 0 && <p className="muted">{hosting && session?.student && !session.staff ? t("Aucune salle n'est ouverte pour l'instant. Attends ton formateur ou crée ta salle !", "No room is open yet. Wait for your teacher or create your room!") : t("Aucune salle n'est ouverte pour l'instant. Attends ton formateur !", "No room is open yet. Wait for your teacher!")}</p>}
           {rooms.map((r) => {
             const mine = !!loadCreds(slug, r.id);
             const full = r.players >= r.maxPlayers;
@@ -92,7 +98,7 @@ export function RoomList({ slug, title, intro, rules, tools, before }: { slug: s
             return (
               <div key={r.id} className="room-item">
                 <div>
-                  <div style={{ fontWeight: 800 }}>{r.name}</div>
+                  <div style={{ fontWeight: 800 }}>{r.name}{r.host && <span className="badge" style={{ marginLeft: 6 }}>🏠 {t("hôte", "host")} : {r.host}</span>}</div>
                   <div className="small muted">
                     {r.maxPlayers >= NO_LIMIT ? `${r.players} ${t("joueurs, sans limite", "players, no limit")}` : `${r.players}/${r.maxPlayers} ${t("joueurs", "players")}`} ·{" "}
                     {r.phase === "lobby" ? (full ? t("complète", "full") : t("en attente", "waiting")) : r.phase === "end" ? t("terminée", "finished") : t("en cours", "in progress")}
@@ -161,9 +167,11 @@ export function Countdown({ endsAt, serverNow }: { endsAt: number | null; server
 }
 
 /** Salon commun : joueurs présents, rejoindre / quitter. */
-export function Lobby({ players, maxPlayers, autoStart, meId, canJoin, onJoin, onLeave, extra }: {
+export function Lobby({ players, maxPlayers, autoStart, meId, canJoin, onJoin, onLeave, extra, host }: {
   players: { id: string; name: string }[]; maxPlayers: number; autoStart: boolean; meId: string | null;
   canJoin: boolean; onJoin: () => Promise<void>; onLeave: () => Promise<void>; extra?: React.ReactNode;
+  /** salle d'élève : l'élève hôte lance la partie */
+  host?: string | null;
 }) {
   const { t } = useLang();
   const [busy, setBusy] = useState(false);
@@ -185,10 +193,10 @@ export function Lobby({ players, maxPlayers, autoStart, meId, canJoin, onJoin, o
       <div className="big-result">{maxPlayers >= NO_LIMIT ? players.length : `${players.length} / ${maxPlayers}`}</div>
       <p className="muted pulse" style={{ margin: 0 }}>
         {full
-          ? t("La salle est complète — le formateur va lancer la partie…", "The room is full — your teacher will start the game…")
+          ? (host ? t(`La salle est complète — ${host} (l'hôte) va lancer la partie…`, `The room is full — ${host} (the host) will start the game…`) : t("La salle est complète — le formateur va lancer la partie…", "The room is full — your teacher will start the game…"))
           : autoStart
             ? t("En attente des joueurs… La partie démarre quand la salle est complète.", "Waiting for players… The game starts when the room is full.")
-            : t("En attente des joueurs… Le formateur lancera la partie.", "Waiting for players… Your teacher will start the game.")}
+            : (host ? t(`En attente des joueurs… ${host} (l'hôte) lancera la partie.`, `Waiting for players… ${host} (the host) will start the game.`) : t("En attente des joueurs… Le formateur lancera la partie.", "Waiting for players… Your teacher will start the game."))}
       </p>
       <div className="players" style={{ justifyContent: "center" }}>
         {players.map((p) => <span key={p.id} className={`chip ${meId === p.id ? "me" : ""}`}><Who p={p} /></span>)}

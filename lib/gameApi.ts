@@ -1,7 +1,9 @@
 /**
  * Fabrique des routes API d'un jeu « simple » (salles, rejoindre, actions joueur / formateur).
+ * Les élèves peuvent aussi créer une salle temporaire dont ils sont l'hôte (voir hosted.ts).
  */
 import { currentStudent, isStaff } from "./auth.ts";
+import { createHosted, hostedName, isHost, notHost, purgeHosted, touchHosted, unregisterHosted } from "./hosted.ts";
 import { body, fail, handle, ok } from "./http.ts";
 import { GameError } from "./imposter/logic.ts";
 import type { BaseRoom, createRepo } from "./rooms.ts";
@@ -10,6 +12,8 @@ import { kv } from "./store.ts";
 type Repo<R extends BaseRoom> = ReturnType<typeof createRepo<R>>;
 type P = { id: string; token: string; name: string };
 type Body = Record<string, unknown> & { action?: string; pid?: string; token?: string };
+/** salle d'élève : nom de l'élève hôte */
+type Hostable = { host?: string | null };
 
 export type GameDef<R extends BaseRoom & { name: string; players: P[] }> = {
   repo: Repo<R>;
@@ -20,6 +24,8 @@ export type GameDef<R extends BaseRoom & { name: string; players: P[] }> = {
   leave: (r: R, id: string) => void;
   playerActions: Record<string, (r: R, playerId: string, b: Body) => void>;
   adminActions: Record<string, (r: R, b: Body) => void>;
+  /** actions du formateur que l'élève hôte d'une salle d'élève peut aussi faire (rien qui dévoile un secret) */
+  hostActions?: string[];
   defaultName: string;
   /** clé du signal « écran de classe ouvert » : la vue reçoit alors `screenOn` */
   screenKey?: (id: string) => string;
@@ -28,10 +34,12 @@ export type GameDef<R extends BaseRoom & { name: string; players: P[] }> = {
 /** Durée pendant laquelle l'écran de classe est considéré ouvert après son dernier appel (il interroge chaque seconde). */
 const SCREEN_TTL = 6;
 
+const hostOf = (r: unknown) => (r as Hostable).host ?? null;
+
 async function viewOf<R extends BaseRoom & { name: string; players: P[] }>(g: GameDef<R>, r: R, viewerId: string | null, admin: boolean) {
-  const v = g.view(r, viewerId, admin);
+  const v = { ...(g.view(r, viewerId, admin) as object), host: hostOf(r) };
   if (!g.screenKey) return v;
-  return { ...(v as object), screenOn: !!(await kv.get(g.screenKey(r.id))) };
+  return { ...v, screenOn: !!(await kv.get(g.screenKey(r.id))) };
 }
 
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -39,16 +47,28 @@ const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 export function roomsRoutes<R extends BaseRoom & { name: string; players: P[] }>(g: GameDef<R>) {
   async function GET(req: Request) {
     return handle(async () => {
+      await purgeHosted();
       const rooms = await g.repo.listRooms();
       if (new URL(req.url).searchParams.get("admin") === "1" && (await isStaff()))
-        return ok({ rooms: rooms.map((r) => g.view(r, null, true)) });
-      return ok({ rooms: rooms.map(g.summarize) });
+        return ok({ rooms: rooms.map((r) => ({ ...(g.view(r, null, true) as object), host: hostOf(r) })) });
+      return ok({ rooms: rooms.map((r) => ({ ...(g.summarize(r) as object), host: hostOf(r) })) });
     });
   }
   async function POST(req: Request) {
     return handle(async () => {
-      if (!(await isStaff())) return fail("Accès réservé au formateur.", 401);
       const b = await body<Body>(req);
+      if (!(await isStaff())) {
+        // un élève crée une salle temporaire dont il est l'hôte
+        const student = await currentStudent();
+        if (!student) return fail("Connecte-toi d'abord avec ton prénom et ton nom.", 401);
+        const room = await createHosted(g.repo.prefix, student.name, async () => {
+          const r = g.create({ ...b, autoStart: false }, hostedName(b.name, student.name));
+          (r as R & Hostable).host = student.name;
+          await g.repo.saveRoom(r);
+          return r;
+        });
+        return ok({ rooms: [{ ...(g.summarize(room) as object), host: student.name }] });
+      }
       const count = Math.min(10, Math.max(1, Math.floor(Number(b.count) || 1)));
       const base = String(b.name ?? "").trim() || g.defaultName;
       let names = [base];
@@ -86,9 +106,14 @@ export function roomRoutes<R extends BaseRoom & { name: string; players: P[] }>(
   }
   async function DELETE(_req: Request, { params }: Ctx) {
     return handle(async () => {
-      if (!(await isStaff())) return fail("Accès réservé au formateur.", 401);
       const { id } = await params;
+      if (!(await isStaff())) {
+        // l'hôte ferme sa salle d'élève
+        const room = await g.repo.getRoom(id);
+        if (!room || !isHost(room as Hostable, (await currentStudent())?.name)) return fail("Accès réservé au formateur.", 401);
+      }
       await g.repo.deleteRoom(id);
+      await unregisterHosted(g.repo.prefix, id);
       return ok({ deleted: true });
     });
   }
@@ -113,6 +138,7 @@ export function actionRoute<R extends BaseRoom & { name: string; players: P[] }>
           (p as P & { staff?: boolean }).staff = staff;
           return p;
         });
+        await touchHosted(g.repo.prefix, room as R & Hostable);
         return ok({ pid: result.id, token: result.token, room: await viewOf(g, room, result.id, false) });
       }
 
@@ -125,14 +151,26 @@ export function actionRoute<R extends BaseRoom & { name: string; players: P[] }>
           if (action === "leave") g.leave(r, pid);
           else g.playerActions[action](r, pid, b);
         });
+        await touchHosted(g.repo.prefix, room as R & Hostable);
         return ok({ room: await viewOf(g, room, action === "leave" ? null : pid, false) });
       }
 
       const adminFn = g.adminActions[action];
       if (adminFn) {
-        if (!(await isStaff())) return fail("Accès réservé au formateur.", 401);
-        const { room } = await g.repo.mutateRoom(id, (r) => adminFn(r, b));
-        return ok({ room: await viewOf(g, room, null, true) });
+        if (await isStaff()) {
+          const { room } = await g.repo.mutateRoom(id, (r) => adminFn(r, b));
+          return ok({ room: await viewOf(g, room, null, true) });
+        }
+        // l'hôte d'une salle d'élève : seulement les actions prévues, et il garde sa vue de joueur
+        const student = await currentStudent();
+        if (!student || !g.hostActions?.includes(action)) return fail("Accès réservé au formateur.", 401);
+        const { room } = await g.repo.mutateRoom(id, (r) => {
+          if (!isHost(r as R & Hostable, student.name)) notHost();
+          adminFn(r, b);
+        });
+        await touchHosted(g.repo.prefix, room as R & Hostable);
+        const me = room.players.find((p) => p.id === b.pid && p.token === b.token);
+        return ok({ room: await viewOf(g, room, me?.id ?? null, false) });
       }
       return fail("Action inconnue.");
     });

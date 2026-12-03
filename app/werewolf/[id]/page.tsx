@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import StudentBar from "@/components/StudentBar";
+import { HostBar } from "@/components/HostRoom";
 import GmConsole from "@/components/werewolf/GmConsole";
 import { DeathNews, Graveyard, nameOf, RoleCard, roleLabel, roleName, VoteBoard, Winner } from "@/components/werewolf/Parts";
 import { api, loadCreds, saveCreds, usePoll, useSession, type Creds } from "@/lib/client";
@@ -55,6 +56,7 @@ export default function WerewolfGame() {
               <h1 style={{ margin: 0, fontSize: "clamp(2rem, 6vw, 3rem)" }}>{room.name}</h1>
               {room.isGm ? <span className="badge gold">🎩 {t("Maître du jeu", "Game master")}</span> : room.gmName ? <span className="badge">{t("MJ", "GM")} : {room.gmName}</span> : null}
             </div>
+            <HostBar slug="werewolf" room={room} session={session} act={act} minPlayers={5} />
             {room.isGm ? (
               <>
                 <GmConsole room={room} act={act} />
@@ -103,7 +105,7 @@ function PlayerScreen({ room, act, onLeft }: { room: RoomView; act: (b: Record<s
         <div className="big-result">{room.players.length} / {room.maxPlayers}</div>
         <p className="muted pulse" style={{ margin: 0 }}>
           {room.hasGm ? t(`Maître du jeu : ${room.gmName}. `, `Game master: ${room.gmName}. `) : t("Pas encore de maître du jeu. ", "No game master yet. ")}
-          {room.autoStart ? t("La partie démarre quand le village est complet.", "The game starts when the village is full.") : t("Le formateur lancera la partie.", "Your teacher will start the game.")}
+          {room.autoStart ? t("La partie démarre quand le village est complet.", "The game starts when the village is full.") : room.host ? t(`${room.host} (l'hôte) lancera la partie.`, `${room.host} (the host) will start the game.`) : t("Le formateur lancera la partie.", "Your teacher will start the game.")}
         </p>
         <div className="players" style={{ justifyContent: "center" }}>
           {room.players.map((p) => <span key={p.id} className={`chip ${me?.id === p.id ? "me" : ""}`}><Who p={p} /></span>)}

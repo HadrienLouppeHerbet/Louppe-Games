@@ -4,6 +4,8 @@ import { useParams, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Lobby, RulesButton, useGameRoom } from "@/components/common";
 import StudentBar from "@/components/StudentBar";
+import { amHost, HostBar } from "@/components/HostRoom";
+import { StepTimer } from "@/components/StepTimer";
 import { Who } from "@/components/AvatarView";
 import {
   Arrivals, Board, BuildingCard, BuildingIcon, CommuneCard, EventCard, ForecastLine, Indicators, IsoMap, kEuros, nextPhaseName, PhaseBar, PhaseHint,
@@ -56,12 +58,38 @@ export default function RuralGame() {
               <h1 style={{ margin: 0, fontSize: "clamp(1.8rem, 6vw, 2.6rem)" }}>{room.name}</h1>
               <RulesButton><RuralRules /></RulesButton>
             </div>
+            <HostBar slug="rural" room={room} session={session} act={act} minPlayers={2} buttons={[
+              {
+                action: "addTeam",
+                label: room.teams.length + 1 > room.maxSharedTeams ? "👤 Une commune par joueur" : `➕ ${room.teams.length + 1} communes`,
+                show: room.phase === "lobby" && !room.oneEach,
+              },
+              {
+                action: "removeTeam",
+                label: room.oneEach ? `👥 Revenir à ${Math.max(2, Math.min(room.maxSharedTeams, room.teams.length - 1))} communes` : `➖ ${room.teams.length - 1} communes`,
+                show: room.phase === "lobby" && (room.oneEach || room.teams.length > 2),
+                body: { team: room.teams[room.teams.length - 1]?.id },
+              },
+              { action: "startBots", label: "🤖 Compléter avec des IA et lancer", show: room.phase === "lobby" },
+            ]} />
+            {!room.solo && room.phase !== "end" && (
+              <StepTimer
+                timer={room.timer}
+                serverNow={room.serverNow}
+                speed={room.settings.speed ?? "normal"}
+                lobby={room.phase === "lobby"}
+                canManage={amHost(room, session) || !!session?.staff}
+                act={act}
+                skipLabel="Phase suivante"
+              />
+            )}
             {room.phase === "lobby" ? (
               <>
                 <Lobby
                   players={room.players}
                   maxPlayers={room.maxPlayers}
                   autoStart={room.autoStart}
+                host={(room as { host?: string | null }).host}
                   meId={room.me?.id ?? null}
                   canJoin={!!session?.student}
                   onJoin={join}

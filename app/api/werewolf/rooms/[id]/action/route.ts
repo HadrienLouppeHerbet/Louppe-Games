@@ -1,4 +1,5 @@
 import { currentStudent, isStaff } from "@/lib/auth";
+import { isHost, touchHosted } from "@/lib/hosted";
 import { body, fail, handle, ok } from "@/lib/http";
 import { GameError } from "@/lib/imposter/logic";
 import {
@@ -11,6 +12,9 @@ export const dynamic = "force-dynamic";
 
 type Ctx = { params: Promise<{ id: string }> };
 type Body = { action?: string; pid?: string; token?: string; wantGm?: boolean; target?: string | null; save?: boolean; poison?: string | null };
+
+/** Actions que l'élève hôte d'une salle d'élève peut faire, même sans être maître du jeu (rien de secret). */
+const HOST_ACTIONS = new Set(["start", "kick", "lobby"]);
 
 /** Actions du maître du jeu (aussi autorisées au formateur). */
 const GM_ACTIONS: Record<string, (r: Room, b: Body) => void> = {
@@ -45,10 +49,12 @@ export async function POST(req: Request, { params }: Ctx) {
         return res;
       });
       if (result.kind === "ask") return ok({ askGm: true });
-      return ok({ pid: result.id, token: result.token, room: viewFor(room, result.id, false) });
+      await touchHosted("werewolf", room);
+      return ok({ pid: result.id, token: result.token, room: { ...viewFor(room, result.id, false), host: room.host ?? null } });
     }
 
     const admin = await isStaff();
+    const studentName = admin ? null : (await currentStudent())?.name;
     const { room } = await mutateRoom(id, (r) => {
       const isGm = !!r.gm && r.gm.id === b.pid && r.gm.token === b.token;
       const player = r.players.find((p) => p.id === b.pid && p.token === b.token);
@@ -62,9 +68,11 @@ export async function POST(req: Request, { params }: Ctx) {
       }
       const fn = GM_ACTIONS[action];
       if (!fn) throw new GameError("Action inconnue.");
-      if (!isGm && !admin) throw new GameError("Action réservée au maître du jeu.");
+      const host = isHost(r, studentName) && HOST_ACTIONS.has(action);
+      if (!isGm && !admin && !host) throw new GameError("Action réservée au maître du jeu.");
       fn(r, b);
     });
-    return ok({ room: viewFor(room, admin && !b.pid ? null : b.pid ?? null, admin && !b.pid) });
+    await touchHosted("werewolf", room);
+    return ok({ room: { ...viewFor(room, admin && !b.pid ? null : b.pid ?? null, admin && !b.pid), host: room.host ?? null } });
   });
 }

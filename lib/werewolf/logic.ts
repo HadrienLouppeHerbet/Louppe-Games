@@ -38,6 +38,8 @@ export type Config = { wolves: number | null; seer: boolean; witch: boolean; hun
 export type Room = {
   id: string;
   name: string;
+  /** salle d'élève : nom de l'élève hôte (voir lib/hosted.ts) */
+  host?: string | null;
   maxPlayers: number;
   autoStart: boolean;
   config: Config;
@@ -400,7 +402,7 @@ export function kick(r: Room, id: string) {
 
 /* ------------------------------- vues ------------------------------- */
 
-export type RoomSummary = { id: string; name: string; players: number; maxPlayers: number; phase: Phase; hasGm: boolean };
+export type RoomSummary = { id: string; name: string; players: number; maxPlayers: number; phase: Phase; hasGm: boolean; host?: string | null };
 
 export const summarize = (r: Room): RoomSummary => ({
   id: r.id,
@@ -426,6 +428,7 @@ export function viewFor(r: Room, viewerId: string | null, admin: boolean) {
     autoStart: r.autoStart,
     config: r.config,
     presetName: r.presetName ?? null,
+    host: r.host ?? null,
     phase: r.phase,
     round: r.round,
     gmName: r.gm?.name ?? null,

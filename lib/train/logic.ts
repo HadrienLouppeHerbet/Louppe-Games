@@ -15,6 +15,7 @@
  *  - Plus personne à bord : partie nulle.
  */
 import { GameError, randomId, shuffle } from "../imposter/logic.ts";
+import { addTime, retryLater, speedOf, stepMs, tickTimer, timerView, type Speed, type StepTimer } from "../timer.ts";
 import { CHARACTERS } from "./sprites.ts";
 import { phraseFor } from "./phrases.ts";
 import type { AvatarConfig } from "../avatar/avatar.ts";
@@ -96,6 +97,10 @@ export type Room = {
   /** fin de manche : le wagon détaché, son butin (dévoilé seulement à ce moment) et qui le récupère */
   detached?: { car: number; loot: number; to: string | null } | null;
   phaseEndsAt: number | null;
+  /** chrono des étapes (programmation, révélation de chaque carte) : rythme et état (voir lib/timer.ts) */
+  speed?: Speed;
+  timer?: StepTimer | null;
+  timerPaused?: boolean;
   log: LogEntry[];
   winners: string[];
   draw: boolean;
@@ -116,7 +121,7 @@ export function hand(r: Room): Card[] {
 /** Nombre de cartes à programmer : 4 avec les deux cartes bonus, sinon 3. */
 export const planSize = (r: Room) => (r.ext.reflex && r.ext.horse ? 4 : 3);
 
-export function createRoom(opts: { name: string; maxPlayers: number; autoStart?: boolean; reflex?: boolean; horse?: boolean; level?: string }): Room {
+export function createRoom(opts: { name: string; maxPlayers: number; autoStart?: boolean; reflex?: boolean; horse?: boolean; level?: string; speed?: unknown }): Room {
   const name = opts.name.trim().slice(0, 40);
   if (!name) throw new GameError("Donne un nom à la salle.");
   const maxPlayers = Math.floor(opts.maxPlayers);
@@ -141,6 +146,7 @@ export function createRoom(opts: { name: string; maxPlayers: number; autoStart?:
     stepIndex: 0,
     nextAt: null,
     phaseEndsAt: null,
+    speed: speedOf(opts.speed),
     log: [],
     winners: [],
     draw: false,
@@ -611,9 +617,64 @@ export function advance(r: Room, now = Date.now()): boolean {
       changed = true;
       continue;
     }
+    // chrono : programmation trop longue (cartes tirées au hasard) ou révélation trop longue (révélée pour le joueur)
+    const tick = tickTimer(r, timerKey(r), timerMs(r), now);
+    if (tick.changed) changed = true;
+    if (tick.expired) {
+      try {
+        skipTimedStep(r, now);
+      } catch {
+        retryLater(r, now);
+        break;
+      }
+      continue;
+    }
     break;
   }
   return changed;
+}
+
+/* ------------------------------ chrono des étapes ------------------------------ */
+
+/** Durées au rythme « normal » (secondes) : programmer ses cartes, révéler une carte (plus long au niveau 4e : il faut écrire le verbe). */
+export const PLAN_SECONDS = 60;
+export const REVEAL_SECONDS = 20;
+export const REVEAL_SECONDS_4E = 35;
+
+/** Étape chronométrée en cours : programmation (tant qu'un vrai joueur n'a pas programmé), révélation d'un vrai joueur. */
+function timerKey(r: Room): string | null {
+  if (r.phase === "planning" && inGame(r).some((p) => !p.bot && !p.plan)) return `${r.round}:plan`;
+  if (r.phase === "resolving" && r.stepIndex < r.steps.length && r.nextAt === null && !find(r, r.steps[r.stepIndex].playerId)?.bot)
+    return `${r.round}:step:${r.stepIndex}`;
+  return null;
+}
+const timerMs = (r: Room) => stepMs(r.phase === "planning" ? PLAN_SECONDS : r.level === "4e" ? REVEAL_SECONDS_4E : REVEAL_SECONDS, r.speed);
+
+/** Fin du temps (ou l'hôte passe l'étape) : cartes au hasard pour ceux qui n'ont pas programmé, ou carte révélée. */
+function skipTimedStep(r: Room, now: number) {
+  if (r.phase === "planning") autoPlan(r, Math.random, now);
+  else if (r.phase === "resolving") reveal(r, null, now);
+  else throw new GameError("Aucune étape à passer.");
+}
+
+export function timerSkip(r: Room, now = Date.now()) {
+  skipTimedStep(r, now);
+}
+export function timerPause(r: Room) {
+  if (!r.timer) throw new GameError("Aucun chrono en cours.");
+  r.timerPaused = true;
+  tickTimer(r, timerKey(r), timerMs(r), Date.now());
+}
+export function timerResume(r: Room) {
+  r.timerPaused = false;
+  tickTimer(r, timerKey(r), timerMs(r), Date.now());
+}
+export function timerAdd(r: Room) {
+  if (!r.timer) throw new GameError("Aucun chrono en cours.");
+  addTime(r);
+}
+export function setSpeed(r: Room, v: unknown) {
+  r.speed = speedOf(v);
 }
 
 /** Le formateur retire / élimine un joueur. */
@@ -686,6 +747,9 @@ export function viewFor(r: Room, viewerId: string | null, admin: boolean) {
     stepCount: r.steps.length,
     nextAt: r.nextAt,
     phaseEndsAt: r.phaseEndsAt,
+    timer: timerView(r),
+    timerPaused: !!r.timerPaused,
+    speed: speedOf(r.speed),
     serverNow: Date.now(),
     log: r.log.slice(-40),
     winners: r.winners,

@@ -1,7 +1,8 @@
-import { isStaff } from "@/lib/auth";
+import { currentStudent, isStaff } from "@/lib/auth";
+import { isHost, unregisterHosted } from "@/lib/hosted";
 import { fail, handle, ok } from "@/lib/http";
 import { viewFor } from "@/lib/imposter/logic";
-import { deleteRoom, readRoom } from "@/lib/imposter/repo";
+import { deleteRoom, getRoom, readRoom } from "@/lib/imposter/repo";
 
 export const dynamic = "force-dynamic";
 
@@ -18,15 +19,20 @@ export async function GET(req: Request, { params }: Ctx) {
     const token = u.searchParams.get("token");
     const player = room.players.find((p) => p.id === pid && p.token === token);
     const admin = u.searchParams.get("admin") === "1" && (await isStaff());
-    return ok({ room: viewFor(room, player?.id ?? null, admin) });
+    return ok({ room: { ...viewFor(room, player?.id ?? null, admin), host: room.host ?? null } });
   });
 }
 
 export async function DELETE(_req: Request, { params }: Ctx) {
   return handle(async () => {
-    if (!(await isStaff())) return fail("Accès réservé au formateur.", 401);
     const { id } = await params;
+    if (!(await isStaff())) {
+      // l'hôte ferme sa salle d'élève
+      const room = await getRoom(id);
+      if (!room || !isHost(room, (await currentStudent())?.name)) return fail("Accès réservé au formateur.", 401);
+    }
     await deleteRoom(id);
+    await unregisterHosted("imposter", id);
     return ok({ deleted: true });
   });
 }

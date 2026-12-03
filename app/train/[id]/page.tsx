@@ -4,6 +4,8 @@ import { useParams, useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { Countdown, Lobby, RulesButton, useGameRoom } from "@/components/common";
 import StudentBar from "@/components/StudentBar";
+import { amHost, HostBar } from "@/components/HostRoom";
+import { StepTimer } from "@/components/StepTimer";
 import { Avatar, CARD_IMG, CardChip, cardName, cardText, LootTokens, nameOf, PlayOrder, TrainBoard, TrainRules, WaitingWagon } from "@/components/train/Train";
 import { CHARACTERS, cardUrl, frameUrl } from "@/lib/train/sprites";
 import { useSession } from "@/lib/client";
@@ -36,6 +38,18 @@ export default function TrainGame() {
                 <RulesButton><TrainRules /></RulesButton>
               </div>
             </div>
+            <HostBar slug="train" room={room} session={session} act={act} minPlayers={3} buttons={[{ action: "startBots", label: t("🤖 Compléter avec des robots et lancer", "🤖 Fill with robots and start"), show: room.phase === "lobby" }]} />
+            {room.phase !== "end" && (
+              <StepTimer
+                timer={room.timer}
+                serverNow={room.serverNow}
+                speed={room.speed}
+                lobby={room.phase === "lobby"}
+                canManage={amHost(room, session) || !!session?.staff}
+                act={act}
+                skipLabel={room.phase === "planning" ? t("Programmer pour les retardataires", "Plan for late players") : t("Révéler la carte", "Reveal the card")}
+              />
+            )}
             {room.phase === "lobby" ? (
               <>
               <div className="lobby-wagon"><WaitingWagon players={room.players} meId={room.me?.id} /></div>
@@ -43,6 +57,7 @@ export default function TrainGame() {
                 players={room.players}
                 maxPlayers={room.maxPlayers}
                 autoStart={room.autoStart}
+                host={(room as { host?: string | null }).host}
                 meId={room.me?.id ?? null}
                 canJoin={!!session?.student}
                 onJoin={join}

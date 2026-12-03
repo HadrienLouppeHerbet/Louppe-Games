@@ -1,4 +1,5 @@
 import { currentStudent, isStaff } from "@/lib/auth";
+import { isHost, notHost, touchHosted } from "@/lib/hosted";
 import { body, fail, handle, ok } from "@/lib/http";
 import {
   backToLobby,
@@ -53,7 +54,8 @@ export async function POST(req: Request, { params }: Ctx) {
       });
       const p = result as Player;
       await leaveOtherRooms(student.name, id, false);
-      return ok({ pid: p.id, token: p.token, room: viewFor(room, p.id, false) });
+      await touchHosted("imposter", room);
+      return ok({ pid: p.id, token: p.token, room: { ...viewFor(room, p.id, false), host: room.host ?? null } });
     }
 
     if (PLAYER_ACTIONS.has(action)) {
@@ -65,12 +67,17 @@ export async function POST(req: Request, { params }: Ctx) {
         else if (action === "clue") submitClue(r, pid, b.text ?? null);
         else if (action === "vote") castVote(r, pid, String(b.target ?? ""));
       });
-      return ok({ room: viewFor(room, action === "leave" ? null : pid, false) });
+      await touchHosted("imposter", room);
+      return ok({ room: { ...viewFor(room, action === "leave" ? null : pid, false), host: room.host ?? null } });
     }
 
     if (ADMIN_ACTIONS.has(action)) {
-      if (!(await isStaff())) return fail("Accès réservé au formateur.", 401);
+      // formateur, ou élève hôte de cette salle d'élève (il garde sa vue de joueur : le mot reste secret)
+      const staff = await isStaff();
+      const student = staff ? null : await currentStudent();
+      if (!staff && !student) return fail("Accès réservé au formateur.", 401);
       const { room } = await mutateRoom(id, (r) => {
+        if (student && !isHost(r, student.name)) notHost();
         if (action === "start") startGame(r);
         else if (action === "skip") skipTurn(r);
         else if (action === "forceVote") resolveVotes(r);
@@ -79,7 +86,10 @@ export async function POST(req: Request, { params }: Ctx) {
         else if (action === "lobby") backToLobby(r);
         else if (action === "resetScores") resetScores(r);
       });
-      return ok({ room: viewFor(room, null, true) });
+      if (staff) return ok({ room: { ...viewFor(room, null, true), host: room.host ?? null } });
+      await touchHosted("imposter", room);
+      const me = room.players.find((p) => p.id === b.pid && p.token === b.token);
+      return ok({ room: { ...viewFor(room, me?.id ?? null, false), host: room.host ?? null } });
     }
 
     return fail("Action inconnue.");

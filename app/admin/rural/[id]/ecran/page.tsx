@@ -4,6 +4,7 @@
  * restent cachés, seuls les compteurs et les décisions définitives s'affichent).
  */
 import QRCode from "qrcode";
+import { StepTimer } from "@/components/StepTimer";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Who } from "@/components/AvatarView";
@@ -46,6 +47,7 @@ export default function RuralScreen() {
       {room.phase !== "lobby" && room.phase !== "end" && (
         <>
           <PhaseBar room={room} />
+          <StepTimer timer={room.timer} serverNow={room.serverNow} speed={room.settings.speed ?? "normal"} lobby={false} canManage={false} act={async () => {}} />
           {info && <div className="screen-big re-screen-todo">{info.emoji} {info.name} — {info.todo}</div>}
           {room.paused && <div className="screen-big">⏸ Pause</div>}
           <PhaseScreen room={room} />

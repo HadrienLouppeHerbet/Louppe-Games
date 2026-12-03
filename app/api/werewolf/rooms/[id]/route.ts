@@ -1,4 +1,5 @@
-import { isStaff } from "@/lib/auth";
+import { currentStudent, isStaff } from "@/lib/auth";
+import { isHost, unregisterHosted } from "@/lib/hosted";
 import { fail, handle, ok } from "@/lib/http";
 import { viewFor } from "@/lib/werewolf/logic";
 import { deleteRoom, getRoom } from "@/lib/werewolf/repo";
@@ -18,15 +19,20 @@ export async function GET(req: Request, { params }: Ctx) {
     const valid =
       (room.gm && room.gm.id === pid && room.gm.token === token) || room.players.some((p) => p.id === pid && p.token === token);
     const admin = u.searchParams.get("admin") === "1" && (await isStaff());
-    return ok({ room: viewFor(room, valid ? pid : null, admin) });
+    return ok({ room: { ...viewFor(room, valid ? pid : null, admin), host: room.host ?? null } });
   });
 }
 
 export async function DELETE(_req: Request, { params }: Ctx) {
   return handle(async () => {
-    if (!(await isStaff())) return fail("Accès réservé au formateur.", 401);
     const { id } = await params;
+    if (!(await isStaff())) {
+      // l'hôte ferme sa salle d'élève
+      const room = await getRoom(id);
+      if (!room || !isHost(room, (await currentStudent())?.name)) return fail("Accès réservé au formateur.", 401);
+    }
     await deleteRoom(id);
+    await unregisterHosted("werewolf", id);
     return ok({ deleted: true });
   });
 }

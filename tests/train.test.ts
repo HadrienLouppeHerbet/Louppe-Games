@@ -300,3 +300,25 @@ test("loot: in the same car, the bandit who came in from the left wins, whatever
     assert.deepEqual([p0, p1][winner].loot, [tailLoot], `came from car ${fromCar}`);
   }
 });
+
+test("chrono : programmation puis révélation passées à la fin du temps", () => {
+  const r = createRoom({ name: "T", maxPlayers: 3, autoStart: false, speed: "normal" });
+  for (const n of ["Ana", "Bob", "Cléo"]) join(r, n);
+  startGame(r, () => 0.4);
+  const t0 = 2_000_000;
+  advance(r, t0);
+  assert.equal(r.phase, "planning");
+  assert.equal(r.timer!.total, 60_000);
+  advance(r, t0 + 59_000);
+  assert.equal(r.phase, "planning");
+  advance(r, t0 + 60_000);
+  assert.equal(r.phase, "resolving"); // cartes tirées au hasard pour tout le monde
+  assert.equal(r.timer!.key, `${r.round}:step:0`);
+  advance(r, t0 + 80_000);
+  assert.equal(r.stepIndex, 1); // carte révélée pour le joueur trop lent
+  // rythme rapide : 20 s × 0,6 arrondi à 5 s = 10 s pour la révélation suivante
+  r.speed = "rapide";
+  r.timer = null;
+  advance(r, t0 + 100_000);
+  assert.equal(r.timer!.total, 10_000);
+});

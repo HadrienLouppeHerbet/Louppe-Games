@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import StudentBar from "@/components/StudentBar";
+import { HostBar } from "@/components/HostRoom";
 import ImposterTools from "@/components/imposter/Tools";
 import { EndPanel, History, impostersLeft, nameOf, OrderPanel, RevealPanel } from "@/components/imposter/Board";
 import { api, loadCreds, saveCreds, usePoll, useSession, type Creds } from "@/lib/client";
@@ -80,6 +81,12 @@ function GameScreen() {
                 <ImposterTools room={room} myName={room.me?.name ?? session?.student?.name} />
               </div>
             </div>
+            {!tv && (
+              <HostBar slug="imposter" room={room} session={session} act={act} minPlayers={4} buttons={[
+                { action: "skip", label: t("⏭ Passer le tour", "⏭ Skip turn"), show: room.phase === "clues" },
+                { action: "forceVote", label: t("🗳 Clore le vote", "🗳 Close the vote"), show: room.phase === "voting" },
+              ]} />
+            )}
             {room.phase === "lobby" ? (
               <Lobby
                 room={room}
@@ -113,6 +120,8 @@ function Lobby({
   onLeave: () => Promise<void>;
 }) {
   const { t } = useLang();
+  /** salle d'élève : l'élève hôte lance la partie */
+  const host = (room as { host?: string | null }).host;
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -136,10 +145,10 @@ function Lobby({
       </div>
       <p className="muted pulse">
         {full
-          ? t("La salle est complète — le formateur va lancer la partie…", "The room is full — your teacher will start the game…")
+          ? (host ? t(`La salle est complète — ${host} (l'hôte) va lancer la partie…`, `The room is full — ${host} (the host) will start the game…`) : t("La salle est complète — le formateur va lancer la partie…", "The room is full — your teacher will start the game…"))
           : room.autoStart
             ? t("En attente des joueurs… La partie démarre quand la salle est complète.", "Waiting for players… The game starts when the room is full.")
-            : t("En attente des joueurs… Le formateur lancera la partie.", "Waiting for players… Your teacher will start the game.")}
+            : (host ? t(`En attente des joueurs… ${host} (l'hôte) lancera la partie.`, `Waiting for players… ${host} (the host) will start the game.`) : t("En attente des joueurs… Le formateur lancera la partie.", "Waiting for players… Your teacher will start the game."))}
       </p>
       {room.imposters > 1 && <div className="badge red" style={{ alignSelf: "center" }}>🕵️ {t(`${room.imposters} imposteurs dans cette partie`, `${room.imposters} imposters in this game`)}</div>}
       <div className="players" style={{ justifyContent: "center" }}>

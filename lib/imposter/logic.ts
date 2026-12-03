@@ -58,6 +58,8 @@ export type Elimination = {
 export type Room = {
   id: string;
   name: string;
+  /** salle d'élève : nom de l'élève hôte (voir lib/hosted.ts) */
+  host?: string | null;
   maxPlayers: number;
   autoStart: boolean;
   clueMode: ClueMode;

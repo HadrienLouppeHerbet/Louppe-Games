@@ -2,11 +2,13 @@
 import Link from "next/link";
 import { useState } from "react";
 import SimpleAdmin, { type AdminDef } from "@/components/admin/SimpleAdmin";
+import { SpeedSelect, StepTimer } from "@/components/StepTimer";
+import type { Speed } from "@/lib/timer";
 import { Arrivals, Board, BuildingIcon, EventCard, kEuros, nextPhaseName, PhaseBar, ProfileCard, Ranking, TeamName, TerritoryComparison, YearReport } from "@/components/rural/Rural";
 import { BUILDINGS, DEFAULT_ROUNDS, EVENTS, EVENT_IDS, MAP_VARIANTS, mapName, PHASE_INFO, RULES, TERRITORIES, TERRITORY_IDS } from "@/lib/rural/config";
-import { MAX_PLAYERS, MAX_ROUNDS, MAX_TEAMS, MIN_PLAYERS, MIN_TEAMS, PHASE_NAMES, type RoomView, type TeamView } from "@/lib/rural/logic";
+import { MAX_PLAYERS, MAX_ROUNDS, MIN_PLAYERS, MIN_TEAMS, PHASE_NAMES, type RoomView, type TeamView } from "@/lib/rural/logic";
 
-type Settings = { teams: number; rounds: number; maxPurchases: number };
+type Settings = { teams: number; rounds: number; maxPurchases: number; speed: Speed };
 type Act = (b: Record<string, unknown>) => Promise<void>;
 
 const def: AdminDef<RoomView, Settings> = {
@@ -16,12 +18,12 @@ const def: AdminDef<RoomView, Settings> = {
   minPlayers: MIN_PLAYERS,
   maxPlayers: MAX_PLAYERS,
   defaultPlayers: 24,
-  defaults: { teams: 3, rounds: DEFAULT_ROUNDS, maxPurchases: RULES.maxPurchases },
+  defaults: { teams: 3, rounds: DEFAULT_ROUNDS, maxPurchases: RULES.maxPurchases, speed: "normal" },
   fields: (s, set) => (
     <>
       <div className="field">
         <label>Communes / équipes ({s.teams}) — 3 ou 6 pour comparer les trois territoires</label>
-        <input type="range" min={MIN_TEAMS} max={MAX_TEAMS} value={s.teams} onChange={(e) => set({ ...s, teams: Number(e.target.value) })} />
+        <input type="range" min={MIN_TEAMS} max={6} value={s.teams} onChange={(e) => set({ ...s, teams: Number(e.target.value) })} />
       </div>
       <div className="field">
         <label>Années ({s.rounds})</label>
@@ -31,7 +33,13 @@ const def: AdminDef<RoomView, Settings> = {
         <label>Bâtiments achetés au maximum par an ({s.maxPurchases})</label>
         <input type="range" min={1} max={3} value={s.maxPurchases} onChange={(e) => set({ ...s, maxPurchases: Number(e.target.value) })} />
       </div>
-      <p className="small muted" style={{ margin: "6px 0 0" }}>Aucun chronomètre : vous passez chaque phase vous-même. Comptez 10 à 15 minutes par année.</p>
+      <div className="field">
+        <SpeedSelect value={s.speed} onChange={(v) => set({ ...s, speed: v })} />
+      </div>
+      <p className="small muted" style={{ margin: "6px 0 0" }}>
+        Chaque phase est chronométrée (rythme normal : environ 9 minutes par année) ; à la fin du temps, la partie passe à la phase suivante.
+        Vous pouvez mettre le chrono en pause, ajouter 30 s ou passer la phase. Dans la salle d'attente, le nombre de communes va de 2 à la moitié des élèves, puis une commune par élève.
+      </p>
     </>
   ),
   phaseLabel: (r) => (r.phase === "lobby" || r.phase === "end" ? PHASE_NAMES[r.phase] : `Année ${r.round} · ${PHASE_NAMES[r.phase]}${r.paused ? " · ⏸" : ""}`),
@@ -44,6 +52,9 @@ function Panel({ r, act, busy }: { r: RoomView; act: Act; busy: boolean }) {
   const inGame = r.phase !== "lobby" && r.phase !== "end";
   return (
     <>
+      {!r.solo && r.phase !== "end" && (
+        <StepTimer timer={r.timer} serverNow={r.serverNow} speed={r.settings.speed ?? "normal"} lobby={r.phase === "lobby"} canManage act={act} skipLabel="Phase suivante" />
+      )}
       <div className="card row between">
         <span className="small">Le plateau à projeter (événement, habitants, cartes des communes, bilans, classement) :</span>
         <Link className="btn" href={`/admin/rural/${r.id}/ecran`} target="_blank">📺 Écran de classe</Link>
@@ -210,7 +221,13 @@ function TeamsEditor({ r, act, busy }: { r: RoomView; act: Act; busy: boolean })
       <div className="row between">
         <h3 style={{ margin: 0 }}>Communes et équipes</h3>
         <span className="row">
-          <button className="btn secondary small" disabled={busy || r.teams.length >= MAX_TEAMS} onClick={() => act({ action: "addTeam" })}>➕ Ajouter une commune</button>
+          {r.oneEach ? (
+            <button className="btn secondary small" disabled={busy} onClick={() => act({ action: "removeTeam", team: r.teams[r.teams.length - 1]?.id })}>👥 Communes partagées</button>
+          ) : (
+            <button className="btn secondary small" disabled={busy} onClick={() => act({ action: "addTeam" })} title="De 2 communes jusqu'à la moitié des élèves, puis une commune par élève">
+              {r.teams.length + 1 > r.maxSharedTeams ? "👤 Une commune par élève" : "➕ Ajouter une commune"}
+            </button>
+          )}
           <button className="btn secondary small" disabled={busy} onClick={() => act({ action: "spread" })}>🗺️ Un territoire de chaque</button>
           <button className="btn secondary small" disabled={busy || !r.players.length} onClick={() => act({ action: "autoTeams" })}>🔀 Répartir les élèves</button>
         </span>

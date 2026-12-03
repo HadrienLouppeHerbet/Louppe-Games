@@ -3,6 +3,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import StudentBar from "@/components/StudentBar";
 import TeacherPanel from "@/components/TeacherPanel";
+import { HostCreate } from "@/components/HostRoom";
 import { api, loadCreds, saveCreds, usePoll, useSession } from "@/lib/client";
 import type { RoomSummary } from "@/lib/werewolf/logic";
 import { useLang } from "@/lib/i18n";
@@ -54,11 +55,12 @@ export default function WerewolfRooms() {
         </div>
         {err && <div className="error">{err}</div>}
         <TeacherPanel slug="werewolf" session={session} reload={reload} />
+        <HostCreate slug="werewolf" session={session} min={5} max={20} def={8} onCreated={(r) => join(r as RoomSummary)} />
         <div className="card">
           <h2>{t("Villages", "Villages")}</h2>
           {error && <div className="error">{error.message}</div>}
           {!data && !error && <p className="muted pulse">{t("Chargement…", "Loading…")}</p>}
-          {data && rooms.length === 0 && <p className="muted">{t("Aucune salle n'est ouverte pour l'instant. Attends ton formateur !", "No room is open yet. Wait for your teacher!")}</p>}
+          {data && rooms.length === 0 && <p className="muted">{session?.student && !session.staff ? t("Aucune salle n'est ouverte pour l'instant. Attends ton formateur ou crée ta salle !", "No room is open yet. Wait for your teacher or create your room!") : t("Aucune salle n'est ouverte pour l'instant. Attends ton formateur !", "No room is open yet. Wait for your teacher!")}</p>}
           {rooms.map((r) => {
             const mine = !!loadCreds("werewolf", r.id);
             const full = r.players >= r.maxPlayers && r.hasGm;
@@ -66,7 +68,7 @@ export default function WerewolfRooms() {
             return (
               <div key={r.id} className="room-item">
                 <div>
-                  <div style={{ fontWeight: 800 }}>{r.name}</div>
+                  <div style={{ fontWeight: 800 }}>{r.name}{r.host && <span className="badge" style={{ marginLeft: 6 }}>🏠 {t("hôte", "host")} : {r.host}</span>}</div>
                   <div className="small muted">
                     {r.players}/{r.maxPlayers} {t("joueurs", "players")} · {r.hasGm ? t("MJ présent", "GM ready") : t("pas encore de MJ", "no GM yet")} ·{" "}
                     {r.phase === "lobby" ? (full ? t("complète", "full") : t("en attente", "waiting")) : r.phase === "end" ? t("terminée", "finished") : t("en cours", "in progress")}

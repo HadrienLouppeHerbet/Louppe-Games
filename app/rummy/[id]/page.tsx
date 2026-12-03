@@ -5,6 +5,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject }
 import { Countdown, Lobby, Modal, RulesButton, useGameRoom } from "@/components/common";
 import { CardBack, nameOf, PlayingCard, rankOf, RummyRules } from "@/components/rummy/Cards";
 import StudentBar from "@/components/StudentBar";
+import { HostBar } from "@/components/HostRoom";
 import { useSession } from "@/lib/client";
 import { card, CHAT_MAX, lineBlocks, roundName, roundNameLower, wildRankForRound, type RoomView } from "@/lib/rummy/logic";
 import { useLang } from "@/lib/i18n";
@@ -38,12 +39,14 @@ export default function RummyGame() {
                 <RulesButton><RummyRules /></RulesButton>
               </div>
             </div>
+            <HostBar slug="rummy" room={room} session={session} act={act} minPlayers={2} />
             {scores && <Modal title="📊 Scores" onClose={() => setScores(false)}><ScoreTable room={room} /></Modal>}
             {room.phase === "lobby" ? (
               <Lobby
                 players={room.players}
                 maxPlayers={room.maxPlayers}
                 autoStart={room.autoStart}
+                host={(room as { host?: string | null }).host}
                 meId={room.me?.id ?? null}
                 canJoin={!!session?.student}
                 onJoin={join}

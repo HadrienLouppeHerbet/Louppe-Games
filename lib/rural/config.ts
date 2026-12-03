@@ -472,7 +472,8 @@ export const SCORE = { perIndicator: 1, perPeople: 2 };
 
 export const DEFAULT_ROUNDS = 8;
 export const MIN_TEAMS = 2;
-export const MAX_TEAMS = 6;
+/** jusqu'à une commune par joueur (partie « chacun sa commune ») */
+export const MAX_TEAMS = 30;
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 30;
 
@@ -484,6 +485,30 @@ export const COMMUNES: { name: string; color: string; symbol: string }[] = [
   { name: "Bois-Joli", color: "#3f9e5a", symbol: "🌲" },
   { name: "La Ruche", color: "#9b6bd2", symbol: "🐝" },
   { name: "Mont-Tournesol", color: "#c9b52c", symbol: "🌻" },
+  { name: "Roche-Cerise", color: "#c2185b", symbol: "🍒" },
+  { name: "Pré-aux-Vaches", color: "#6d4c41", symbol: "🐄" },
+  { name: "Les Moulins", color: "#00897b", symbol: "🌀" },
+  { name: "Champ-Fleuri", color: "#ec407a", symbol: "🌷" },
+  { name: "Haute-Bergerie", color: "#78909c", symbol: "🐑" },
+  { name: "Les Châtaigniers", color: "#8d6e63", symbol: "🌰" },
+  { name: "Val-d'Avoine", color: "#d4a017", symbol: "🌿" },
+  { name: "Fontaine-Claire", color: "#29b6f6", symbol: "⛲" },
+  { name: "Les Vergers", color: "#7cb342", symbol: "🍐" },
+  { name: "Saint-Fromage", color: "#ffb300", symbol: "🧀" },
+  { name: "Mare-aux-Canards", color: "#26a69a", symbol: "🦆" },
+  { name: "Les Ruisseaux", color: "#1e88e5", symbol: "🐟" },
+  { name: "Clos-du-Raisin", color: "#7b1fa2", symbol: "🍇" },
+  { name: "Bourg-Lavande", color: "#9575cd", symbol: "💜" },
+  { name: "Les Granges", color: "#a1887f", symbol: "🛖" },
+  { name: "Colline-Verte", color: "#43a047", symbol: "⛰️" },
+  { name: "Le Hameau", color: "#5c6bc0", symbol: "🏡" },
+  { name: "Pont-Vieux", color: "#546e7a", symbol: "🌉" },
+  { name: "Les Ormes", color: "#2e7d32", symbol: "🌳" },
+  { name: "Champ-Doré", color: "#f9a825", symbol: "🌽" },
+  { name: "Les Ruchers", color: "#ef6c00", symbol: "🍯" },
+  { name: "Petit-Étang", color: "#0097a7", symbol: "🐸" },
+  { name: "Bois-aux-Cerfs", color: "#795548", symbol: "🦌" },
+  { name: "Les Potagers", color: "#e53935", symbol: "🥕" },
 ];
 
 /* ------------------------------ phases et consignes ------------------------------ */
@@ -491,6 +516,11 @@ export const COMMUNES: { name: string; color: string; symbol: string }[] = [
 export type Phase = "lobby" | "event" | "profiles" | "proposals" | "discussion" | "vote" | "placement" | "settle" | "summary" | "end";
 export const YEAR_PHASES = ["event", "profiles", "proposals", "discussion", "vote", "placement", "settle", "summary"] as const;
 export type YearPhase = (typeof YEAR_PHASES)[number];
+
+/** Chrono : durée de chaque phase au rythme « normal », en secondes (×1,5 en lent, ×0,6 en rapide). */
+export const PHASE_SECONDS: Record<YearPhase, number> = {
+  event: 40, profiles: 60, proposals: 120, discussion: 90, vote: 60, placement: 120, settle: 30, summary: 45,
+};
 
 /** Bandeau de chaque phase : nom, consigne courte, et explication de la première année (tutoriel). */
 export const PHASE_INFO: Record<YearPhase, { name: string; emoji: string; todo: string; tuto: string }> = {

@@ -20,9 +20,10 @@
  */
 import { GameError, randomId, shuffle } from "../imposter/logic.ts";
 import type { AvatarConfig } from "../avatar/avatar.ts";
+import { addTime, retryLater, speedOf, stepMs, tickTimer, timerView, type Speed, type StepTimer } from "../timer.ts";
 import {
   BUILDINGS, buildingsFor, COMMUNES, DEFAULT_ROUNDS, EVENTS, EVENT_IDS, INDICATORS, MAP_VARIANTS, MAX_PLAYERS, MAX_TEAMS, MIN_PLAYERS, MIN_TEAMS,
-  PHASE_INFO, PROFILE_IDS, PROFILES, PROFILES_PER_YEAR, RULES, TERRITORIES, TERRITORY_IDS, YEAR_PHASES,
+  PHASE_INFO, PHASE_SECONDS, PROFILE_IDS, PROFILES, PROFILES_PER_YEAR, RULES, TERRITORIES, TERRITORY_IDS, YEAR_PHASES,
   type BuildingId, type EventId, type Ind, type Phase, type ProfileId, type Territory,
 } from "./config.ts";
 import {
@@ -97,7 +98,8 @@ export type TeamRound = {
 export type RoundLog = { round: number; event: EventId; profiles: ProfileId[]; teams: TeamRound[] };
 export type LogEntry = { round: number; text: string };
 /** teamChoice : les élèves choisissent eux-mêmes leur commune dans la salle d'attente (absent = oui). */
-export type Settings = { teams: number; rounds: number; maxPurchases: number; teamChoice?: boolean };
+/** oneEach : une commune par joueur (partie « chacun sa commune ») ; speed : rythme du chrono des étapes. */
+export type Settings = { teams: number; rounds: number; maxPurchases: number; teamChoice?: boolean; oneEach?: boolean; speed?: Speed };
 
 export type Room = {
   /** version des règles (2 : refonte) */
@@ -110,6 +112,9 @@ export type Room = {
   phase: Phase;
   round: number;
   paused: boolean;
+  /** chrono de l'étape en cours (voir lib/timer.ts) */
+  timer?: StepTimer | null;
+  timerPaused?: boolean;
   seed: number;
   deck: EventId[];
   profileDeck: ProfileId[];
@@ -194,7 +199,7 @@ const int = (v: unknown, def: number, min: number, max: number) => {
 };
 export const MAX_ROUNDS = 10;
 
-export function createRoom(opts: { name: string; maxPlayers: number; autoStart?: boolean; teams?: unknown; rounds?: unknown; maxPurchases?: unknown }): Room {
+export function createRoom(opts: { name: string; maxPlayers: number; autoStart?: boolean; teams?: unknown; rounds?: unknown; maxPurchases?: unknown; speed?: unknown }): Room {
   const name = opts.name.trim().slice(0, 40);
   if (!name) throw new GameError("Donne un nom à la salle.");
   const maxPlayers = Math.floor(opts.maxPlayers);
@@ -207,7 +212,7 @@ export function createRoom(opts: { name: string; maxPlayers: number; autoStart?:
     name,
     maxPlayers,
     autoStart: opts.autoStart ?? false,
-    settings: { teams, rounds: int(opts.rounds, DEFAULT_ROUNDS, 3, MAX_ROUNDS), maxPurchases: int(opts.maxPurchases, RULES.maxPurchases, 1, 3) },
+    settings: { teams, rounds: int(opts.rounds, DEFAULT_ROUNDS, 3, MAX_ROUNDS), maxPurchases: int(opts.maxPurchases, RULES.maxPurchases, 1, 3), speed: speedOf(opts.speed) },
     phase: "lobby",
     round: 0,
     paused: false,
@@ -241,12 +246,13 @@ export function join(r: Room, rawName: string, rng: Rng = Math.random) {
   if (r.players.length >= r.maxPlayers) throw new GameError("Cette salle est complète.");
   const p: Player = { id: randomId(10, rng), token: randomId(24, rng), name, teamId: smallestTeam(r).id, joinedAt: Date.now() };
   r.players.push(p);
+  syncOneEach(r);
   if (r.autoStart && r.players.length === r.maxPlayers) startGame(r, rng);
   return p;
 }
 
 /** Les élèves peuvent-ils choisir leur commune ? */
-export const teamChoiceOpen = (r: Room) => r.phase === "lobby" && !r.solo && r.settings.teamChoice !== false;
+export const teamChoiceOpen = (r: Room) => r.phase === "lobby" && !r.solo && !r.settings.oneEach && r.settings.teamChoice !== false;
 /** Taille maximale d'une commune quand les élèves choisissent : une personne de plus qu'une répartition égale. */
 export const teamCap = (r: Room) => Math.ceil(r.players.length / r.teams.length) + 1;
 
@@ -264,6 +270,7 @@ export function pickTeam(r: Room, playerId: string, teamId: string) {
 export function leave(r: Room, id: string) {
   if (inGame(r)) throw new GameError("Tu ne peux pas quitter une partie en cours.");
   r.players = r.players.filter((p) => p.id !== id);
+  syncOneEach(r);
 }
 
 /** Répartition automatique et équilibrée des élèves (ordre mélangé). */
@@ -291,11 +298,14 @@ export function moveToTeam(r: Room, playerId: string, teamId: string) {
   p.teamId = teamId;
 }
 
-/** L'enseignant ajoute une commune (avant la partie). */
-export function addTeam(r: Room) {
-  if (inGame(r)) throw new GameError("Les communes se modifient avant la partie.");
-  if (r.teams.length >= MAX_TEAMS) throw new GameError(`${MAX_TEAMS} communes au maximum.`);
-  // première place libre : nom, couleur et symbole qui ne sont pas déjà pris
+/**
+ * Nombre de communes : 2, 3… jusqu'à la moitié des joueurs (au moins 2 par commune), puis d'un coup une commune par joueur.
+ * Renvoie la plus grande valeur partagée (« moitié des joueurs ») pour le nombre actuel de joueurs.
+ */
+export const maxSharedTeams = (r: Room) => Math.max(MIN_TEAMS, Math.floor(r.players.filter((p) => !p.bot).length / 2));
+
+/** Nouvelle commune : première place libre (nom, couleur et symbole qui ne sont pas déjà pris). */
+function newTeam(r: Room) {
   let i = 0;
   while (r.teams.some((t) => t.id === `t${i + 1}` || t.symbol === COMMUNES[i % COMMUNES.length].symbol)) i++;
   const t = freshTeam(i);
@@ -307,9 +317,54 @@ export function addTeam(r: Room) {
   return t;
 }
 
+/** Une commune par joueur : autant de communes que de joueurs (au moins 2), chacun la sienne. */
+function syncOneEach(r: Room) {
+  if (!r.settings.oneEach || r.phase !== "lobby") return;
+  const target = Math.max(MIN_TEAMS, Math.min(MAX_TEAMS, r.players.length));
+  const taken = new Set<string>();
+  const homeless: Player[] = [];
+  for (const p of r.players) {
+    if (p.teamId && teamOf(r, p.teamId) && !taken.has(p.teamId)) taken.add(p.teamId);
+    else homeless.push(p);
+  }
+  for (const t of [...r.teams].reverse()) if (r.teams.length > target && !taken.has(t.id)) r.teams = r.teams.filter((x) => x !== t);
+  while (r.teams.length < target) newTeam(r);
+  for (const p of homeless) {
+    const free = r.teams.find((t) => !taken.has(t.id));
+    if (!free) break;
+    p.teamId = free.id;
+    taken.add(free.id);
+  }
+  r.settings.teams = r.teams.length;
+}
+
+/** L'enseignant (ou l'hôte) ajoute une commune, avant la partie : au-delà de la moitié des joueurs, une commune par joueur. */
+export function addTeam(r: Room) {
+  if (inGame(r)) throw new GameError("Les communes se modifient avant la partie.");
+  if (r.settings.oneEach) throw new GameError("Il y a déjà une commune par joueur.");
+  if (r.teams.length + 1 > maxSharedTeams(r)) {
+    r.settings.oneEach = true;
+    syncOneEach(r);
+    return null;
+  }
+  return newTeam(r);
+}
+
 /** L'enseignant retire une commune (avant la partie) : ses élèves vont dans les communes les moins nombreuses. */
 export function removeTeam(r: Room, teamId: string) {
   if (inGame(r)) throw new GameError("Les communes se modifient avant la partie.");
+  if (r.settings.oneEach) {
+    // retour aux communes partagées : la moitié des joueurs
+    r.settings.oneEach = false;
+    const target = Math.max(MIN_TEAMS, Math.min(maxSharedTeams(r), r.teams.length - 1));
+    while (r.teams.length > target) {
+      const t = [...r.teams].sort((a, b) => members(r, a.id).length - members(r, b.id).length)[0];
+      r.teams = r.teams.filter((x) => x !== t);
+      for (const p of r.players) if (p.teamId === t.id) p.teamId = smallestTeam(r).id;
+    }
+    r.settings.teams = r.teams.length;
+    return;
+  }
   if (!teamOf(r, teamId)) throw new GameError("Équipe introuvable.");
   if (r.teams.length <= MIN_TEAMS) throw new GameError(`Il faut au moins ${MIN_TEAMS} communes.`);
   r.teams = r.teams.filter((t) => t.id !== teamId);
@@ -359,7 +414,8 @@ export function spreadTerritories(r: Room) {
 }
 
 /** Paramètres modifiables (nombre d'années pendant la partie, achats par an et choix des équipes avant). */
-export function setSettings(r: Room, b: { rounds?: unknown; maxPurchases?: unknown; teamChoice?: unknown }) {
+export function setSettings(r: Room, b: { rounds?: unknown; maxPurchases?: unknown; teamChoice?: unknown; speed?: unknown }) {
+  if (b.speed !== undefined) r.settings.speed = speedOf(b.speed);
   if (b.rounds !== undefined) r.settings.rounds = int(b.rounds, r.settings.rounds, Math.max(3, r.round), MAX_ROUNDS);
   if (b.maxPurchases !== undefined) r.settings.maxPurchases = int(b.maxPurchases, r.settings.maxPurchases, 1, 3);
   if (b.teamChoice !== undefined) r.settings.teamChoice = b.teamChoice === true;
@@ -369,6 +425,7 @@ export function setSettings(r: Room, b: { rounds?: unknown; maxPurchases?: unkno
 
 export function startGame(r: Room, rng: Rng = Math.random) {
   if (inGame(r)) throw new GameError("La partie est déjà en cours.");
+  syncOneEach(r);
   if (r.players.length < MIN_PLAYERS) throw new GameError(`Il faut au moins ${MIN_PLAYERS} joueurs.`);
   if (r.players.length < r.teams.length) throw new GameError("Il faut au moins un élève par commune.");
   for (const p of r.players) if (!teamOf(r, p.teamId)) p.teamId = smallestTeam(r).id;
@@ -406,8 +463,9 @@ const BOT_NAMES = ["Martin (IA)", "Léa (IA)", "Hugo (IA)", "Chloé (IA)", "Nath
 /** Complète les communes données jusqu'à 2 membres avec des joueurs virtuels. */
 function addBots(r: Room, teams: Team[], now = Date.now()) {
   const names = BOT_NAMES.filter((n) => !r.players.some((p) => p.name === n));
+  const size = r.settings.oneEach ? 1 : 2;
   for (const t of teams)
-    while (members(r, t.id).length < 2 && names.length)
+    while (members(r, t.id).length < size && names.length)
       r.players.push({ id: randomId(10), token: randomId(24), name: names.shift()!, teamId: t.id, joinedAt: now, bot: true });
 }
 
@@ -612,6 +670,44 @@ export function pause(r: Room) {
 }
 export function resume(r: Room) {
   r.paused = false;
+}
+
+/* ------------------------------ chrono des étapes ------------------------------ */
+
+/** Étape chronométrée : chaque phase de chaque année (pas dans les parties de test). */
+const timerKey = (r: Room) => (inGame(r) && !r.solo ? `${r.round}:${r.phase}` : null);
+const phaseMs = (r: Room) => stepMs(PHASE_SECONDS[r.phase as keyof typeof PHASE_SECONDS] ?? 60, r.settings.speed);
+
+/** Le chrono avance ; à la fin du temps, phase suivante. */
+function tickPhaseTimer(r: Room, now: number): boolean {
+  let changed = false;
+  for (let guard = 0; guard < 3; guard++) {
+    const tick = tickTimer(r, timerKey(r), phaseMs(r), now, r.paused);
+    changed ||= tick.changed;
+    if (!tick.expired) break;
+    try {
+      nextPhase(r);
+      say(r, "⏱ Temps écoulé : étape suivante.");
+    } catch {
+      retryLater(r, now);
+      break;
+    }
+  }
+  return changed;
+}
+
+export function timerPause(r: Room) {
+  if (!r.timer) throw new GameError("Aucun chrono en cours.");
+  r.timerPaused = true;
+  tickPhaseTimer(r, Date.now());
+}
+export function timerResume(r: Room) {
+  r.timerPaused = false;
+  tickPhaseTimer(r, Date.now());
+}
+export function timerAdd(r: Room) {
+  if (!r.timer) throw new GameError("Aucun chrono en cours.");
+  addTime(r);
 }
 
 /* ------------------------------ propositions et vote ------------------------------ */
@@ -934,6 +1030,7 @@ export function kick(r: Room, id: string) {
   forgetPlayer(r, id);
   if (p.teamId) refreshPlacer(r, p.teamId);
   if (inGame(r)) say(r, `🚪 ${p.name} quitte la partie.`);
+  syncOneEach(r);
 }
 
 /* ------------------------------ IA ------------------------------ */
@@ -1029,7 +1126,7 @@ function runBots(r: Room): boolean {
 }
 
 /** Appelé à chaque lecture et action : migration des anciennes salles, et les IA jouent. Aucun passage automatique de phase. */
-export function advance(r: Room): boolean {
+export function advance(r: Room, now = Date.now()): boolean {
   let changed = false;
   if ((r as { v?: number }).v !== 2) {
     migrate(r);
@@ -1042,6 +1139,7 @@ export function advance(r: Room): boolean {
       changed = true;
     }
   if (inGame(r) && !r.paused && r.players.some((p) => p.bot) && runBots(r)) changed = true;
+  if (tickPhaseTimer(r, now)) changed = true;
   return changed;
 }
 
@@ -1088,6 +1186,11 @@ export function viewFor(r: Room, viewerId: string | null, admin: boolean) {
     phase: r.phase,
     round: r.round,
     paused: r.paused,
+    timer: timerView(r),
+    timerPaused: !!r.timerPaused,
+    oneEach: !!r.settings.oneEach,
+    maxSharedTeams: maxSharedTeams(r),
+    serverNow: Date.now(),
     event: currentEvent(r),
     profiles,
     teams: r.teams.map((t) => {

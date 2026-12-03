@@ -2,13 +2,13 @@ import type { GameDef } from "../gameApi.ts";
 import { createRepo } from "../rooms.ts";
 import {
   addTeam, advance, approve, autoTeams, pickTeam, removeTeam, backToLobby, chooseTerritory, createRoom, endGame, join, kick, leave, moveToTeam, nextPhase, pause, place,
-  propose, renameTeam, resume, setEvent, setMapVariant, setSettings, soloNext, soloReplay, spreadTerritories, startGame, startWithBots, summarize, unplace,
+  propose, renameTeam, resume, timerAdd, timerPause, timerResume, setEvent, setMapVariant, setSettings, soloNext, soloReplay, spreadTerritories, startGame, startWithBots, summarize, unplace,
   viewFor, vote, withdraw, type Room,
 } from "./logic.ts";
 
 export const repo = createRepo<Room>(
   "rural",
-  (r) => advance(r),
+  (r, now) => advance(r, now),
   (r) =>
     r.players.map((p) => {
       const t = r.teams.find((x) => x.id === p.teamId);
@@ -22,7 +22,7 @@ export const ruralGame: GameDef<Room> = {
   repo,
   defaultName: "Rural Empire",
   create: (b, name) =>
-    createRoom({ name, maxPlayers: Number(b.maxPlayers), autoStart: b.autoStart === true, teams: b.teams, rounds: b.rounds, maxPurchases: b.maxPurchases }),
+    createRoom({ name, maxPlayers: Number(b.maxPlayers), autoStart: b.autoStart === true, teams: b.teams, rounds: b.rounds, maxPurchases: b.maxPurchases, speed: b.speed }),
   summarize,
   view: viewFor,
   join: (r, name) => join(r, name),
@@ -39,6 +39,7 @@ export const ruralGame: GameDef<Room> = {
     soloNext: (r, pid) => soloNext(r, pid),
     soloReplay: (r, pid) => soloReplay(r, pid),
   },
+  hostActions: ["start", "startBots", "lobby", "kick", "next", "addTeam", "removeTeam", "timerPause", "timerResume", "timerAdd", "timerSkip", "speed"],
   adminActions: {
     start: (r) => startGame(r),
     startBots: (r) => startWithBots(r),
@@ -58,5 +59,10 @@ export const ruralGame: GameDef<Room> = {
     pause: (r) => pause(r),
     resume: (r) => resume(r),
     finish: (r) => endGame(r),
+    timerPause: (r) => timerPause(r),
+    timerResume: (r) => timerResume(r),
+    timerAdd: (r) => timerAdd(r),
+    timerSkip: (r) => nextPhase(r),
+    speed: (r, b) => setSettings(r, { speed: b.speed }),
   },
 };

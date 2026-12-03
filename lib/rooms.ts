@@ -70,5 +70,5 @@ export function createRepo<R extends BaseRoom>(
     return out.sort((a, b) => a.createdAt - b.createdAt);
   }
 
-  return { getRoom, saveRoom, deleteRoom, mutateRoom, readRoom, listRooms };
+  return { prefix, getRoom, saveRoom, deleteRoom, mutateRoom, readRoom, listRooms };
 }
