@@ -191,6 +191,10 @@ const pos = (i: number) => {
   const { x, y } = xy(i);
   return { sx: OX + ((x - y) * W) / 2, sy: OY + ((x + y + 1) * H) / 2 };
 };
+/** Centre d'une parcelle dans les coordonnées de la carte (image 2048 × 1280). */
+export const cellCenter = pos;
+/** Partie visible de la carte (même cadre que le viewBox de IsoMap). */
+export const MAP_VIEW = { x: 96, y: 100, w: 1864, h: 1130 };
 const diamond = (sx: number, sy: number) => `${sx},${sy - H / 2} ${sx + W / 2},${sy} ${sx},${sy + H / 2} ${sx - W / 2},${sy}`;
 const TONE_FILL: Record<Tone, string> = { good: "#3fbf4a", neutral: "#f4f1e6", bad: "#f39a1e", no: "#b3261e" };
 export const TONE_INFO: Record<Tone, { emoji: string; text: string }> = {

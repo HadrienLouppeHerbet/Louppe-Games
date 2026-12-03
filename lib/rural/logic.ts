@@ -1209,6 +1209,8 @@ export function viewFor(r: Room, viewerId: string | null, admin: boolean) {
         checks: profiles.map((p) => checkProfile(p, t, stats)) as ProfileCheck[],
         members: ms.map((p) => p.id),
         voted: ms.filter((p) => r.votes[p.id]).length,
+        /** qui a déjà voté (pas pour quoi : le vote reste secret) */
+        votedIds: ms.filter((p) => r.votes[p.id]).map((p) => p.id),
         plans: r.proposals.filter((x) => x.teamId === t.id).length,
       };
     }),
