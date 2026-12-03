@@ -1,7 +1,7 @@
 import type { GameDef } from "../gameApi.ts";
 import { createRepo } from "../rooms.ts";
 import {
-  advance, approve, autoTeams, backToLobby, chooseTerritory, createRoom, endGame, join, kick, leave, moveToTeam, nextPhase, pause, place,
+  addTeam, advance, approve, autoTeams, pickTeam, removeTeam, backToLobby, chooseTerritory, createRoom, endGame, join, kick, leave, moveToTeam, nextPhase, pause, place,
   propose, renameTeam, resume, setEvent, setMapVariant, setSettings, soloNext, soloReplay, spreadTerritories, startGame, startWithBots, summarize, unplace,
   viewFor, vote, withdraw, type Room,
 } from "./logic.ts";
@@ -28,6 +28,7 @@ export const ruralGame: GameDef<Room> = {
   join: (r, name) => join(r, name),
   leave,
   playerActions: {
+    team: (r, pid, b) => pickTeam(r, pid, String(b.team ?? "")),
     territory: (r, pid, b) => chooseTerritory(r, pid, String(b.team ?? ""), String(b.territory ?? "")),
     plan: (r, pid, b) => propose(r, pid, b.buildings),
     withdraw: (r, pid) => withdraw(r, pid),
@@ -45,11 +46,13 @@ export const ruralGame: GameDef<Room> = {
     kick: (r, b) => kick(r, String(b.target ?? "")),
     autoTeams: (r) => autoTeams(r),
     move: (r, b) => moveToTeam(r, String(b.target ?? ""), String(b.team ?? "")),
+    addTeam: (r) => addTeam(r),
+    removeTeam: (r, b) => removeTeam(r, String(b.team ?? "")),
     rename: (r, b) => renameTeam(r, String(b.team ?? ""), String(b.name ?? "")),
     territory: (r, b) => chooseTerritory(r, null, String(b.team ?? ""), String(b.territory ?? "")),
     spread: (r) => spreadTerritories(r),
     map: (r, b) => setMapVariant(r, String(b.team ?? ""), b.variant),
-    settings: (r, b) => setSettings(r, b as { rounds?: unknown; maxPurchases?: unknown }),
+    settings: (r, b) => setSettings(r, b as { rounds?: unknown; maxPurchases?: unknown; teamChoice?: unknown }),
     event: (r, b) => setEvent(r, String(b.event ?? "")),
     next: (r) => nextPhase(r),
     pause: (r) => pause(r),

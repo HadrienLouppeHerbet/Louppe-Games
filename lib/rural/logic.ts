@@ -92,7 +92,8 @@ export type TeamRound = {
 
 export type RoundLog = { round: number; event: EventId; profiles: ProfileId[]; teams: TeamRound[] };
 export type LogEntry = { round: number; text: string };
-export type Settings = { teams: number; rounds: number; maxPurchases: number };
+/** teamChoice : les élèves choisissent eux-mêmes leur commune dans la salle d'attente (absent = oui). */
+export type Settings = { teams: number; rounds: number; maxPurchases: number; teamChoice?: boolean };
 
 export type Room = {
   /** version des règles (2 : refonte) */
@@ -223,6 +224,22 @@ export function join(r: Room, rawName: string, rng: Rng = Math.random) {
   return p;
 }
 
+/** Les élèves peuvent-ils choisir leur commune ? */
+export const teamChoiceOpen = (r: Room) => r.phase === "lobby" && !r.solo && r.settings.teamChoice !== false;
+/** Taille maximale d'une commune quand les élèves choisissent : une personne de plus qu'une répartition égale. */
+export const teamCap = (r: Room) => Math.ceil(r.players.length / r.teams.length) + 1;
+
+/** Un élève choisit sa commune (salle d'attente, si l'enseignant le permet). */
+export function pickTeam(r: Room, playerId: string, teamId: string) {
+  const p = find(r, playerId);
+  if (!p) throw new GameError("Joueur introuvable.");
+  if (!teamChoiceOpen(r)) throw new GameError(r.phase === "lobby" ? "C'est l'enseignant qui compose les équipes." : "Les équipes ne changent plus pendant la partie.");
+  if (!teamOf(r, teamId)) throw new GameError("Équipe introuvable.");
+  if (p.teamId === teamId) return;
+  if (members(r, teamId).length >= teamCap(r)) throw new GameError("Cette commune est complète : choisis-en une autre.");
+  p.teamId = teamId;
+}
+
 export function leave(r: Room, id: string) {
   if (inGame(r)) throw new GameError("Tu ne peux pas quitter une partie en cours.");
   r.players = r.players.filter((p) => p.id !== id);
@@ -234,12 +251,49 @@ export function autoTeams(r: Room, rng: Rng = Math.random) {
   shuffle(r.players, rng).forEach((p, i) => (p.teamId = r.teams[i % r.teams.length].id));
 }
 
+/** L'enseignant change un élève de commune, y compris pendant la partie (absent, équipe déséquilibrée…). */
 export function moveToTeam(r: Room, playerId: string, teamId: string) {
-  if (inGame(r)) throw new GameError("Les équipes ne peuvent pas changer pendant la partie.");
   const p = find(r, playerId);
   if (!p) throw new GameError("Joueur introuvable.");
-  if (!teamOf(r, teamId)) throw new GameError("Équipe introuvable.");
+  const t = teamOf(r, teamId);
+  if (!t) throw new GameError("Équipe introuvable.");
+  if (p.teamId === teamId) return;
+  if (inGame(r)) {
+    const from = p.teamId;
+    if (from && members(r, from).length <= 1) throw new GameError("Une commune ne peut pas rester sans élève pendant la partie.");
+    forgetPlayer(r, p.id);
+    p.teamId = teamId;
+    if (from) buildIfAllApproved(r, from);
+    say(r, `🔁 ${p.name} rejoint ${t.symbol} ${t.name}.`);
+    return;
+  }
   p.teamId = teamId;
+}
+
+/** L'enseignant ajoute une commune (avant la partie). */
+export function addTeam(r: Room) {
+  if (inGame(r)) throw new GameError("Les communes se modifient avant la partie.");
+  if (r.teams.length >= MAX_TEAMS) throw new GameError(`${MAX_TEAMS} communes au maximum.`);
+  // première place libre : nom, couleur et symbole qui ne sont pas déjà pris
+  let i = 0;
+  while (r.teams.some((t) => t.id === `t${i + 1}` || t.symbol === COMMUNES[i % COMMUNES.length].symbol)) i++;
+  const t = freshTeam(i);
+  const used = (v: number) => r.teams.filter((o) => o.territory === t.territory && o.variant === v).length;
+  t.variant = [...Array(MAP_VARIANTS).keys()].sort((a, b) => used(a) - used(b) || a - b)[0];
+  t.score = scoreOf(t);
+  r.teams.push(t);
+  r.settings.teams = r.teams.length;
+  return t;
+}
+
+/** L'enseignant retire une commune (avant la partie) : ses élèves vont dans les communes les moins nombreuses. */
+export function removeTeam(r: Room, teamId: string) {
+  if (inGame(r)) throw new GameError("Les communes se modifient avant la partie.");
+  if (!teamOf(r, teamId)) throw new GameError("Équipe introuvable.");
+  if (r.teams.length <= MIN_TEAMS) throw new GameError(`Il faut au moins ${MIN_TEAMS} communes.`);
+  r.teams = r.teams.filter((t) => t.id !== teamId);
+  r.settings.teams = r.teams.length;
+  for (const p of r.players) if (p.teamId === teamId) p.teamId = smallestTeam(r).id;
 }
 
 export function renameTeam(r: Room, teamId: string, raw: string) {
@@ -283,10 +337,11 @@ export function spreadTerritories(r: Room) {
   r.teams.forEach((t, i) => chooseTerritory(r, null, t.id, TERRITORY_IDS[i % TERRITORY_IDS.length]));
 }
 
-/** Paramètres modifiables (nombre d'années pendant la partie, achats par an avant). */
-export function setSettings(r: Room, b: { rounds?: unknown; maxPurchases?: unknown }) {
+/** Paramètres modifiables (nombre d'années pendant la partie, achats par an et choix des équipes avant). */
+export function setSettings(r: Room, b: { rounds?: unknown; maxPurchases?: unknown; teamChoice?: unknown }) {
   if (b.rounds !== undefined) r.settings.rounds = int(b.rounds, r.settings.rounds, Math.max(3, r.round), MAX_ROUNDS);
   if (b.maxPurchases !== undefined) r.settings.maxPurchases = int(b.maxPurchases, r.settings.maxPurchases, 1, 3);
+  if (b.teamChoice !== undefined) r.settings.teamChoice = b.teamChoice === true;
 }
 
 /* ------------------------------ partie ------------------------------ */
@@ -296,8 +351,14 @@ export function startGame(r: Room, rng: Rng = Math.random) {
   if (r.players.length < MIN_PLAYERS) throw new GameError(`Il faut au moins ${MIN_PLAYERS} joueurs.`);
   if (r.players.length < r.teams.length) throw new GameError("Il faut au moins un élève par commune.");
   for (const p of r.players) if (!teamOf(r, p.teamId)) p.teamId = smallestTeam(r).id;
-  if (r.teams.some((t) => members(r, t.id).length === 0)) autoTeams(r, rng);
-  r.teams = r.teams.map((t, i) => ({ ...freshTeam(i, t.name, t.territory, t.variant), id: t.id }));
+  // communes vides : un élève (le dernier arrivé) d'une des communes les plus nombreuses, les autres choix sont gardés
+  for (const t of r.teams)
+    if (!members(r, t.id).length) {
+      const big = [...r.teams].sort((a, b) => members(r, b.id).length - members(r, a.id).length)[0];
+      const p = members(r, big.id).reduce((last, x) => (x.joinedAt >= last.joinedAt ? x : last));
+      p.teamId = t.id;
+    }
+  r.teams = r.teams.map((t, i) => ({ ...freshTeam(i, t.name, t.territory, t.variant), id: t.id, color: t.color, symbol: t.symbol }));
   r.seed = Math.floor(rng() * 2 ** 31);
   const deckRng = seeded(r.seed);
   // événements : en priorité ceux qui concernent les territoires en jeu
@@ -386,7 +447,7 @@ export function backToLobby(r: Room) {
   r.log = [];
   r.ranking = [];
   r.winners = [];
-  r.teams = r.teams.map((t, i) => ({ ...freshTeam(i, t.name, t.territory, t.variant), id: t.id }));
+  r.teams = r.teams.map((t, i) => ({ ...freshTeam(i, t.name, t.territory, t.variant), id: t.id, color: t.color, symbol: t.symbol }));
 }
 
 export const currentEvent = (r: Room): EventId | null => (r.round >= 1 ? r.deck[r.round - 1] ?? null : null);
@@ -829,18 +890,27 @@ export function endGame(r: Room) {
   finish(r);
 }
 
-export function kick(r: Room, id: string) {
-  const p = find(r, id);
-  if (!p) throw new GameError("Joueur introuvable.");
-  r.players = r.players.filter((x) => x.id !== id);
+/** Retire l'idée, le vote et la validation d'un élève (il quitte la partie ou change de commune). */
+function forgetPlayer(r: Room, id: string) {
   const gone = new Set(r.proposals.filter((x) => x.playerId === id).map((x) => x.id));
   r.proposals = r.proposals.filter((x) => x.playerId !== id);
   delete r.votes[id];
   for (const [voter, choice] of Object.entries(r.votes)) if (gone.has(choice)) delete r.votes[voter];
   for (const t of r.teams) t.approvals = t.approvals.filter((x) => x !== id);
-  // l'équipe avait peut-être tout validé sauf ce joueur
-  const t = teamOf(r, p.teamId);
+}
+
+/** L'équipe avait peut-être tout validé sauf l'élève parti : on construit. */
+function buildIfAllApproved(r: Room, teamId: string) {
+  const t = teamOf(r, teamId);
   if (t && r.phase === "placement" && t.reserve.length && t.approvals.length && members(r, t.id).every((m) => t.approvals.includes(m.id))) build(r, t);
+}
+
+export function kick(r: Room, id: string) {
+  const p = find(r, id);
+  if (!p) throw new GameError("Joueur introuvable.");
+  r.players = r.players.filter((x) => x.id !== id);
+  forgetPlayer(r, id);
+  if (p.teamId) buildIfAllApproved(r, p.teamId);
   if (inGame(r)) say(r, `🚪 ${p.name} quitte la partie.`);
 }
 
@@ -993,6 +1063,8 @@ export function viewFor(r: Room, viewerId: string | null, admin: boolean) {
     autoStart: r.autoStart,
     solo: !!r.solo,
     settings: r.settings,
+    teamChoice: teamChoiceOpen(r),
+    teamCap: teamCap(r),
     phase: r.phase,
     round: r.round,
     paused: r.paused,

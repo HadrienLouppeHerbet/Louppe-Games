@@ -104,6 +104,7 @@ function Panel({ r, act, busy }: { r: RoomView; act: Act; busy: boolean }) {
             </div>
             <PhaseStatus r={r} act={act} busy={busy} />
           </div>
+          {!r.solo && <MoveDuringGame r={r} act={act} busy={busy} />}
         </>
       )}
 
@@ -179,18 +180,44 @@ function PlacementStatus({ t, r }: { t: TeamView; r: RoomView }) {
   );
 }
 
-/** Équipes : renommer les communes, territoires, déplacer les élèves. */
+/** Changer un élève de commune pendant la partie (absent, équipe déséquilibrée…). */
+function MoveDuringGame({ r, act, busy }: { r: RoomView; act: Act; busy: boolean }) {
+  return (
+    <details className="card">
+      <summary><b>👥 Modifier les équipes</b></summary>
+      <p className="small muted">L'élève déplacé perd son idée, son vote et sa validation de l'année en cours ; il rejoint sa nouvelle commune tout de suite. Une commune ne peut pas rester vide.</p>
+      <div className="stack" style={{ gap: 4 }}>
+        {r.players.filter((p) => !p.bot).map((p) => (
+          <div key={p.id} className="row between small">
+            <span>{p.name}</span>
+            <select value={p.teamId ?? ""} disabled={busy} onChange={(e) => act({ action: "move", target: p.id, team: e.target.value })} aria-label={`Équipe de ${p.name}`}>
+              {r.teams.map((o) => <option key={o.id} value={o.id}>{o.symbol} {o.name}</option>)}
+            </select>
+          </div>
+        ))}
+      </div>
+    </details>
+  );
+}
+
+/** Équipes : ajouter / retirer des communes, les renommer, territoires, déplacer les élèves, choix libre des élèves. */
 function TeamsEditor({ r, act, busy }: { r: RoomView; act: Act; busy: boolean }) {
   const [names, setNames] = useState<Record<string, string>>({});
+  const free = r.settings.teamChoice !== false;
   return (
     <div className="card stack">
       <div className="row between">
         <h3 style={{ margin: 0 }}>Communes et équipes</h3>
         <span className="row">
+          <button className="btn secondary small" disabled={busy || r.teams.length >= MAX_TEAMS} onClick={() => act({ action: "addTeam" })}>➕ Ajouter une commune</button>
           <button className="btn secondary small" disabled={busy} onClick={() => act({ action: "spread" })}>🗺️ Un territoire de chaque</button>
           <button className="btn secondary small" disabled={busy || !r.players.length} onClick={() => act({ action: "autoTeams" })}>🔀 Répartir les élèves</button>
         </span>
       </div>
+      <label className="check small">
+        <input type="checkbox" checked={free} disabled={busy} onChange={(e) => act({ action: "settings", teamChoice: e.target.checked })} />
+        {" "}Les élèves choisissent eux-mêmes leur commune (au plus {r.teamCap} par commune) — vous pouvez toujours les déplacer ici.
+      </label>
       <p className="small muted" style={{ margin: 0 }}>Les équipes choisissent leur territoire sur leur téléphone ; vous pouvez l'imposer ici. Avec au moins un territoire de chaque sorte, le bilan final compare campagne, montagne et littoral.</p>
       {r.teams.map((t) => (
         <div key={t.id} className="re-commune" style={{ ["--team" as string]: t.color }}>
@@ -210,6 +237,13 @@ function TeamsEditor({ r, act, busy }: { r: RoomView; act: Act; busy: boolean })
             <select value={t.variant} disabled={busy} onChange={(e) => act({ action: "map", team: t.id, variant: Number(e.target.value) })} aria-label={`Carte de ${t.name}`}>
               {Array.from({ length: MAP_VARIANTS }, (_, v) => <option key={v} value={v}>🗺️ Carte {v + 1} : {mapName(t.territory, v)}</option>)}
             </select>
+            <button
+              className="btn ghost small"
+              disabled={busy || r.teams.length <= MIN_TEAMS}
+              title={t.members.length ? "Retirer la commune (ses élèves vont dans les autres)" : "Retirer la commune"}
+              aria-label={`Retirer la commune ${t.name}`}
+              onClick={() => act({ action: "removeTeam", team: t.id })}
+            >🗑️</button>
           </div>
           <div className="stack" style={{ gap: 4 }}>
             {r.players.filter((p) => p.teamId === t.id).map((p) => (

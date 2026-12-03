@@ -110,14 +110,16 @@ function Teams({ room, act }: { room: RoomView; act: Act }) {
   const mine = room.teams.find((t) => t.id === room.me?.teamId);
   return (
     <>
-      {mine && (
-        <div className="card stack">
-          <h2 style={{ margin: 0 }}>🗺️ Choisissez votre territoire</h2>
-          <p className="small muted" style={{ margin: 0 }}>Toute l'équipe peut le changer jusqu'au début de la partie. Regardez bien la carte : chaque territoire a ses atouts et ses contraintes.</p>
-          <TerritoryPicker team={mine} busy={busy} onPick={(land) => run({ action: "territory", team: mine.id, territory: land })} />
-          {err && <div className="error">{err}</div>}
-        </div>
-      )}
+      <div className="card stack">
+        <h2 style={{ margin: 0 }}>👥 {room.me && room.teamChoice ? "Choisis ta commune" : "Les communes"}</h2>
+        {room.me && (
+          <p className="small muted" style={{ margin: 0 }}>
+            {room.teamChoice
+              ? `Tu peux en changer jusqu'au début de la partie (${room.teamCap} élèves au plus par commune). Ensuite, choisissez ensemble votre territoire.`
+              : "C'est l'enseignant qui compose les équipes."}
+          </p>
+        )}
+        {err && <div className="error">{err}</div>}
       <div className="re-board">
         {room.teams.map((t) => (
           <div key={t.id} className={`re-commune ${room.me?.teamId === t.id ? "mine" : ""}`} style={{ ["--team" as string]: t.color }}>
@@ -126,6 +128,11 @@ function Teams({ room, act }: { room: RoomView; act: Act }) {
               <TerritoryBadge land={t.territory} />
             </div>
             {room.me?.teamId === t.id && <div className="small gold">C'est ta commune !</div>}
+            {room.me && room.teamChoice && room.me.teamId !== t.id && (
+              <button className="btn secondary small" disabled={busy || t.members.length >= room.teamCap} onClick={() => run({ action: "team", team: t.id })}>
+                {t.members.length >= room.teamCap ? "Complète" : "➡️ Rejoindre cette commune"}
+              </button>
+            )}
             <div className="players">
               {room.players.filter((p) => p.teamId === t.id).map((p) => <span key={p.id} className="chip small"><Who p={p} /></span>)}
               {!t.members.length && <span className="small muted">Personne pour l'instant</span>}
@@ -133,6 +140,14 @@ function Teams({ room, act }: { room: RoomView; act: Act }) {
           </div>
         ))}
       </div>
+      </div>
+      {mine && (
+        <div className="card stack">
+          <h2 style={{ margin: 0 }}>🗺️ Choisissez votre territoire</h2>
+          <p className="small muted" style={{ margin: 0 }}>Toute l'équipe peut le changer jusqu'au début de la partie. Regardez bien la carte : chaque territoire a ses atouts et ses contraintes.</p>
+          <TerritoryPicker team={mine} busy={busy} onPick={(land) => run({ action: "territory", team: mine.id, territory: land })} />
+        </div>
+      )}
     </>
   );
 }

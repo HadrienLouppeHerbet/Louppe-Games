@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  advance, approve, chooseTerritory, createRoom, createSolo, eventMoney, join, kick, nextPhase, place, planCost, priceOf, propose, setEvent,
+  addTeam, advance, approve, chooseTerritory, moveToTeam, pickTeam, removeTeam, setSettings, createRoom, createSolo, eventMoney, join, kick, nextPhase, place, planCost, priceOf, propose, setEvent,
   soloNext, soloReplay, startGame, currentProfiles, ensureReachableProfiles, reachableProfiles, startWithBots, statsOf, unplace, viewFor, vote, winningPlan, yearIncome, type Room,
 } from "../lib/rural/logic.ts";
 import { activeRules, at, bestSpot, cellsFor, CELLS, checkProfile, computeStats, placeError, preview, scoreOf, terrainOf } from "../lib/rural/board.ts";
@@ -432,4 +432,65 @@ test("partie complète : chaque année, chaque commune a au moins un habitant ac
     }
     assert.equal(r.phase, "end");
   }
+});
+
+test("équipes : les élèves choisissent leur commune, l'enseignant peut verrouiller, le lancement garde les choix", () => {
+  const r = createRoom({ name: "R", maxPlayers: 30, teams: 3, rounds: 5 });
+  const ps = ["Ana", "Bob", "Cléo", "Dan", "Eve", "Fred"].map((n) => join(r, n));
+  const [t1, t2, t3] = r.teams.map((t) => t.id);
+  // au plus une personne de plus qu'une répartition égale : 6 élèves, 3 communes → 3 par commune
+  // à l’arrivée : répartis à tour de rôle (Ana, Dan → t1 ; Bob, Eve → t2 ; Cléo, Fred → t3)
+  pickTeam(r, ps[1].id, t1);
+  assert.throws(() => pickTeam(r, ps[2].id, t1), /complète/);
+  pickTeam(r, ps[2].id, t2);
+  pickTeam(r, ps[5].id, t2);
+  assert.deepEqual(r.teams.map((t) => r.players.filter((p) => p.teamId === t.id).map((p) => p.name).sort().join(",")), ["Ana,Bob,Dan", "Cléo,Eve,Fred", ""]);
+  assert.equal(viewFor(r, ps[0].id, false).teamChoice, true);
+  // verrouillé par l'enseignant
+  setSettings(r, { teamChoice: false });
+  assert.throws(() => pickTeam(r, ps[0].id, t3), /enseignant/);
+  assert.equal(viewFor(r, ps[0].id, false).teamChoice, false);
+  // au lancement, la commune vide reçoit un seul élève ; les autres choix restent
+  startGame(r, () => 0.3);
+  assert.deepEqual(r.teams.map((t) => r.players.filter((p) => p.teamId === t.id).length).sort(), [1, 2, 3]);
+  // seul le dernier arrivé d’une commune pleine (Dan ou Fred) a été déplacé
+  assert.equal(r.players.filter((p) => p.teamId === t3).map((p) => p.name).join(), r.players.filter((p) => p.teamId === t3)[0].name);
+  assert.ok(["Dan", "Fred"].includes(r.players.find((p) => p.teamId === t3)!.name));
+  assert.throws(() => pickTeam(r, ps[0].id, t3));
+});
+
+test("équipes : ajouter et retirer des communes avant la partie, déplacer un élève pendant la partie", () => {
+  const r = createRoom({ name: "R", maxPlayers: 30, teams: 2, rounds: 5 });
+  for (const n of ["Ana", "Bob", "Cléo", "Dan"]) join(r, n);
+  const added = addTeam(r);
+  assert.equal(r.teams.length, 3);
+  assert.equal(new Set(r.teams.map((t) => t.id)).size, 3);
+  assert.equal(new Set(r.teams.map((t) => t.symbol)).size, 3);
+  const firstSymbol = r.teams[0].symbol;
+  removeTeam(r, r.teams[0].id);
+  assert.equal(r.teams.length, 2);
+  assert.ok(r.players.every((p) => r.teams.some((t) => t.id === p.teamId)));
+  assert.throws(() => removeTeam(r, r.teams[0].id), /au moins/);
+  // la commune ajoutée de nouveau reprend la place libre, sans doublon
+  const again = addTeam(r);
+  assert.equal(again.symbol, firstSymbol);
+  assert.equal(new Set(r.teams.map((t) => t.id)).size, 3);
+  removeTeam(r, again.id);
+  startGame(r, () => 0.5);
+  assert.ok(r.teams.some((t) => t.id === added.id && t.symbol === added.symbol)); // couleur et symbole gardés
+  assert.throws(() => addTeam(r));
+  // pendant la partie : l'élève change de commune et perd son idée et son vote
+  toPhase(r, "proposals");
+  const [a, b] = [mem(r, 0), mem(r, 1)];
+  const mover = a.length > 1 ? a[0] : b[0];
+  const from = mover.teamId!;
+  const to = r.teams.find((t) => t.id !== from)!.id;
+  propose(r, mover.id, ["logements"]);
+  assert.ok(r.proposals.some((x) => x.playerId === mover.id));
+  moveToTeam(r, mover.id, to);
+  assert.equal(mover.teamId, to);
+  assert.ok(!r.proposals.some((x) => x.playerId === mover.id));
+  // une commune ne peut pas rester vide pendant la partie
+  const alone = r.teams.map((t) => r.players.filter((p) => p.teamId === t.id)).find((m) => m.length === 1)!;
+  assert.throws(() => moveToTeam(r, alone[0].id, r.teams.find((t) => t.id !== alone[0].teamId)!.id), /sans élève/);
 });
