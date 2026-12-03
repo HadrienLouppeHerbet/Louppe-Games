@@ -338,7 +338,7 @@ test("données : chaque bâtiment a 1 ou 2 effets et au plus 3 voisinages, et un
     const B = BUILDINGS[b];
     assert.ok(Object.keys(B.effects).length <= 2, b);
     assert.ok((B.neighbors ?? []).length <= 3, b);
-    for (const land of B.land ? [B.land] : TERRITORY_IDS) assert.ok(bestSpot({ territory: land, population: 100, buildings: [] }, b), `${b} en ${land}`);
+    for (const land of B.land ?? TERRITORY_IDS) assert.ok(bestSpot({ territory: land, population: 100, buildings: [] }, b), `${b} en ${land}`);
   }
   assert.ok(EVENT_IDS.length >= 12);
 });
@@ -381,7 +381,12 @@ test("cartes : tous les bâtiments plaçables sur chaque carte", () => {
   for (const { l, v } of allMaps)
     for (const b of BUILDING_IDS) {
       const B = BUILDINGS[b];
-      if (B.land && B.land !== l) continue;
+      if (B.land && !B.land.includes(l)) continue;
+      // la base nautique demande de l'eau : la carte de montagne sans lac (le Col des Alpages) n'en a pas
+      if (B.touch && !terrainOf(l, v).some((t) => B.touch!.includes(t))) {
+        assert.equal(bestSpot({ territory: l, variant: v, population: 100, buildings: [] }, b), null, `${b} en ${l} ${v}`);
+        continue;
+      }
       assert.ok(bestSpot({ territory: l, variant: v, population: 100, buildings: [] }, b), `${b} impossible en ${l} ${v}`);
     }
 });
@@ -551,4 +556,12 @@ test("chrono : chaque étape a son temps, puis phase suivante ; pause et temps a
   const { room: solo } = createSolo("Léa", { teams: 2 });
   advance(solo, t0);
   assert.ok(!solo.timer);
+});
+
+test("illustrations V2 : une image par bâtiment, quatre orientations pour ceux de 2 parcelles", async () => {
+  const { existsSync } = await import("node:fs");
+  for (const b of BUILDING_IDS) {
+    const files = BUILDINGS[b].size === 2 ? ["_x", "_y", "_x_inverse", "_y_inverse"].map((s) => `${b}${s}`) : [b];
+    for (const f of files) assert.ok(existsSync(`public/games/rural2/batiments/${f}.webp`), `${f}.webp manquant`);
+  }
 });

@@ -1,12 +1,12 @@
 # Rural Empire V2 · Bâtiments à créer
 
-33 bâtiments (39 images : les 6 bâtiments de 2 cases sont dessinés dans les deux sens), répartis selon les paysages où on peut les construire :
+33 bâtiments (51 images : les 6 bâtiments de 2 cases sont dessinés dans quatre orientations), répartis selon les paysages où on peut les construire :
 
 - 15 globaux (campagne, montagne, littoral) ;
 - 6 communs à deux paysages ;
 - 12 propres à un seul paysage.
 
-Pour l'instant, la V2 utilise encore les illustrations de la V1, posées sur les nouvelles cartes. Les sprites ci-dessous les remplaceront.
+Les 51 images sont livrées (zip « Rural_Empire_V2_Batiments_Retouches ») et intégrées dans public/games/rural2/batiments.
 
 ## Format des images (pour coller aux 9 cartes)
 
@@ -14,12 +14,11 @@ Pour l'instant, la V2 utilise encore les illustrations de la V1, posées sur les
 - **Fond** : PNG transparent, sans sol ni socle autour du bâtiment. Le sol de la carte reste visible sous lui.
 - **Échelle** : une parcelle de la carte est un losange de **256 × 128 px**. Le bâtiment tient dans son losange, ou dans ses deux losanges, sans déborder sur les côtés. Il peut monter librement vers le haut.
 - **1 parcelle** : image **512 × 512**. Le centre du losange au sol est au point **(256, 384)**.
-- **2 parcelles : deux images par bâtiment**, une par sens, car le joueur peut le tourner à 90° au placement (bouton « ↻ Tourner »). On ne retourne pas une image pour obtenir l'autre : la lumière et l'ombre seraient inversées.
-  - `<id>_x.png` : bâtiment couché **↘**, emprise de 2 cases de l'arrière gauche vers l'avant droit (cases (x, y) et (x + 1, y)) ;
-  - `<id>_y.png` : bâtiment couché **↙**, emprise de 2 cases de l'arrière droit vers l'avant gauche (cases (x, y) et (x, y + 1)) ;
-  - chaque image fait **768 × 640**, avec le centre de l'emprise (le milieu entre les deux cases) au point **(384, 448)**. L'emprise mesure 384 × 192 px au sol ;
-  - c'est le même bâtiment vu après une rotation d'un quart de tour : même façade principale, mêmes couleurs, même hauteur.
-- **Nom des fichiers** : l'identifiant de la liste, par exemple `ecole.png`, ou `gare_x.png` et `gare_y.png` pour un bâtiment de 2 cases.
+- **2 parcelles : quatre images par bâtiment**, une par orientation. Le joueur le tourne d'un quart de tour à chaque appui sur « ↻ Tourner ». On ne retourne pas une image pour obtenir l'autre, sinon la lumière serait inversée.
+  - `<id>_x.png` (0°, ↘) et `<id>_x_inverse.png` (180°, ↖) : cases (x, y) et (x + 1, y) ;
+  - `<id>_y.png` (90°, ↙) et `<id>_y_inverse.png` (270°, ↗) : cases (x, y) et (x, y + 1) ;
+  - chaque image fait **768 × 640**, avec le centre de l'emprise (le milieu entre les deux cases) au point **(384, 448)**.
+- **Nom des fichiers** : l'identifiant de la liste, par exemple `ecole.png`, ou `gare_x.png`, `gare_y.png`, `gare_x_inverse.png` et `gare_y_inverse.png` pour un bâtiment de 2 cases.
 - Pas de texte, de lettres ni de logo sur les bâtiments. Prévoir une silhouette reconnaissable même en petit (environ 60 px à l'écran sur téléphone).
 
 ## 1. Globaux : les trois paysages (15)
@@ -34,10 +33,10 @@ Pour l'instant, la V2 utilise encore les illustrations de la V1, posées sur les
 | `retraite` | Maison de retraite | 1 | Long bâtiment bas, jardin et bancs |
 | `commerce` | Supérette | 1 | Petit magasin, chariots, parking de 2 places |
 | `transport` | Ligne de bus | 1 | Abri bus et petit car scolaire |
-| `gare` | Gare | 2 (`_x`, `_y`) | Bâtiment de gare, quai, bout de voie ferrée |
+| `gare` | Gare | 2 (4 orientations) | Bâtiment de gare, quai, bout de voie ferrée |
 | `fibre` | Fibre optique | 1 | Armoire technique et antenne relais |
 | `coworking` | Coworking | 1 | Ancienne grange rénovée avec grandes baies vitrées |
-| `amphi` | Amphithéâtre de concert | 2 (`_x`, `_y`) | Gradins en demi-cercle et scène couverte |
+| `amphi` | Amphithéâtre de concert | 2 (4 orientations) | Gradins en demi-cercle et scène couverte |
 | `parc` | Parc | 1 | Pelouse, arbres, bancs, petite fontaine |
 | `sentier` | Sentier de randonnée | 1 | Départ de sentier : panneau en bois, banc, chemin |
 | `usine` | Petite usine | 1 | Atelier à toit en dents de scie, cheminée, camionnette |
@@ -48,7 +47,7 @@ Pour l'instant, la V2 utilise encore les illustrations de la V1, posées sur les
 |---|---|---|:-:|---|
 | `ferme` | Ferme d'élevage | Campagne + Montagne | 1 | Étable, vaches, clôture (en montagne : l'alpage) |
 | `gite` | Gîte rural | Campagne + Montagne | 1 | Maison en pierre, volets, jardin |
-| `equestre` | Centre équestre | Campagne + Littoral | 2 (`_x`, `_y`) | Écurie, manège en sable, chevaux (balades jusqu'à la plage) |
+| `equestre` | Centre équestre | Campagne + Littoral | 2 (4 orientations) | Écurie, manège en sable, chevaux (balades jusqu'à la plage) |
 | `camping` | Camping | Campagne + Littoral | 1 | Tentes, caravane, bloc sanitaire |
 | `eolienne` | Éolienne | Campagne + Littoral | 1 | Grande éolienne blanche à trois pales, sur champ ou près de la côte |
 | `nautique` | Base nautique | Montagne + Littoral | 1 | Ponton, kayaks, paddles. Doit toucher l'eau : le lac en montagne, la mer au littoral |
@@ -59,7 +58,7 @@ Pour l'instant, la V2 utilise encore les illustrations de la V1, posées sur les
 
 | Identifiant | Bâtiment | Cases | Remarques |
 |---|---|:-:|---|
-| `exploitation` | Exploitation agricole | 2 (`_x`, `_y`) | Hangar, silo, tracteur, bottes de paille |
+| `exploitation` | Exploitation agricole | 2 (4 orientations) | Hangar, silo, tracteur, bottes de paille |
 | `cooperative` | Coopérative agricole | 1 | Entrepôt à grain et quai de chargement |
 | `marche` | Marché de producteurs | 1 | Halle couverte et étals de légumes |
 
@@ -67,7 +66,7 @@ Pour l'instant, la V2 utilise encore les illustrations de la V1, posées sur les
 
 | Identifiant | Bâtiment | Cases | Remarques |
 |---|---|:-:|---|
-| `ski` | Station de ski | 2 (`_x`, `_y`) | Chalet de station, piste, canons à neige. Doit toucher le relief |
+| `ski` | Station de ski | 2 (4 orientations) | Chalet de station, piste, canons à neige. Doit toucher le relief |
 | `remontee` | Remontée mécanique | 1 | Gare de télésiège et départ du câble |
 | `refuge` | Refuge de montagne | 1 | Petit chalet en bois et pierre, cheminée fumante |
 | `fromagerie` | Fromagerie de montagne | 1 | Chalet d'alpage, meules de fromage |
@@ -77,7 +76,7 @@ Pour l'instant, la V2 utilise encore les illustrations de la V1, posées sur les
 
 | Identifiant | Bâtiment | Cases | Remarques |
 |---|---|:-:|---|
-| `port` | Port de pêche | 2 (`_x`, `_y`) | Quai, chalutiers, casiers. Doit toucher la mer |
+| `port` | Port de pêche | 2 (4 orientations) | Quai, chalutiers, casiers. Doit toucher la mer |
 | `voile` | École de voile | 1 | Club de voile, petits voiliers sur le sable |
 | `poissons` | Marché aux poissons | 1 | Halle à marée, étals, caisses de poissons |
 | `surveillance` | Poste de secours de plage | 1 | Cabane surélevée, drapeau, bouée |

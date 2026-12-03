@@ -125,7 +125,7 @@ export function BuildingCard({ b, price, selected, disabled, why, onClick, child
           <span className="re-bcard-meta">
             <b>{kEuros(cost)}</b>{cost < B.cost && <s className="muted"> {kEuros(B.cost)}</s>} · {B.income ? `+${kEuros(B.income)}/an` : "pas de revenu"} · {B.size === 2 ? "▦ 2 parcelles" : "▢ 1 parcelle"}
           </span>
-          {B.land && <span className="re-bcard-only">{TERRITORIES[B.land].emoji} Seulement {B.land === "littoral" ? "sur le littoral" : `en ${TERRITORIES[B.land].name.toLowerCase()}`}</span>}
+          {B.land && <span className="re-bcard-only">{B.land.map((l) => TERRITORIES[l].emoji).join(" ")} Seulement {B.land.map((l) => (l === "littoral" ? "sur le littoral" : `en ${TERRITORIES[l].name.toLowerCase()}`)).join(" et ")}</span>}
         </span>
       </span>
       <EffectChips effects={B.effects} capacity={B.capacity} />
@@ -166,10 +166,15 @@ const CY = 788 / 1024;
 /**
  * Illustrations V2 livrées (public/games/rural2/batiments) : à ajouter ici au fur et à mesure.
  *  - 1 parcelle : `<id>.webp`, 512 × 512, centre du losange au sol en (256, 384) ;
- *  - 2 parcelles : `<id>_x.webp` (couché ↘) et `<id>_y.webp` (couché ↙), 768 × 640, centre de l'emprise en (384, 448).
+ *  - 2 parcelles : `<id>_x.webp` (0°, parcelles (x, y) et (x + 1, y)), `<id>_y.webp` (90°, (x, y) et (x, y + 1)),
+ *    `<id>_x_inverse.webp` (180°) et `<id>_y_inverse.webp` (270°) ; 768 × 640, centre de l'emprise en (384, 448).
  * Les autres bâtiments gardent l'illustration de la V1 (ou leur emoji).
  */
-const ART_V2 = new Set<BuildingId>([]);
+const ART_V2 = new Set<BuildingId>([
+  "logements", "ecole", "boulangerie", "sante", "pharmacie", "retraite", "commerce", "transport", "gare", "fibre", "coworking", "amphi", "parc", "sentier", "usine",
+  "eolienne", "exploitation", "ferme", "cooperative", "marche", "equestre", "gite", "ski", "remontee", "refuge", "fromagerie", "sports",
+  "port", "voile", "camping", "poissons", "nautique", "surveillance",
+]);
 /** V1 : sens dans lequel chaque bâtiment de 2 parcelles est dessiné (« x » : ↘, « y » : ↙) ; l'autre sens = image retournée */
 const ART_DIR: Partial<Record<BuildingId, Dir>> = { gare: "y", ski: "y", exploitation: "y", amphi: "x", port: "x", equestre: "x" };
 const pos = (i: number) => {
@@ -205,13 +210,14 @@ function MapBuilding({ p, ghost, label, fresh }: { p: Placed; ghost?: boolean; l
   return (
     <g className={`re-mb ${ghost ? "ghost" : ""} ${fresh ? "fresh" : ""}`}>
       <title>{`${B.name}${label ? ` (${label})` : ""}`}</title>
-      {p.cells.map((c) => {
+      {/* les illustrations V2 n'ont pas de socle : l'emprise n'est surlignée que pendant le placement */}
+      {(ghost || !v2) && p.cells.map((c) => {
         const q = pos(c);
         return <polygon key={c} points={diamond(q.sx, q.sy)} className="re-foot" />;
       })}
       {v2 ? (
         // eslint-disable-next-line jsx-a11y/alt-text
-        <image href={`/games/rural2/batiments/${p.b}${two ? `_${dir}` : ""}.webp`} x={mid - (two ? 384 : 256)} y={centerY - (two ? 448 : 384)} width={two ? 768 : 512} height={two ? 640 : 512} />
+        <image href={`/games/rural2/batiments/${p.b}${two ? `_${dir}${p.flip ? "_inverse" : ""}` : ""}.webp`} x={mid - (two ? 384 : 256)} y={centerY - (two ? 448 : 384)} width={two ? 768 : 512} height={two ? 640 : 512} />
       ) : ART && B.art ? (
         // eslint-disable-next-line jsx-a11y/alt-text
         <image href={art(`batiments/${p.b}`)} x={mid - w / 2} y={top} width={w} height={w} transform={mirrored ? `translate(${2 * mid} 0) scale(-1 1)` : undefined} />
@@ -235,7 +241,7 @@ export function IsoMap({ territory, variant = 0, buildings, drafts = [], placing
   variant?: number;
   buildings: Placed[];
   drafts?: (Placed & { label?: string })[];
-  placing?: { b: BuildingId; dir: Dir; others: Placed[]; population: number } | null;
+  placing?: { b: BuildingId; dir: Dir; flip?: boolean; others: Placed[]; population: number } | null;
   cursor?: number[] | null;
   onCell?: (i: number) => void;
   fresh?: string[];
@@ -249,7 +255,7 @@ export function IsoMap({ territory, variant = 0, buildings, drafts = [], placing
   // bâtiments dessinés de l'arrière vers l'avant
   type Item = { p: Placed; ghost: boolean; label?: string };
   const all: Item[] = [...buildings.map((p) => ({ p, ghost: false })), ...drafts.map((p) => ({ p, ghost: true, label: p.label }))];
-  if (placing && cursor) all.push({ p: { id: "?cursor", b: placing.b, cells: cursor }, ghost: true, label: "ici ?" });
+  if (placing && cursor) all.push({ p: { id: "?cursor", b: placing.b, cells: cursor, flip: placing.flip }, ghost: true, label: "ici ?" });
   const depth = (it: Item) => Math.max(...it.p.cells.map((c) => xy(c).x + xy(c).y));
   all.sort((a, b) => depth(a) - depth(b));
   const cellTitle = (i: number) => `${TERRAINS[land[i]].name}${RISKS[land[i]] ? ` — ${RISKS[land[i]]} à côté` : ""}`;
@@ -509,7 +515,7 @@ export const nextPhaseName = (room: RoomView) => {
 export function CommuneCard({ room, team, mine, children, showDrafts }: { room: RoomView; team: TeamView; mine?: boolean; children?: React.ReactNode; showDrafts?: boolean }) {
   const pend = room.pending?.find((x) => x.teamId === team.id);
   const fresh = room.phase === "settle" || room.phase === "placement" ? team.buildings.filter((b) => pend?.bought.includes(b.b)).map((b) => b.id) : [];
-  const drafts = showDrafts ? Object.entries(team.drafts).map(([id, d]) => ({ id, b: team.reserve.find((x) => x.id === id)?.b ?? "parc", cells: d.cells, label: d.byName })) : [];
+  const drafts = showDrafts ? Object.entries(team.drafts).map(([id, d]) => ({ id, b: team.reserve.find((x) => x.id === id)?.b ?? "parc", cells: d.cells, flip: d.flip, label: d.byName })) : [];
   return (
     <div className={`re-commune ${mine ? "mine" : ""}`} style={{ ["--team" as string]: team.color }}>
       <div className="re-commune-head">

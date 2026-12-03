@@ -13,7 +13,8 @@ import {
 } from "./config.ts";
 
 export type Dir = "x" | "y";
-export type Placed = { id: string; b: BuildingId; cells: number[] };
+/** `flip` : bâtiment de 2 parcelles tourné d'un demi-tour (façade de l'autre côté, mêmes parcelles) */
+export type Placed = { id: string; b: BuildingId; cells: number[]; flip?: boolean };
 export type TeamLike = { territory: Territory; variant?: number; buildings: Placed[]; population: number };
 /** Une carte : un territoire seul (configuration 0) ou un territoire et sa configuration. */
 export type Where = Territory | { territory: Territory; variant?: number };

@@ -184,8 +184,8 @@ export type Building = {
   neighbors?: Neighbor[];
   /** un seul par commune */
   unique?: boolean;
-  /** réservé à un territoire */
-  land?: Territory;
+  /** réservé à un ou deux territoires (absent : partout) */
+  land?: Territory[];
   /** année à partir de laquelle on peut l'acheter (découverte progressive) */
   from: number;
   /** courte explication */
@@ -277,105 +277,105 @@ export const BUILDINGS: Record<BuildingId, Building> = {
     hint: "Des emplois et de l'argent, mais des nuisances.",
   },
   eolienne: {
-    name: "Éolienne", emoji: "🌬️", cost: 20 * k, income: 4 * k, size: 1, on: ["agricole", "pente", "constructible"], effects: { tec: 1 }, from: 2, art: true,
+    name: "Éolienne", emoji: "🌬️", cost: 20 * k, income: 4 * k, size: 1, on: ["agricole", "pente", "constructible"], effects: { tec: 1 }, land: ["campagne", "littoral"], from: 2, art: true,
     neighbors: [{ near: ["logements", "retraite"], ind: { vie: -1 }, text: "Près des habitants (bruit)" }],
     hint: "De l'énergie propre qui rapporte, loin des maisons.",
   },
 
   /* ---------- campagne ---------- */
   exploitation: {
-    name: "Exploitation agricole", emoji: "🚜", cost: 20 * k, income: 6 * k, size: 2, on: ["agricole"], effects: {}, land: "campagne", from: 1, art: true,
+    name: "Exploitation agricole", emoji: "🚜", cost: 20 * k, income: 6 * k, size: 2, on: ["agricole"], effects: {}, land: ["campagne"], from: 1, art: true,
     neighbors: [{ near: ["cooperative"], money: 2 * k, text: "Près de la coopérative" }, { near: ["logements"], ind: { vie: -1 }, text: "Près des logements (engins, odeurs)" }],
     hint: "Des cultures sur de grands champs : beaucoup de revenus.",
   },
   ferme: {
-    name: "Ferme d'élevage", emoji: "🐄", cost: 15 * k, income: 4 * k, size: 1, on: ["agricole"], effects: { tou: 1 }, land: "campagne", from: 1, art: true,
+    name: "Ferme d'élevage", emoji: "🐄", cost: 15 * k, income: 4 * k, size: 1, on: ["agricole", "constructible"], effects: { tou: 1 }, land: ["campagne", "montagne"], from: 1, art: true,
     neighbors: [{ near: ["marche"], money: 2 * k, text: "Près du marché : vente directe" }, { near: ["logements"], ind: { vie: -1 }, text: "Près des logements (odeurs)" }],
     hint: "Vaches, chèvres et produits locaux.",
   },
   cooperative: {
-    name: "Coopérative agricole", emoji: "🏚️", cost: 20 * k, income: 3 * k, size: 1, on: CA, effects: { tec: 1 }, unique: true, land: "campagne", from: 2, art: true,
+    name: "Coopérative agricole", emoji: "🏚️", cost: 20 * k, income: 3 * k, size: 1, on: CA, effects: { tec: 1 }, unique: true, land: ["campagne"], from: 2, art: true,
     neighbors: [{ near: ["exploitation", "ferme"], money: 2 * k, text: "Près des fermes" }],
     hint: "Les agriculteurs partagent machines et ventes.",
   },
   marche: {
-    name: "Marché de producteurs", emoji: "🧺", cost: 10 * k, income: 2 * k, size: 1, on: C, effects: { vie: 1, tou: 1 }, unique: true, land: "campagne", from: 1, art: true,
+    name: "Marché de producteurs", emoji: "🧺", cost: 10 * k, income: 2 * k, size: 1, on: C, effects: { vie: 1, tou: 1 }, unique: true, land: ["campagne"], from: 1, art: true,
     neighbors: [{ near: ["logements"], ind: { vie: 1 }, text: "Près des logements" }],
     hint: "Acheter directement aux producteurs (circuit court).",
   },
   equestre: {
-    name: "Centre équestre", emoji: "🐎", cost: 20 * k, income: 3 * k, size: 2, on: CA, effects: { tou: 2 }, land: "campagne", from: 2, art: true,
+    name: "Centre équestre", emoji: "🐎", cost: 20 * k, income: 3 * k, size: 2, on: [...CA, "plage"], effects: { tou: 2 }, land: ["campagne", "littoral"], from: 2, art: true,
     neighbors: [{ near: ["foret"], ind: { tou: 1 }, text: "Balades en forêt" }],
     hint: "Balades à cheval pour habitants et touristes.",
   },
   gite: {
-    name: "Gîte rural", emoji: "🏡", cost: 15 * k, income: 3 * k, size: 1, on: CA, effects: { tou: 1 }, land: "campagne", from: 1, art: true,
+    name: "Gîte rural", emoji: "🏡", cost: 15 * k, income: 3 * k, size: 1, on: [...CA, "pente"], effects: { tou: 1 }, land: ["campagne", "montagne"], from: 1, art: true,
     neighbors: [{ near: ["riviere", "foret"], ind: { tou: 1 }, text: "Vue sur la nature" }, { near: ["usine", "exploitation"], ind: { tou: -1 }, text: "Près d'une activité bruyante" }],
     hint: "Accueillir des touristes à la ferme (tourisme vert).",
   },
 
   /* ---------- montagne ---------- */
   ski: {
-    name: "Station de ski", emoji: "🎿", cost: 40 * k, income: 8 * k, size: 2, on: ["pente", "constructible"], touch: ["rocher"], effects: { tou: 3 }, unique: true, land: "montagne", from: 2, art: true,
+    name: "Station de ski", emoji: "🎿", cost: 40 * k, income: 8 * k, size: 2, on: ["pente", "constructible"], touch: ["rocher"], effects: { tou: 3 }, unique: true, land: ["montagne"], from: 2, art: true,
     neighbors: [{ near: ["remontee"], ind: { tou: 1 }, text: "Avec une remontée mécanique" }, { near: ["protege"], ind: { vie: -1 }, text: "Abîme un espace protégé" }],
     hint: "Beaucoup de touristes l'hiver… s'il neige.",
   },
   remontee: {
-    name: "Remontée mécanique", emoji: "🚡", cost: 25 * k, income: 2 * k, size: 1, on: ["pente", "constructible"], touch: ["rocher", "pente"], effects: { mob: 1, tou: 1 }, land: "montagne", from: 2, art: true,
+    name: "Remontée mécanique", emoji: "🚡", cost: 25 * k, income: 2 * k, size: 1, on: ["pente", "constructible"], touch: ["rocher", "pente"], effects: { mob: 1, tou: 1 }, land: ["montagne"], from: 2, art: true,
     neighbors: [{ near: ["refuge"], ind: { tou: 1 }, text: "Monte jusqu'au refuge" }],
     hint: "Monter en haut des pistes et des sentiers.",
   },
   refuge: {
-    name: "Refuge de montagne", emoji: "🛖", cost: 12 * k, income: 2 * k, size: 1, on: ["pente", "constructible"], touch: ["foret", "rocher", "pente"], effects: { tou: 1 }, land: "montagne", from: 1, art: true,
+    name: "Refuge de montagne", emoji: "🛖", cost: 12 * k, income: 2 * k, size: 1, on: ["pente", "constructible"], touch: ["foret", "rocher", "pente"], effects: { tou: 1 }, land: ["montagne"], from: 1, art: true,
     neighbors: [{ near: ["sentier"], ind: { tou: 2 }, text: "Au bout d'un sentier" }],
     hint: "Un abri pour les randonneurs, l'été comme l'hiver.",
   },
   fromagerie: {
-    name: "Fromagerie de montagne", emoji: "🧀", cost: 18 * k, income: 4 * k, size: 1, on: ["constructible", "agricole", "pente"], effects: { tou: 1 }, land: "montagne", from: 1, art: true,
+    name: "Fromagerie de montagne", emoji: "🧀", cost: 18 * k, income: 4 * k, size: 1, on: ["constructible", "agricole", "pente"], effects: { tou: 1 }, land: ["montagne"], from: 1, art: true,
     neighbors: [{ near: ["agricole"], money: 1 * k, text: "Près des alpages" }],
     hint: "Le fromage des troupeaux d'alpage.",
   },
   sports: {
-    name: "Centre de sports de montagne", emoji: "🧗", cost: 22 * k, income: 3 * k, size: 1, on: ["constructible", "pente"], effects: { tou: 1, vie: 1 }, land: "montagne", from: 1, art: true,
+    name: "Centre de sports de montagne", emoji: "🧗", cost: 22 * k, income: 3 * k, size: 1, on: ["constructible", "pente"], effects: { tou: 1, vie: 1 }, land: ["montagne"], from: 1, art: true,
     neighbors: [{ near: ["rocher"], ind: { tou: 1 }, text: "Escalade sur les rochers" }, { near: ["riviere"], ind: { tou: 1 }, text: "Rafting sur la rivière" }],
     hint: "Escalade, rafting, parapente : des activités toute l'année.",
   },
 
   /* ---------- littoral ---------- */
   port: {
-    name: "Port de pêche", emoji: "⚓", cost: 35 * k, income: 7 * k, size: 2, on: ["plage", "constructible"], touch: ["mer"], effects: { mob: 1 }, unique: true, land: "littoral", from: 2, art: true,
+    name: "Port de pêche", emoji: "⚓", cost: 35 * k, income: 7 * k, size: 2, on: ["plage", "constructible"], touch: ["mer"], effects: { mob: 1 }, unique: true, land: ["littoral"], from: 2, art: true,
     neighbors: [{ near: ["poissons"], money: 3 * k, text: "Près du marché aux poissons" }],
     hint: "Les bateaux de pêche : des emplois et des revenus.",
   },
   voile: {
-    name: "École de voile", emoji: "⛵", cost: 15 * k, income: 2 * k, size: 1, on: ["plage"], effects: { tou: 1, vie: 1 }, land: "littoral", from: 1, art: true,
+    name: "École de voile", emoji: "⛵", cost: 15 * k, income: 2 * k, size: 1, on: ["plage"], effects: { tou: 1, vie: 1 }, land: ["littoral"], from: 1, art: true,
     neighbors: [{ near: ["surveillance"], ind: { tou: 1 }, text: "Plage surveillée" }],
     hint: "Apprendre la voile aux enfants et aux vacanciers.",
   },
   camping: {
-    name: "Camping balnéaire", emoji: "⛺", cost: 18 * k, income: 3 * k, size: 1, on: ["constructible", "plage"], effects: { tou: 1 }, land: "littoral", from: 1, art: true,
+    name: "Camping", emoji: "⛺", cost: 18 * k, income: 3 * k, size: 1, on: ["constructible", "agricole", "plage"], effects: { tou: 1 }, land: ["campagne", "littoral"], from: 1, art: true,
     neighbors: [{ near: ["plage"], ind: { tou: 1 }, text: "Près de la plage" }, { near: ["logements"], ind: { vie: -1 }, text: "Près des logements (bruit l'été)" }],
     hint: "Beaucoup de vacanciers l'été.",
   },
   poissons: {
-    name: "Marché aux poissons", emoji: "🐟", cost: 10 * k, income: 2 * k, size: 1, on: ["constructible", "plage"], effects: { vie: 1 }, land: "littoral", from: 1, art: true,
+    name: "Marché aux poissons", emoji: "🐟", cost: 10 * k, income: 2 * k, size: 1, on: ["constructible", "plage"], effects: { vie: 1 }, land: ["littoral"], from: 1, art: true,
     neighbors: [{ near: ["logements"], ind: { vie: 1 }, text: "Près des logements" }],
     hint: "La pêche du jour vendue sur place.",
   },
   nautique: {
-    name: "Base nautique", emoji: "🏄", cost: 20 * k, income: 3 * k, size: 1, on: ["plage"], touch: ["mer"], effects: { tou: 2 }, land: "littoral", from: 2, art: true,
+    name: "Base nautique", emoji: "🏄", cost: 20 * k, income: 3 * k, size: 1, on: ["plage", "constructible", "pente"], touch: ["mer", "riviere"], effects: { tou: 2 }, land: ["montagne", "littoral"], from: 2, art: true,
     neighbors: [{ near: ["voile"], ind: { tou: 1 }, text: "Près de l'école de voile" }, { near: ["protege"], ind: { vie: -1 }, text: "Dérange un espace protégé" }],
-    hint: "Surf, kayak et paddle.",
+    hint: "Kayak et paddle : au bord de la mer, ou d'un lac en montagne.",
   },
   surveillance: {
-    name: "Poste de secours de plage", emoji: "🛟", cost: 12 * k, income: 0, size: 1, on: ["plage"], effects: { san: 1, vie: 1 }, unique: true, land: "littoral", from: 1, art: true,
+    name: "Poste de secours de plage", emoji: "🛟", cost: 12 * k, income: 0, size: 1, on: ["plage"], effects: { san: 1, vie: 1 }, unique: true, land: ["littoral"], from: 1, art: true,
     neighbors: [{ near: ["camping", "nautique"], ind: { tou: 1 }, text: "Près des activités de plage" }],
     hint: "Des sauveteurs pour surveiller la baignade et donner l'alerte.",
   },
 };
 export const BUILDING_IDS = Object.keys(BUILDINGS) as BuildingId[];
 /** Bâtiments qu'une commune de ce territoire peut construire (toutes années confondues). */
-export const buildingsFor = (land: Territory) => BUILDING_IDS.filter((b) => !BUILDINGS[b].land || BUILDINGS[b].land === land);
+export const buildingsFor = (land: Territory) => BUILDING_IDS.filter((b) => !BUILDINGS[b].land || BUILDINGS[b].land!.includes(land));
 export const isBuilding = (x: string): x is BuildingId => x in BUILDINGS;
 export const nearName = (n: Near) => (isBuilding(n) ? BUILDINGS[n].name : TERRAINS[n].name);
 export const nearEmoji = (n: Near) => (isBuilding(n) ? BUILDINGS[n].emoji : TERRAINS[n].emoji);

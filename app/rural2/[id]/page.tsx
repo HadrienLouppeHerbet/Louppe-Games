@@ -416,7 +416,10 @@ function VotePanel({ room, team, act }: { room: RoomView; team: TeamView; act: A
 function Placement({ room, team, act }: { room: RoomView; team: TeamView; act: Act }) {
   const { busy, err, run, setErr } = useRun(act);
   const [sel, setSel] = useState<string | null>(null);
-  const [dir, setDir] = useState<Dir>("x");
+  // bâtiment de 2 parcelles : 4 orientations (0° ↘, 90° ↙, 180° ↖, 270° ↗) ; l'axe donne les parcelles, le demi-tour retourne la façade
+  const [rot, setRot] = useState(0);
+  const dir: Dir = rot % 2 ? "y" : "x";
+  const flip = rot >= 2;
   const [cursor, setCursor] = useState<number | null>(null);
   const [zoom, setZoom] = useState(1);
   const zoomBox = useRef<HTMLDivElement>(null);
@@ -430,8 +433,9 @@ function Placement({ room, team, act }: { room: RoomView; team: TeamView; act: A
   useEffect(() => {
     if (!item && team.reserve.length) setSel((team.reserve.find((x) => !team.drafts[x.id]) ?? team.reserve[0]).id);
   }, [item, team.reserve, team.drafts]);
-  useEffect(() => setCursor(null), [sel, dir]);
-  const drafts = Object.entries(team.drafts).map(([id, d]) => ({ id, b: team.reserve.find((x) => x.id === id)?.b ?? ("parc" as BuildingId), cells: d.cells, label: d.byName }));
+  // tourner garde la parcelle choisie : le bâtiment pivote sur place
+  useEffect(() => setCursor(null), [sel]);
+  const drafts = Object.entries(team.drafts).map(([id, d]) => ({ id, b: team.reserve.find((x) => x.id === id)?.b ?? ("parc" as BuildingId), cells: d.cells, flip: d.flip, label: d.byName }));
   // les autres bâtiments (construits + brouillons, sauf celui qu'on déplace)
   const others: Placed[] = useMemo(() => [...team.buildings, ...drafts.filter((d) => d.id !== sel)], [team.buildings, drafts, sel]);
   const cells = item && cursor !== null ? cellsFor(item.b, cursor, dir) : null;
@@ -492,12 +496,12 @@ function Placement({ room, team, act }: { room: RoomView; team: TeamView; act: A
       {item && (
         <div className="row small">
           <span>Touche une parcelle de la carte pour voir l'effet de <b>{BUILDINGS[item.b].emoji} {BUILDINGS[item.b].name}</b>.</span>
-          {BUILDINGS[item.b].size === 2 && <button className="btn secondary small" onClick={() => setDir(dir === "x" ? "y" : "x")}>↻ Tourner ({dir === "x" ? "↘" : "↙"})</button>}
+          {BUILDINGS[item.b].size === 2 && <button className="btn secondary small" onClick={() => setRot((rot + 1) % 4)}>↻ Tourner ({["↘", "↙", "↖", "↗"][rot]} {rot * 90}°)</button>}
           <button className="btn secondary small" onClick={() => {
             const s = bestSpot({ territory: team.territory, variant: team.variant, population: team.population, buildings: others }, item.b, others);
             if (!s) return setErr("Plus aucune place possible pour ce bâtiment.");
             setErr(null);
-            setDir(s.dir);
+            setRot(s.dir === "y" ? 1 : 0);
             // le changement de sens remet le curseur à zéro : on le pose juste après
             setTimeout(() => setCursor(s.anchor), 0);
           }}>💡 Meilleure place</button>
@@ -514,7 +518,7 @@ function Placement({ room, team, act }: { room: RoomView; team: TeamView; act: A
           variant={team.variant}
           buildings={team.buildings}
           drafts={drafts.filter((d) => !(item && d.id === item.id && cursor !== null))}
-          placing={item ? { b: item.b, dir, others, population: team.population } : null}
+          placing={item ? { b: item.b, dir, flip, others, population: team.population } : null}
           cursor={cells}
           onCell={(i) => { setErr(null); setCursor(i); }}
           style={zoom > 1 ? { width: `${zoom * 100}%`, maxWidth: "none" } : undefined}
@@ -526,7 +530,7 @@ function Placement({ room, team, act }: { room: RoomView; team: TeamView; act: A
           <PreviewInfo team={team} b={item.b} cells={cells} others={others} profiles={room.profiles} mods={team.mods} />
           <div className="row">
             <button className="btn" disabled={busy || !cells} onClick={async () => {
-              if (!(await run({ action: "place", item: item.id, cell: cursor, dir }))) return;
+              if (!(await run({ action: "place", item: item.id, cell: cursor, dir, flip }))) return;
               setCursor(null);
               // on passe au bâtiment suivant qui reste à placer
               const next = team.reserve.find((x) => x.id !== item.id && !team.drafts[x.id]);
