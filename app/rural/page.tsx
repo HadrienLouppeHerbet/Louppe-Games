@@ -2,16 +2,16 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { RoomList } from "@/components/common";
-import { RuralRules } from "@/components/rural2/Rural";
+import { RuralRules } from "@/components/rural/Rural";
 import { api, saveCreds, useSession } from "@/lib/client";
-import { DEFAULT_ROUNDS, MAX_TEAMS, MIN_TEAMS, TERRITORIES, TERRITORY_IDS } from "@/lib/rural2/config";
+import { DEFAULT_ROUNDS, MAX_TEAMS, MIN_TEAMS, TERRITORIES, TERRITORY_IDS } from "@/lib/rural/config";
 
 export default function RuralRooms() {
   const { session } = useSession();
   return (
     <RoomList
       hosting={{ min: 2, max: 30, def: 8, timed: true }}
-      slug="rural2"
+      slug="rural"
       title="🚜 Rural Empire"
       intro="En équipe, dirigez une commune rurale : construisez, attirez des habitants et trouvez le bon équilibre entre économie, services et environnement."
       rules={<RuralRules />}
@@ -33,9 +33,9 @@ function Solo() {
     setErr(null);
     setBusy(true);
     try {
-      const res = await api<{ id: string; pid: string; token: string }>("/api/rural2/solo", { body: { teams, rounds, territory } });
-      saveCreds("rural2", res.id, { pid: res.pid, token: res.token });
-      router.push(`/rural2/${res.id}`);
+      const res = await api<{ id: string; pid: string; token: string }>("/api/rural/solo", { body: { teams, rounds, territory } });
+      saveCreds("rural", res.id, { pid: res.pid, token: res.token });
+      router.push(`/rural/${res.id}`);
     } catch (e) {
       setErr((e as Error).message);
       setBusy(false);

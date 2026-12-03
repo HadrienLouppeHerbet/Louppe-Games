@@ -7,7 +7,7 @@ import {
 } from "./logic.ts";
 
 export const repo = createRepo<Room>(
-  "rural2",
+  "rural",
   (r, now) => advance(r, now),
   (r) =>
     r.players.map((p) => {

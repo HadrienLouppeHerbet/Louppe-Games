@@ -1,16 +1,16 @@
 "use client";
 /**
- * Rural Empire V2 : composants partagés (téléphone, écran projeté, espace enseignant).
- * Carte : une des neuf illustrations de /public/games/rural2/cartes (grille 7 × 7) ; bâtiments : illustrations provisoires de la V1 (sinon emoji).
+ * Rural Empire : composants partagés (téléphone, écran projeté, espace enseignant).
+ * Carte : une des neuf illustrations de /public/games/rural/cartes (grille 7 × 7) ; bâtiments : illustrations provisoires de la V1 (sinon emoji).
  * ART = false pour tout passer en emoji.
  */
 import { useEffect, useState } from "react";
 import {
   BUILDINGS, EVENTS, GRID, IND_INFO, IND_MAX, INDICATORS, MAPS, PHASE_INFO, PROFILES, RISKS, SCORE, TERRAINS, TERRITORIES, TERRITORY_IDS, YEAR_PHASES,
   type BuildingId, type EventId, type Ind, type ProfileId, type Terrain, type Territory,
-} from "@/lib/rural2/config";
-import { cellsFor, checkProfile, computeStats, indSum, preview, profileGap, terrainOf, xy, type Dir, type Placed, type ProfileCheck, type Stats, type Tone } from "@/lib/rural2/board";
-import { concerned, PHASE_NAMES, type RoomView, type Team, type TeamView } from "@/lib/rural2/logic";
+} from "@/lib/rural/config";
+import { cellsFor, checkProfile, computeStats, indSum, preview, profileGap, terrainOf, xy, type Dir, type Placed, type ProfileCheck, type Stats, type Tone } from "@/lib/rural/board";
+import { concerned, PHASE_NAMES, type RoomView, type Team, type TeamView } from "@/lib/rural/logic";
 
 /** Illustrations de /public/games/rural (false : tout en emoji). */
 export const ART = true;
@@ -39,7 +39,17 @@ export function TerritoryBadge({ land }: { land: Territory }) {
 export function BuildingIcon({ b, size = 40 }: { b: BuildingId; size?: number }) {
   const B = BUILDINGS[b];
   // eslint-disable-next-line @next/next/no-img-element
-  if (ART && B.art) return <img className="re-bicon" src={art(`batiments/${b}`)} alt="" width={size} height={size} />;
+  if (ART && ART_V2.has(b)) {
+    // l'illustration a de la marge pour se poser sur la carte : on l'agrandit et on la recentre sur le bâtiment
+    const two = B.size === 2;
+    const w = size * (two ? 1.4 : 1.6), h = two ? (w * 640) / 768 : w;
+    return (
+      <span className="re-bicon" style={{ width: size, height: size, overflow: "hidden", display: "inline-block", flex: "none" }} aria-hidden="true">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={`/games/rural/batiments/${b}${two ? "_x" : ""}.webp`} alt="" width={w} height={h} style={{ display: "block", maxWidth: "none", marginLeft: size / 2 - w / 2, marginTop: size / 2 - h * (two ? 0.625 : 0.586) }} />
+      </span>
+    );
+  }
   return <span className="re-bicon emoji" style={{ fontSize: size * 0.7, width: size, height: size }} aria-hidden="true">{B.emoji}</span>;
 }
 
@@ -152,7 +162,7 @@ export function BuildingCard({ b, price, selected, disabled, why, onClick, child
 /* ------------------------------ carte isométrique (V2 : une illustration par carte) ------------------------------ */
 
 /**
- * Chaque carte est une image 2048 × 1280 (public/games/rural2/cartes) avec la même grille isométrique 7 × 7 :
+ * Chaque carte est une image 2048 × 1280 (public/games/rural/cartes) avec la même grille isométrique 7 × 7 :
  * sommet arrière en (1024, 256), parcelle en losange de 256 × 128. Tout est dessiné dans ces coordonnées.
  */
 const W = 256;
@@ -164,7 +174,7 @@ const VIEW = "96 100 1864 1130";
 /** proportions des illustrations de bâtiments (V1) : losange centré en (512, 788) dans l'image 1024 × 1024 */
 const CY = 788 / 1024;
 /**
- * Illustrations V2 livrées (public/games/rural2/batiments) : à ajouter ici au fur et à mesure.
+ * Illustrations V2 livrées (public/games/rural/batiments) : à ajouter ici au fur et à mesure.
  *  - 1 parcelle : `<id>.webp`, 512 × 512, centre du losange au sol en (256, 384) ;
  *  - 2 parcelles : `<id>_x.webp` (0°, parcelles (x, y) et (x + 1, y)), `<id>_y.webp` (90°, (x, y) et (x, y + 1)),
  *    `<id>_x_inverse.webp` (180°) et `<id>_y_inverse.webp` (270°) ; 768 × 640, centre de l'emprise en (384, 448).
@@ -190,7 +200,7 @@ export const TONE_INFO: Record<Tone, { emoji: string; text: string }> = {
   no: { emoji: "🟥", text: "Impossible" },
 };
 /** Image de la carte d'une commune. */
-export const mapImage = (territory: Territory, variant = 0) => `/games/rural2/cartes/${(MAPS[territory][variant] ?? MAPS[territory][0]).file}.webp`;
+export const mapImage = (territory: Territory, variant = 0) => `/games/rural/cartes/${(MAPS[territory][variant] ?? MAPS[territory][0]).file}.webp`;
 
 /** Un bâtiment posé (illustration provisoire de la V1, ou emoji), ancré au bas de sa (ses) parcelle(s). */
 function MapBuilding({ p, ghost, label, fresh }: { p: Placed; ghost?: boolean; label?: string; fresh?: boolean }) {
@@ -217,7 +227,7 @@ function MapBuilding({ p, ghost, label, fresh }: { p: Placed; ghost?: boolean; l
       })}
       {v2 ? (
         // eslint-disable-next-line jsx-a11y/alt-text
-        <image href={`/games/rural2/batiments/${p.b}${two ? `_${dir}${p.flip ? "_inverse" : ""}` : ""}.webp`} x={mid - (two ? 384 : 256)} y={centerY - (two ? 448 : 384)} width={two ? 768 : 512} height={two ? 640 : 512} />
+        <image href={`/games/rural/batiments/${p.b}${two ? `_${dir}${p.flip ? "_inverse" : ""}` : ""}.webp`} x={mid - (two ? 384 : 256)} y={centerY - (two ? 448 : 384)} width={two ? 768 : 512} height={two ? 640 : 512} />
       ) : ART && B.art ? (
         // eslint-disable-next-line jsx-a11y/alt-text
         <image href={art(`batiments/${p.b}`)} x={mid - w / 2} y={top} width={w} height={w} transform={mirrored ? `translate(${2 * mid} 0) scale(-1 1)` : undefined} />

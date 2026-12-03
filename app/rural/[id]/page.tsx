@@ -11,11 +11,11 @@ import { Who } from "@/components/AvatarView";
 import {
   Arrivals, Board, BuildingCard, BuildingIcon, CommuneCard, EventCard, ForecastLine, Indicators, IsoMap, kEuros, nextPhaseName, PhaseBar, PhaseHint,
   HelpBadge, PreviewInfo, ProfileCard, ProfilesReminder, Ranking, Resources, RuralRules, TeamName, teamById, TerrainLegend, TerritoryBadge, TerritoryPicker, TONE_INFO, YearReport,
-} from "@/components/rural2/Rural";
+} from "@/components/rural/Rural";
 import { useSession } from "@/lib/client";
-import { BUILDINGS, buildingsFor, type BuildingId } from "@/lib/rural2/config";
-import { bestSpot, cellsFor, type Dir, type Placed } from "@/lib/rural2/board";
-import { available, planCost, priceOf, type ProposalView, type RoomView, type TeamView } from "@/lib/rural2/logic";
+import { BUILDINGS, buildingsFor, type BuildingId } from "@/lib/rural/config";
+import { bestSpot, cellsFor, type Dir, type Placed } from "@/lib/rural/board";
+import { available, planCost, priceOf, type ProposalView, type RoomView, type TeamView } from "@/lib/rural/logic";
 
 type Act = (b: Record<string, unknown>) => Promise<void>;
 
@@ -43,14 +43,14 @@ export default function RuralGame() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const { session } = useSession();
-  const { room, error, act, join, forget } = useGameRoom<RoomView>("rural2", id);
+  const { room, error, act, join, forget } = useGameRoom<RoomView>("rural", id);
   const notFound = (error as { status?: number } | null)?.status === 404;
 
   return (
     <>
-      <StudentBar session={session} back={{ href: "/rural2", label: "← Salles" }} />
+      <StudentBar session={session} back={{ href: "/rural", label: "← Salles" }} />
       <main className="container stack" style={{ maxWidth: 960 }}>
-        {notFound && <div className="card center"><h2>Cette salle n'existe plus.</h2><Link className="btn" href="/rural2">Retour</Link></div>}
+        {notFound && <div className="card center"><h2>Cette salle n'existe plus.</h2><Link className="btn" href="/rural">Retour</Link></div>}
         {error && !notFound && <div className="error">Problème de connexion : {error.message}</div>}
         {!room && !error && <p className="muted pulse center">Chargement…</p>}
         {room && (
@@ -59,8 +59,8 @@ export default function RuralGame() {
               <h1 style={{ margin: 0, fontSize: "clamp(1.8rem, 6vw, 2.6rem)" }}>{room.name}</h1>
               <RulesButton><RuralRules /></RulesButton>
             </div>
-            <RoomChat game="rural2" room={room} act={act} />
-            <HostBar slug="rural2" room={room} session={session} act={act} minPlayers={2} buttons={[
+            <RoomChat game="rural" room={room} act={act} />
+            <HostBar slug="rural" room={room} session={session} act={act} minPlayers={2} buttons={[
               {
                 action: "addTeam",
                 label: room.teams.length + 1 > room.maxSharedTeams ? "👤 Une commune par joueur" : `➕ ${room.teams.length + 1} communes`,
@@ -95,7 +95,7 @@ export default function RuralGame() {
                   meId={room.me?.id ?? null}
                   canJoin={!!session?.student}
                   onJoin={join}
-                  onLeave={async () => { await act({ action: "leave" }); forget(); router.push("/rural2"); }}
+                  onLeave={async () => { await act({ action: "leave" }); forget(); router.push("/rural"); }}
                 />
                 <Teams room={room} act={act} />
               </>

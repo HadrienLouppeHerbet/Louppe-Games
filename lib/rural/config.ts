@@ -75,7 +75,7 @@ export const GRID = 7;
  * (2 × 2), des crêtes (2 parcelles) ou des pics isolés ; d'une configuration à l'autre, le terrain à bâtir est à ±1 près.
  */
 /**
- * Les neuf cartes illustrées de la V2 (3 par territoire), une image par carte : public/games/rural2/cartes/<file>.webp.
+ * Les neuf cartes illustrées de la V2 (3 par territoire), une image par carte : public/games/rural/cartes/<file>.webp.
  * Lettres : c prairie (à bâtir), a champ, m neige, p sable ; f forêt, o relief, r lac, e mer (on n'y construit pas).
  */
 export const MAPS: Record<Territory, { name: string; file: string; rows: string[] }[]> = {

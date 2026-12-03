@@ -1,8 +1,8 @@
 /** Partie de test de Rural Empire : le formateur joue seul sa commune contre des communes jouées par des IA. */
 import { currentStudent, isStaff } from "@/lib/auth";
 import { body, fail, handle, ok } from "@/lib/http";
-import { repo } from "@/lib/rural2/game";
-import { createSolo } from "@/lib/rural2/logic";
+import { repo } from "@/lib/rural/game";
+import { createSolo } from "@/lib/rural/logic";
 
 export const dynamic = "force-dynamic";
 

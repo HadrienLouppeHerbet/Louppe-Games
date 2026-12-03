@@ -24,7 +24,7 @@ const parse = (m: string): Hosted => {
 const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
 /** Nom du jeu, pour les messages. */
-const GAME_NAMES: Record<string, string> = { imposter: "L'Imposteur", werewolf: "Loup-Garou", train: "Le Dernier Wagon", rummy: "Rami Royal", rural: "Rural Empire", rural2: "Rural Empire V2" };
+const GAME_NAMES: Record<string, string> = { imposter: "L'Imposteur", werewolf: "Loup-Garou", train: "Le Dernier Wagon", rummy: "Rami Royal", rural: "Rural Empire" };
 
 /** L'élève est-il l'hôte de cette salle ? */
 export const isHost = (room: { host?: string | null }, studentName: string | null | undefined) =>

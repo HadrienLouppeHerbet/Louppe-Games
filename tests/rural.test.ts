@@ -3,9 +3,9 @@ import { test } from "node:test";
 import {
   addTeam, advance, approve, timerAdd, chooseTerritory, moveToTeam, pickTeam, removeTeam, setSettings, createRoom, createSolo, eventMoney, join, kick, nextPhase, place, placerOf, planCost, priceOf, propose, setEvent,
   soloNext, soloReplay, startGame, currentProfiles, ensureReachableProfiles, reachableProfiles, startWithBots, statsOf, unplace, viewFor, vote, winningPlan, yearIncome, type Room,
-} from "../lib/rural2/logic.ts";
-import { activeRules, at, bestSpot, cellsFor, CELLS, checkProfile, computeStats, placeError, preview, scoreOf, terrainOf } from "../lib/rural2/board.ts";
-import { BUILDINGS, BUILDING_IDS, EVENT_IDS, GRID, PROFILE_IDS, PROFILES, TERRITORY_IDS, type Territory } from "../lib/rural2/config.ts";
+} from "../lib/rural/logic.ts";
+import { activeRules, at, bestSpot, cellsFor, CELLS, checkProfile, computeStats, placeError, preview, scoreOf, terrainOf } from "../lib/rural/board.ts";
+import { BUILDINGS, BUILDING_IDS, EVENT_IDS, GRID, PROFILE_IDS, PROFILES, TERRITORY_IDS, type Territory } from "../lib/rural/config.ts";
 
 /** Salle de 2 communes × 2 élèves, lancée (année 1, phase « Événement »). */
 function room(lands: Territory[] = ["campagne", "campagne"], players = 4) {
@@ -356,8 +356,8 @@ test("exclusion d'un joueur : ses idées et votes disparaissent", () => {
 });
 
 /* ------------------------------ cartes : 3 configurations cohérentes par territoire ------------------------------ */
-import { MAP_VARIANTS, MAPS } from "../lib/rural2/config.ts";
-import { setMapVariant } from "../lib/rural2/logic.ts";
+import { MAP_VARIANTS, MAPS } from "../lib/rural/config.ts";
+import { setMapVariant } from "../lib/rural/logic.ts";
 
 const allMaps = TERRITORY_IDS.flatMap((l) => [0, 1, 2].map((v) => ({ l, v, land: terrainOf(l, v) })));
 
@@ -372,7 +372,7 @@ test("cartes : 3 configurations par territoire, 49 parcelles chacune", () => {
 
 test("cartes V2 : une image par carte ; on ne construit ni en forêt, ni sur le relief, ni dans l'eau", async () => {
   const { existsSync } = await import("node:fs");
-  for (const { l, v } of allMaps) assert.ok(existsSync(`public/games/rural2/cartes/${MAPS[l][v].file}.webp`), `${l} ${v} : image manquante`);
+  for (const { l, v } of allMaps) assert.ok(existsSync(`public/games/rural/cartes/${MAPS[l][v].file}.webp`), `${l} ${v} : image manquante`);
   const blocked = ["foret", "rocher", "riviere", "mer"];
   for (const b of BUILDING_IDS) for (const t of BUILDINGS[b].on) assert.ok(!blocked.includes(t), `${b} sur ${t}`);
 });
@@ -562,6 +562,6 @@ test("illustrations V2 : une image par bâtiment, quatre orientations pour ceux 
   const { existsSync } = await import("node:fs");
   for (const b of BUILDING_IDS) {
     const files = BUILDINGS[b].size === 2 ? ["_x", "_y", "_x_inverse", "_y_inverse"].map((s) => `${b}${s}`) : [b];
-    for (const f of files) assert.ok(existsSync(`public/games/rural2/batiments/${f}.webp`), `${f}.webp manquant`);
+    for (const f of files) assert.ok(existsSync(`public/games/rural/batiments/${f}.webp`), `${f}.webp manquant`);
   }
 });
