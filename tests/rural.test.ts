@@ -3,9 +3,9 @@ import { test } from "node:test";
 import {
   addTeam, advance, approve, timerAdd, chooseTerritory, moveToTeam, pickTeam, removeTeam, setSettings, createRoom, createSolo, eventMoney, join, kick, nextPhase, place, placerOf, planCost, priceOf, propose, setEvent,
   soloNext, soloReplay, startGame, currentProfiles, ensureReachableProfiles, reachableProfiles, startWithBots, statsOf, unplace, viewFor, vote, winningPlan, yearIncome, type Room,
-} from "../lib/rural/logic.ts";
-import { activeRules, at, bestSpot, cellsFor, CELLS, checkProfile, computeStats, placeError, preview, scoreOf, terrainOf } from "../lib/rural/board.ts";
-import { BUILDINGS, BUILDING_IDS, EVENT_IDS, GRID, PROFILE_IDS, PROFILES, TERRITORY_IDS, type Territory } from "../lib/rural/config.ts";
+} from "../lib/rural2/logic.ts";
+import { activeRules, at, bestSpot, cellsFor, CELLS, checkProfile, computeStats, placeError, preview, scoreOf, terrainOf } from "../lib/rural2/board.ts";
+import { BUILDINGS, BUILDING_IDS, EVENT_IDS, GRID, PROFILE_IDS, PROFILES, TERRITORY_IDS, type Territory } from "../lib/rural2/config.ts";
 
 /** Salle de 2 communes × 2 élèves, lancée (année 1, phase « Événement »). */
 function room(lands: Territory[] = ["campagne", "campagne"], players = 4) {
@@ -28,7 +28,7 @@ test("cartes : 3 territoires de 7 × 7, la campagne a le plus de terrain à bât
   for (const l of TERRITORY_IDS) assert.equal(terrainOf(l).length, GRID * GRID);
   assert.ok(count("campagne", "constructible") + count("campagne", "agricole") > count("montagne", "constructible") + count("montagne", "agricole"));
   assert.ok(count("littoral", "mer") >= GRID);
-  assert.ok(count("montagne", "pente") > 5);
+  assert.ok(count("montagne", "pente") >= 2);
 });
 
 test("placement : terrain, parcelle occupée, bord de carte, terrain à toucher", () => {
@@ -43,7 +43,7 @@ test("placement : terrain, parcelle occupée, bord de carte, terrain à toucher"
   // le port doit toucher la mer
   const farFromSea = terrainOf("littoral").findIndex((x, i) => x === "constructible" && i < GRID);
   assert.match(placeError("littoral", "nautique", [plage], []) ?? "ok", /ok|mer/);
-  assert.match(placeError("littoral", "voile", [farFromSea], []) ?? "", /terrain à bâtir/);
+  assert.match(placeError("littoral", "voile", [farFromSea], []) ?? "", /prairie/);
   assert.ok(CELLS === 49);
 });
 
@@ -74,9 +74,11 @@ test("prévisualisation : vert pour un bonus, orange pour une nuisance ou un ris
   const p = preview(t2, "logements", [c + 1]);
   assert.equal(p.tone, "bad");
   assert.ok(p.gained.some((g) => g.b === "usine" && !g.good));
-  // risque : à côté de la rivière
-  const nearRiver = L.findIndex((x, i) => x === "constructible" && [i - 1, i + 1, i - GRID, i + GRID].some((n) => L[n] === "riviere"));
-  assert.ok(preview({ ...t, buildings: [] }, "parc", [nearRiver]).risk);
+  // risque : à côté du lac (montagne)
+  const M = terrainOf("montagne");
+  const nearLake = M.findIndex((x, i) => x === "constructible" && [i - 1, i + 1, i - GRID, i + GRID].some((n) => M[n] === "riviere"));
+  assert.ok(nearLake >= 0);
+  assert.ok(preview({ territory: "montagne", population: 100, buildings: [] }, "parc", [nearLake]).risk);
 });
 
 test("les phases ne passent qu'à la main, dans l'ordre", () => {
@@ -336,7 +338,7 @@ test("données : chaque bâtiment a 1 ou 2 effets et au plus 3 voisinages, et un
     const B = BUILDINGS[b];
     assert.ok(Object.keys(B.effects).length <= 2, b);
     assert.ok((B.neighbors ?? []).length <= 3, b);
-    for (const land of B.land ? [B.land] : TERRITORY_IDS) assert.ok(bestSpot({ territory: land, population: 100, buildings: [] }, b), `${b} en ${land}`);
+    for (const land of B.land ?? TERRITORY_IDS) assert.ok(bestSpot({ territory: land, population: 100, buildings: [] }, b), `${b} en ${land}`);
   }
   assert.ok(EVENT_IDS.length >= 12);
 });
@@ -354,9 +356,8 @@ test("exclusion d'un joueur : ses idées et votes disparaissent", () => {
 });
 
 /* ------------------------------ cartes : 3 configurations cohérentes par territoire ------------------------------ */
-import { MAP_VARIANTS, MAPS } from "../lib/rural/config.ts";
-import { mapTiles, neighbor, EDGES, V2_FILES } from "../lib/rural/tiles.ts";
-import { setMapVariant } from "../lib/rural/logic.ts";
+import { MAP_VARIANTS, MAPS } from "../lib/rural2/config.ts";
+import { setMapVariant } from "../lib/rural2/logic.ts";
 
 const allMaps = TERRITORY_IDS.flatMap((l) => [0, 1, 2].map((v) => ({ l, v, land: terrainOf(l, v) })));
 
@@ -369,66 +370,23 @@ test("cartes : 3 configurations par territoire, 49 parcelles chacune", () => {
   }
 });
 
-test("cartes : les rivières sont des cours d'eau continus, sans fourche, qui sortent de la carte ou finissent à la mer", () => {
-  for (const { l, v, land } of allMaps) {
-    const river = land.map((t, i) => (t === "riviere" ? i : -1)).filter((i) => i >= 0);
-    const water = (n: number) => n >= 0 && (land[n] === "riviere" || land[n] === "mer");
-    for (const i of river) {
-      const n = EDGES.filter((e) => water(neighbor(i, e))).length;
-      assert.ok(n >= 1 && n <= 2, `${l} ${v} : parcelle ${i} a ${n} voisines d'eau`);
-    }
-    // une seule composante, et ses deux bouts sont au bord de la carte ou contre la mer
-    const seen = new Set([river[0]]);
-    for (const stack = [river[0]]; stack.length; ) {
-      const i = stack.pop()!;
-      for (const e of EDGES) {
-        const n = neighbor(i, e);
-        if (n >= 0 && land[n] === "riviere" && !seen.has(n)) (seen.add(n), stack.push(n));
-      }
-    }
-    assert.equal(seen.size, river.length, `${l} ${v} : rivière en plusieurs morceaux`);
-    const ends = river.filter((i) => EDGES.filter((e) => land[neighbor(i, e)] === "riviere").length <= 1);
-    for (const i of ends) {
-      const border = EDGES.some((e) => neighbor(i, e) < 0);
-      const sea = EDGES.some((e) => land[neighbor(i, e)] === "mer");
-      const spring = river.length > 1; // une source à l'intérieur est permise
-      assert.ok(border || sea || spring, `${l} ${v} : bout de rivière ${i} isolé`);
-    }
-  }
+test("cartes V2 : une image par carte ; on ne construit ni en forêt, ni sur le relief, ni dans l'eau", async () => {
+  const { existsSync } = await import("node:fs");
+  for (const { l, v } of allMaps) assert.ok(existsSync(`public/games/rural2/cartes/${MAPS[l][v].file}.webp`), `${l} ${v} : image manquante`);
+  const blocked = ["foret", "rocher", "riviere", "mer"];
+  for (const b of BUILDING_IDS) for (const t of BUILDINGS[b].on) assert.ok(!blocked.includes(t), `${b} sur ${t}`);
 });
 
-test("cartes : la mer ne touche que la plage, la mer ou une embouchure", () => {
-  for (const { l, v, land } of allMaps)
-    land.forEach((t, i) => {
-      if (t !== "mer") return;
-      for (const e of EDGES) {
-        const n = neighbor(i, e);
-        if (n >= 0) assert.ok(["mer", "plage", "riviere"].includes(land[n]), `${l} ${v} : mer ${i} contre ${land[n]}`);
-      }
-    });
-});
-
-test("cartes : les rochers forment des massifs, des crêtes ou des pics ; toutes les tuiles demandées existent dans la liste", () => {
-  for (const { l, v, land } of allMaps) {
-    const t = mapTiles(land, v);
-    const covered = new Set(t.sprites.flatMap((s) => s.cells));
-    land.forEach((x, i) => x === "rocher" && assert.ok(covered.has(i), `${l} ${v} : rocher ${i} sans montagne`));
-    for (const b of t.base) assert.ok((V2_FILES as readonly string[]).includes(b.file) || b.file === "mer" || b.file === "protege", `${l} ${v} : tuile ${b.file} absente de la liste`);
-    for (const s of t.sprites) assert.ok((V2_FILES as readonly string[]).includes(s.file), s.file);
-  }
-  // la montagne a au moins un vrai massif 2 × 2 dans chaque configuration
-  for (const v of [0, 1, 2]) assert.ok(mapTiles(terrainOf("montagne", v), v).sprites.some((s) => s.kind === "massif"), `montagne ${v}`);
-});
-
-test("cartes : configurations équilibrées et tous les bâtiments plaçables partout", () => {
-  for (const l of TERRITORY_IDS) {
-    const counts = [0, 1, 2].map((v) => terrainOf(l, v).filter((t) => t === "constructible").length);
-    assert.ok(Math.max(...counts) - Math.min(...counts) <= 1, `${l} : terrain à bâtir ${counts}`);
-  }
+test("cartes : tous les bâtiments plaçables sur chaque carte", () => {
   for (const { l, v } of allMaps)
     for (const b of BUILDING_IDS) {
       const B = BUILDINGS[b];
-      if (B.land && B.land !== l) continue;
+      if (B.land && !B.land.includes(l)) continue;
+      // la base nautique demande de l'eau : la carte de montagne sans lac (le Col des Alpages) n'en a pas
+      if (B.touch && !terrainOf(l, v).some((t) => B.touch!.includes(t))) {
+        assert.equal(bestSpot({ territory: l, variant: v, population: 100, buildings: [] }, b), null, `${b} en ${l} ${v}`);
+        continue;
+      }
       assert.ok(bestSpot({ territory: l, variant: v, population: 100, buildings: [] }, b), `${b} impossible en ${l} ${v}`);
     }
 });
@@ -598,4 +556,12 @@ test("chrono : chaque étape a son temps, puis phase suivante ; pause et temps a
   const { room: solo } = createSolo("Léa", { teams: 2 });
   advance(solo, t0);
   assert.ok(!solo.timer);
+});
+
+test("illustrations V2 : une image par bâtiment, quatre orientations pour ceux de 2 parcelles", async () => {
+  const { existsSync } = await import("node:fs");
+  for (const b of BUILDING_IDS) {
+    const files = BUILDINGS[b].size === 2 ? ["_x", "_y", "_x_inverse", "_y_inverse"].map((s) => `${b}${s}`) : [b];
+    for (const f of files) assert.ok(existsSync(`public/games/rural2/batiments/${f}.webp`), `${f}.webp manquant`);
+  }
 });

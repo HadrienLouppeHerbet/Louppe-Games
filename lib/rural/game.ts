@@ -7,7 +7,7 @@ import {
 } from "./logic.ts";
 
 export const repo = createRepo<Room>(
-  "rural",
+  "rural2",
   (r, now) => advance(r, now),
   (r) =>
     r.players.map((p) => {
@@ -33,7 +33,7 @@ export const ruralGame: GameDef<Room> = {
     plan: (r, pid, b) => propose(r, pid, b.buildings),
     withdraw: (r, pid) => withdraw(r, pid),
     vote: (r, pid, b) => vote(r, pid, String(b.choice ?? "")),
-    place: (r, pid, b) => place(r, pid, String(b.item ?? ""), Number(b.cell), b.dir === "y" ? "y" : "x"),
+    place: (r, pid, b) => place(r, pid, String(b.item ?? ""), Number(b.cell), b.dir === "y" ? "y" : "x", b.flip === true),
     unplace: (r, pid, b) => unplace(r, pid, String(b.item ?? "")),
     approve: (r, pid) => approve(r, pid),
     soloNext: (r, pid) => soloNext(r, pid),

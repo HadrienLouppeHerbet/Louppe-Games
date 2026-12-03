@@ -1,25 +1,19 @@
 "use client";
 /**
  * Rural Empire V2 : composants partagés (téléphone, écran projeté, espace enseignant).
- * Carte isométrique en SVG (7 × 7 parcelles typées) ; illustrations dans /public/games/rural quand elles existent (sinon emoji).
+ * Carte : une des neuf illustrations de /public/games/rural2/cartes (grille 7 × 7) ; bâtiments : illustrations provisoires de la V1 (sinon emoji).
  * ART = false pour tout passer en emoji.
  */
 import { useEffect, useState } from "react";
 import {
-  BUILDINGS, EVENTS, GRID, IND_INFO, IND_MAX, INDICATORS, PHASE_INFO, PROFILES, RISKS, SCORE, TERRAINS, TERRITORIES, TERRITORY_IDS, YEAR_PHASES,
+  BUILDINGS, EVENTS, GRID, IND_INFO, IND_MAX, INDICATORS, MAPS, PHASE_INFO, PROFILES, RISKS, SCORE, TERRAINS, TERRITORIES, TERRITORY_IDS, YEAR_PHASES,
   type BuildingId, type EventId, type Ind, type ProfileId, type Terrain, type Territory,
-} from "@/lib/rural/config";
-import { mapTiles, tilePath, type Sprite } from "@/lib/rural/tiles";
-import { fitOf, type Fit } from "@/lib/rural/tile-fit";
-import { cellsFor, checkProfile, computeStats, indSum, preview, profileGap, terrainOf, xy, type Dir, type Placed, type ProfileCheck, type Stats, type Tone } from "@/lib/rural/board";
-import { concerned, PHASE_NAMES, type RoomView, type Team, type TeamView } from "@/lib/rural/logic";
+} from "@/lib/rural2/config";
+import { cellsFor, checkProfile, computeStats, indSum, preview, profileGap, terrainOf, xy, type Dir, type Placed, type ProfileCheck, type Stats, type Tone } from "@/lib/rural2/board";
+import { concerned, PHASE_NAMES, type RoomView, type Team, type TeamView } from "@/lib/rural2/logic";
 
 /** Illustrations de /public/games/rural (false : tout en emoji). */
 export const ART = true;
-/** Illustrations des parcelles (/public/games/rural/terrains) ; false : losanges de couleur. */
-export const TERRAIN_ART = true;
-/** Tuiles raccordées (rivières, côtes, massifs : /public/games/rural/terrains/v2) ; false : tuiles d'origine, une par terrain. */
-export const TILES_V2 = true;
 const art = (path: string) => `/games/rural/${path}.webp`;
 
 export const euros = (v: number) => `${Math.round(v).toLocaleString("fr-FR")} €`;
@@ -131,7 +125,7 @@ export function BuildingCard({ b, price, selected, disabled, why, onClick, child
           <span className="re-bcard-meta">
             <b>{kEuros(cost)}</b>{cost < B.cost && <s className="muted"> {kEuros(B.cost)}</s>} · {B.income ? `+${kEuros(B.income)}/an` : "pas de revenu"} · {B.size === 2 ? "▦ 2 parcelles" : "▢ 1 parcelle"}
           </span>
-          {B.land && <span className="re-bcard-only">{TERRITORIES[B.land].emoji} Seulement {B.land === "littoral" ? "sur le littoral" : `en ${TERRITORIES[B.land].name.toLowerCase()}`}</span>}
+          {B.land && <span className="re-bcard-only">{B.land.map((l) => TERRITORIES[l].emoji).join(" ")} Seulement {B.land.map((l) => (l === "littoral" ? "sur le littoral" : `en ${TERRITORIES[l].name.toLowerCase()}`)).join(" et ")}</span>}
         </span>
       </span>
       <EffectChips effects={B.effects} capacity={B.capacity} />
@@ -155,57 +149,37 @@ export function BuildingCard({ b, price, selected, disabled, why, onClick, child
   );
 }
 
-/* ------------------------------ carte isométrique ------------------------------ */
+/* ------------------------------ carte isométrique (V2 : une illustration par carte) ------------------------------ */
 
-const W = 64; // largeur d'une parcelle (losange)
-/** proportions des illustrations livrées : losange 1024 × 468, centré en (512, 788) dans l'image 1024 × 1024 */
-const H = (W * 468) / 1024;
-const CY = 788 / 1024;
-type Pt = readonly [number, number];
 /**
- * Transformation qui pose une illustration sur son emprise : les coins gauche, bas et droit de la surface dessinée
- * (mesurés dans tile-fit.ts) tombent exactement sur ceux de la (des) parcelle(s). Les illustrations n'ont pas toutes
- * le même angle ni le même socle : sans cela, les surfaces ne sont pas à la même hauteur et les montagnes débordent.
+ * Chaque carte est une image 2048 × 1280 (public/games/rural2/cartes) avec la même grille isométrique 7 × 7 :
+ * sommet arrière en (1024, 256), parcelle en losange de 256 × 128. Tout est dessiné dans ces coordonnées.
  */
-function fitMatrix(fit: Fit, L: Pt, B: Pt, R: Pt) {
-  const [, , lx, ly, bx, by, rx, ry] = fit;
-  const u = [bx - lx, by - ly], v = [rx - bx, ry - by];
-  const U = [B[0] - L[0], B[1] - L[1]], V = [R[0] - B[0], R[1] - B[1]];
-  const det = u[0] * v[1] - u[1] * v[0];
-  const i00 = v[1] / det, i01 = -v[0] / det, i10 = -u[1] / det, i11 = u[0] / det;
-  const a = U[0] * i00 + V[0] * i10, c = U[0] * i01 + V[0] * i11;
-  const b = U[1] * i00 + V[1] * i10, d = U[1] * i01 + V[1] * i11;
-  const r = (n: number) => Math.round(n * 10000) / 10000;
-  return `matrix(${r(a)} ${r(b)} ${r(c)} ${r(d)} ${r(L[0] - (a * lx + c * ly))} ${r(L[1] - (b * lx + d * ly))})`;
-}
-/** Coins gauche, bas et droit de l'emprise d'une ou plusieurs parcelles (losange ou parallélogramme). */
-function footprint(cells: number[]): [Pt, Pt, Pt] {
-  const ps = cells.map(pos);
-  const left = ps.reduce((m, q) => (q.sx < m.sx ? q : m)), right = ps.reduce((m, q) => (q.sx > m.sx ? q : m)), low = ps.reduce((m, q) => (q.sy > m.sy ? q : m));
-  return [[left.sx - W / 2, left.sy], [low.sx, low.sy + H / 2], [right.sx + W / 2, right.sy]];
-}
-/** Illustration de parcelle posée sur son emprise (ou, sans mesure, centrée comme les tuiles d'origine). */
-function TileImage({ file, cells, clip }: { file: string; cells: number[]; clip?: string }) {
-  const fit = fitOf(file);
-  const [L, B, R] = footprint(cells);
-  if (!fit) {
-    const { sx, sy } = pos(cells[0]);
-    // eslint-disable-next-line jsx-a11y/alt-text
-    return <image href={art(`terrains/${file}`)} x={sx - W * 0.51} y={sy - CY * W * 1.02} width={W * 1.02} height={W * 1.02} clipPath={clip} />;
-  }
-  return (
-    <g clipPath={clip}>
-      {/* eslint-disable-next-line jsx-a11y/alt-text */}
-      <image href={art(`terrains/${file}`)} width={fit[0]} height={fit[1]} transform={fitMatrix(fit, L, B, R)} />
-    </g>
-  );
-}
-/** sens dans lequel chaque bâtiment de 2 parcelles est dessiné (« x » : ↘, « y » : ↙) ; l'autre sens = image retournée */
+const W = 256;
+const H = 128;
+const OX = 1024;
+const OY = 256;
+/** partie visible des neuf images (avec un peu de marge pour les bâtiments du fond) */
+const VIEW = "96 100 1864 1130";
+/** proportions des illustrations de bâtiments (V1) : losange centré en (512, 788) dans l'image 1024 × 1024 */
+const CY = 788 / 1024;
+/**
+ * Illustrations V2 livrées (public/games/rural2/batiments) : à ajouter ici au fur et à mesure.
+ *  - 1 parcelle : `<id>.webp`, 512 × 512, centre du losange au sol en (256, 384) ;
+ *  - 2 parcelles : `<id>_x.webp` (0°, parcelles (x, y) et (x + 1, y)), `<id>_y.webp` (90°, (x, y) et (x, y + 1)),
+ *    `<id>_x_inverse.webp` (180°) et `<id>_y_inverse.webp` (270°) ; 768 × 640, centre de l'emprise en (384, 448).
+ * Les autres bâtiments gardent l'illustration de la V1 (ou leur emoji).
+ */
+const ART_V2 = new Set<BuildingId>([
+  "logements", "ecole", "boulangerie", "sante", "pharmacie", "retraite", "commerce", "transport", "gare", "fibre", "coworking", "amphi", "parc", "sentier", "usine",
+  "eolienne", "exploitation", "ferme", "cooperative", "marche", "equestre", "gite", "ski", "remontee", "refuge", "fromagerie", "sports",
+  "port", "voile", "camping", "poissons", "nautique", "surveillance",
+]);
+/** V1 : sens dans lequel chaque bâtiment de 2 parcelles est dessiné (« x » : ↘, « y » : ↙) ; l'autre sens = image retournée */
 const ART_DIR: Partial<Record<BuildingId, Dir>> = { gare: "y", ski: "y", exploitation: "y", amphi: "x", port: "x", equestre: "x" };
-const DEPTH = 7; // épaisseur du socle
 const pos = (i: number) => {
   const { x, y } = xy(i);
-  return { sx: ((x - y) * W) / 2, sy: ((x + y) * H) / 2 };
+  return { sx: OX + ((x - y) * W) / 2, sy: OY + ((x + y + 1) * H) / 2 };
 };
 const diamond = (sx: number, sy: number) => `${sx},${sy - H / 2} ${sx + W / 2},${sy} ${sx},${sy + H / 2} ${sx - W / 2},${sy}`;
 const TONE_FILL: Record<Tone, string> = { good: "#3fbf4a", neutral: "#f4f1e6", bad: "#f39a1e", no: "#b3261e" };
@@ -215,23 +189,10 @@ export const TONE_INFO: Record<Tone, { emoji: string; text: string }> = {
   bad: { emoji: "🟧", text: "Nuisance ou risque" },
   no: { emoji: "🟥", text: "Impossible" },
 };
+/** Image de la carte d'une commune. */
+export const mapImage = (territory: Territory, variant = 0) => `/games/rural2/cartes/${(MAPS[territory][variant] ?? MAPS[territory][0]).file}.webp`;
 
-function TerrainDecor({ t, sx, sy }: { t: Terrain; sx: number; sy: number }) {
-  if (t === "foret") return <g aria-hidden="true">{[[-10, -2], [8, -4], [0, 5]].map(([dx, dy], i) => <text key={i} x={sx + dx} y={sy + dy + 4} fontSize="13" textAnchor="middle">🌲</text>)}</g>;
-  if (t === "pente") return <polygon points={`${sx - 16},${sy + 6} ${sx - 2},${sy - 14} ${sx + 4},${sy - 6} ${sx + 9},${sy - 11} ${sx + 18},${sy + 6}`} fill="#7d8774" stroke="#5d6656" strokeWidth="1"><title>Montagne</title></polygon>;
-  if (t === "rocher") return <text x={sx} y={sy + 5} fontSize="15" textAnchor="middle" aria-hidden="true">🪨</text>;
-  if (t === "protege") {
-    const flowers: [number, number, string][] = [[-9, -2, "#fff"], [6, -5, "#f6d7f2"], [2, 5, "#fff6a8"], [-2, 1, "#f6d7f2"], [11, 3, "#fff"]];
-    return <g aria-hidden="true">{flowers.map(([dx, dy, c], i) => <circle key={i} cx={sx + dx} cy={sy + dy} r="1.8" fill={c} />)}</g>;
-  }
-  if (t === "agricole")
-    return <g aria-hidden="true" stroke="#b89a35" strokeWidth="1.2">{[-8, 0, 8].map((d) => <line key={d} x1={sx - 14 + d} y1={sy - 7 + d / 2} x2={sx + 14 + d} y2={sy + 7 + d / 2} transform={`translate(${-d} ${-d / 2})`} />)}</g>;
-  if (t === "riviere" || t === "mer")
-    return <path d={`M${sx - 14} ${sy} q 7 -4 14 0 t 14 0`} fill="none" stroke="#cfeefe" strokeWidth="1.6" aria-hidden="true" />;
-  return null;
-}
-
-/** Un bâtiment posé (illustration ou emoji), ancré au bas de sa (ses) parcelle(s). */
+/** Un bâtiment posé (illustration provisoire de la V1, ou emoji), ancré au bas de sa (ses) parcelle(s). */
 function MapBuilding({ p, ghost, label, fresh }: { p: Placed; ghost?: boolean; label?: string; fresh?: boolean }) {
   const B = BUILDINGS[p.b];
   const ps = p.cells.map(pos);
@@ -241,60 +202,46 @@ function MapBuilding({ p, ghost, label, fresh }: { p: Placed; ghost?: boolean; l
   const two = p.cells.length === 2;
   const dir: Dir = two && p.cells[1] - p.cells[0] === GRID ? "y" : "x";
   const mirrored = two && dir !== (ART_DIR[p.b] ?? "x");
+  // illustration V2 : une image par sens, à l'échelle de la carte (une parcelle = 256 px de large)
+  const v2 = ART && ART_V2.has(p.b);
   const w = two ? W * 1.5 : W * 1.04;
   // 1 parcelle : centre du losange de l'image sur le centre de la parcelle ; 2 parcelles : bas de l'image sur le bas de l'emprise
   const top = two ? bottom - w * 0.99 : centerY - CY * w;
   return (
     <g className={`re-mb ${ghost ? "ghost" : ""} ${fresh ? "fresh" : ""}`}>
       <title>{`${B.name}${label ? ` (${label})` : ""}`}</title>
-      {p.cells.map((c) => {
+      {/* les illustrations V2 n'ont pas de socle : l'emprise n'est surlignée que pendant le placement */}
+      {(ghost || !v2) && p.cells.map((c) => {
         const q = pos(c);
         return <polygon key={c} points={diamond(q.sx, q.sy)} className="re-foot" />;
       })}
-      {ART && B.art ? (
+      {v2 ? (
+        // eslint-disable-next-line jsx-a11y/alt-text
+        <image href={`/games/rural2/batiments/${p.b}${two ? `_${dir}${p.flip ? "_inverse" : ""}` : ""}.webp`} x={mid - (two ? 384 : 256)} y={centerY - (two ? 448 : 384)} width={two ? 768 : 512} height={two ? 640 : 512} />
+      ) : ART && B.art ? (
         // eslint-disable-next-line jsx-a11y/alt-text
         <image href={art(`batiments/${p.b}`)} x={mid - w / 2} y={top} width={w} height={w} transform={mirrored ? `translate(${2 * mid} 0) scale(-1 1)` : undefined} />
       ) : (
-        <text x={mid} y={centerY + 2} fontSize={two ? 30 : 24} textAnchor="middle" dominantBaseline="middle" className="re-emoji">{B.emoji}</text>
+        <text x={mid} y={centerY + 8} fontSize={two ? 120 : 96} textAnchor="middle" dominantBaseline="middle" className="re-emoji">{B.emoji}</text>
       )}
-      {label && <text x={mid} y={bottom + 9} fontSize="9" textAnchor="middle" className="re-mb-label">{label}</text>}
-    </g>
-  );
-}
-
-/** Montagne dessinée sur plusieurs parcelles (massif 2 × 2, crête de 2 parcelles) ou pic isolé. */
-function MapSprite({ s, dim }: { s: Sprite; dim: boolean }) {
-  const ps = s.cells.map(pos);
-  // découpe : tout ce qui est au-dessus de ses parcelles reste visible, mais son socle ne déborde pas sur les parcelles de devant
-  const id = `re-clip-${s.cells.join("-")}`;
-  return (
-    <g className={`re-sprite ${dim ? "dim" : ""}`}>
-      <clipPath id={id}>
-        {ps.map((q, k) => <polygon key={k} points={`${q.sx - W / 2},${q.sy} ${q.sx - W / 2},-2000 ${q.sx + W / 2},-2000 ${q.sx + W / 2},${q.sy} ${q.sx},${q.sy + H / 2}`} />)}
-      </clipPath>
-      {s.kind === "massif" ? (
-        <TileImage file={`v2/${s.file}`} cells={s.cells} clip={`url(#${id})`} />
-      ) : (
-        // crête : la même arête sur chacune de ses parcelles, alignées dans son sens (de l'arrière vers l'avant)
-        s.cells.map((c) => <TileImage key={c} file={`v2/${s.file}`} cells={[c]} clip={`url(#${id})`} />)
-      )}
+      {label && <text x={mid} y={bottom + 36} fontSize="36" textAnchor="middle" className="re-mb-label">{label}</text>}
     </g>
   );
 }
 
 /**
- * Carte isométrique d'une commune.
+ * Carte isométrique d'une commune : l'illustration de la carte, puis les bâtiments.
  *  - `drafts` : bâtiments placés mais pas encore validés (en transparence, avec le prénom de qui les a placés) ;
  *  - `placing` : bâtiment en cours de placement → chaque parcelle est colorée selon la prévisualisation ;
  *  - `cursor` : position choisie (bâtiment fantôme) ; `onCell` : parcelle touchée.
  */
 export function IsoMap({ territory, variant = 0, buildings, drafts = [], placing, cursor, onCell, fresh = [], small, style }: {
   territory: Territory;
-  /** configuration de la carte (0, 1 ou 2) */
+  /** carte (0, 1 ou 2) */
   variant?: number;
   buildings: Placed[];
   drafts?: (Placed & { label?: string })[];
-  placing?: { b: BuildingId; dir: Dir; others: Placed[]; population: number } | null;
+  placing?: { b: BuildingId; dir: Dir; flip?: boolean; others: Placed[]; population: number } | null;
   cursor?: number[] | null;
   onCell?: (i: number) => void;
   fresh?: string[];
@@ -302,59 +249,36 @@ export function IsoMap({ territory, variant = 0, buildings, drafts = [], placing
   style?: React.CSSProperties;
 }) {
   const land = terrainOf(territory, variant);
-  const tiles = mapTiles(land, variant);
   const tones = placing
     ? land.map((_, i) => preview({ territory, variant, buildings: placing.others, population: placing.population }, placing.b, cellsFor(placing.b, i, placing.dir), placing.others).tone)
     : null;
-  // bâtiments et montagnes sur plusieurs parcelles, dessinés de l'arrière vers l'avant
-  type Item = { p: Placed; ghost: boolean; label?: string; sprite?: Sprite };
+  // bâtiments dessinés de l'arrière vers l'avant
+  type Item = { p: Placed; ghost: boolean; label?: string };
   const all: Item[] = [...buildings.map((p) => ({ p, ghost: false })), ...drafts.map((p) => ({ p, ghost: true, label: p.label }))];
-  if (placing && cursor) all.push({ p: { id: "?cursor", b: placing.b, cells: cursor }, ghost: true, label: "ici ?" });
-  if (TILES_V2) for (const s of tiles.sprites) all.push({ p: { id: `?${s.kind}${s.cells[0]}`, b: "parc", cells: s.cells }, ghost: false, sprite: s });
-  const depth = (it: Item) => Math.max(...it.p.cells.map((c) => xy(c).x + xy(c).y)) - (it.sprite ? 0.5 : 0);
+  if (placing && cursor) all.push({ p: { id: "?cursor", b: placing.b, cells: cursor, flip: placing.flip }, ghost: true, label: "ici ?" });
+  const depth = (it: Item) => Math.max(...it.p.cells.map((c) => xy(c).x + xy(c).y));
   all.sort((a, b) => depth(a) - depth(b));
-  const order = land.map((_, i) => i).sort((a, b) => xy(a).x + xy(a).y - (xy(b).x + xy(b).y));
+  const cellTitle = (i: number) => `${TERRAINS[land[i]].name}${RISKS[land[i]] ? ` — ${RISKS[land[i]]} à côté` : ""}`;
   return (
-    <svg className={`re-iso ${small ? "small" : ""} ${onCell ? "interactive" : ""} ${territory}`} style={style} viewBox={`${-GRID * W / 2 - 4} ${-H / 2 - 52} ${GRID * W + 8} ${GRID * H + 52 + DEPTH + 18}`} role="img" aria-label={`Carte de la commune (${TERRITORIES[territory].name})`}>
-      {order.map((i) => {
+    <svg className={`re-iso v2 ${small ? "small" : ""} ${onCell ? "interactive" : ""} ${territory}`} style={style} viewBox={VIEW} role="img" aria-label={`Carte de la commune (${TERRITORIES[territory].name} : ${MAPS[territory][variant]?.name ?? ""})`}>
+      {/* eslint-disable-next-line jsx-a11y/alt-text */}
+      <image href={mapImage(territory, variant)} x={0} y={0} width={2048} height={1280} />
+      {tones && land.map((_, i) => {
         const { sx, sy } = pos(i);
-        const T = TERRAINS[land[i]];
-        const { x, y } = xy(i);
-        return (
-          <g key={i} className="re-cell">
-            {!TERRAIN_ART && (x === GRID - 1 || y === GRID - 1) && (
-              <>
-                <polygon points={`${sx - W / 2},${sy} ${sx},${sy + H / 2} ${sx},${sy + H / 2 + DEPTH} ${sx - W / 2},${sy + DEPTH}`} fill={T.side} />
-                <polygon points={`${sx + W / 2},${sy} ${sx},${sy + H / 2} ${sx},${sy + H / 2 + DEPTH} ${sx + W / 2},${sy + DEPTH}`} fill={T.side} opacity=".8" />
-              </>
-            )}
-            {TERRAIN_ART ? (
-              <TileImage file={tilePath(tiles.base[i], TILES_V2).replace(/^terrains\//, "")} cells={[i]} />
-            ) : (
-              <>
-                <polygon points={diamond(sx, sy)} style={{ fill: T.color }} className="re-tile" />
-                <TerrainDecor t={land[i]} sx={sx} sy={sy} />
-              </>
-            )}
-            {tones && <polygon points={diamond(sx, sy)} fill={TONE_FILL[tones[i]]} className={`re-tone ${tones[i]}`} />}
-            <title>{`${T.name}${RISKS[land[i]] ? ` — ${RISKS[land[i]]} à côté` : ""}`}</title>
-          </g>
-        );
+        return <polygon key={`t${i}`} points={diamond(sx, sy)} fill={TONE_FILL[tones[i]]} className={`re-tone ${tones[i]}`} />;
       })}
-      {all.map(({ p, ghost, label, sprite }) =>
-        sprite ? <MapSprite key={p.id} s={sprite} dim={!!placing} /> : <MapBuilding key={p.id} p={p} ghost={ghost} label={label} fresh={fresh.includes(p.id)} />,
-      )}
+      {all.map(({ p, ghost, label }) => <MapBuilding key={p.id} p={p} ghost={ghost} label={label} fresh={fresh.includes(p.id)} />)}
       {/* parcelle choisie : contour bien visible */}
       {cursor?.map((c) => {
         const { sx, sy } = pos(c);
         return <polygon key={`sel${c}`} points={diamond(sx, sy)} className="re-selected" />;
       })}
-      {/* zones de toucher : exactement le losange de chaque parcelle, au-dessus de tout (les images, plus grandes, ne captent rien) */}
-      {onCell && land.map((_, i) => {
+      {/* zones de toucher : exactement le losange de chaque parcelle, au-dessus de tout */}
+      {land.map((_, i) => {
         const { sx, sy } = pos(i);
         return (
-          <polygon key={`hit${i}`} points={diamond(sx, sy)} className="re-hit" onClick={() => onCell(i)}>
-            <title>{`${TERRAINS[land[i]].name}${RISKS[land[i]] ? ` — ${RISKS[land[i]]} à côté` : ""}`}</title>
+          <polygon key={`hit${i}`} points={diamond(sx, sy)} className={onCell ? "re-hit" : "re-area"} onClick={onCell ? () => onCell(i) : undefined}>
+            <title>{cellTitle(i)}</title>
           </polygon>
         );
       })}
@@ -362,14 +286,12 @@ export function IsoMap({ territory, variant = 0, buildings, drafts = [], placing
   );
 }
 
-
 /** Légende des terrains présents sur une carte. */
 export function TerrainLegend({ territory, variant = 0 }: { territory: Territory; variant?: number }) {
   const present = [...new Set(terrainOf(territory, variant))];
   return (
     <div className="re-legend small">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      {present.map((t) => <span key={t} title={TERRAINS[t].hint}>{TERRAIN_ART ? <img src={art(`terrains/${t}`)} alt="" width={28} height={28} className="re-legend-img" /> : <i style={{ background: TERRAINS[t].color }} />} {TERRAINS[t].name}</span>)}
+      {present.map((t) => <span key={t} title={TERRAINS[t].hint}><i style={{ background: TERRAINS[t].color }} /> {TERRAINS[t].emoji} {TERRAINS[t].name}</span>)}
     </div>
   );
 }
@@ -593,7 +515,7 @@ export const nextPhaseName = (room: RoomView) => {
 export function CommuneCard({ room, team, mine, children, showDrafts }: { room: RoomView; team: TeamView; mine?: boolean; children?: React.ReactNode; showDrafts?: boolean }) {
   const pend = room.pending?.find((x) => x.teamId === team.id);
   const fresh = room.phase === "settle" || room.phase === "placement" ? team.buildings.filter((b) => pend?.bought.includes(b.b)).map((b) => b.id) : [];
-  const drafts = showDrafts ? Object.entries(team.drafts).map(([id, d]) => ({ id, b: team.reserve.find((x) => x.id === id)?.b ?? "parc", cells: d.cells, label: d.byName })) : [];
+  const drafts = showDrafts ? Object.entries(team.drafts).map(([id, d]) => ({ id, b: team.reserve.find((x) => x.id === id)?.b ?? "parc", cells: d.cells, flip: d.flip, label: d.byName })) : [];
   return (
     <div className={`re-commune ${mine ? "mine" : ""}`} style={{ ["--team" as string]: team.color }}>
       <div className="re-commune-head">

@@ -42,7 +42,8 @@ export const PHASE_NAMES: Record<Phase, string> = {
 /** Une idée : les bâtiments à acheter (liste vide = économiser cette année). */
 export type Proposal = { id: string; teamId: string; playerId: string; buildings: BuildingId[]; at: number };
 export type ReserveItem = { id: string; b: BuildingId };
-export type Draft = { cells: number[]; by: string };
+/** `flip` : façade retournée (bâtiment de 2 parcelles tourné de 180° ou 270°) */
+export type Draft = { cells: number[]; by: string; flip?: boolean };
 
 export type Team = {
   id: string;
@@ -735,7 +736,7 @@ export function planError(r: Room, t: Team, list: unknown): string | null {
   for (const b of list as BuildingId[]) {
     const B = BUILDINGS[b];
     if (!B) return "Bâtiment inconnu.";
-    if (B.land && B.land !== t.territory) return `« ${B.name} » n'existe qu'en ${TERRITORIES[B.land].name.toLowerCase()}.`;
+    if (B.land && !B.land.includes(t.territory)) return `« ${B.name} » n'existe qu'en ${B.land.map((l) => TERRITORIES[l].name.toLowerCase()).join(" et ")}.`;
     if (B.from > r.round) return `« ${B.name} » sera disponible en année ${B.from}.`;
     if (B.unique && (owned(t, b) || seen.has(b))) return `Une seule « ${B.name} » par commune.`;
     seen.add(b);
@@ -830,14 +831,14 @@ function placingTeam(r: Room, playerId: string) {
 }
 
 /** L'architecte pose (ou déplace) un bâtiment de la réserve sur la carte de son équipe (visible par l'équipe en direct). */
-export function place(r: Room, playerId: string, itemId: string, anchor: number, dir: Dir = "x") {
+export function place(r: Room, playerId: string, itemId: string, anchor: number, dir: Dir = "x", flip = false) {
   const t = placingTeam(r, playerId);
   const item = t.reserve.find((x) => x.id === itemId);
   if (!item) throw new GameError("Ce bâtiment n'est plus dans la réserve.");
   const cells = cellsFor(item.b, Math.floor(anchor), dir === "y" ? "y" : "x");
   const err = placeError(t, item.b, cells, [...t.buildings, ...draftsAsPlaced(t, itemId)]);
   if (err) throw new GameError(err);
-  t.drafts[itemId] = { cells: cells!, by: playerId };
+  t.drafts[itemId] = { cells: cells!, by: playerId, ...(flip && cells!.length === 2 ? { flip: true } : {}) };
 }
 
 export function unplace(r: Room, playerId: string, itemId: string) {
@@ -857,7 +858,7 @@ export function approve(r: Room, playerId: string) {
 function build(r: Room, t: Team) {
   for (const item of t.reserve) {
     const d = t.drafts[item.id];
-    if (d) t.buildings.push({ id: item.id, b: item.b, cells: d.cells });
+    if (d) t.buildings.push({ id: item.id, b: item.b, cells: d.cells, ...(d.flip ? { flip: true } : {}) });
   }
   const done = t.reserve.filter((x) => t.drafts[x.id]);
   if (done.length) say(r, `🏗️ ${t.symbol} ${t.name} construit : ${done.map((x) => BUILDINGS[x.b].name).join(" + ")}.`);

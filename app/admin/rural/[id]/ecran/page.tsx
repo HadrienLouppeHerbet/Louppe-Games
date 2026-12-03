@@ -10,15 +10,15 @@ import { useEffect, useState } from "react";
 import { Who } from "@/components/AvatarView";
 import {
   Board, BuildingIcon, EventCard, IsoMap, PhaseBar, ProfileCard, Ranking, signed, TeamName, teamById, TerritoryBadge, TerritoryComparison,
-} from "@/components/rural/Rural";
+} from "@/components/rural2/Rural";
 import { api, usePoll, useSession } from "@/lib/client";
-import { BUILDINGS, EVENTS, IND_INFO, INDICATORS, PHASE_INFO, PROFILES, TERRITORIES, TERRITORY_IDS } from "@/lib/rural/config";
-import { concerned, type RoomView, type Team, type TeamView } from "@/lib/rural/logic";
+import { BUILDINGS, EVENTS, IND_INFO, INDICATORS, PHASE_INFO, PROFILES, TERRITORIES, TERRITORY_IDS } from "@/lib/rural2/config";
+import { concerned, type RoomView, type Team, type TeamView } from "@/lib/rural2/logic";
 
 export default function RuralScreen() {
   const { id } = useParams<{ id: string }>();
   const { session } = useSession();
-  const { data: room, error } = usePoll(() => api<{ room: RoomView }>(`/api/rural/rooms/${id}`).then((d) => d.room), 1000);
+  const { data: room, error } = usePoll(() => api<{ room: RoomView }>(`/api/rural2/rooms/${id}`).then((d) => d.room), 1000);
   const [full, setFull] = useState(false);
   useEffect(() => {
     const on = () => setFull(!!document.fullscreenElement);

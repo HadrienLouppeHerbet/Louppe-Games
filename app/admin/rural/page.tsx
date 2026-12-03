@@ -4,15 +4,15 @@ import { useState } from "react";
 import SimpleAdmin, { type AdminDef } from "@/components/admin/SimpleAdmin";
 import { SpeedSelect, StepTimer } from "@/components/StepTimer";
 import type { Speed } from "@/lib/timer";
-import { Arrivals, Board, BuildingIcon, EventCard, kEuros, nextPhaseName, PhaseBar, ProfileCard, Ranking, TeamName, TerritoryComparison, YearReport } from "@/components/rural/Rural";
-import { BUILDINGS, DEFAULT_ROUNDS, EVENTS, EVENT_IDS, MAP_VARIANTS, mapName, PHASE_INFO, RULES, TERRITORIES, TERRITORY_IDS } from "@/lib/rural/config";
-import { MAX_PLAYERS, MAX_ROUNDS, MIN_PLAYERS, MIN_TEAMS, PHASE_NAMES, type RoomView, type TeamView } from "@/lib/rural/logic";
+import { Arrivals, Board, BuildingIcon, EventCard, kEuros, nextPhaseName, PhaseBar, ProfileCard, Ranking, TeamName, TerritoryComparison, YearReport } from "@/components/rural2/Rural";
+import { BUILDINGS, DEFAULT_ROUNDS, EVENTS, EVENT_IDS, MAP_VARIANTS, mapName, PHASE_INFO, RULES, TERRITORIES, TERRITORY_IDS } from "@/lib/rural2/config";
+import { MAX_PLAYERS, MAX_ROUNDS, MIN_PLAYERS, MIN_TEAMS, PHASE_NAMES, type RoomView, type TeamView } from "@/lib/rural2/logic";
 
 type Settings = { teams: number; rounds: number; maxPurchases: number; speed: Speed };
 type Act = (b: Record<string, unknown>) => Promise<void>;
 
 const def: AdminDef<RoomView, Settings> = {
-  slug: "rural",
+  slug: "rural2",
   title: "🚜 Rural Empire",
   roomWord: "salle",
   minPlayers: MIN_PLAYERS,
@@ -57,7 +57,7 @@ function Panel({ r, act, busy }: { r: RoomView; act: Act; busy: boolean }) {
       )}
       <div className="card row between">
         <span className="small">Le plateau à projeter (événement, habitants, cartes des communes, bilans, classement) :</span>
-        <Link className="btn" href={`/admin/rural/${r.id}/ecran`} target="_blank">📺 Écran de classe</Link>
+        <Link className="btn" href={`/admin/rural2/${r.id}/ecran`} target="_blank">📺 Écran de classe</Link>
       </div>
 
       {(r.phase === "lobby" || r.phase === "end") && (

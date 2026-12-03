@@ -1,4 +1,4 @@
-import "./rural.css";
+import "@/app/rural/rural.css";
 
 /** Toutes les pages élèves de Rural Empire portent le style « campagne ». */
 export default function RuralLayout({ children }: { children: React.ReactNode }) {
