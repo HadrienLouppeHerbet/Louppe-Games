@@ -203,7 +203,6 @@ function Table({ room, act }: { room: RoomView; act: (b: Record<string, unknown>
             ))}
           </div>
           <div className="small muted center" style={{ marginTop: -4 }}>
-            {t("Fais glisser une carte pour la déplacer (sur téléphone : appui long puis glisse).", "Drag a card to move it (on a phone: long press, then drag).")}{" "}
             {t("Pour sortir, range toutes tes cartes en combinaisons côte à côte.", "To go out, line up all your cards as combinations side by side.")}
           </div>
           {canDiscard && (
