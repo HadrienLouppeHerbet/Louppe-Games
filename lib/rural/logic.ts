@@ -8,10 +8,13 @@
  *   7. Installation (effets de l'événement, conditions des habitants)  8. Bilan (revenus versés)
  *
  * Choix d'implémentation :
- *  - Une idée = 1 à `maxPurchases` bâtiments ; « ne rien acheter » est toujours proposé au vote (coût 0 : il gagne les égalités).
- *  - Au placement, chaque bâtiment de la réserve a UNE position de brouillon (la dernière posée gagne) ; le serveur refuse
- *    les chevauchements. Toute modification annule les validations ; quand tous les membres ont validé, les bâtiments
- *    sont construits. Si l'enseignant passe la phase avant, les bâtiments restants sont placés au meilleur endroit.
+ *  - Une idée = 1 à `maxPurchases` bâtiments, ou aucun (« économiser » : on garde l'argent). « Ne rien acheter » est toujours
+ *    proposé au vote (coût 0 : il gagne les égalités) ; une voix pour une idée « économiser » compte pour « ne rien acheter ».
+ *  - Au placement, un seul élève par commune décide : l'« architecte » de l'année. Le rôle tourne chaque année entre les
+ *    élèves de la commune (ordre d'arrivée ; les IA seulement s'il n'y a qu'elles). Les autres voient la carte en direct et
+ *    le conseillent. Le serveur refuse les chevauchements ; quand l'architecte valide, les bâtiments sont construits.
+ *    S'il quitte la commune, l'élève suivant prend la main. Si l'enseignant passe la phase avant, les bâtiments
+ *    restants sont placés au meilleur endroit.
  *  - Les effets de l'événement sur les indicateurs ne durent que l'année (ils comptent pour les habitants, pas pour le score).
  *  - Chaque commune qui remplit les conditions d'un profil accueille « son » exemplaire du profil.
  */
@@ -35,6 +38,7 @@ export const PHASE_NAMES: Record<Phase, string> = {
   ...(Object.fromEntries(YEAR_PHASES.map((p) => [p, PHASE_INFO[p].name])) as Record<(typeof YEAR_PHASES)[number], string>),
 };
 
+/** Une idée : les bâtiments à acheter (liste vide = économiser cette année). */
 export type Proposal = { id: string; teamId: string; playerId: string; buildings: BuildingId[]; at: number };
 export type ReserveItem = { id: string; b: BuildingId };
 export type Draft = { cells: number[]; by: string };
@@ -55,8 +59,8 @@ export type Team = {
   reserve: ReserveItem[];
   /** placement en cours : id du bâtiment de la réserve → parcelles choisies */
   drafts: Record<string, Draft>;
-  /** joueurs qui ont validé le placement actuel */
-  approvals: string[];
+  /** « architecte » de l'année : le seul élève qui place les bâtiments (change chaque année) */
+  placer?: string | null;
   /** effets de l'événement de l'année sur les indicateurs (remis à zéro chaque année) */
   mods: Partial<Record<Ind, number>>;
   score: number;
@@ -147,6 +151,23 @@ const teamOf = (r: Room, id: string | null | undefined) => r.teams.find((t) => t
 const members = (r: Room, teamId: string) => r.players.filter((p) => p.teamId === teamId);
 const inGame = (r: Room) => r.phase !== "lobby" && r.phase !== "end";
 
+/** Élèves qui peuvent être architecte : les vrais élèves de la commune (les IA seulement s'il n'y a qu'elles), par ordre d'arrivée. */
+function placerPool(r: Room, teamId: string) {
+  const ms = members(r, teamId).sort((a, b) => a.joinedAt - b.joinedAt);
+  const humans = ms.filter((p) => !p.bot);
+  return humans.length ? humans : ms;
+}
+
+/** L'architecte de l'année d'une commune : celui désigné en début d'année, ou le suivant s'il n'est plus là. */
+export function placerOf(r: Room, t: Team): Player | undefined {
+  const pool = placerPool(r, t.id);
+  if (!pool.length) return undefined;
+  const cur = pool.find((p) => p.id === t.placer);
+  if (cur) return cur;
+  // chacun son tour : l'année 1 le premier arrivé, l'année 2 le suivant…
+  return pool[(Math.max(1, r.round) - 1) % pool.length];
+}
+
 function say(r: Room, text: string) {
   r.log.push({ round: r.round, text });
   if (r.log.length > 200) r.log.splice(0, r.log.length - 200);
@@ -157,7 +178,7 @@ function freshTeam(i: number, name?: string, territory?: Territory, variant?: nu
   const land = territory ?? TERRITORY_IDS[i % TERRITORY_IDS.length];
   const t: Team = {
     id: `t${i + 1}`, name: name ?? c.name, color: c.color, symbol: c.symbol, territory: land, variant: variant ?? Math.floor(i / TERRITORY_IDS.length) % MAP_VARIANTS,
-    budget: RULES.startBudget, population: RULES.startPopulation, buildings: [], reserve: [], drafts: {}, approvals: [], mods: {}, score: 0,
+    budget: RULES.startBudget, population: RULES.startPopulation, buildings: [], reserve: [], drafts: {}, placer: null, mods: {}, score: 0,
   };
   t.score = scoreOf(t);
   return t;
@@ -263,7 +284,7 @@ export function moveToTeam(r: Room, playerId: string, teamId: string) {
     if (from && members(r, from).length <= 1) throw new GameError("Une commune ne peut pas rester sans élève pendant la partie.");
     forgetPlayer(r, p.id);
     p.teamId = teamId;
-    if (from) buildIfAllApproved(r, from);
+    if (from) refreshPlacer(r, from);
     say(r, `🔁 ${p.name} rejoint ${t.symbol} ${t.name}.`);
     return;
   }
@@ -541,7 +562,8 @@ function nextRound(r: Room) {
     t.mods = {};
     t.reserve = [];
     t.drafts = {};
-    t.approvals = [];
+    t.placer = null;
+    t.placer = placerOf(r, t)?.id ?? null;
   }
   r.pending = r.teams.map((t) => ({
     teamId: t.id, before: snapshot(t), winner: null, votes: 0, voters: 0, bought: [], autoPlaced: [], eventNotes: [], eventMoney: 0,
@@ -627,7 +649,7 @@ export function planError(r: Room, t: Team, list: unknown): string | null {
   return null;
 }
 
-/** Un joueur dépose ou modifie son idée (phases « Mon idée » et « Concertation »). */
+/** Un joueur dépose ou modifie son idée (phases « Mon idée » et « Concertation ») ; une liste vide = économiser. */
 export function propose(r: Room, playerId: string, buildings: unknown, now = Date.now()) {
   if (r.phase !== "proposals" && r.phase !== "discussion") throw new GameError("Ce n'est pas le moment de proposer.");
   if (r.paused) throw new GameError("La partie est en pause.");
@@ -635,7 +657,8 @@ export function propose(r: Room, playerId: string, buildings: unknown, now = Dat
   const t = teamOf(r, p?.teamId);
   if (!p || !t) throw new GameError("Tu n'as pas d'équipe.");
   const list = Array.isArray(buildings) ? buildings.map(String) : buildings;
-  const err = planError(r, t, list);
+  const save = Array.isArray(list) && list.length === 0;
+  const err = save ? null : planError(r, t, list);
   if (err) throw new GameError(err);
   const mine = r.proposals.find((x) => x.playerId === playerId);
   if (mine) mine.buildings = [...(list as BuildingId[])];
@@ -652,8 +675,10 @@ export function vote(r: Room, playerId: string, choice: string) {
   if (r.paused) throw new GameError("La partie est en pause.");
   const p = find(r, playerId);
   if (!p?.teamId) throw new GameError("Tu n'as pas d'équipe.");
-  if (choice !== "none" && !r.proposals.some((x) => x.id === choice && x.teamId === p.teamId)) throw new GameError("Cette idée n'existe pas dans ton équipe.");
-  r.votes[playerId] = choice;
+  const idea = choice === "none" ? null : r.proposals.find((x) => x.id === choice && x.teamId === p.teamId);
+  if (choice !== "none" && !idea) throw new GameError("Cette idée n'existe pas dans ton équipe.");
+  // voter pour une idée « économiser », c'est voter « ne rien acheter »
+  r.votes[playerId] = idea && idea.buildings.length ? idea.id : "none";
 }
 
 /** Idée gagnante d'une équipe : le plus de voix, puis la moins chère, puis la première déposée. Aucun vote : rien. */
@@ -664,7 +689,7 @@ export function winningPlan(r: Room, teamId: string): { winner: Proposal | null;
   for (const p of voters) count.set(r.votes[p.id], (count.get(r.votes[p.id]) ?? 0) + 1);
   const options = [
     { id: "none", cost: 0, at: -Infinity, prop: null as Proposal | null },
-    ...r.proposals.filter((x) => x.teamId === teamId).map((x) => ({ id: x.id, cost: planCost(r, x.buildings), at: x.at, prop: x as Proposal | null })),
+    ...r.proposals.filter((x) => x.teamId === teamId && x.buildings.length).map((x) => ({ id: x.id, cost: planCost(r, x.buildings), at: x.at, prop: x as Proposal | null })),
   ].map((o) => ({ ...o, n: count.get(o.id) ?? 0 }));
   options.sort((a, b) => b.n - a.n || a.cost - b.cost || a.at - b.at);
   return { winner: options[0].prop, votes: options[0].n, voters: voters.length };
@@ -697,15 +722,18 @@ function resolvePurchases(r: Room) {
 const draftsAsPlaced = (t: Team, except?: string): Placed[] =>
   Object.entries(t.drafts).filter(([id]) => id !== except).map(([id, d]) => ({ id, b: t.reserve.find((x) => x.id === id)!.b, cells: d.cells }));
 
+/** La commune du joueur, s'il est bien l'architecte de l'année (le seul qui place). */
 function placingTeam(r: Room, playerId: string) {
   if (r.phase !== "placement") throw new GameError("Ce n'est pas le moment de placer.");
   if (r.paused) throw new GameError("La partie est en pause.");
   const t = teamOf(r, find(r, playerId)?.teamId);
   if (!t) throw new GameError("Tu n'as pas d'équipe.");
+  const placer = placerOf(r, t);
+  if (placer?.id !== playerId) throw new GameError(`Cette année, c'est ${placer?.name ?? "un autre élève"} qui place les bâtiments. Conseille-le à voix haute !`);
   return t;
 }
 
-/** Un joueur pose (ou déplace) un bâtiment de la réserve sur la carte de son équipe (brouillon partagé). */
+/** L'architecte pose (ou déplace) un bâtiment de la réserve sur la carte de son équipe (visible par l'équipe en direct). */
 export function place(r: Room, playerId: string, itemId: string, anchor: number, dir: Dir = "x") {
   const t = placingTeam(r, playerId);
   const item = t.reserve.find((x) => x.id === itemId);
@@ -714,22 +742,19 @@ export function place(r: Room, playerId: string, itemId: string, anchor: number,
   const err = placeError(t, item.b, cells, [...t.buildings, ...draftsAsPlaced(t, itemId)]);
   if (err) throw new GameError(err);
   t.drafts[itemId] = { cells: cells!, by: playerId };
-  t.approvals = [];
 }
 
 export function unplace(r: Room, playerId: string, itemId: string) {
   const t = placingTeam(r, playerId);
   delete t.drafts[itemId];
-  t.approvals = [];
 }
 
-/** Un joueur valide le placement ; quand toute l'équipe a validé, les bâtiments sont construits. */
+/** L'architecte valide le placement : les bâtiments sont construits. */
 export function approve(r: Room, playerId: string) {
   const t = placingTeam(r, playerId);
   if (!t.reserve.length) throw new GameError("Rien à placer.");
-  if (t.reserve.some((x) => !t.drafts[x.id])) throw new GameError("Placez d'abord tous les bâtiments de la réserve.");
-  if (!t.approvals.includes(playerId)) t.approvals.push(playerId);
-  if (members(r, t.id).every((p) => t.approvals.includes(p.id))) build(r, t);
+  if (t.reserve.some((x) => !t.drafts[x.id])) throw new GameError("Place d'abord tous les bâtiments de la réserve.");
+  build(r, t);
 }
 
 /** Construit les bâtiments placés de la réserve. */
@@ -742,7 +767,6 @@ function build(r: Room, t: Team) {
   if (done.length) say(r, `🏗️ ${t.symbol} ${t.name} construit : ${done.map((x) => BUILDINGS[x.b].name).join(" + ")}.`);
   t.reserve = t.reserve.filter((x) => !t.drafts[x.id]);
   t.drafts = {};
-  t.approvals = [];
   t.score = scoreOf(t);
 }
 
@@ -764,7 +788,6 @@ function resolvePlacement(r: Room) {
     if (tr.autoPlaced.length) say(r, `🤖 ${t.symbol} ${t.name} : placé automatiquement (${tr.autoPlaced.map((b) => BUILDINGS[b].name).join(", ")}).`);
     t.reserve = [];
     t.drafts = {};
-    t.approvals = [];
     t.score = scoreOf(t);
   }
 }
@@ -890,19 +913,18 @@ export function endGame(r: Room) {
   finish(r);
 }
 
-/** Retire l'idée, le vote et la validation d'un élève (il quitte la partie ou change de commune). */
+/** Retire l'idée et le vote d'un élève (il quitte la partie ou change de commune). */
 function forgetPlayer(r: Room, id: string) {
   const gone = new Set(r.proposals.filter((x) => x.playerId === id).map((x) => x.id));
   r.proposals = r.proposals.filter((x) => x.playerId !== id);
   delete r.votes[id];
   for (const [voter, choice] of Object.entries(r.votes)) if (gone.has(choice)) delete r.votes[voter];
-  for (const t of r.teams) t.approvals = t.approvals.filter((x) => x !== id);
 }
 
-/** L'équipe avait peut-être tout validé sauf l'élève parti : on construit. */
-function buildIfAllApproved(r: Room, teamId: string) {
+/** L'architecte a quitté la commune : l'élève suivant prend la main (le placement en cours est gardé). */
+function refreshPlacer(r: Room, teamId: string) {
   const t = teamOf(r, teamId);
-  if (t && r.phase === "placement" && t.reserve.length && t.approvals.length && members(r, t.id).every((m) => t.approvals.includes(m.id))) build(r, t);
+  if (t && inGame(r)) t.placer = placerOf(r, t)?.id ?? null;
 }
 
 export function kick(r: Room, id: string) {
@@ -910,7 +932,7 @@ export function kick(r: Room, id: string) {
   if (!p) throw new GameError("Joueur introuvable.");
   r.players = r.players.filter((x) => x.id !== id);
   forgetPlayer(r, id);
-  if (p.teamId) buildIfAllApproved(r, p.teamId);
+  if (p.teamId) refreshPlacer(r, p.teamId);
   if (inGame(r)) say(r, `🚪 ${p.name} quitte la partie.`);
 }
 
@@ -972,7 +994,6 @@ function runBots(r: Room): boolean {
   for (const p of r.players) {
     if (!p.bot || !p.teamId) continue;
     const t = teamOf(r, p.teamId)!;
-    const humans = members(r, t.id).some((m) => !m.bot);
     if ((r.phase === "proposals" || r.phase === "discussion") && !r.proposals.some((x) => x.playerId === p.id)) {
       const plan = botPlan(r, t, Math.random);
       if (plan) {
@@ -988,18 +1009,17 @@ function runBots(r: Room): boolean {
       vote(r, p.id, best && best.v > 0 ? best.id : "none");
       changed = true;
     }
-    if (r.phase === "placement" && t.reserve.length) {
-      // dans une équipe d'IA, elles placent elles-mêmes ; avec des humains, elles se contentent de valider
-      if (!humans)
-        for (const item of t.reserve)
-          if (!t.drafts[item.id]) {
-            const s = bestSpot(t, item.b, [...t.buildings, ...draftsAsPlaced(t, item.id)]);
-            if (s) {
-              place(r, p.id, item.id, s.anchor, s.dir);
-              changed = true;
-            }
+    // une IA ne place que si elle est l'architecte (jamais à la place d'un élève : les élèves passent avant les IA)
+    if (r.phase === "placement" && t.reserve.length && placerOf(r, t)?.id === p.id) {
+      for (const item of t.reserve)
+        if (!t.drafts[item.id]) {
+          const s = bestSpot(t, item.b, [...t.buildings, ...draftsAsPlaced(t, item.id)]);
+          if (s) {
+            place(r, p.id, item.id, s.anchor, s.dir);
+            changed = true;
           }
-      if (t.reserve.length && t.reserve.every((x) => t.drafts[x.id]) && !t.approvals.includes(p.id)) {
+        }
+      if (t.reserve.every((x) => t.drafts[x.id])) {
         approve(r, p.id);
         changed = true;
       }
@@ -1079,8 +1099,8 @@ export function viewFor(r: Room, viewerId: string | null, admin: boolean) {
         reserve: sameTeam(t.id) ? t.reserve : [],
         reserveCount: t.reserve.length,
         drafts: sameTeam(t.id) ? Object.fromEntries(Object.entries(t.drafts).map(([id, d]) => [id, { ...d, byName: nameOfP(d.by) }])) : {},
-        approvals: t.approvals.map(nameOfP),
-        approvedByMe: !!me && t.approvals.includes(me.id),
+        placer: inGame(r) ? placerOf(r, t)?.id ?? null : null,
+        placerName: inGame(r) ? placerOf(r, t)?.name ?? null : null,
         stats,
         checks: profiles.map((p) => checkProfile(p, t, stats)) as ProfileCheck[],
         members: ms.map((p) => p.id),

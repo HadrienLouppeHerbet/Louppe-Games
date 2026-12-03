@@ -88,7 +88,7 @@ function PhaseScreen({ room }: { room: RoomView }) {
     if (room.phase === "placement")
       return (
         <div className={`re-counter ${pend?.bought.length && !t.reserveCount ? "full" : ""}`}>
-          {!pend?.bought.length ? "🚫 Rien acheté" : t.reserveCount ? <>📍 Placement en cours… {pend.bought.map((b) => <BuildingIcon key={b} b={b} size={26} />)}</> : "✅ Construit !"}
+          {!pend?.bought.length ? "🚫 Rien acheté" : t.reserveCount ? <>📍 {t.placerName ?? "Placement"} place… {pend.bought.map((b) => <BuildingIcon key={b} b={b} size={26} />)}</> : "✅ Construit !"}
         </div>
       );
     if (room.phase === "settle") {

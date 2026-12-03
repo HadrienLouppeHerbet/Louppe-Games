@@ -503,8 +503,8 @@ export const PHASE_INFO: Record<YearPhase, { name: string; emoji: string; todo: 
     tuto: "Ces personnes cherchent une commune. ✅ = condition remplie, ❌ = pas encore. Si à la fin de l'année tout est ✅ (et qu'il reste des logements), elles s'installent chez vous : c'est ce qui rapporte le plus de points.",
   },
   proposals: {
-    name: "Mon idée", emoji: "💡", todo: "Choisis seul 1 ou 2 bâtiments que tu voudrais acheter.",
-    tuto: "Touche un bâtiment pour voir sa fiche, puis « Je propose ». Personne ne voit encore ton idée. Rien n'est acheté ni placé pour l'instant : tu peux changer d'avis.",
+    name: "Mon idée", emoji: "💡", todo: "Choisis seul 1 ou 2 bâtiments que tu voudrais acheter… ou propose d'économiser.",
+    tuto: "Touche un bâtiment pour voir sa fiche, puis « Je propose ». Tu peux aussi proposer de ne rien acheter cette année pour garder l'argent. Personne ne voit encore ton idée. Rien n'est acheté ni placé pour l'instant : tu peux changer d'avis.",
   },
   discussion: {
     name: "Concertation", emoji: "💬", todo: "Comparez vos idées en équipe. Vous pouvez encore changer la vôtre.",
@@ -512,11 +512,11 @@ export const PHASE_INFO: Record<YearPhase, { name: string; emoji: string; todo: 
   },
   vote: {
     name: "Vote", emoji: "🗳️", todo: "Vote pour l'idée que ta commune va acheter.",
-    tuto: "L'idée qui a le plus de voix est achetée (à égalité : la moins chère). Le jeu vérifie tout seul le budget et la place. Les bâtiments achetés vont dans la réserve : ils ne sont pas encore sur la carte.",
+    tuto: "L'idée qui a le plus de voix est achetée (à égalité : la moins chère). Vous pouvez aussi voter « Ne rien acheter » pour économiser : l'argent sera disponible les années suivantes. Le jeu vérifie tout seul le budget et la place. Les bâtiments achetés vont dans la réserve : ils ne sont pas encore sur la carte.",
   },
   placement: {
-    name: "Placement", emoji: "📍", todo: "Choisissez où construire vos bâtiments, puis validez tous ensemble.",
-    tuto: "Touche un bâtiment de la réserve, puis une parcelle. 🟩 vert = bonus de voisinage, ⬜ neutre, 🟧 orange = nuisance ou risque, 🟥 rouge = impossible. Tout le monde voit la carte en direct. Quand c'est bon, chacun appuie sur « Je valide ».",
+    name: "Placement", emoji: "📍", todo: "L'architecte de l'année place les bâtiments ; les autres le conseillent.",
+    tuto: "Cette année, un seul élève de la commune place les bâtiments : l'architecte. Chaque année, c'est quelqu'un d'autre. Il touche un bâtiment de la réserve, puis une parcelle. 🟩 vert = bonus de voisinage, ⬜ neutre, 🟧 orange = nuisance ou risque, 🟥 rouge = impossible. Toute l'équipe voit la carte en direct et peut le conseiller à voix haute. Quand c'est bon, il appuie sur « Valider le placement ».",
   },
   settle: {
     name: "Installation", emoji: "🏠", todo: "Voyons qui s'installe dans votre commune.",

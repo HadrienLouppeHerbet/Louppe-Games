@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  addTeam, advance, approve, chooseTerritory, moveToTeam, pickTeam, removeTeam, setSettings, createRoom, createSolo, eventMoney, join, kick, nextPhase, place, planCost, priceOf, propose, setEvent,
+  addTeam, advance, approve, chooseTerritory, moveToTeam, pickTeam, removeTeam, setSettings, createRoom, createSolo, eventMoney, join, kick, nextPhase, place, placerOf, planCost, priceOf, propose, setEvent,
   soloNext, soloReplay, startGame, currentProfiles, ensureReachableProfiles, reachableProfiles, startWithBots, statsOf, unplace, viewFor, vote, winningPlan, yearIncome, type Room,
 } from "../lib/rural/logic.ts";
 import { activeRules, at, bestSpot, cellsFor, CELLS, checkProfile, computeStats, placeError, preview, scoreOf, terrainOf } from "../lib/rural/board.ts";
@@ -159,29 +159,72 @@ test("vote : égalité → la moins chère ; personne ne vote → rien", () => {
   assert.equal(winningPlan(r, r.teams[1].id).winner, null);
 });
 
-test("placement : brouillon partagé, pas de chevauchement, validation collective, puis construction", () => {
+test("économiser : un élève peut proposer de ne rien acheter, une voix pour cette idée compte pour « ne rien acheter »", () => {
+  const r = room();
+  toPhase(r, "proposals");
+  const [a, b] = mem(r, 0);
+  propose(r, a.id, []);
+  propose(r, b.id, ["parc"]);
+  assert.deepEqual(r.proposals.find((x) => x.playerId === a.id)!.buildings, []);
+  toPhase(r, "vote");
+  const save = r.proposals.find((x) => x.playerId === a.id)!.id;
+  vote(r, a.id, save);
+  assert.equal(r.votes[a.id], "none");
+  vote(r, b.id, save);
+  assert.equal(winningPlan(r, r.teams[0].id).winner, null);
+  nextPhase(r);
+  assert.equal(r.teams[0].budget, 100000);
+  assert.equal(r.teams[0].reserve.length, 0);
+});
+
+test("placement : seul l'architecte de l'année place et valide, sans chevauchement, puis construction", () => {
   const r = room();
   buy(r, ["logements", "transport"]);
   const t = r.teams[0];
-  const [a, b] = mem(r, 0);
+  const a = placerOf(r, t)!;
+  const b = mem(r, 0).find((p) => p.id !== a.id)!;
   const [l, bus] = t.reserve;
   const c = cellOf("campagne", "constructible");
+  // l'autre élève ne peut ni placer ni valider
+  assert.throws(() => place(r, b.id, l.id, c), new RegExp(`c'est ${a.name}`));
   place(r, a.id, l.id, c);
-  assert.throws(() => place(r, b.id, bus.id, c), /déjà prise/);
+  assert.throws(() => unplace(r, b.id, l.id), /qui place/);
+  assert.throws(() => place(r, a.id, bus.id, c), /déjà prise/);
   assert.throws(() => approve(r, a.id), /tous les bâtiments/);
-  place(r, b.id, bus.id, c + 1);
+  place(r, a.id, bus.id, cellOf("campagne", "constructible", 2));
+  unplace(r, a.id, bus.id);
+  place(r, a.id, bus.id, c + 1);
+  assert.throws(() => approve(r, b.id), /qui place/);
   approve(r, a.id);
-  assert.equal(t.buildings.length, 0);
-  // un déplacement annule les validations
-  place(r, b.id, bus.id, cellOf("campagne", "constructible", 2));
-  assert.deepEqual(t.approvals, []);
-  unplace(r, b.id, bus.id);
-  place(r, b.id, bus.id, c + 1);
-  approve(r, a.id);
-  approve(r, b.id);
   assert.equal(t.buildings.length, 2);
   assert.equal(t.reserve.length, 0);
   assert.deepEqual(t.buildings.find((x) => x.b === "logements")!.cells, [c]);
+});
+
+test("placement : l'architecte change chaque année ; s'il part, le suivant prend la main", () => {
+  const r = room(["campagne", "campagne"], 6);
+  const t = r.teams[0];
+  const team = mem(r, 0).map((p) => p.id);
+  const seen: string[] = [];
+  for (let year = 1; year <= 3; year++) {
+    assert.equal(r.round, year);
+    seen.push(placerOf(r, t)!.id);
+    toPhase(r, "summary");
+    nextPhase(r);
+  }
+  // 3 élèves dans la commune : chacun son tour
+  assert.deepEqual([...seen].sort(), [...team].sort());
+  assert.equal(placerOf(r, t)!.id, seen[0]);
+  // l'architecte est exclu pendant le placement : un autre élève de la commune prend la main et peut valider
+  buy(r, ["logements"]);
+  const gone = placerOf(r, t)!;
+  kick(r, gone.id);
+  const next = placerOf(r, t)!;
+  assert.notEqual(next.id, gone.id);
+  assert.equal(next.teamId, t.id);
+  place(r, next.id, t.reserve[0].id, cellOf("campagne", "constructible"));
+  approve(r, next.id);
+  assert.equal(t.reserve.length, 0);
 });
 
 test("placement : l'enseignant passe la phase, les bâtiments non placés le sont au meilleur endroit", () => {
@@ -266,7 +309,7 @@ test("partie de test : seul dans sa commune contre des IA qui construisent, jusq
   assert.throws(() => soloNext(room(), "x"), /enseignant/);
 });
 
-test("partie en classe avec des IA : les IA de l'équipe d'un élève votent et valident, sans placer à sa place", () => {
+test("partie en classe avec des IA : l'élève est toujours l'architecte, les IA votent sans placer à sa place", () => {
   const r = createRoom({ name: "R", maxPlayers: 30, teams: 2, rounds: 3 });
   const me = join(r, "Élève");
   startWithBots(r, () => 0.5);
@@ -274,6 +317,7 @@ test("partie en classe avec des IA : les IA de l'équipe d'un élève votent et 
   toPhase(r, "placement");
   advance(r);
   const mine = r.teams.find((t) => t.id === me.teamId)!;
+  assert.equal(placerOf(r, mine)!.id, me.id);
   assert.equal(Object.keys(mine.drafts).length, 0);
 });
 

@@ -175,7 +175,8 @@ function PlacementStatus({ t, r }: { t: TeamView; r: RoomView }) {
   return (
     <div className="small">
       <TeamName team={t} /> ·{" "}
-      {!bought.length ? "rien acheté" : !t.reserveCount ? "✅ construit" : `📍 ${placed}/${t.reserveCount} placés · validé par ${t.approvals.length}/${t.members.length}${t.approvals.length ? ` (${t.approvals.join(", ")})` : ""}`}
+      {!bought.length ? "rien acheté" : !t.reserveCount ? "✅ construit" : `📍 ${placed}/${t.reserveCount} placés`}
+      {t.placerName && <> · 🏗️ architecte : <b>{t.placerName}</b></>}
     </div>
   );
 }
@@ -185,7 +186,7 @@ function MoveDuringGame({ r, act, busy }: { r: RoomView; act: Act; busy: boolean
   return (
     <details className="card">
       <summary><b>👥 Modifier les équipes</b></summary>
-      <p className="small muted">L'élève déplacé perd son idée, son vote et sa validation de l'année en cours ; il rejoint sa nouvelle commune tout de suite. Une commune ne peut pas rester vide.</p>
+      <p className="small muted">L'élève déplacé perd son idée et son vote de l'année en cours ; il rejoint sa nouvelle commune tout de suite. S'il était l'architecte de l'année, l'élève suivant prend la main. Une commune ne peut pas rester vide.</p>
       <div className="stack" style={{ gap: 4 }}>
         {r.players.filter((p) => !p.bot).map((p) => (
           <div key={p.id} className="row between small">
@@ -273,8 +274,8 @@ function Plans({ r }: { r: RoomView }) {
             <TeamName team={t} /> · {plans.length} idée{plans.length > 1 ? "s" : ""}{r.phase === "vote" ? ` · ${t.voted}/${t.members.length} votes` : ""}
             {plans.map((p) => (
               <div key={p.id} style={{ paddingLeft: 18 }}>
-                • {p.author} : {p.buildings.map((b) => <span key={b}><BuildingIcon b={b} size={18} /> {BUILDINGS[b].name} </span>)} — {kEuros(p.cost)}
-                {r.phase === "vote" && <b> · {p.votes} 🗳️</b>}
+                • {p.author} : {p.buildings.length ? <>{p.buildings.map((b) => <span key={b}><BuildingIcon b={b} size={18} /> {BUILDINGS[b].name} </span>)} — {kEuros(p.cost)}</> : "💰 économiser (ne rien acheter)"}
+                {r.phase === "vote" && p.buildings.length > 0 && <b> · {p.votes} 🗳️</b>}
               </div>
             ))}
             {r.phase === "vote" && <div style={{ paddingLeft: 18 }}>• Ne rien acheter <b>· {r.noneVotes[t.id] ?? 0} 🗳️</b></div>}

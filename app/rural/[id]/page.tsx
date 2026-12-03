@@ -184,6 +184,11 @@ function Playing({ room, act }: { room: RoomView; act: Act }) {
         <Resources team={team} />
       </div>
       <PhaseHint room={room} />
+      {team.placerName && room.phase !== "settle" && room.phase !== "summary" && (
+        <div className="small center">
+          🏗️ Architecte de l'année (place les bâtiments) : <b>{team.placer === room.me?.id ? "toi !" : team.placerName}</b>
+        </div>
+      )}
       {room.paused && <div className="notice center">⏸ L'enseignant a mis le jeu en pause.</div>}
 
       {room.phase === "event" && room.event && (
@@ -240,6 +245,7 @@ function Ideas({ room, team, act }: { room: RoomView; team: TeamView; act: Act }
   const max = room.settings.maxPurchases;
   const cost = planCost(room, draft);
   const changed = JSON.stringify(draft) !== JSON.stringify(mine?.buildings ?? []);
+  const saving = !!mine && !mine.buildings.length;
   const owned = (b: BuildingId) => team.buildings.some((x) => x.b === b);
   const blocked = (b: BuildingId) => {
     const B = BUILDINGS[b];
@@ -248,6 +254,10 @@ function Ideas({ room, team, act }: { room: RoomView; team: TeamView; act: Act }
     if (draft.length >= max) return `${max} maximum`;
     if (priceOf(room, b) > team.budget - cost) return "trop cher";
     return null;
+  };
+  const save = () => {
+    setDraft([]);
+    run({ action: "plan", buildings: [] });
   };
   const toggle = (b: BuildingId) => {
     setErr(null);
@@ -270,7 +280,8 @@ function Ideas({ room, team, act }: { room: RoomView; team: TeamView; act: Act }
         <div className="row" style={{ gap: 6 }}>
           {draft.length ? draft.map((b) => (
             <span key={b} className="chip"><BuildingIcon b={b} size={24} /> {BUILDINGS[b].name} <button className="btn ghost small" onClick={() => toggle(b)} aria-label={`Retirer ${BUILDINGS[b].name}`}>✕</button></span>
-          )) : <span className="muted small">Touche jusqu'à {max} bâtiment{max > 1 ? "s" : ""} dans le catalogue ci-dessous.</span>}
+          )) : saving ? <span className="chip">💰 Économiser : ne rien acheter cette année</span>
+            : <span className="muted small">Touche jusqu'à {max} bâtiment{max > 1 ? "s" : ""} dans le catalogue ci-dessous, ou propose d'économiser.</span>}
         </div>
         <ForecastLine team={team} list={draft} profiles={room.profiles} />
         {err && <div className="error">{err}</div>}
@@ -278,6 +289,7 @@ function Ideas({ room, team, act }: { room: RoomView; team: TeamView; act: Act }
           <button className="btn" disabled={busy || !draft.length || !changed} onClick={() => run({ action: "plan", buildings: draft })}>
             📨 {mine ? "Changer mon idée" : room.phase === "proposals" ? "Je propose" : "Proposer à mon équipe"}
           </button>
+          {!saving && <button className="btn ghost" disabled={busy} onClick={save}>💰 Je propose d'économiser</button>}
           {mine && !changed && <span className="small gold">✅ Idée enregistrée{room.phase === "proposals" ? " (personne ne la voit encore)" : ""}</span>}
           {mine && <button className="btn ghost small" disabled={busy} onClick={() => { setDraft([]); run({ action: "withdraw" }); }}>Retirer mon idée</button>}
         </div>
@@ -319,7 +331,10 @@ function TeamIdeas({ room, team, plans }: { room: RoomView; team: TeamView; plan
             <b>{p.author}{p.playerId === room.me?.id && " (toi)"}</b>
             <span className="badge">💶 {kEuros(p.cost)}</span>
           </div>
-          <div className="row" style={{ gap: 6 }}>{p.buildings.map((b) => <span key={b} className="chip small"><BuildingIcon b={b} size={22} /> {BUILDINGS[b].name}</span>)}</div>
+          <div className="row" style={{ gap: 6 }}>
+            {p.buildings.length ? p.buildings.map((b) => <span key={b} className="chip small"><BuildingIcon b={b} size={22} /> {BUILDINGS[b].name}</span>)
+              : <span className="chip small">💰 Économiser : ne rien acheter, garder l'argent pour plus tard</span>}
+          </div>
           <ForecastLine team={team} list={p.buildings} profiles={room.profiles} />
         </div>
       ))}
@@ -332,7 +347,9 @@ function TeamIdeas({ room, team, plans }: { room: RoomView; team: TeamView; plan
 /** Vote : une idée de l'équipe ou « ne rien acheter », modifiable jusqu'à ce que l'enseignant passe à la suite. */
 function VotePanel({ room, team, act }: { room: RoomView; team: TeamView; act: Act }) {
   const { busy, err, run } = useRun(act);
-  const plans = room.proposals.filter((p) => p.teamId === team.id);
+  const ideas = room.proposals.filter((p) => p.teamId === team.id);
+  const plans = ideas.filter((p) => p.buildings.length);
+  const savers = ideas.filter((p) => !p.buildings.length).map((p) => p.author);
   const myVote = room.me?.vote;
   return (
     <div className="card stack">
@@ -352,7 +369,10 @@ function VotePanel({ room, team, act }: { room: RoomView; team: TeamView; act: A
           </button>
         ))}
         <button className={`re-plan ${myVote === "none" ? "on" : ""}`} disabled={busy} onClick={() => run({ action: "vote", choice: "none" })}>
-          <span>{myVote === "none" ? "✅ " : ""}🚫 Ne rien acheter cette année (on garde l'argent)</span>
+          <span>
+            {myVote === "none" ? "✅ " : ""}💰 Ne rien acheter cette année (on garde les {kEuros(team.budget)} pour plus tard)
+            {savers.length > 0 && <span className="small muted"> · idée de {savers.join(", ")}</span>}
+          </span>
           <span className="re-plan-votes">{room.noneVotes[team.id] ?? 0} 🗳️</span>
         </button>
       </div>
@@ -362,7 +382,7 @@ function VotePanel({ room, team, act }: { room: RoomView; team: TeamView; act: A
   );
 }
 
-/** Phase 6 : placer les bâtiments achetés (brouillon partagé en direct), prévisualiser, valider tous ensemble. */
+/** Phase 6 : l'architecte de l'année place les bâtiments achetés et valide ; les autres suivent la carte en direct. */
 function Placement({ room, team, act }: { room: RoomView; team: TeamView; act: Act }) {
   const { busy, err, run, setErr } = useRun(act);
   const [sel, setSel] = useState<string | null>(null);
@@ -386,6 +406,7 @@ function Placement({ room, team, act }: { room: RoomView; team: TeamView; act: A
   const others: Placed[] = useMemo(() => [...team.buildings, ...drafts.filter((d) => d.id !== sel)], [team.buildings, drafts, sel]);
   const cells = item && cursor !== null ? cellsFor(item.b, cursor, dir) : null;
   const allPlaced = team.reserve.length > 0 && team.reserve.every((x) => team.drafts[x.id]);
+  const isPlacer = team.placer === room.me?.id;
 
   if (!team.reserve.length)
     return (
@@ -396,16 +417,44 @@ function Placement({ room, team, act }: { room: RoomView; team: TeamView; act: A
       </div>
     );
 
+  if (!isPlacer)
+    return (
+      <div className="card stack">
+        <h2 style={{ margin: 0 }}>📍 {team.placerName ?? "L'architecte"} place les bâtiments</h2>
+        <p className="small" style={{ margin: 0 }}>
+          Cette année, c'est <b>{team.placerName}</b> qui décide où construire. Regarde la carte en direct et conseille-le à voix haute !
+          L'année prochaine, ce sera peut-être toi.
+        </p>
+        <div className="re-reserve">
+          {team.reserve.map((x) => (
+            <div key={x.id} className="re-reserve-item">
+              <BuildingIcon b={x.b} size={36} />
+              <span>
+                <b>{BUILDINGS[x.b].name}</b>
+                <span className="small">{team.drafts[x.id] ? "📍 placé (pas encore validé)" : "⏳ à placer"}{BUILDINGS[x.b].size === 2 ? " · 2 parcelles" : ""}</span>
+              </span>
+            </div>
+          ))}
+        </div>
+        <IsoMap territory={team.territory} variant={team.variant} buildings={team.buildings} drafts={drafts} />
+        <TerrainLegend territory={team.territory} variant={team.variant} />
+        <details>
+          <summary className="small muted">Indicateurs actuels</summary>
+          <Indicators ind={team.stats.ind} />
+        </details>
+      </div>
+    );
+
   return (
     <div className="card stack">
-      <h2 style={{ margin: 0 }}>📍 Où construire ?</h2>
+      <h2 style={{ margin: 0 }}>📍 Où construire ? <span className="badge gold">🏗️ Tu es l'architecte de l'année</span></h2>
       <div className="re-reserve">
         {team.reserve.map((x) => (
           <button key={x.id} className={`re-reserve-item ${sel === x.id ? "on" : ""}`} onClick={() => setSel(x.id)}>
             <BuildingIcon b={x.b} size={36} />
             <span>
               <b>{BUILDINGS[x.b].name}</b>
-              <span className="small">{team.drafts[x.id] ? `📍 placé par ${team.drafts[x.id].byName}` : "⏳ à placer"}{BUILDINGS[x.b].size === 2 ? " · 2 parcelles" : ""}</span>
+              <span className="small">{team.drafts[x.id] ? "📍 placé" : "⏳ à placer"}{BUILDINGS[x.b].size === 2 ? " · 2 parcelles" : ""}</span>
             </span>
           </button>
         ))}
@@ -462,12 +511,11 @@ function Placement({ room, team, act }: { room: RoomView; team: TeamView; act: A
       )}
       {err && <div className="error">{err}</div>}
       <div className="re-approve">
-        <button className="btn" disabled={busy || !allPlaced || team.approvedByMe} onClick={() => run({ action: "approve" })}>
-          {team.approvedByMe ? "✅ Tu as validé" : "✅ Je valide ce placement"}
+        <button className="btn" disabled={busy || !allPlaced} onClick={() => run({ action: "approve" })}>
+          ✅ Valider le placement
         </button>
         <span className="small">
-          {allPlaced ? `Validé par ${team.approvals.length} / ${team.members.length}${team.approvals.length ? ` : ${team.approvals.join(", ")}` : ""}` : "Placez tous les bâtiments avant de valider."}
-          {" "}Si quelqu'un déplace un bâtiment, il faut revalider.
+          {allPlaced ? "Ton équipe voit la carte : écoute ses conseils, puis valide. Les bâtiments seront construits." : "Place tous les bâtiments avant de valider."}
         </span>
       </div>
       <details>
