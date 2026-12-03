@@ -1,7 +1,7 @@
 "use client";
 import SimpleAdmin, { type AdminDef } from "@/components/admin/SimpleAdmin";
 import { nameOf } from "@/components/rummy/Cards";
-import { MAX_PLAYERS, MIN_PLAYERS, rankLabel, TOTAL_ROUNDS, type RoomView } from "@/lib/rummy/logic";
+import { MAX_PLAYERS, MIN_PLAYERS, rankLabel, roundName, roundNameLower, TOTAL_ROUNDS, type RoomView } from "@/lib/rummy/logic";
 
 const PHASE: Record<string, string> = { lobby: "En attente", draw: "En jeu", discard: "En jeu", roundEnd: "Fin de manche", end: "Terminée" };
 
@@ -18,11 +18,11 @@ const def: AdminDef<RoomView, { rounds: number }> = {
       <label>Nombre de manches ({s.rounds})</label>
       <input type="range" min={1} max={TOTAL_ROUNDS} value={s.rounds} onChange={(e) => set({ ...s, rounds: Number(e.target.value) })} />
       <p className="small muted" style={{ margin: "4px 0 0" }}>
-        De 3 cartes (manche 1) à {s.rounds + 2} cartes (manche {s.rounds}). Partie complète : {TOTAL_ROUNDS} manches (environ 45 min).
+        De la manche du 3 (3 cartes) à la {roundNameLower(s.rounds)} ({s.rounds + 2} cartes). Partie complète : {TOTAL_ROUNDS} manches (environ 45 min).
       </p>
     </div>
   ),
-  phaseLabel: (r) => (r.phase === "lobby" || r.phase === "end" ? PHASE[r.phase] : `Manche ${r.round}/${r.rounds}`),
+  phaseLabel: (r) => (r.phase === "lobby" || r.phase === "end" ? PHASE[r.phase] : `${roundName(r.round)} (${r.round}/${r.rounds})`),
   summary: (r) =>
     r.phase === "lobby"
       ? `${r.players.length}/${r.maxPlayers} joueurs · ${r.rounds} manches`

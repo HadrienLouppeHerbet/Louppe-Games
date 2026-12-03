@@ -54,14 +54,14 @@ export function RummyRules() {
         <h3>🃏 Les cartes</h3>
         <p>5 familles : ♠ pique, ♥ cœur, ♣ trèfle, ♦ carreau et ☾ lune ; valeurs de 3 à 10, Valet, Dame, Roi (pas d'As ni de 2). Chaque carte existe en 2 exemplaires, plus 6 jokers 🃏.</p>
         <h3>📈 Les manches</h3>
-        <p>Manche 1 : 3 cartes chacun, manche 2 : 4 cartes… jusqu'à 13 cartes à la manche 11. À chaque manche, <b>les cartes de la valeur distribuée deviennent aussi des jokers</b> (manche 1 : les 3, manche 2 : les 4… manche 11 : les Rois). Elles sont marquées d'une étoile.</p>
+        <p>Chaque manche porte le nom de sa valeur : <b>manche du 3</b> (3 cartes chacun), <b>manche du 4</b> (4 cartes)… <b>manche du Valet</b>, <b>manche de la Dame</b>, jusqu'à la <b>manche du Roi</b> (13 cartes). Dans chaque manche, <b>les cartes de cette valeur deviennent aussi des jokers</b> (manche du 3 : les 3, manche du Roi : les Rois). Comme les jokers 🃏, elles ont un fond arc-en-ciel et une étoile.</p>
         <h3>🧩 Les combinaisons</h3>
         <ul>
           <li><b>Groupe</b> : au moins 3 cartes de même valeur (ex. trois 8).</li>
           <li><b>Suite</b> : au moins 3 valeurs qui se suivent dans la même famille (ex. 5-6-7 ♥). Pas de Roi → 3.</li>
           <li>Un <b>joker</b> remplace n'importe quelle carte.</li>
         </ul>
-        <p>Pas besoin de ranger toi-même : <b>le jeu trouve automatiquement la meilleure façon de combiner ta main</b> et te la montre.</p>
+        <p>À la fin de la manche, <b>le jeu combine automatiquement les cartes de chacun</b> pour compter les points. Mais <b>pour sortir, c'est à toi de ranger</b> toutes tes cartes en combinaisons côte à côte (fais-les glisser), puis d'appuyer sur « 👑 Défausser et sortir ».</p>
         <h3>🔁 Ton tour</h3>
         <ol>
           <li>Prends une carte : la pioche (cachée) ou la carte visible de la défausse.</li>
@@ -87,14 +87,14 @@ export function RummyRules() {
       <h3>🃏 The cards</h3>
       <p>5 suits: ♠ spades, ♥ hearts, ♣ clubs, ♦ diamonds and ☾ moons; values 3 to 10, Jack, Queen, King (no Aces or 2s). Each card exists twice, plus 6 jokers 🃏.</p>
       <h3>📈 The rounds</h3>
-      <p>Round 1: 3 cards each, round 2: 4 cards… up to 13 cards in round 11. In each round, <b>the cards with the dealt value are also wild</b> (round 1: the 3s, round 2: the 4s… round 11: the Kings). They are marked with a star.</p>
+      <p>Each round is named after its value: <b>3s round</b> (3 cards each), <b>4s round</b> (4 cards)… <b>Jacks</b>, <b>Queens</b>, up to the <b>Kings round</b> (13 cards). In each round, <b>the cards of that value are also wild</b> (3s round: the 3s, Kings round: the Kings). Like the 🃏 jokers, they have a rainbow background and a star.</p>
       <h3>🧩 Combinations</h3>
       <ul>
         <li><b>Set</b>: at least 3 cards of the same value (e.g. three 8s).</li>
         <li><b>Run</b>: at least 3 consecutive values of the same suit (e.g. 5-6-7 ♥). No King → 3.</li>
         <li>A <b>joker</b> replaces any card.</li>
       </ul>
-      <p>No need to sort them yourself: <b>the game automatically finds the best way to combine your hand</b> and shows it to you.</p>
+      <p>At the end of the round, <b>the game automatically combines everyone's cards</b> to count the points. But <b>to go out, you must line up</b> all your cards as combinations side by side (drag them), then press “👑 Discard and go out”.</p>
       <h3>🔁 Your turn</h3>
       <ol>
         <li>Take a card: from the deck (hidden) or the visible card on the discard pile.</li>

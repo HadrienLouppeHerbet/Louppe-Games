@@ -6,7 +6,7 @@ import { Countdown, Lobby, Modal, RulesButton, useGameRoom } from "@/components/
 import { CardBack, nameOf, PlayingCard, rankOf, RummyRules } from "@/components/rummy/Cards";
 import StudentBar from "@/components/StudentBar";
 import { useSession } from "@/lib/client";
-import { card, CHAT_MAX, type RoomView } from "@/lib/rummy/logic";
+import { card, CHAT_MAX, lineBlocks, roundName, roundNameLower, wildRankForRound, type RoomView } from "@/lib/rummy/logic";
 import { useLang } from "@/lib/i18n";
 import { Who } from "@/components/AvatarView";
 
@@ -32,7 +32,7 @@ export default function RummyGame() {
               <h1 style={{ margin: 0, fontSize: "clamp(2rem, 6vw, 3rem)" }}>{room.name}</h1>
               <div className="row">
                 {room.phase !== "lobby" && (
-                  <span className="badge gold">{t("Manche", "Round")} {room.round}/{room.rounds} · {t("joker", "wild")} : {rankOf(room.wildRank, lang)}</span>
+                  <span className="badge gold">{roundName(room.round, lang)} · {room.round}/{room.rounds}</span>
                 )}
                 {room.phase !== "lobby" && <button className="btn ghost small" onClick={() => setScores(true)}>📊 Scores</button>}
                 <RulesButton><RummyRules /></RulesButton>
@@ -62,13 +62,13 @@ export default function RummyGame() {
 }
 
 function ScoreTable({ room }: { room: RoomView }) {
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const sorted = [...room.players].sort((a, b) => a.total - b.total);
   return (
     <div className="scroll">
       <table className="tally score-table">
         <thead>
-          <tr><th style={{ textAlign: "left" }}>{t("Joueur", "Player")}</th>{Array.from({ length: room.rounds }, (_, i) => <th key={i}>{t("M", "R")}{i + 1}</th>)}<th>Total</th></tr>
+          <tr><th style={{ textAlign: "left" }}>{t("Joueur", "Player")}</th>{Array.from({ length: room.rounds }, (_, i) => <th key={i} title={roundName(i + 1, lang)}>{rankOf(wildRankForRound(i + 1), lang)}</th>)}<th>Total</th></tr>
         </thead>
         <tbody>
           {sorted.map((p, i) => (
@@ -118,6 +118,16 @@ function Table({ room, act }: { room: RoomView; act: (b: Record<string, unknown>
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [handKey, order]);
   const { dragId, bind } = useReorder(hand, setOrder);
+  // combinaisons que le joueur a lui-même formées côte à côte : légèrement écartées du reste de la main
+  const meldEdge = useMemo(() => {
+    const edge = new Map<number, string>();
+    for (const [a, b] of lineBlocks(hand, room.wildRank)) {
+      edge.set(a, "meld-first");
+      edge.set(b - 1, edge.has(b - 1) ? "meld-first meld-last" : "meld-last");
+      for (let k = a; k < b; k++) if (!edge.has(k)) edge.set(k, "meld-in");
+    }
+    return edge;
+  }, [hand, room.wildRank]);
   // repères des animations de cartes (pioche, défausse, joueur dont c'est le tour, main)
   const deckRef = useRef<HTMLDivElement>(null);
   const pileRef = useRef<HTMLDivElement>(null);
@@ -181,8 +191,8 @@ function Table({ room, act }: { room: RoomView; act: (b: Record<string, unknown>
             </div>
           </div>
           <div className="hand" ref={handRef}>
-            {hand.map((id) => (
-              <span key={id} className={`hand-slot ${dragId === id ? "dragging" : ""}`} {...bind(id)}>
+            {hand.map((id, k) => (
+              <span key={id} className={`hand-slot ${meldEdge.get(k) ?? ""} ${dragId === id ? "dragging" : ""}`} {...bind(id)}>
                 <PlayingCard
                   id={id}
                   wild={room.wildRank}
@@ -481,7 +491,7 @@ function RoundResults({ room }: { room: RoomView }) {
   return (
     <div className="card stack">
       <div className="row between">
-        <h2 style={{ margin: 0 }}>📊 {t(`Fin de la manche ${room.round}`, `End of round ${room.round}`)}</h2>
+        <h2 style={{ margin: 0 }}>📊 {t(`Fin de la ${roundNameLower(room.round)}`, `End of the ${roundNameLower(room.round, "en")}`)}</h2>
         <span className="small muted">{t("Manche suivante dans", "Next round in")} <Countdown endsAt={room.phaseEndsAt} serverNow={room.serverNow} /></span>
       </div>
       {room.results.map((res) => (

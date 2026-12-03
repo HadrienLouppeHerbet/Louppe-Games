@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  advance, BOT_DELAY_MS, isLinedUp, sendChat, staffOnly, createSolo, replaySolo, bestArrangement, card, createRoom, currentId, DECK_SIZE, discard, draw, isMeld, join, penalty, startGame, viewFor, type Room,
+  advance, BOT_DELAY_MS, isLinedUp, lineBlocks, sendChat, staffOnly, createSolo, replaySolo, bestArrangement, card, createRoom, currentId, DECK_SIZE, discard, draw, isMeld, join, penalty, startGame, viewFor, type Room,
 } from "../lib/rummy/logic.ts";
 
 /** id d'une carte : famille s (0..4), valeur v (3..13), exemplaire c (0/1). */
@@ -175,4 +175,17 @@ test("chat: only at tables where every human player is a teacher", () => {
   const { room: s, me } = createSolo("Prof Test", 1);
   me.staff = true;
   assert.ok(staffOnly(s));
+});
+
+test("hand blocks: only combinations the player lined up side by side", () => {
+  const W = 3;
+  // carte seule, suite 5-6-7 ♠, carte seule, brelan de 10, carte seule
+  const hand = [C(1, 9), C(0, 5), C(0, 6), C(0, 7), C(2, 12), C(0, 10), C(1, 10), C(3, 10), C(4, 8)];
+  assert.deepEqual(lineBlocks(hand, W), [[1, 4], [5, 8]]);
+  // les mêmes cartes, pas côte à côte : rien n'est repéré
+  assert.deepEqual(lineBlocks([C(0, 5), C(1, 9), C(0, 6), C(0, 7)], W), []);
+  // une suite de 4 reste un seul bloc ; un joker comble un trou
+  assert.deepEqual(lineBlocks([C(0, 5), C(0, 6), C(0, 7), C(0, 8)], W), [[0, 4]]);
+  assert.deepEqual(lineBlocks([C(0, 5), J(), C(0, 7)], W), [[0, 3]]);
+  assert.deepEqual(lineBlocks([C(0, 5), C(1, 6)], W), []);
 });

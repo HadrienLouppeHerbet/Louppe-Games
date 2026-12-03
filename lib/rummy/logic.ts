@@ -42,6 +42,17 @@ export const rankLabel = (rank: number) => (rank === 11 ? "V" : rank === 12 ? "D
 export const rankLabelEn = (rank: number) => (rank === 11 ? "J" : rank === 12 ? "Q" : rank === 13 ? "K" : String(rank));
 export const cardsForRound = (round: number) => round + 2;
 export const wildRankForRound = (round: number) => round + 2;
+/** Nom d'une manche d'après sa valeur joker : « Manche du 3 » … « Manche de la Dame », « Manche du Roi ». */
+export function roundName(round: number, lang: "fr" | "en" = "fr") {
+  const rank = wildRankForRound(round);
+  if (lang === "en") return `${rank === 11 ? "Jacks" : rank === 12 ? "Queens" : rank === 13 ? "Kings" : `${rank}s`} round`;
+  return `Manche ${rank === 11 ? "du Valet" : rank === 12 ? "de la Dame" : rank === 13 ? "du Roi" : `du ${rank}`}`;
+}
+/** Le même nom en minuscule, au milieu d'une phrase (« Fin de la manche du 5 »). */
+export const roundNameLower = (round: number, lang: "fr" | "en" = "fr") => {
+  const s = roundName(round, lang);
+  return s.charAt(0).toLowerCase() + s.slice(1);
+};
 
 export function isWild(id: number, wildRank: number) {
   const c = card(id);
@@ -260,7 +271,7 @@ function deal(r: Room, rng: Rng = Math.random) {
   r.phase = "draw";
   r.phaseEndsAt = null;
   r.lastActionAt = Date.now();
-  say(r, [`🃏 Manche ${r.round} : ${n} cartes chacun, les ${rankLabel(wildRankForRound(r.round))} sont jokers.`, `🃏 Round ${r.round}: ${n} cards each, ${rankLabelEn(wildRankForRound(r.round))}s are wild.`]);
+  say(r, [`🃏 ${roundName(r.round)} : ${n} cartes chacun, les ${rankLabel(wildRankForRound(r.round))} sont jokers.`, `🃏 ${roundName(r.round, "en")}: ${n} cards each, ${rankLabelEn(wildRankForRound(r.round))}s are wild.`]);
 }
 
 function requireTurn(r: Room, playerId: string, phase: Phase) {
@@ -303,6 +314,30 @@ export function isLinedUp(ordered: number[], wildRank: number): boolean {
     for (let start = 0; start <= end - 3 && !ok[end]; start++)
       if (ok[start] && isMeld(ordered.slice(start, end), wildRank)) ok[end] = true;
   return ok[n];
+}
+
+/**
+ * Combinaisons déjà formées par le joueur dans SA main, telle qu'il l'a rangée : des cartes côte à côte
+ * (au moins 3) qui forment un groupe ou une suite. Rien n'est déplacé : on ne fait que les repérer.
+ * Renvoie les tranches [début, fin[ ; on couvre le plus de cartes possible, avec le moins de tranches.
+ */
+export function lineBlocks(ordered: number[], wildRank: number): [number, number][] {
+  const n = ordered.length;
+  // best[i] : meilleur découpage des i premières cartes (cartes couvertes, nombre de tranches, d'où l'on vient)
+  const best: { covered: number; blocks: number; from: number; meld: boolean }[] = [{ covered: 0, blocks: 0, from: -1, meld: false }];
+  for (let end = 1; end <= n; end++) {
+    const prev = best[end - 1];
+    let b = { covered: prev.covered, blocks: prev.blocks, from: end - 1, meld: false };
+    for (let start = 0; start <= end - 3; start++) {
+      if (!isMeld(ordered.slice(start, end), wildRank)) continue;
+      const covered = best[start].covered + end - start, blocks = best[start].blocks + 1;
+      if (covered > b.covered || (covered === b.covered && blocks < b.blocks)) b = { covered, blocks, from: start, meld: true };
+    }
+    best.push(b);
+  }
+  const out: [number, number][] = [];
+  for (let end = n; end > 0; end = best[end].from) if (best[end].meld) out.unshift([best[end].from, end]);
+  return out;
 }
 
 /**
@@ -349,7 +384,7 @@ function scoreRound(r: Room, now: number) {
     p.total += pen;
     return { playerId: id, penalty: pen, melds: a.melds, leftover: a.leftover };
   });
-  say(r, [`📊 Fin de la manche ${r.round}.`, `📊 End of round ${r.round}.`]);
+  say(r, [`📊 Fin de la ${roundNameLower(r.round)}.`, `📊 End of the ${roundNameLower(r.round, "en")}.`]);
   if (r.round >= r.rounds) {
     const min = Math.min(...r.players.map((p) => p.total));
     r.winners = r.players.filter((p) => p.total === min).map((p) => p.id);
