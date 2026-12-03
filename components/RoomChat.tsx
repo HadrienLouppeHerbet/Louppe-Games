@@ -8,13 +8,14 @@ import { useEffect, useRef, useState } from "react";
 import { CHAT_MAX, type ChatMessage } from "@/lib/chat";
 import { useLang } from "@/lib/i18n";
 
-type ChatRoom = { id: string; chat?: ChatMessage[] | null; me?: { id: string } | null; isGm?: boolean; gmId?: string | null };
+type ChatRoom = { id: string; chat?: ChatMessage[] | null; me?: { id: string } | null; isGm?: boolean; gmId?: string | null; solo?: boolean };
 
 export default function RoomChat({ game, room, act }: { game: string; room: object; act: (b: Record<string, unknown>) => Promise<void> }) {
   const r = room as ChatRoom;
   // Loup-Garou : le maître du jeu n'est pas un joueur, mais il écrit aussi
   const meId = r.me?.id ?? (r.isGm ? r.gmId ?? null : null);
-  if (!r.chat || !meId) return null;
+  // pas de tchat en partie solo contre les robots
+  if (!r.chat || !meId || r.solo) return null;
   return <ChatBubble game={game} roomId={r.id} msgs={r.chat} meId={meId} act={act} />;
 }
 

@@ -238,3 +238,6 @@ body:has(.chat-fab) main { padding-bottom: 90px; }
 .chat-list { max-height: 220px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding-right: 4px; }
 .chat-msg { padding: 6px 10px; border-radius: 10px; background: rgba(255, 255, 255, .06); overflow-wrap: anywhere; }
 .chat-msg.mine { background: rgba(255, 210, 90, .14); align-self: flex-end; }
+
+/* confettis de victoire (au-dessus du jeu, sans gêner les clics) */
+.confetti-canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 70; }

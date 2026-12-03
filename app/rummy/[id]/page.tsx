@@ -7,6 +7,7 @@ import { CardBack, nameOf, PlayingCard, rankOf, RummyRules } from "@/components/
 import StudentBar from "@/components/StudentBar";
 import { HostBar } from "@/components/HostRoom";
 import RoomChat from "@/components/RoomChat";
+import Confetti from "@/components/Confetti";
 import { useSession } from "@/lib/client";
 import { card, lineBlocks, roundName, roundNameLower, wildRankForRound, type RoomView } from "@/lib/rummy/logic";
 import { useLang } from "@/lib/i18n";
@@ -133,6 +134,8 @@ function Table({ room, act }: { room: RoomView; act: (b: Record<string, unknown>
     return edge;
   }, [hand, room.wildRank]);
   // repères des animations de cartes (pioche, défausse, joueur dont c'est le tour, main)
+  // fin de partie : les confettis partent de la couronne
+  const crownRef = useRef<HTMLDivElement>(null);
   const deckRef = useRef<HTMLDivElement>(null);
   const pileRef = useRef<HTMLDivElement>(null);
   const turnRef = useRef<HTMLDivElement>(null);
@@ -146,7 +149,8 @@ function Table({ room, act }: { room: RoomView; act: (b: Record<string, unknown>
     <>
       {room.phase === "end" && (
         <div className="card center stack">
-          <div style={{ fontSize: "3rem" }}>👑</div>
+          <Confetti origin={crownRef} />
+          <div ref={crownRef} style={{ fontSize: "3rem" }}>👑</div>
           <div className="big-result">{room.winners.map((w) => nameOf(room, w)).join(t(" et ", " and "))} {room.winners.length > 1 ? t("gagnent", "win") : t("gagne", "wins")}{t(" !", "!")}</div>
           <ScoreTable room={room} />
           {room.solo && me && (
