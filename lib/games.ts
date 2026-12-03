@@ -94,4 +94,20 @@ export const GAMES: GameInfo[] = [
       short: "Make your rural village thrive in 10 years!",
     },
   },
+  {
+    slug: "rural2",
+    name: "Rural Empire V2",
+    subject: "Histoire-Géo",
+    description:
+      "Nouvelle version graphique (en préparation) : chaque équipe dirige une commune rurale sur l'une des neuf nouvelles cartes illustrées.",
+    short: "Fais prospérer ta commune rurale en 10 ans !",
+    emoji: "🚜",
+    image: "/games/rural.webp",
+    en: {
+      name: "Rural Empire V2",
+      subject: "History-Geography",
+      description: "Each team runs a rural village: build, attract new residents, grow the economy and protect the environment, voting together every year.",
+      short: "Make your rural village thrive in 10 years!",
+    },
+  },
 ];

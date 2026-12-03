@@ -312,3 +312,13 @@ button.re-bcard { cursor: pointer; }
 .re-helps { display: flex; flex-direction: column; gap: 2px; font-size: .78rem; font-weight: 800; color: #9fe0ff; }
 @media (prefers-reduced-motion: reduce) { .re-selected { animation: none; } }
 .re-sprite { pointer-events: none; } .re-sprite.dim { opacity: .45; }
+
+/* Rural Empire V2 : carte illustrée (coordonnées de l'image 2048 × 1280, soit 4 fois celles de la V1) */
+.re-iso.v2 { max-width: 760px; }
+.re-iso.v2 .re-tone { stroke-width: 3; }
+.re-iso.v2 .re-foot { stroke-width: 3; }
+.re-iso.v2 .re-mb.ghost .re-foot { stroke-width: 5; stroke-dasharray: 12 8; }
+.re-iso.v2 .re-selected { stroke-width: 9; }
+.re-iso.v2 .re-mb-label { stroke-width: 9px; }
+.re-iso.v2 .re-area { fill: transparent; stroke: none; }
+.re-iso.v2 .re-hit:hover { fill: rgba(255, 255, 255, .3); }
