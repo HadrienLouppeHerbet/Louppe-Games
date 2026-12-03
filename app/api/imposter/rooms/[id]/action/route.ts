@@ -1,4 +1,5 @@
 import { currentStudent, isStaff } from "@/lib/auth";
+import { addChat, clearChat } from "@/lib/chat";
 import { isHost, notHost, touchHosted } from "@/lib/hosted";
 import { body, fail, handle, ok } from "@/lib/http";
 import {
@@ -31,8 +32,8 @@ type Body = {
   target?: string;
 };
 
-const PLAYER_ACTIONS = new Set(["leave", "clue", "vote"]);
-const ADMIN_ACTIONS = new Set(["start", "skip", "forceVote", "nextRound", "kick", "lobby", "resetScores"]);
+const PLAYER_ACTIONS = new Set(["leave", "clue", "vote", "chat"]);
+const ADMIN_ACTIONS = new Set(["start", "skip", "forceVote", "nextRound", "kick", "lobby", "resetScores", "chatClear"]);
 
 export async function POST(req: Request, { params }: Ctx) {
   return handle(async () => {
@@ -66,6 +67,7 @@ export async function POST(req: Request, { params }: Ctx) {
         if (action === "leave") leaveRoom(r, pid);
         else if (action === "clue") submitClue(r, pid, b.text ?? null);
         else if (action === "vote") castVote(r, pid, String(b.target ?? ""));
+        else if (action === "chat") addChat(r, me, b.text);
       });
       await touchHosted("imposter", room);
       return ok({ room: { ...viewFor(room, action === "leave" ? null : pid, false), host: room.host ?? null } });
@@ -85,6 +87,7 @@ export async function POST(req: Request, { params }: Ctx) {
         else if (action === "kick") kickPlayer(r, String(b.target ?? ""));
         else if (action === "lobby") backToLobby(r);
         else if (action === "resetScores") resetScores(r);
+        else if (action === "chatClear") clearChat(r);
       });
       if (staff) return ok({ room: { ...viewFor(room, null, true), host: room.host ?? null } });
       await touchHosted("imposter", room);

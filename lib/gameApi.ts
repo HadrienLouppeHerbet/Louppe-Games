@@ -3,6 +3,7 @@
  * Les élèves peuvent aussi créer une salle temporaire dont ils sont l'hôte (voir hosted.ts).
  */
 import { currentStudent, isStaff } from "./auth.ts";
+import { addChat, chatFor, clearChat, type ChatMessage } from "./chat.ts";
 import { createHosted, hostedName, isHost, notHost, purgeHosted, touchHosted, unregisterHosted } from "./hosted.ts";
 import { body, fail, handle, ok } from "./http.ts";
 import { GameError } from "./imposter/logic.ts";
@@ -14,6 +15,7 @@ type P = { id: string; token: string; name: string };
 type Body = Record<string, unknown> & { action?: string; pid?: string; token?: string };
 /** salle d'élève : nom de l'élève hôte */
 type Hostable = { host?: string | null };
+type WithChat = { chat?: ChatMessage[] | null };
 
 export type GameDef<R extends BaseRoom & { name: string; players: P[] }> = {
   repo: Repo<R>;
@@ -37,7 +39,8 @@ const SCREEN_TTL = 6;
 const hostOf = (r: unknown) => (r as Hostable).host ?? null;
 
 async function viewOf<R extends BaseRoom & { name: string; players: P[] }>(g: GameDef<R>, r: R, viewerId: string | null, admin: boolean) {
-  const v = { ...(g.view(r, viewerId, admin) as object), host: hostOf(r) };
+  // tchat de la salle : les joueurs et le formateur
+  const v = { ...(g.view(r, viewerId, admin) as object), host: hostOf(r), chat: chatFor(r as R & WithChat, !!viewerId || admin) };
   if (!g.screenKey) return v;
   return { ...v, screenOn: !!(await kv.get(g.screenKey(r.id))) };
 }
@@ -142,6 +145,18 @@ export function actionRoute<R extends BaseRoom & { name: string; players: P[] }>
         return ok({ pid: result.id, token: result.token, room: await viewOf(g, room, result.id, false) });
       }
 
+      // tchat de la salle : tout joueur de la salle
+      if (action === "chat") {
+        const pid = String(b.pid ?? "");
+        const { room } = await g.repo.mutateRoom(id, (r) => {
+          const me = r.players.find((p) => p.id === pid && p.token === b.token);
+          if (!me) throw new GameError("Tu ne fais pas partie de cette salle.");
+          addChat(r as R & WithChat, me, b.text);
+        });
+        await touchHosted(g.repo.prefix, room as R & Hostable);
+        return ok({ room: await viewOf(g, room, pid, false) });
+      }
+
       // une action qui existe des deux côtés (ex. « reveal ») : sans identifiant joueur, c'est le formateur
       if (action === "leave" || (g.playerActions[action] && (b.pid || !g.adminActions[action]))) {
         const pid = String(b.pid ?? "");
@@ -155,7 +170,8 @@ export function actionRoute<R extends BaseRoom & { name: string; players: P[] }>
         return ok({ room: await viewOf(g, room, action === "leave" ? null : pid, false) });
       }
 
-      const adminFn = g.adminActions[action];
+      // effacer le tchat : le formateur, ou l'hôte d'une salle d'élève
+      const adminFn = action === "chatClear" ? (r: R) => clearChat(r as R & WithChat) : g.adminActions[action];
       if (adminFn) {
         if (await isStaff()) {
           const { room } = await g.repo.mutateRoom(id, (r) => adminFn(r, b));
@@ -163,7 +179,7 @@ export function actionRoute<R extends BaseRoom & { name: string; players: P[] }>
         }
         // l'hôte d'une salle d'élève : seulement les actions prévues, et il garde sa vue de joueur
         const student = await currentStudent();
-        if (!student || !g.hostActions?.includes(action)) return fail("Accès réservé au formateur.", 401);
+        if (!student || !(g.hostActions?.includes(action) || action === "chatClear")) return fail("Accès réservé au formateur.", 401);
         const { room } = await g.repo.mutateRoom(id, (r) => {
           if (!isHost(r as R & Hostable, student.name)) notHost();
           adminFn(r, b);

@@ -1,4 +1,5 @@
 import { currentStudent, isStaff } from "@/lib/auth";
+import { addChat, clearChat } from "@/lib/chat";
 import { isHost, touchHosted } from "@/lib/hosted";
 import { body, fail, handle, ok } from "@/lib/http";
 import { GameError } from "@/lib/imposter/logic";
@@ -11,10 +12,10 @@ import { mutateRoom } from "@/lib/werewolf/repo";
 export const dynamic = "force-dynamic";
 
 type Ctx = { params: Promise<{ id: string }> };
-type Body = { action?: string; pid?: string; token?: string; wantGm?: boolean; target?: string | null; save?: boolean; poison?: string | null };
+type Body = { action?: string; pid?: string; token?: string; text?: string; wantGm?: boolean; target?: string | null; save?: boolean; poison?: string | null };
 
 /** Actions que l'élève hôte d'une salle d'élève peut faire, même sans être maître du jeu (rien de secret). */
-const HOST_ACTIONS = new Set(["start", "kick", "lobby"]);
+const HOST_ACTIONS = new Set(["start", "kick", "lobby", "chatClear"]);
 
 /** Actions du maître du jeu (aussi autorisées au formateur). */
 const GM_ACTIONS: Record<string, (r: Room, b: Body) => void> = {
@@ -28,6 +29,7 @@ const GM_ACTIONS: Record<string, (r: Room, b: Body) => void> = {
   hunter: (r, b) => hunterShoot(r, b.target || null),
   kick: (r, b) => kick(r, String(b.target ?? "")),
   lobby: (r) => backToLobby(r),
+  chatClear: (r) => clearChat(r),
 };
 
 export async function POST(req: Request, { params }: Ctx) {
@@ -61,6 +63,12 @@ export async function POST(req: Request, { params }: Ctx) {
       if (action === "leave") {
         if (!isGm && !player) throw new GameError("Tu ne fais pas partie de cette salle.");
         return leave(r, String(b.pid));
+      }
+      // tchat de la salle : joueurs et maître du jeu
+      if (action === "chat") {
+        const who = player ?? (isGm ? r.gm : null);
+        if (!who) throw new GameError("Tu ne fais pas partie de cette salle.");
+        return addChat(r, who, b.text);
       }
       if (action === "vote") {
         if (!player) throw new GameError("Tu ne fais pas partie de cette salle.");

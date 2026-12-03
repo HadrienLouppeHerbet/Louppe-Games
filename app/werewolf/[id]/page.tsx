@@ -4,6 +4,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import StudentBar from "@/components/StudentBar";
 import { HostBar } from "@/components/HostRoom";
+import RoomChat from "@/components/RoomChat";
 import GmConsole from "@/components/werewolf/GmConsole";
 import { DeathNews, Graveyard, nameOf, RoleCard, roleLabel, roleName, VoteBoard, Winner } from "@/components/werewolf/Parts";
 import { api, loadCreds, saveCreds, usePoll, useSession, type Creds } from "@/lib/client";
@@ -56,6 +57,7 @@ export default function WerewolfGame() {
               <h1 style={{ margin: 0, fontSize: "clamp(2rem, 6vw, 3rem)" }}>{room.name}</h1>
               {room.isGm ? <span className="badge gold">🎩 {t("Maître du jeu", "Game master")}</span> : room.gmName ? <span className="badge">{t("MJ", "GM")} : {room.gmName}</span> : null}
             </div>
+            <RoomChat game="werewolf" room={room} act={act} />
             <HostBar slug="werewolf" room={room} session={session} act={act} minPlayers={5} />
             {room.isGm ? (
               <>

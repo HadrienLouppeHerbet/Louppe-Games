@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { ChatLog } from "@/components/RoomChat";
 import AdminGate from "@/components/AdminGate";
 import GmConsole from "@/components/werewolf/GmConsole";
 import { nameOf } from "@/components/werewolf/Parts";
@@ -174,6 +175,7 @@ function RoomPanel({ id, onDeleted }: { id: string; onDeleted: () => void }) {
       {room.lastDeaths.length > 0 && room.phase === "night" && (
         <p className="small muted">Dernières victimes : {room.lastDeaths.map((d) => nameOf(room, d)).join(", ")}</p>
       )}
+      <ChatLog chat={room.chat} act={(b) => act(b)} />
     </div>
   );
 }

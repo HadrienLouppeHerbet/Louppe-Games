@@ -60,6 +60,8 @@ export type Room = {
   name: string;
   /** salle d'élève : nom de l'élève hôte (voir lib/hosted.ts) */
   host?: string | null;
+  /** tchat de la salle (voir lib/chat.ts) */
+  chat?: import("../chat.ts").ChatMessage[];
   maxPlayers: number;
   autoStart: boolean;
   clueMode: ClueMode;
@@ -497,6 +499,7 @@ export function viewFor(r: Room, playerId: string | null, admin: boolean) {
   }
 
   return {
+    chat: r.chat && (me || admin) ? r.chat : me || admin ? [] : null,
     id: r.id,
     name: r.name,
     phase: r.phase,

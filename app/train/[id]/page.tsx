@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Countdown, Lobby, RulesButton, useGameRoom } from "@/components/common";
 import StudentBar from "@/components/StudentBar";
 import { amHost, HostBar } from "@/components/HostRoom";
+import RoomChat from "@/components/RoomChat";
 import { StepTimer } from "@/components/StepTimer";
 import { Avatar, CARD_IMG, CardChip, cardName, cardText, LootTokens, nameOf, PlayOrder, TrainBoard, TrainRules, WaitingWagon } from "@/components/train/Train";
 import { CHARACTERS, cardUrl, frameUrl } from "@/lib/train/sprites";
@@ -38,6 +39,7 @@ export default function TrainGame() {
                 <RulesButton><TrainRules /></RulesButton>
               </div>
             </div>
+            <RoomChat game="train" room={room} act={act} />
             <HostBar slug="train" room={room} session={session} act={act} minPlayers={3} buttons={[{ action: "startBots", label: t("🤖 Compléter avec des robots et lancer", "🤖 Fill with robots and start"), show: room.phase === "lobby" }]} />
             {room.phase !== "end" && (
               <StepTimer

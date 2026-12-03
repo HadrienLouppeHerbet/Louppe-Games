@@ -3,6 +3,8 @@ import { useState } from "react";
 import AdminGate from "@/components/AdminGate";
 import { api, usePoll } from "@/lib/client";
 import { Who } from "@/components/AvatarView";
+import { ChatLog } from "@/components/RoomChat";
+import type { ChatMessage } from "@/lib/chat";
 
 type BaseView = { id: string; name: string; phase: string; maxPlayers: number; players: { id: string; name: string }[] };
 
@@ -173,6 +175,7 @@ function Panel<V extends BaseView, S>({ def, id, onDeleted }: { def: AdminDef<V,
         </div>
       </div>
       {def.panel(room, act, busy)}
+      <ChatLog chat={(room as { chat?: ChatMessage[] | null }).chat} act={act} busy={busy} />
     </div>
   );
 }

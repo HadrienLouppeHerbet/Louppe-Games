@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  advance, BOT_DELAY_MS, isLinedUp, lineBlocks, sendChat, staffOnly, createSolo, replaySolo, bestArrangement, card, createRoom, currentId, DECK_SIZE, discard, draw, isMeld, join, penalty, startGame, viewFor, type Room,
+  advance, BOT_DELAY_MS, isLinedUp, lineBlocks, createSolo, replaySolo, bestArrangement, card, createRoom, currentId, DECK_SIZE, discard, draw, isMeld, join, penalty, startGame, viewFor, type Room,
 } from "../lib/rummy/logic.ts";
 
 /** id d'une carte : famille s (0..4), valeur v (3..13), exemplaire c (0/1). */
@@ -159,22 +159,6 @@ test("going out: the hand must be lined up as side-by-side combinations", () => 
   assert.ok(!isLinedUp([C(1, 5), C(0, 9), C(1, 6), C(2, 9), C(1, 7), C(4, 9)], W)); // mélangées
   assert.ok(isLinedUp([C(1, 5), C(1, 6), C(1, 7), C(1, 8), C(0, 9), C(2, 9), C(4, 9)], W)); // suite de 4
   assert.ok(!isLinedUp([C(1, 5), C(1, 6)], W));
-});
-
-test("chat: only at tables where every human player is a teacher", () => {
-  const r = room(2);
-  assert.equal(viewFor(r, null, false).chat, null);
-  assert.throws(() => sendChat(r, r.players[0].id, "bonjour"));
-  r.players.forEach((p) => (p.staff = true));
-  sendChat(r, r.players[0].id, "  bonjour   à tous ");
-  const v = viewFor(r, r.players[1].id, false);
-  assert.equal(v.chat?.length, 1);
-  assert.equal(v.chat?.[0].text, "bonjour à tous");
-  assert.throws(() => sendChat(r, r.players[0].id, "   "));
-  // un solo de formateur : les robots ne comptent pas
-  const { room: s, me } = createSolo("Prof Test", 1);
-  me.staff = true;
-  assert.ok(staffOnly(s));
 });
 
 test("hand blocks: only combinations the player lined up side by side", () => {

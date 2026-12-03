@@ -6,8 +6,9 @@ import { Countdown, Lobby, Modal, RulesButton, useGameRoom } from "@/components/
 import { CardBack, nameOf, PlayingCard, rankOf, RummyRules } from "@/components/rummy/Cards";
 import StudentBar from "@/components/StudentBar";
 import { HostBar } from "@/components/HostRoom";
+import RoomChat from "@/components/RoomChat";
 import { useSession } from "@/lib/client";
-import { card, CHAT_MAX, lineBlocks, roundName, roundNameLower, wildRankForRound, type RoomView } from "@/lib/rummy/logic";
+import { card, lineBlocks, roundName, roundNameLower, wildRankForRound, type RoomView } from "@/lib/rummy/logic";
 import { useLang } from "@/lib/i18n";
 import { Who } from "@/components/AvatarView";
 
@@ -56,7 +57,7 @@ export default function RummyGame() {
             ) : (
               <Table room={room} act={act} />
             )}
-            {room.chat && room.me && <Chat room={room} act={act} />}
+            <RoomChat game="rummy" room={room} act={act} />
           </>
         )}
       </main>
@@ -439,54 +440,6 @@ function useReorder(hand: number[], setOrder: (o: number[]) => void) {
   return { dragId, bind };
 }
 
-/** Petit tchat, affiché seulement aux tables où ne jouent que des formateurs. */
-function Chat({ room, act }: { room: RoomView; act: (b: Record<string, unknown>) => Promise<void> }) {
-  const { t } = useLang();
-  const [text, setText] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
-  const listRef = useRef<HTMLDivElement>(null);
-  const msgs = room.chat ?? [];
-  useEffect(() => {
-    const el = listRef.current;
-    if (el) el.scrollTop = el.scrollHeight;
-  }, [msgs.length]);
-
-  async function send(e: React.FormEvent) {
-    e.preventDefault();
-    if (!text.trim()) return;
-    setBusy(true);
-    setErr(null);
-    try {
-      await act({ action: "chat", text });
-      setText("");
-    } catch (e) {
-      setErr((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <div className="card stack">
-      <h3 style={{ margin: 0 }}>💬 {t("Tchat", "Chat")} <span className="small muted">· {t("entre formateurs", "teachers only")}</span></h3>
-      <div className="chat-list" ref={listRef}>
-        {msgs.length === 0 && <div className="small muted">{t("Aucun message pour l'instant.", "No messages yet.")}</div>}
-        {msgs.map((m, i) => (
-          <div key={i} className={`chat-msg ${m.pid === room.me?.id ? "mine" : ""}`}>
-            <b>{m.name}</b> <span className="small muted">{new Date(m.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
-            <div>{m.text}</div>
-          </div>
-        ))}
-      </div>
-      <form className="row" onSubmit={send}>
-        <input style={{ flex: 1 }} value={text} maxLength={CHAT_MAX} onChange={(e) => setText(e.target.value)} placeholder={t("Écrire un message…", "Write a message…")} />
-        <button className="btn small" disabled={busy || !text.trim()}>{t("Envoyer", "Send")}</button>
-      </form>
-      {err && <div className="error">{err}</div>}
-    </div>
-  );
-}
 
 function RoundResults({ room }: { room: RoomView }) {
   const { t } = useLang();

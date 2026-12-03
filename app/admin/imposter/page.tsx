@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { ChatLog } from "@/components/RoomChat";
 import AdminGate from "@/components/AdminGate";
 import ImposterTools from "@/components/imposter/Tools";
 import { EndPanel, History, nameOf, OrderPanel, RevealPanel, Tally } from "@/components/imposter/Board";
@@ -501,6 +502,7 @@ function RoomPanel({ id, onDeleted }: { id: string; onDeleted: () => void }) {
       {room.phase === "reveal" && <RevealPanel room={room} />}
       {room.phase === "end" && <EndPanel room={room} />}
       <History room={room} />
+      <ChatLog chat={room.chat} act={act} />
     </div>
   );
 }

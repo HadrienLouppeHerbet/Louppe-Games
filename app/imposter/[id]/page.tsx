@@ -4,6 +4,7 @@ import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import StudentBar from "@/components/StudentBar";
 import { HostBar } from "@/components/HostRoom";
+import RoomChat from "@/components/RoomChat";
 import ImposterTools from "@/components/imposter/Tools";
 import { EndPanel, History, impostersLeft, nameOf, OrderPanel, RevealPanel } from "@/components/imposter/Board";
 import { api, loadCreds, saveCreds, usePoll, useSession, type Creds } from "@/lib/client";
@@ -81,6 +82,7 @@ function GameScreen() {
                 <ImposterTools room={room} myName={room.me?.name ?? session?.student?.name} />
               </div>
             </div>
+            {!tv && <RoomChat game="imposter" room={room} act={act} />}
             {!tv && (
               <HostBar slug="imposter" room={room} session={session} act={act} minPlayers={4} buttons={[
                 { action: "skip", label: t("⏭ Passer le tour", "⏭ Skip turn"), show: room.phase === "clues" },

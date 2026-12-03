@@ -213,6 +213,28 @@ button.pcard:hover:not(:disabled) { transform: translateY(-4px); }
 /* rami : carte qui vole (pioche d'un adversaire) */
 .card-flyer { position: fixed; z-index: 1000; pointer-events: none; margin: 0; }
 /* rami : tchat des tables entre formateurs */
+/* rami : tchat entre formateurs, bulle en bas à droite qui ouvre la conversation par-dessus le jeu */
+.chat-fab {
+  position: fixed; right: 20px; bottom: 20px; z-index: 60; width: 58px; height: 58px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .5);
+  background: var(--glow); color: #2a1a05; font-size: 1.6rem; cursor: pointer; box-shadow: 0 6px 16px rgba(0, 0, 0, .45); display: grid; place-items: center;
+}
+.chat-fab:hover { transform: scale(1.06); }
+.chat-fab.has-unread { animation: chat-ping 1.6s ease-in-out infinite; }
+@keyframes chat-ping { 0%, 100% { box-shadow: 0 6px 16px rgba(0, 0, 0, .45), 0 0 0 0 rgba(255, 90, 95, .6); } 50% { box-shadow: 0 6px 16px rgba(0, 0, 0, .45), 0 0 0 10px rgba(255, 90, 95, 0); } }
+.chat-badge {
+  position: absolute; top: -4px; right: -4px; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: var(--holly); color: #fff;
+  font-size: .78rem; font-weight: 800; line-height: 22px; text-align: center; border: 2px solid #fff;
+}
+.chat-panel {
+  position: fixed; right: 20px; bottom: 90px; z-index: 60; width: min(360px, calc(100vw - 32px)); max-height: min(70vh, 520px);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, .55); display: flex; flex-direction: column; background: var(--navy-800, #13213d);
+}
+.chat-panel .chat-list { max-height: none; flex: 1; min-height: 120px; }
+@media (max-width: 520px) { .chat-fab { right: 16px; bottom: 16px; } .chat-panel { right: 16px; bottom: 84px; } }
+@media (prefers-reduced-motion: reduce) { .chat-fab.has-unread { animation: none; } }
+/* la bulle ne cache pas le bas de la page ni la barre de placement de Rural Empire */
+body:has(.chat-fab) main { padding-bottom: 90px; }
+@media (max-width: 1140px) { body:has(.chat-fab) .re-place-bar { margin-right: 70px; } }
 .chat-list { max-height: 220px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding-right: 4px; }
 .chat-msg { padding: 6px 10px; border-radius: 10px; background: rgba(255, 255, 255, .06); overflow-wrap: anywhere; }
 .chat-msg.mine { background: rgba(255, 210, 90, .14); align-self: flex-end; }

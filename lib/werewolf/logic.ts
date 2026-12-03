@@ -40,6 +40,8 @@ export type Room = {
   name: string;
   /** salle d'élève : nom de l'élève hôte (voir lib/hosted.ts) */
   host?: string | null;
+  /** tchat de la salle (voir lib/chat.ts), maître du jeu compris */
+  chat?: import("../chat.ts").ChatMessage[];
   maxPlayers: number;
   autoStart: boolean;
   config: Config;
@@ -429,6 +431,7 @@ export function viewFor(r: Room, viewerId: string | null, admin: boolean) {
     config: r.config,
     presetName: r.presetName ?? null,
     host: r.host ?? null,
+    chat: me || isGm || admin ? r.chat ?? [] : null,
     phase: r.phase,
     round: r.round,
     gmName: r.gm?.name ?? null,

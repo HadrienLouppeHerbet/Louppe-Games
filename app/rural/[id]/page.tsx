@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Lobby, RulesButton, useGameRoom } from "@/components/common";
 import StudentBar from "@/components/StudentBar";
 import { amHost, HostBar } from "@/components/HostRoom";
+import RoomChat from "@/components/RoomChat";
 import { StepTimer } from "@/components/StepTimer";
 import { Who } from "@/components/AvatarView";
 import {
@@ -58,6 +59,7 @@ export default function RuralGame() {
               <h1 style={{ margin: 0, fontSize: "clamp(1.8rem, 6vw, 2.6rem)" }}>{room.name}</h1>
               <RulesButton><RuralRules /></RulesButton>
             </div>
+            <RoomChat game="rural" room={room} act={act} />
             <HostBar slug="rural" room={room} session={session} act={act} minPlayers={2} buttons={[
               {
                 action: "addTeam",
