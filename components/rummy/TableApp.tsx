@@ -55,6 +55,116 @@ function traysFor(hand: number[], wild: number, lang: "fr" | "en"): { trays: Tra
   return { trays, pen: a.penalty };
 }
 
+/* ------------------------------- tri à la main ------------------------------- */
+
+type SortMode = "auto" | "rank" | "suit";
+const SORT_KEY = "rm-sort";
+
+function sortCards(ids: number[], by: "suit" | "rank") {
+  return [...ids].sort((a, b) => {
+    const A = card(a), B = card(b);
+    if (A.joker !== B.joker) return A.joker ? 1 : -1;
+    return by === "suit" ? A.suit - B.suit || A.rank - B.rank : A.rank - B.rank || A.suit - B.suit;
+  });
+}
+
+/** Cartes en rangées régulières (mode trié) : 1 à 3 rangées, la plus grande carte possible. */
+function freeLayout(n: number, W: number, H: number) {
+  let best = { cw: 0, perRow: n || 1 };
+  if (!n || W <= 0 || H <= 0) return best;
+  for (let r = 1; r <= 3; r++) {
+    const perRow = Math.ceil(n / r);
+    const cw = Math.floor(Math.min(MAX_CW, (W - (perRow - 1) * 4) / perRow, (H - (r - 1) * GAP) / r / 1.4));
+    if (cw > best.cw) best = { cw, perRow };
+  }
+  return best;
+}
+
+/**
+ * Glisser-déposer des cartes de la main. Souris : on glisse directement ;
+ * tactile : appui long puis on glisse. Un simple clic ou toucher reste une sélection.
+ */
+function useReorder(hand: number[], setOrder: (o: number[]) => void) {
+  const [dragId, setDragId] = useState<number | null>(null);
+  const handRef = useRef(hand);
+  handRef.current = hand;
+  const drag = useRef<{ id: number; x: number; y: number; active: boolean; timer: ReturnType<typeof setTimeout> | null } | null>(null);
+  const justDragged = useRef(false);
+
+  useEffect(() => {
+    const stop = () => {
+      const d = drag.current;
+      if (!d) return;
+      if (d.timer) clearTimeout(d.timer);
+      if (d.active) {
+        // le clic qui suit tout de suite le relâchement est ignoré, pas les suivants
+        justDragged.current = true;
+        setTimeout(() => (justDragged.current = false), 0);
+      }
+      drag.current = null;
+      setDragId(null);
+    };
+    const move = (e: PointerEvent) => {
+      const d = drag.current;
+      if (!d) return;
+      if (!d.active) {
+        if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 8) return;
+        // tactile : bouger avant la fin de l'appui long annule le glisser
+        if (e.pointerType === "touch") return stop();
+        d.active = true;
+        setDragId(d.id);
+      }
+      const el = (document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null)?.closest<HTMLElement>("[data-slot]");
+      if (!el) return;
+      const target = Number(el.dataset.slot);
+      const cur = [...handRef.current];
+      const from = cur.indexOf(d.id), to = cur.indexOf(target);
+      if (from < 0 || to < 0 || from === to) return;
+      cur.splice(from, 1);
+      cur.splice(to, 0, d.id);
+      setOrder(cur);
+    };
+    const touchMove = (e: TouchEvent) => drag.current?.active && e.cancelable && e.preventDefault();
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", stop);
+    window.addEventListener("pointercancel", stop);
+    window.addEventListener("touchmove", touchMove, { passive: false });
+    return () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", stop);
+      window.removeEventListener("pointercancel", stop);
+      window.removeEventListener("touchmove", touchMove);
+    };
+  }, [setOrder]);
+
+  const bind = (id: number) => ({
+    "data-slot": id,
+    onPointerDown: (e: React.PointerEvent) => {
+      if (e.button !== 0) return;
+      const d = { id, x: e.clientX, y: e.clientY, active: false, timer: null as ReturnType<typeof setTimeout> | null };
+      if (e.pointerType === "touch")
+        d.timer = setTimeout(() => {
+          if (drag.current !== d) return;
+          d.active = true;
+          setDragId(id);
+          navigator.vibrate?.(20);
+        }, 280);
+      drag.current = d;
+      justDragged.current = false;
+    },
+    // après un glissement, le « clic » de fin ne sélectionne pas la carte
+    onClickCapture: (e: React.MouseEvent) => {
+      if (justDragged.current) {
+        e.stopPropagation();
+        e.preventDefault();
+        justDragged.current = false;
+      }
+    },
+    onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
+  });
+  return { dragId, bind };
+}
+
 /** Pénalité restante après avoir retiré une carte. */
 const without = (hand: number[], id: number, wild: number) => {
   const rest = [...hand];
@@ -297,6 +407,32 @@ export function RummyTableApp({ room, act }: { room: RoomView; act: Act }) {
   const box = useSize(handRef);
   const lay = useMemo(() => layout(trays, box.w, box.h), [trays, box.w, box.h]);
 
+  // tri : rangement automatique en combinaisons, ou main triée (valeur / famille) que l'on peut réordonner à la main
+  const [mode, setMode] = useState<SortMode>("auto");
+  useEffect(() => {
+    try {
+      const m = localStorage.getItem(SORT_KEY);
+      if (m === "rank" || m === "suit") setMode(m);
+    } catch {}
+  }, []);
+  const [order, setOrder] = useState<number[]>([]);
+  const freeHand = useMemo(() => {
+    const inHand = new Set(me.hand);
+    const kept = order.filter((id) => inHand.has(id));
+    const keptSet = new Set(kept);
+    // les nouvelles cartes (pioche, nouvelle manche) arrivent à droite, triées
+    return [...kept, ...sortCards(me.hand.filter((id) => !keptSet.has(id)), mode === "rank" ? "rank" : "suit")];
+  }, [handKey, order, mode]); // eslint-disable-line react-hooks/exhaustive-deps
+  const { dragId, bind } = useReorder(freeHand, setOrder);
+  const free = useMemo(() => freeLayout(freeHand.length, box.w, box.h), [freeHand.length, box.w, box.h]);
+  function pickMode(m: SortMode) {
+    setMode(m);
+    if (m !== "auto") setOrder(sortCards(me.hand, m));
+    try {
+      localStorage.setItem(SORT_KEY, m);
+    } catch {}
+  }
+
   const wildName = lang === "fr" ? (wild === 11 ? "Valet" : wild === 12 ? "Dame" : wild === 13 ? "Roi" : String(wild)) : wild === 11 ? "Jack" : wild === 12 ? "Queen" : wild === 13 ? "King" : String(wild);
   const topName = room.discardTop === null ? "" : (() => { const c = card(room.discardTop); return c.joker ? "joker" : `${rankOf(c.rank, lang)} ${SUITS[c.suit].symbol}`; })();
   const selName = selected === null ? "" : (() => { const c = card(selected); return c.joker ? "joker" : `${rankOf(c.rank, lang)} ${SUITS[c.suit].symbol}`; })();
@@ -350,8 +486,29 @@ export function RummyTableApp({ room, act }: { room: RoomView; act: Act }) {
           </div>
         </div>
 
+        <div className="rm-sort" role="group" aria-label={t("Ranger ma main", "Arrange my hand")}>
+          {([["auto", t("Combinaisons", "Combinations")], ["rank", t("Par valeur", "By value")], ["suit", t("Par famille", "By suit")]] as [SortMode, string][]).map(([m, label]) => (
+            <button key={m} type="button" className={mode === m ? "on" : ""} aria-pressed={mode === m} onClick={() => pickMode(m)}>{label}</button>
+          ))}
+        </div>
+
         <div className="rm-hand" ref={handRef}>
-          {lay.rows.map((row, ri) => (
+          {mode !== "auto" && Array.from({ length: Math.ceil(freeHand.length / free.perRow) }, (_, ri) => (
+            <div key={ri} className="rm-row rm-free">
+              {freeHand.slice(ri * free.perRow, (ri + 1) * free.perRow).map((id) => (
+                <span key={id} className={`rm-slot ${dragId === id ? "dragging" : ""}`} {...bind(id)}>
+                  <RmCard
+                    id={id}
+                    wild={wild}
+                    cw={free.cw}
+                    selected={selected === id}
+                    onClick={canDiscard && !busy ? () => setSelected(selected === id ? null : id) : undefined}
+                  />
+                </span>
+              ))}
+            </div>
+          ))}
+          {mode === "auto" && lay.rows.map((row, ri) => (
             <div key={ri} className="rm-row">
               {row.trays.map((tr, ti) => {
                 const w = tr.cards.length * lay.cw - (tr.cards.length - 1) * (row.v < 1 ? lay.cw * (1 - row.v) : -CGAP);

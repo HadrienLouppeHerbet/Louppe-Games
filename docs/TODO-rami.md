@@ -2,15 +2,11 @@
 
 Écran de manche actuel : `components/rummy/TableApp.tsx` (styles `app/rummy/table.css`, visuels `public/rummy/`).
 
-## 1. Remettre le tri des cartes
+## 1. Remettre le tri des cartes : fait (2026-12-04)
 
-- Remettre les boutons **« Trier par valeur »** et **« Trier par famille »**.
-- Garder aussi le **tri à la main** (glisser-déposer : souris directe, appui long sur téléphone).
-- Aujourd'hui la main est rangée automatiquement en bacs (`traysFor` / `bestArrangement`). Il faut décider comment le tri manuel cohabite avec les bacs :
-  - piste : un bouton « Ranger auto » (bacs actuels) + un mode libre où l'ordre choisi par l'élève est conservé ;
-  - pour sortir, le serveur exige une main rangée en combinaisons côte à côte (`isLinedUp`) : en mode libre, envoyer l'ordre de l'élève (comme avant) ou le meilleur rangement.
-- L'ancien code (avant le commit `ba89c42`) dans `app/rummy/[id]/page.tsx` contient `sortCards` et `useReorder` (glisser-déposer) : à récupérer avec `git show ba89c42^:app/rummy/[id]/page.tsx`.
-- Tout doit rester sans défilement sur téléphone.
+- Barre au-dessus de la main (`components/rummy/TableApp.tsx`) : **Combinaisons** (rangement automatique en bacs), **Par valeur**, **Par famille** ; le choix est gardé sur l'appareil (`localStorage` « rm-sort »).
+- En mode trié : glisser-déposer pour réordonner (souris directe, appui long sur téléphone) ; les nouvelles cartes arrivent à droite.
+- Pour sortir, le jeu envoie toujours le meilleur rangement (le mode choisi ne gêne pas).
 
 ## 2. Design du résumé de la manche : fait (2026-12-04)
 
