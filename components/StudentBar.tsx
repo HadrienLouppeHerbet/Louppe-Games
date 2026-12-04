@@ -21,6 +21,7 @@ export default function StudentBar({ session, back }: { session: Session | null;
           ) : (
             session?.student && <span className="badge gold">{session.student.name}</span>
           )}
+          <Link className="btn ghost small" href="/classement" title={t("Classement", "Leaderboard")}>🏆 {t("Classement", "Leaderboard")}</Link>
           {session?.staff && <Link className="btn secondary small" href="/admin">{t("Espace formateur", "Teacher area")}</Link>}
           <LangSwitch />
           {session?.student && (

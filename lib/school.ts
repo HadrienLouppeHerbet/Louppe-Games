@@ -46,6 +46,10 @@ function encode(st: Registered): StoredStudent {
   return { ...rest, enc: locked ?? encrypt(JSON.stringify({ prenom, nom, name })) };
 }
 
+/** Classe des formateurs inscrits comme élèves (« Formateur », « Formateurs », sans tenir compte des accents ni de la casse). */
+export const isStaffClass = (name?: string | null) =>
+  !!name && /^formateurs?$/i.test(name.normalize("NFD").replace(/\p{M}/gu, "").trim());
+
 const KEY = "school:v1";
 const newId = () => randomBytes(6).toString("hex");
 

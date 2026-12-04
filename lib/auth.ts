@@ -1,7 +1,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import type { AvatarConfig } from "./avatar/avatar.ts";
-import { getSchool } from "./school.ts";
+import { getSchool, isStaffClass } from "./school.ts";
 import { kv } from "./store.ts";
 import { verifyTotp } from "./totp.ts";
 
@@ -149,9 +149,8 @@ export async function currentStudent(): Promise<Student | null> {
 
 /* ------------------- Formateur (compte formateur ou classe « Formateur ») ------------------- */
 
-/** Classe des formateurs inscrits comme élèves (« Formateur », « Formateurs », sans tenir compte des accents ni de la casse). */
-export const isStaffClass = (name?: string | null) =>
-  !!name && /^formateurs?$/i.test(name.normalize("NFD").replace(/\p{M}/gu, "").trim());
+/** Classe des formateurs inscrits comme élèves (définie dans school.ts). */
+export { isStaffClass };
 
 /** Élève inscrit dans la classe Formateur. */
 export const isStaffStudent = async () => isStaffClass((await currentStudent())?.classe);
