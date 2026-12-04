@@ -108,7 +108,7 @@ function PhaseScreen({ room }: { room: RoomView }) {
       const bad = last.rules.length - good;
       return (
         <div className="re-counter">
-          💶 +{Math.round((last.income + last.eventMoney) / 1000)} k€ · 👥 +{last.after.population - last.before.population} · ⭐ {signed(last.after.score - last.before.score)}
+          💶 +{Math.round((last.income + (last.grant ?? 0) + last.eventMoney) / 1000)} k€ · 👥 +{last.after.population - last.before.population} · ⭐ {signed(last.after.score - last.before.score)}
           <div className="small">{INDICATORS.map((k) => { const d = last.after!.ind[k] - last.before.ind[k]; return d ? <span key={k}> {IND_INFO[k].emoji}{signed(d)}</span> : null; })} · 🟩 {good} · 🟧 {bad}</div>
         </div>
       );

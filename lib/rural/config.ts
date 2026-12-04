@@ -469,7 +469,12 @@ export const RULES = {
   startPopulation: 100,
   /** bâtiments achetés au maximum par an */
   maxPurchases: 2,
+  /** dotation de l'État versée à chaque commune à la fin de chaque année, un peu plus forte chaque année */
+  grant: { first: 8 * k, step: 2 * k },
 };
+
+/** Dotation de l'État de l'année `round` (1re année : 8 k€, puis 2 k€ de plus chaque année). */
+export const grantFor = (round: number) => RULES.grant.first + RULES.grant.step * Math.max(0, round - 1);
 
 /** Score : la somme des indicateurs + 1 point tous les `perPeople` nouveaux habitants. L'argent ne compte pas. */
 export const SCORE = { perIndicator: 1, perPeople: 2 };
@@ -546,7 +551,7 @@ export const PHASE_INFO: Record<YearPhase, { name: string; emoji: string; todo: 
   },
   vote: {
     name: "Vote", emoji: "🗳️", todo: "Vote pour l'idée que ta commune va acheter.",
-    tuto: "L'idée qui a le plus de voix est achetée (à égalité : la moins chère). Vous pouvez aussi voter « Ne rien acheter » pour économiser : l'argent sera disponible les années suivantes. Le jeu vérifie tout seul le budget et la place. Les bâtiments achetés vont dans la réserve : ils ne sont pas encore sur la carte.",
+    tuto: "Touche une idée pour voter : c'est enregistré tout de suite, et tu peux changer jusqu'à la fin de l'étape. L'idée qui a le plus de voix est achetée (à égalité : la moins chère). Vous pouvez aussi voter « Ne rien acheter » pour économiser : l'argent sera disponible les années suivantes. Le jeu vérifie tout seul le budget et la place. Les bâtiments achetés vont dans la réserve : ils ne sont pas encore sur la carte.",
   },
   placement: {
     name: "Placement", emoji: "📍", todo: "L'architecte de l'année place les bâtiments ; les autres le conseillent.",
@@ -558,6 +563,6 @@ export const PHASE_INFO: Record<YearPhase, { name: string; emoji: string; todo: 
   },
   summary: {
     name: "Bilan", emoji: "📊", todo: "Le bilan de l'année : revenus, habitants, indicateurs.",
-    tuto: "Les revenus de vos bâtiments sont versés automatiquement. Le score = la somme de vos 5 indicateurs + 1 point tous les 2 nouveaux habitants. L'argent ne compte pas dans le score : il sert à construire !",
+    tuto: "Les revenus de vos bâtiments sont versés automatiquement, avec une dotation de l'État un peu plus forte chaque année. Le score = la somme de vos 5 indicateurs + 1 point tous les 2 nouveaux habitants. L'argent ne compte pas dans le score : il sert à construire !",
   },
 };

@@ -644,6 +644,11 @@ function StepVote({ room, team, act }: { room: RoomView; team: TeamView; act: Ac
   const [pick, setPick] = useState<string | null>(myVote);
   useEffect(() => { if (myVote) setPick(myVote); }, [myVote]);
   const picked = cols.find((c) => c.choice === pick);
+  /** toucher une idée suffit : le vote part tout de suite (refusé : on revient au vote enregistré) */
+  const choose = async (choice: string) => {
+    setPick(choice);
+    if (!(await run({ action: "vote", choice }))) setPick(room.me?.vote ?? null);
+  };
   const sent = !!pick && pick === myVote;
   const voters = room.players.filter((p) => p.teamId === team.id);
   return (
@@ -657,13 +662,13 @@ function StepVote({ room, team, act }: { room: RoomView; team: TeamView; act: Ac
           <span className="ra-muted small">{team.voted}/{voters.length}</span>
         </div>
       </div>
-      <CompareTable room={room} team={team} cols={cols} rows={rows} pick={pick} onPick={(c) => setPick(c.choice)} compact />
+      <CompareTable room={room} team={team} cols={cols} rows={rows} pick={pick} onPick={(c) => choose(c.choice)} compact />
       <div className="ra-col" style={{ marginTop: "auto", gap: 8 }}>
         {err && <span className="ra-err">{err}</span>}
-        <button type="button" className={sent ? "ra-btn-sent" : "ra-btn-gold big"} disabled={busy || !picked || sent} onClick={() => picked && run({ action: "vote", choice: picked.choice })}>
-          {!picked ? "Choisis une idée dans le tableau" : sent ? `Vote envoyé : ${picked.title} (tu peux changer)` : `Voter pour : ${picked.title}`}
-        </button>
-        <span className="ra-muted small center">Vote secret. Égalité : l'idée la moins chère gagne. Tu peux changer ton vote jusqu'à la fin de l'étape.</span>
+        <div className={sent ? "ra-btn-sent ra-vote-status" : "ra-note center"} role="status">
+          {!picked ? "Touche une idée dans le tableau pour voter" : sent ? `✅ Vote enregistré : ${picked.title}` : busy ? "Enregistrement…" : `Vote pour : ${picked.title}`}
+        </div>
+        <span className="ra-muted small center">Vote secret, enregistré dès que tu touches une idée. Égalité : l'idée la moins chère gagne. Tu peux changer ton vote jusqu'à la fin de l'étape.</span>
       </div>
     </main>
   );
@@ -1020,7 +1025,7 @@ function StepSummary({ room, team }: { room: RoomView; team: TeamView }) {
   const bought = tr?.bought ?? [];
   const arrivals = tr?.arrivals ?? [];
   const people = arrivals.reduce((s, a) => s + a.people, 0);
-  const spent = Math.max(0, before.budget + (tr?.income ?? 0) + (tr?.eventMoney ?? 0) - after.budget);
+  const spent = Math.max(0, before.budget + (tr?.income ?? 0) + (tr?.grant ?? 0) + (tr?.eventMoney ?? 0) - after.budget);
   const bestInd = INDICATORS.map((k) => ({ k, d: after.ind[k] - before.ind[k] })).sort((a, b) => b.d - a.d)[0];
   const E = room.event ? EVENTS[room.event] : null;
   const callouts = [
@@ -1036,6 +1041,7 @@ function StepSummary({ room, team }: { room: RoomView; team: TeamView }) {
   const facts = [
     bestInd && bestInd.d > 0 ? { l: IND_INFO[bestInd.k].name, v: `${before.ind[bestInd.k]} → ${after.ind[bestInd.k]}`, good: true } : { l: "Indicateurs", v: "stables", good: false },
     { l: "Revenus des bâtiments", v: `+${kEuros(tr?.income ?? 0)}`, good: true },
+    ...(tr?.grant ? [{ l: "Dotation de l'État", v: `+${kEuros(tr.grant)}`, good: true }] : []),
     { l: "Achats", v: spent ? `−${kEuros(spent)}` : "aucun", good: !spent },
     { l: "Logements libres", v: `${Math.max(0, team.stats.capacity - after.population)} sur ${team.stats.capacity}`, good: team.stats.capacity - after.population > 5 },
   ];

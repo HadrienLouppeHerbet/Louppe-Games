@@ -224,7 +224,7 @@ function TeamsEditor({ r, act, busy }: { r: RoomView; act: Act; busy: boolean })
           {r.oneEach ? (
             <button className="btn secondary small" disabled={busy} onClick={() => act({ action: "removeTeam", team: r.teams[r.teams.length - 1]?.id })}>👥 Communes partagées</button>
           ) : (
-            <button className="btn secondary small" disabled={busy} onClick={() => act({ action: "addTeam" })} title="De 2 communes jusqu'à la moitié des élèves, puis une commune par élève">
+            <button className="btn secondary small" disabled={busy} onClick={() => act({ action: "addTeam" })} title="De 2 communes jusqu'à une commune par élève">
               {r.teams.length + 1 > r.maxSharedTeams ? "👤 Une commune par élève" : "➕ Ajouter une commune"}
             </button>
           )}

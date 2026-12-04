@@ -602,6 +602,7 @@ export function YearReport({ room, teamId }: { room: RoomView; teamId: string })
     <div className="stack" style={{ gap: 10 }}>
       <div className="re-report">
         <div><span>💶 Revenus</span><b>+{euros(tr.income)}</b></div>
+        {!!tr.grant && <div><span>🏛️ Dotation de l'État</span><b className="up">+{euros(tr.grant)}</b></div>}
         {tr.eventMoney !== 0 && <div><span>{EVENTS[room.rounds.at(-1)!.event].emoji} Événement</span><b className={tr.eventMoney < 0 ? "down" : "up"}>{tr.eventMoney > 0 ? "+" : "−"}{euros(Math.abs(tr.eventMoney))}</b></div>}
         <div><span>🏦 Budget restant</span><b>{euros(tr.after.budget)}</b></div>
         <div><span>👥 Nouveaux habitants</span><b>+{newcomers}</b></div>

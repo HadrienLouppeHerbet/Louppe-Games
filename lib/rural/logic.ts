@@ -23,7 +23,7 @@ import type { AvatarConfig } from "../avatar/avatar.ts";
 import { addTime, retryLater, speedOf, stepMs, tickTimer, timerView, type Speed, type StepTimer } from "../timer.ts";
 import {
   BUILDINGS, buildingsFor, COMMUNES, DEFAULT_ROUNDS, EVENTS, EVENT_IDS, INDICATORS, MAP_VARIANTS, MAX_PLAYERS, MAX_TEAMS, MIN_PLAYERS, MIN_TEAMS,
-  PHASE_INFO, PHASE_SECONDS, PROFILE_IDS, PROFILES, PROFILES_PER_YEAR, RULES, TERRITORIES, TERRITORY_IDS, YEAR_PHASES,
+  PHASE_INFO, PHASE_SECONDS, PROFILE_IDS, PROFILES, PROFILES_PER_YEAR, RULES, grantFor, TERRITORIES, TERRITORY_IDS, YEAR_PHASES,
   type BuildingId, type EventId, type Ind, type Phase, type ProfileId, type Territory,
 } from "./config.ts";
 import {
@@ -86,6 +86,8 @@ export type TeamRound = {
   eventNotes: string[];
   eventMoney: number;
   income: number;
+  /** dotation de l'État de l'année (absente dans les anciennes parties) */
+  grant?: number;
   /** habitants arrivés (profil, ou null pour l'événement « citadins ») */
   arrivals: { profile: ProfileId | null; people: number }[];
   /** profils qui ne sont pas venus, avec les conditions manquantes */
@@ -300,10 +302,10 @@ export function moveToTeam(r: Room, playerId: string, teamId: string) {
 }
 
 /**
- * Nombre de communes : 2, 3… jusqu'à la moitié des joueurs (au moins 2 par commune), puis d'un coup une commune par joueur.
- * Renvoie la plus grande valeur partagée (« moitié des joueurs ») pour le nombre actuel de joueurs.
+ * Nombre de communes : 2, 3… jusqu'à une de moins que le nombre de joueurs, puis une commune par joueur
+ * (ex. 22 élèves : de 2 à 21 communes partagées, puis 22 communes). Renvoie le plus grand nombre de communes partagées.
  */
-export const maxSharedTeams = (r: Room) => Math.max(MIN_TEAMS, Math.floor(r.players.filter((p) => !p.bot).length / 2));
+export const maxSharedTeams = (r: Room) => Math.max(MIN_TEAMS, Math.min(MAX_TEAMS, r.players.filter((p) => !p.bot).length - 1));
 
 /** Nouvelle commune : première place libre (nom, couleur et symbole qui ne sont pas déjà pris). */
 function newTeam(r: Room) {
@@ -339,7 +341,7 @@ function syncOneEach(r: Room) {
   r.settings.teams = r.teams.length;
 }
 
-/** L'enseignant (ou l'hôte) ajoute une commune, avant la partie : au-delà de la moitié des joueurs, une commune par joueur. */
+/** L'enseignant (ou l'hôte) ajoute une commune, avant la partie : arrivé au nombre de joueurs, une commune par joueur. */
 export function addTeam(r: Room) {
   if (inGame(r)) throw new GameError("Les communes se modifient avant la partie.");
   if (r.settings.oneEach) throw new GameError("Il y a déjà une commune par joueur.");
@@ -355,7 +357,7 @@ export function addTeam(r: Room) {
 export function removeTeam(r: Room, teamId: string) {
   if (inGame(r)) throw new GameError("Les communes se modifient avant la partie.");
   if (r.settings.oneEach) {
-    // retour aux communes partagées : la moitié des joueurs
+    // retour aux communes partagées : une commune de moins que de joueurs
     r.settings.oneEach = false;
     const target = Math.max(MIN_TEAMS, Math.min(maxSharedTeams(r), r.teams.length - 1));
     while (r.teams.length > target) {
@@ -626,7 +628,7 @@ function nextRound(r: Room) {
   }
   r.pending = r.teams.map((t) => ({
     teamId: t.id, before: snapshot(t), winner: null, votes: 0, voters: 0, bought: [], autoPlaced: [], eventNotes: [], eventMoney: 0,
-    income: 0, arrivals: [], missed: [], rules: [], notes: [], after: null,
+    income: 0, grant: 0, arrivals: [], missed: [], rules: [], notes: [], after: null,
   }));
   const ev = EVENTS[currentEvent(r)!];
   say(r, `📅 Année ${r.round} : ${ev.emoji} ${ev.name}.`);
@@ -970,10 +972,11 @@ function resolveSummary(r: Room) {
     const tr = pendingOf(r, t.id);
     tr.income = yearIncome(t, ev);
     tr.eventMoney = eventMoney(t, ev);
+    tr.grant = grantFor(r.round);
     const E = EVENTS[ev];
     if (concerned(t, ev) && E.income) tr.eventNotes.push(`${E.emoji} Revenus réduits : ${E.income.b.filter((b) => t.buildings.some((x) => x.b === b)).map((b) => BUILDINGS[b].name).join(", ")}`);
     if (tr.eventMoney) tr.eventNotes.push(`${E.emoji} ${tr.eventMoney > 0 ? "+" : "−"}${Math.abs(tr.eventMoney).toLocaleString("fr-FR")} €`);
-    t.budget = Math.max(0, t.budget + tr.income + tr.eventMoney);
+    t.budget = Math.max(0, t.budget + tr.income + tr.grant! + tr.eventMoney);
     t.score = scoreOf(t);
     tr.rules = activeRules(t, t.buildings);
     tr.after = { ind: statsOf(t, false).ind, budget: t.budget, population: t.population, score: t.score };

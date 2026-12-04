@@ -77,6 +77,7 @@ body:has(.ra-app) .chat-panel { bottom: 156px; }
 .ra-btn-green { background: #3fbf4a; color: #0f2a14; }
 .ra-btn-sent { background: #2e6b36; color: var(--ra-cream); }
 .ra-app .ra-btn-sent:disabled { opacity: 1; }
+.ra-btn-sent.ra-vote-status { display: flex; align-items: center; justify-content: center; text-align: center; cursor: default; }
 .ra-btn-dark { background: #1f3a24; color: var(--ra-cream); }
 .ra-btn-outline { height: 46px; padding: 0 14px; border-radius: 12px; border: 1px solid #4e7553; background: transparent; color: var(--ra-cream); font-weight: 700; font-size: 14px; cursor: pointer; }
 .ra-btn-outline.wide { width: 100%; flex: none; }

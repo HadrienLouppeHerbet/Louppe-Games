@@ -5,7 +5,7 @@ import {
   soloNext, soloReplay, startGame, currentProfiles, ensureReachableProfiles, reachableProfiles, startWithBots, statsOf, unplace, viewFor, vote, winningPlan, yearIncome, type Room,
 } from "../lib/rural/logic.ts";
 import { activeRules, at, bestSpot, cellsFor, CELLS, checkProfile, computeStats, placeError, preview, scoreOf, terrainOf } from "../lib/rural/board.ts";
-import { BUILDINGS, BUILDING_IDS, EVENT_IDS, GRID, PROFILE_IDS, PROFILES, TERRITORY_IDS, type Territory } from "../lib/rural/config.ts";
+import { BUILDINGS, BUILDING_IDS, EVENT_IDS, GRID, grantFor, PROFILE_IDS, PROFILES, TERRITORY_IDS, type Territory } from "../lib/rural/config.ts";
 
 /** Salle de 2 communes × 2 élèves, lancée (année 1, phase « Événement »). */
 function room(lands: Territory[] = ["campagne", "campagne"], players = 4) {
@@ -282,7 +282,10 @@ test("bilan : revenus versés, score = indicateurs + habitants, l'argent ne comp
   toPhase(r, "summary");
   const tr = r.rounds[0].teams[0];
   assert.equal(tr.income, 5000);
-  assert.equal(r.teams[0].budget, 100000 + 5000 + tr.eventMoney);
+  // dotation de l'État : 8 k€ la 1re année, puis 2 k€ de plus chaque année
+  assert.equal(tr.grant, grantFor(r.round));
+  assert.deepEqual([1, 2, 5].map(grantFor), [8000, 10000, 16000]);
+  assert.equal(r.teams[0].budget, 100000 + 5000 + tr.grant! + tr.eventMoney);
   const t = { ...r.teams[0], budget: 999999 };
   assert.equal(scoreOf(t), scoreOf(r.teams[0]));
 });
@@ -496,13 +499,12 @@ test("équipes : ajouter et retirer des communes avant la partie, déplacer un �
   assert.throws(() => moveToTeam(r, alone[0].id, r.teams.find((t) => t.id !== alone[0].teamId)!.id), /sans élève/);
 });
 
-test("équipes : 2, 3… jusqu'à la moitié des joueurs, puis une commune par joueur", () => {
+test("équipes : 2, 3… jusqu'à une commune par joueur", () => {
   const r = createRoom({ name: "R", maxPlayers: 30, teams: 2, rounds: 5 });
   for (const n of ["Ana", "Bob", "Cléo", "Dan", "Eve", "Fred", "Gus", "Hugo"]) join(r, n);
-  assert.ok(addTeam(r)); // 3
-  assert.ok(addTeam(r)); // 4 = la moitié de 8
-  assert.equal(r.teams.length, 4);
-  assert.equal(addTeam(r), null); // puis d'un coup : une commune par joueur
+  for (let n = 3; n <= 7; n++) assert.ok(addTeam(r)); // 3, 4… 7 communes partagées
+  assert.equal(r.teams.length, 7);
+  assert.equal(addTeam(r), null); // la 8e : une commune par joueur
   assert.ok(r.settings.oneEach);
   assert.equal(r.teams.length, 8);
   assert.equal(new Set(r.players.map((p) => p.teamId)).size, 8);
@@ -514,16 +516,30 @@ test("équipes : 2, 3… jusqu'à la moitié des joueurs, puis une commune par j
   assert.equal(new Set(r.players.map((p) => p.teamId)).size, 9);
   kick(r, r.players[0].id);
   assert.equal(r.teams.length, 8);
-  // retirer une commune : retour à la moitié des joueurs
+  // retirer une commune : retour aux communes partagées (une de moins que de joueurs)
   removeTeam(r, r.teams[0].id);
   assert.ok(!r.settings.oneEach);
-  assert.equal(r.teams.length, 4);
+  assert.equal(r.teams.length, 7);
   assert.ok(r.players.every((p) => r.teams.some((t) => t.id === p.teamId)));
   // chacun sa commune, puis lancement : une commune par joueur
   addTeam(r);
   startGame(r, () => 0.5);
   assert.equal(r.teams.length, 8);
   assert.ok(r.teams.every((t) => r.players.filter((p) => p.teamId === t.id).length === 1));
+});
+
+test("équipes : 22 élèves, n'importe quel nombre de communes de 2 à 22", () => {
+  const r = createRoom({ name: "R", maxPlayers: 30, teams: 2, rounds: 5 });
+  for (let i = 0; i < 22; i++) join(r, `Élève ${i + 1}`);
+  while (r.teams.length < 15) assert.ok(addTeam(r));
+  startGame(r, () => 0.5);
+  assert.equal(r.teams.length, 15);
+  assert.ok(r.teams.every((t) => r.players.some((p) => p.teamId === t.id)));
+  const r2 = createRoom({ name: "R2", maxPlayers: 30, teams: 2, rounds: 5 });
+  for (let i = 0; i < 22; i++) join(r2, `Élève ${i + 1}`);
+  while (addTeam(r2)) {}
+  assert.equal(r2.teams.length, 22);
+  assert.ok(r2.settings.oneEach);
 });
 
 test("chrono : chaque étape a son temps, puis phase suivante ; pause et temps ajouté", () => {
