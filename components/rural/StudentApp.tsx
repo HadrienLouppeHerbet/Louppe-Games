@@ -369,6 +369,8 @@ function StepIdea({ room, team, act, onBack }: { room: RoomView; team: TeamView;
   const unlocked = available(team.territory, room.round);
   const byCat = useMemo(() => Object.fromEntries(CATS.map((c) => [c.id, unlocked.filter((b) => catOf(b) === c.id)])) as Record<Cat, BuildingId[]>, [unlocked]);
   const [cat, setCat] = useState<Cat>(() => CATS.find((c) => byCat[c.id].length)?.id ?? "vivre");
+  /** bâtiment déplié (détail complet) : un seul à la fois, replié au changement d'onglet */
+  const [open, setOpen] = useState<BuildingId | null>(null);
   const cost = planCost(room, draft);
   const left = team.budget - cost;
   const changed = JSON.stringify(draft) !== JSON.stringify(mine?.buildings ?? []);
@@ -391,7 +393,7 @@ function StepIdea({ room, team, act, onBack }: { room: RoomView; team: TeamView;
     <>
       <nav className="ra-cats" aria-label="Catégories">
         {CATS.map((c) => (
-          <button key={c.id} type="button" className={cat === c.id ? "on" : ""} aria-pressed={cat === c.id} disabled={!byCat[c.id].length} onClick={() => setCat(c.id)}>
+          <button key={c.id} type="button" className={cat === c.id ? "on" : ""} aria-pressed={cat === c.id} disabled={!byCat[c.id].length} onClick={() => { setCat(c.id); setOpen(null); }}>
             <span>{c.label}</span>
             <small>{byCat[c.id].length}</small>
           </button>
@@ -409,17 +411,27 @@ function StepIdea({ room, team, act, onBack }: { room: RoomView; team: TeamView;
               : help.helps.length ? `Utile pour : ${help.helps.map((p) => PROFILES[p].name).join(", ")}` : "";
             const fresh = BUILDINGS[b].from === room.round && room.round > 1;
             return (
-              <div key={b} className={`ra-item ${on ? "on" : ""}`}>
-                <BuildingIcon b={b} size={44} />
+              <div
+                key={b}
+                className={`ra-item ${on ? "on" : ""} ${open === b ? "open" : ""}`}
+                role="button"
+                tabIndex={0}
+                aria-expanded={open === b}
+                onClick={() => setOpen(open === b ? null : b)}
+                onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); setOpen(open === b ? null : b); } }}
+                ref={open === b ? (el) => el?.scrollIntoView({ block: "nearest", behavior: "smooth" }) : undefined}
+              >
+                <BuildingIcon b={b} size={open === b ? 88 : 44} />
                 <span className="ra-item-text">
                   <b>{BUILDINGS[b].name}{BUILDINGS[b].size === 2 ? " (2 parcelles)" : ""}{fresh && <span className="ra-new">nouveau</span>}</b>
                   <span className="ra-item-fx">{why && !on ? `${why} · ` : ""}{fxText(b)}</span>
                   {attract && <span className="ra-item-attract">{attract}</span>}
                 </span>
                 <b className="ra-item-cost">{kEuros(priceOf(room, b))}</b>
-                <button type="button" className={`ra-add ${on ? "on" : why ? "off" : ""}`} aria-label={on ? `Retirer ${BUILDINGS[b].name}` : `Ajouter ${BUILDINGS[b].name}`} aria-disabled={!on && !!why} onClick={() => toggle(b)}>
+                <button type="button" className={`ra-add ${on ? "on" : why ? "off" : ""}`} aria-label={on ? `Retirer ${BUILDINGS[b].name}` : `Ajouter ${BUILDINGS[b].name}`} aria-disabled={!on && !!why} onClick={(e) => { e.stopPropagation(); toggle(b); }}>
                   {on ? "✓" : "+"}
                 </button>
+                {open === b && <BuildingDetail b={b} />}
               </div>
             );
           })}
@@ -447,6 +459,38 @@ function StepIdea({ room, team, act, onBack }: { room: RoomView; team: TeamView;
         </div>
       </main>
     </>
+  );
+}
+
+/** Tout ce qu'apporte un bâtiment : affiché quand on le déplie dans l'étape 3. */
+function BuildingDetail({ b }: { b: BuildingId }) {
+  const B = BUILDINGS[b];
+  const nearName = (n: string) => (n in BUILDINGS ? BUILDINGS[n as BuildingId].name : TERRAINS[n as keyof typeof TERRAINS]?.name ?? n).toLowerCase();
+  const terrains = (list: (keyof typeof TERRAINS)[]) => list.map((t) => TERRAINS[t].name.toLowerCase()).join(", ");
+  return (
+    <div className="ra-item-detail">
+      <p className="ra-item-hint">{B.hint}</p>
+      <ul>
+        {Object.entries(B.effects).map(([k, v]) => (
+          <li key={k}>{IND_INFO[k as Ind].emoji} {IND_INFO[k as Ind].name} <b className={v! > 0 ? "up" : "down"}>{sgn(v!)}</b> <small>{IND_INFO[k as Ind].hint}</small></li>
+        ))}
+        {B.income !== 0 && <li>💰 Revenu <b className={B.income > 0 ? "up" : "down"}>{kSigned(B.income)}</b> chaque année</li>}
+        {!!B.capacity && <li>🏠 <b className="up">+{B.capacity}</b> places de logement pour de nouveaux habitants</li>}
+        <li>📐 {B.size === 2 ? "2 parcelles voisines" : "1 parcelle"}, sur terrain {terrains(B.on)}{B.touch ? `, à côté de : ${terrains(B.touch)}` : ""}</li>
+        {B.unique && <li>☝️ Un seul par commune</li>}
+      </ul>
+      {!!B.neighbors?.length && (
+        <>
+          <span className="ra-kicker gold">Bonus de voisinage</span>
+          <ul>
+            {B.neighbors.map((n, i) => {
+              const gains = [n.ind ? indText(n.ind) : "", n.money ? `${kSigned(n.money)}/an` : ""].filter(Boolean).join(" · ");
+              return <li key={i}>🧩 {n.text} <small>(à côté de : {n.near.map(nearName).join(" ou ")})</small> → <b className={(n.money ?? 0) < 0 || Object.values(n.ind ?? {}).some((v) => v! < 0) ? "down" : "up"}>{gains}</b></li>;
+            })}
+          </ul>
+        </>
+      )}
+    </div>
   );
 }
 
