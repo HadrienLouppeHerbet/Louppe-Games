@@ -11,6 +11,11 @@ export default function StudentBar({ session, back }: { session: Session | null;
   return (
     <TopBar
       home="/jeux"
+      profile={
+        session?.student?.id
+          ? { href: "/profil", icon: session.student.avatar ? <AvatarView avatar={session.student.avatar} size={26} crop="tete" /> : undefined }
+          : undefined
+      }
       right={
         <>
           {back && <Link className="btn ghost small" href={back.href}>{back.label}</Link>}

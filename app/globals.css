@@ -65,7 +65,7 @@ h3 { font-size: 1.1rem; }
   .topbar, .theme-dossier .topbar { flex-wrap: nowrap; position: relative; z-index: 80; }
   .menu-toggle { display: inline-flex; }
   .topbar .topbar-menu {
-    display: none; position: absolute; top: calc(100% - 4px); left: 16px; right: 16px; flex-direction: column; align-items: stretch; gap: 10px;
+    display: none; position: fixed; top: auto; bottom: calc(76px + env(safe-area-inset-bottom)); left: 12px; right: 12px; z-index: 90; flex-direction: column; align-items: stretch; gap: 10px;
     padding: 14px; border-radius: 14px; background: #13213d; border: 1px solid var(--glass-line); box-shadow: 0 14px 30px rgba(0, 0, 0, .55);
   }
   .topbar.menu-open .topbar-menu { display: flex; }
@@ -420,3 +420,26 @@ table.tally td { padding: 4px 6px; border-bottom: 1px solid var(--glass-line); }
 .pf-cat.active { color: var(--glow); font-weight: 800; }
 .pf-cat.active .pf-cat-thumb { outline: 3px solid var(--glow); outline-offset: 1px; }
 .pf-edit-foot { position: sticky; bottom: 0; margin: auto -16px 0; padding: 10px 16px calc(14px + env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 12px; background: rgba(4, 14, 38, .92); border-top: 1px solid var(--glass-line); }
+/* téléphone : barre du bas Accueil / Profil / Menu (components/TopBar.tsx) */
+.mbar { display: none; }
+@media (max-width: 640px) {
+  .mbar { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); position: fixed; left: 0; right: 0; bottom: 0; z-index: 85; padding: 6px 10px calc(8px + env(safe-area-inset-bottom)); background: rgba(4, 14, 38, .94); border-top: 1px solid var(--glass-line); border-radius: 18px 18px 0 0; backdrop-filter: blur(8px); box-shadow: 0 -8px 24px rgba(0, 6, 25, .4); }
+  .mbar > * { appearance: none; border: 0; background: transparent; cursor: pointer; font: inherit; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 52px; padding: 4px; color: var(--muted); font-size: .76rem; font-weight: 700; text-decoration: none; border-radius: 12px; }
+  .mbar > .active { color: var(--glow); font-weight: 800; }
+  .mbar svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .mbar-avatar { width: 28px; height: 28px; border-radius: 50%; overflow: hidden; background: rgba(255, 213, 107, .2); display: block; }
+  .mbar-avatar > span[role=img] { display: block !important; width: 100%; }
+  .mbar-avatar .avatar-view { width: 100% !important; }
+  .mbar > .active .mbar-avatar { outline: 2px solid var(--glow); }
+  body:has(.mbar) { padding-bottom: calc(72px + env(safe-area-inset-bottom)); }
+  body:has(.mbar) .chat-fab { bottom: calc(84px + env(safe-area-inset-bottom)); }
+  body:has(.mbar) .chat-panel { bottom: calc(150px + env(safe-area-inset-bottom)); }
+  .theme-dossier .mbar { background: var(--paper); border-color: var(--ink); color: var(--ink); }
+  .theme-dossier .mbar > * { color: var(--ink); }
+  /* profil : sur téléphone, ses onglets passent en haut (la barre du bas est celle du site) */
+  .pf-nav { position: static; transform: none; width: auto; margin: 0 16px 12px; border-radius: 14px; border: 1px solid var(--glass-line); padding: 4px; backdrop-filter: none; }
+  .pf-nav > * { flex-direction: row; justify-content: center; gap: 6px; font-size: .82rem; padding: 9px 4px; }
+  .pf-nav > .active { background: var(--glow); color: #2a1a05; }
+  .pf-nav svg { width: 18px; height: 18px; }
+  .pf-main { padding-bottom: 24px; }
+}

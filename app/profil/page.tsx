@@ -84,6 +84,7 @@ function ProfilBody({ session, student }: { session: Session; student: Student }
   return (
     <>
       <StudentBar session={session} back={{ href: "/jeux", label: t("← Jeux", "← Games") }} />
+      <ProfilTabs tab={tab} setTab={setTab} />
       <main className="container pf-main">
         {tab === "perso" ? (
           <Showcase
@@ -99,6 +100,15 @@ function ProfilBody({ session, student }: { session: Session; student: Student }
           <History />
         )}
       </main>
+      {receipt && <Receipt lines={receipt} onClose={() => setReceipt(null)} />}
+    </>
+  );
+}
+
+/** Onglets du profil : en bas de l'écran sur ordinateur, en haut sur téléphone (la barre du bas y est celle du site). */
+function ProfilTabs({ tab, setTab }: { tab: "perso" | "parties"; setTab: (t: "perso" | "parties") => void }) {
+  const { t } = useLang();
+  return (
       <nav className="pf-nav" aria-label={t("Profil", "Profile")}>
         <button className={tab === "perso" ? "active" : ""} aria-current={tab === "perso" ? "page" : undefined} onClick={() => setTab("perso")}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" /></svg>
@@ -113,8 +123,6 @@ function ProfilBody({ session, student }: { session: Session; student: Student }
           {t("Classement", "Leaderboard")}
         </Link>
       </nav>
-      {receipt && <Receipt lines={receipt} onClose={() => setReceipt(null)} />}
-    </>
   );
 }
 

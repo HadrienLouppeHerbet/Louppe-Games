@@ -1,13 +1,25 @@
 "use client";
 /**
  * Barre du haut. Sur téléphone, les liens (profil, retour, espace formateur, langue, déconnexion) sont rangés
- * dans un menu caché qu'on ouvre et ferme avec le bouton ☰.
+ * dans un menu caché ; une barre fixée en bas de l'écran donne trois boutons : Accueil, Profil et Menu
+ * (qui ouvre et ferme ce menu).
  */
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { useLang } from "@/lib/i18n";
 
-export default function TopBar({ right, home = "/" }: { right?: React.ReactNode; home?: string }) {
+export default function TopBar({
+  right,
+  home = "/",
+  profile,
+}: {
+  right?: React.ReactNode;
+  home?: string;
+  /** bouton Profil de la barre du bas (téléphone) ; `icon` : la tête de l'avatar */
+  profile?: { href: string; icon?: React.ReactNode };
+}) {
+  const { t } = useLang();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLElement>(null);
   const pathname = usePathname();
@@ -35,12 +47,31 @@ export default function TopBar({ right, home = "/" }: { right?: React.ReactNode;
           Louppe <b>Games</b>
         </span>
       </Link>
-      {right && (
-        <button className="menu-toggle" aria-expanded={open} aria-controls="topbar-menu" aria-label="Menu" onClick={() => setOpen(!open)}>
-          {open ? "✕" : "☰"}
-        </button>
-      )}
       <div id="topbar-menu" className="row topbar-menu">{right}</div>
+      {right && (
+        <nav className="mbar" aria-label={t("Navigation", "Navigation")}>
+          <Link href={home} className={pathname === home ? "active" : ""} aria-current={pathname === home ? "page" : undefined}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7" /><path d="M5 10v10h5v-6h4v6h5V10" /></svg>
+            {t("Accueil", "Home")}
+          </Link>
+          {profile && (
+            <Link href={profile.href} className={pathname === profile.href ? "active" : ""} aria-current={pathname === profile.href ? "page" : undefined}>
+              {profile.icon ? <span className="mbar-avatar">{profile.icon}</span> : (
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" /></svg>
+              )}
+              {t("Profil", "Profile")}
+            </Link>
+          )}
+          <button className={open ? "active" : ""} aria-expanded={open} aria-controls="topbar-menu" onClick={() => setOpen(!open)}>
+            {open ? (
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+            ) : (
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+            )}
+            {t("Menu", "Menu")}
+          </button>
+        </nav>
+      )}
     </header>
   );
 }
