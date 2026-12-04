@@ -1,5 +1,4 @@
 "use client";
-import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import AvatarView, { LayerStack, type StackLayer, type View } from "@/components/AvatarView";
 import { LegalLinks } from "@/components/Legal";
@@ -118,10 +117,6 @@ function ProfilTabs({ tab, setTab }: { tab: "perso" | "parties"; setTab: (t: "pe
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16H5z" /><path d="M9 8h6M9 12h6M9 16h4" /></svg>
           {t("Mes parties", "My games")}
         </button>
-        <Link href="/classement">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21h8M12 17v4" /><path d="M7 4h10v5a5 5 0 0 1-10 0z" /><path d="M7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4" /></svg>
-          {t("Classement", "Leaderboard")}
-        </Link>
       </nav>
   );
 }

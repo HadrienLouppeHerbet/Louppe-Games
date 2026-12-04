@@ -1,8 +1,8 @@
 "use client";
 /**
  * Barre du haut. Sur téléphone, les liens (profil, retour, espace formateur, langue, déconnexion) sont rangés
- * dans un menu caché ; une barre fixée en bas de l'écran donne trois boutons : Accueil, Profil et Menu
- * (qui ouvre et ferme ce menu).
+ * dans un menu caché ; une barre fixée en bas de l'écran donne trois boutons : Accueil (le logo), Profil et Menu
+ * (qui ouvre et ferme ce menu). Sur téléphone, le logo « Louppe Games » du haut disparaît alors.
  */
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -51,7 +51,8 @@ export default function TopBar({
       {right && (
         <nav className="mbar" aria-label={t("Navigation", "Navigation")}>
           <Link href={home} className={pathname === home ? "active" : ""} aria-current={pathname === home ? "page" : undefined}>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7" /><path d="M5 10v10h5v-6h4v6h5V10" /></svg>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img className="mbar-logo" src="/icone.png" alt="" />
             {t("Accueil", "Home")}
           </Link>
           {profile && (

@@ -394,7 +394,7 @@ table.tally td { padding: 4px 6px; border-bottom: 1px solid var(--glass-line); }
 .pf-icon, .pf-round { display: grid; place-items: center; padding: 0; width: 48px; min-height: 44px; }
 .pf-round { width: 44px; height: 44px; border-radius: 999px; }
 .pf-icon svg, .pf-round svg, .pf-arrow svg, .pf-nav svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.pf-nav { position: fixed; left: 50%; bottom: 0; transform: translateX(-50%); width: min(100%, 560px); z-index: 20; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 6px 10px calc(10px + env(safe-area-inset-bottom)); background: rgba(4, 14, 38, .92); border-top: 1px solid var(--glass-line); border-radius: 18px 18px 0 0; backdrop-filter: blur(8px); }
+.pf-nav { position: fixed; left: 50%; bottom: 0; transform: translateX(-50%); width: min(100%, 560px); z-index: 20; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); padding: 6px 10px calc(10px + env(safe-area-inset-bottom)); background: rgba(4, 14, 38, .92); border-top: 1px solid var(--glass-line); border-radius: 18px 18px 0 0; backdrop-filter: blur(8px); }
 .pf-nav > * { appearance: none; border: 0; background: transparent; cursor: pointer; font: inherit; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 7px 4px; color: var(--muted); font-size: .78rem; font-weight: 700; text-decoration: none; border-radius: 12px; }
 .pf-nav > .active { color: var(--glow); font-weight: 800; }
 .pf-nav > *:hover { color: var(--snow); }
@@ -427,6 +427,11 @@ table.tally td { padding: 4px 6px; border-bottom: 1px solid var(--glass-line); }
   .mbar > * { appearance: none; border: 0; background: transparent; cursor: pointer; font: inherit; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 52px; padding: 4px; color: var(--muted); font-size: .76rem; font-weight: 700; text-decoration: none; border-radius: 12px; }
   .mbar > .active { color: var(--glow); font-weight: 800; }
   .mbar svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .mbar-logo { width: 28px; height: 28px; border-radius: 8px; box-shadow: 0 0 0 1px var(--glass-line); }
+  .mbar > .active .mbar-logo { box-shadow: 0 0 0 2px var(--glow); }
+  /* le logo est dans la barre du bas : plus de logo en haut */
+  .topbar:has(.mbar) { padding: max(14px, env(safe-area-inset-top)) 0 0; min-height: 0; }
+  .topbar:has(.mbar) .brand { display: none; }
   .mbar-avatar { width: 28px; height: 28px; border-radius: 50%; overflow: hidden; background: rgba(255, 213, 107, .2); display: block; }
   .mbar-avatar > span[role=img] { display: block !important; width: 100%; }
   .mbar-avatar .avatar-view { width: 100% !important; }
