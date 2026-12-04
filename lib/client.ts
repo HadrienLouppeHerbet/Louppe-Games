@@ -23,6 +23,30 @@ export async function api<T = any>(url: string, init?: { method?: string; body?:
 }
 
 /**
+ * Fréquences d'interrogation du serveur (ms). Chaque appel compte dans les limites Vercel
+ * (requêtes, temps de calcul) et Upstash (transfert) : on ne va pas plus vite que nécessaire.
+ */
+export const POLL = {
+  /** partie en cours */
+  play: 2500,
+  /** salle d'attente */
+  wait: 4000,
+  /** partie terminée */
+  done: 6000,
+  /** liste des salles */
+  list: 5000,
+  /** espace formateur : liste des salles */
+  admin: 3000,
+  /** espace formateur : une salle */
+  adminRoom: 2500,
+  /** écran de classe projeté */
+  screen: 2000,
+};
+
+/** Rythme d'interrogation d'une salle selon sa phase. */
+export const roomPollMs = (phase?: unknown) => (phase === "lobby" ? POLL.wait : phase === "end" ? POLL.done : POLL.play);
+
+/**
  * Poll `fn` every `ms` milliseconds (paused while the tab is hidden).
  * Returns the latest data, the last error, and a `refresh` function.
  */

@@ -4,7 +4,7 @@ import { ChatLog } from "@/components/RoomChat";
 import AdminGate from "@/components/AdminGate";
 import GmConsole from "@/components/werewolf/GmConsole";
 import { nameOf } from "@/components/werewolf/Parts";
-import { api, usePoll } from "@/lib/client";
+import { api, usePoll, POLL } from "@/lib/client";
 import { composition, defaultWolves, MAX_PLAYERS, MIN_PLAYERS, ROLES, type RoomSummary, type RoomView } from "@/lib/werewolf/logic";
 
 export default function AdminWerewolf() {
@@ -18,7 +18,7 @@ export default function AdminWerewolf() {
 const PHASE: Record<string, string> = { lobby: "En attente", night: "Nuit", day: "Jour", hunter: "Chasseur", end: "Terminée" };
 
 function Manager() {
-  const rooms = usePoll(() => api<{ rooms: RoomView[] }>("/api/werewolf/rooms?admin=1").then((d) => d.rooms), 2000);
+  const rooms = usePoll(() => api<{ rooms: RoomView[] }>("/api/werewolf/rooms?admin=1").then((d) => d.rooms), POLL.admin);
   const [selected, setSelected] = useState<string | null>(null);
 
   return (
@@ -135,7 +135,7 @@ function CreateRooms({ onCreated }: { onCreated: () => void }) {
 }
 
 function RoomPanel({ id, onDeleted }: { id: string; onDeleted: () => void }) {
-  const { data: room, error, setData } = usePoll(() => api<{ room: RoomView }>(`/api/werewolf/rooms/${id}?admin=1`).then((d) => d.room), 1500);
+  const { data: room, error, setData } = usePoll(() => api<{ room: RoomView }>(`/api/werewolf/rooms/${id}?admin=1`).then((d) => d.room), POLL.adminRoom);
   const [confirm, setConfirm] = useState(false);
 
   async function act(body: Record<string, unknown>) {

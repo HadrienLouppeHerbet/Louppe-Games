@@ -33,7 +33,7 @@ export type GameDef<R extends BaseRoom & { name: string; players: P[] }> = {
   screenKey?: (id: string) => string;
 };
 
-/** Durée pendant laquelle l'écran de classe est considéré ouvert après son dernier appel (il interroge chaque seconde). */
+/** Durée pendant laquelle l'écran de classe est considéré ouvert après son dernier appel (il interroge toutes les 2 s, voir POLL.screen). */
 const SCREEN_TTL = 6;
 
 const hostOf = (r: unknown) => (r as Hostable).host ?? null;

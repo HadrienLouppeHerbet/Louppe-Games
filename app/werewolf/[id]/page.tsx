@@ -7,7 +7,7 @@ import { HostBar } from "@/components/HostRoom";
 import RoomChat from "@/components/RoomChat";
 import GmConsole from "@/components/werewolf/GmConsole";
 import { DeathNews, Graveyard, nameOf, RoleCard, roleLabel, roleName, VoteBoard, Winner } from "@/components/werewolf/Parts";
-import { api, loadCreds, saveCreds, usePoll, useSession, type Creds } from "@/lib/client";
+import { api, loadCreds, saveCreds, usePoll, useSession, type Creds, POLL } from "@/lib/client";
 import { ROLES, type RoomView } from "@/lib/werewolf/logic";
 import { useLang } from "@/lib/i18n";
 import { Who } from "@/components/AvatarView";
@@ -21,7 +21,7 @@ export default function WerewolfGame() {
   useEffect(() => setCreds(loadCreds("werewolf", id)), [id]);
 
   const url = `/api/werewolf/rooms/${id}` + (creds ? `?pid=${creds.pid}&token=${creds.token}` : "");
-  const { data: room, error, setData } = usePoll(creds === undefined ? null : () => api<{ room: RoomView }>(url).then((d) => d.room), 1500);
+  const { data: room, error, setData } = usePoll(creds === undefined ? null : () => api<{ room: RoomView }>(url).then((d) => d.room), POLL.play);
 
   // identifiants plus valables (retiré de la salle…)
   useEffect(() => {

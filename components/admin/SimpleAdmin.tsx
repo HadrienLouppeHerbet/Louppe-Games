@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import AdminGate from "@/components/AdminGate";
-import { api, usePoll } from "@/lib/client";
+import { api, usePoll, POLL } from "@/lib/client";
 import { Who } from "@/components/AvatarView";
 import { ChatLog } from "@/components/RoomChat";
 import type { ChatMessage } from "@/lib/chat";
@@ -34,7 +34,7 @@ export default function SimpleAdmin<V extends BaseView, S extends Record<string,
 }
 
 function Manager<V extends BaseView, S extends Record<string, unknown>>({ def }: { def: AdminDef<V, S> }) {
-  const rooms = usePoll(() => api<{ rooms: V[] }>(`/api/${def.slug}/rooms?admin=1`).then((d) => d.rooms), 2000);
+  const rooms = usePoll(() => api<{ rooms: V[] }>(`/api/${def.slug}/rooms?admin=1`).then((d) => d.rooms), POLL.admin);
   const [selected, setSelected] = useState<string | null>(null);
   return (
     <>
@@ -118,7 +118,7 @@ function CreateForm<V extends BaseView, S extends Record<string, unknown>>({ def
 }
 
 function Panel<V extends BaseView, S>({ def, id, onDeleted }: { def: AdminDef<V, S>; id: string; onDeleted: () => void }) {
-  const { data: room, error, setData } = usePoll(() => api<{ room: V }>(`/api/${def.slug}/rooms/${id}?admin=1`).then((d) => d.room), 1500);
+  const { data: room, error, setData } = usePoll(() => api<{ room: V }>(`/api/${def.slug}/rooms/${id}?admin=1`).then((d) => d.room), POLL.adminRoom);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [confirm, setConfirm] = useState(false);

@@ -4,7 +4,7 @@ import { useState } from "react";
 import StudentBar from "@/components/StudentBar";
 import TeacherPanel from "@/components/TeacherPanel";
 import { HostCreate } from "@/components/HostRoom";
-import { api, loadCreds, saveCreds, usePoll, useSession } from "@/lib/client";
+import { api, loadCreds, saveCreds, usePoll, useSession, POLL } from "@/lib/client";
 import type { RoomSummary } from "@/lib/werewolf/logic";
 import { useLang } from "@/lib/i18n";
 
@@ -14,7 +14,7 @@ export default function WerewolfRooms() {
   const router = useRouter();
   const { session, reload } = useSession();
   const { t } = useLang();
-  const { data, error } = usePoll(() => api<{ rooms: RoomSummary[] }>("/api/werewolf/rooms"), 3000);
+  const { data, error } = usePoll(() => api<{ rooms: RoomSummary[] }>("/api/werewolf/rooms"), POLL.list);
   const [busy, setBusy] = useState<string | null>(null);
   const [ask, setAsk] = useState<RoomSummary | null>(null);
   const [err, setErr] = useState<string | null>(null);

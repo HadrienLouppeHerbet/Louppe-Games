@@ -2,7 +2,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import StudentBar from "@/components/StudentBar";
-import { api, loadCreds, saveCreds, usePoll, useSession } from "@/lib/client";
+import { api, loadCreds, POLL, roomPollMs, saveCreds, usePoll, useSession } from "@/lib/client";
 import { useLang } from "@/lib/i18n";
 import { Who } from "@/components/AvatarView";
 import TeacherPanel from "@/components/TeacherPanel";
@@ -54,7 +54,7 @@ export function RoomList({ slug, title, intro, rules, tools, before, hosting }: 
   const router = useRouter();
   const { session, reload } = useSession();
   const { t } = useLang();
-  const { data, error } = usePoll(() => api<{ rooms: Summary[] }>(`/api/${slug}/rooms`), 3000);
+  const { data, error } = usePoll(() => api<{ rooms: Summary[] }>(`/api/${slug}/rooms`), POLL.list);
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
 
@@ -125,7 +125,10 @@ export function useGameRoom<V extends { me: unknown }>(slug: string, id: string)
   const [creds, setCreds] = useState<{ pid: string; token: string } | null | undefined>(undefined);
   useEffect(() => setCreds(loadCreds(slug, id)), [slug, id]);
   const url = `/api/${slug}/rooms/${id}` + (creds ? `?pid=${creds.pid}&token=${creds.token}` : "");
-  const poll = usePoll(creds === undefined ? null : () => api<{ room: V }>(url).then((d) => d.room), 1200);
+  const [ms, setMs] = useState(POLL.play);
+  const poll = usePoll(creds === undefined ? null : () => api<{ room: V }>(url).then((d) => d.room), ms);
+  const phase = (poll.data as { phase?: unknown } | null)?.phase;
+  useEffect(() => setMs(roomPollMs(phase)), [phase]);
   useEffect(() => {
     if (poll.data && creds && !poll.data.me) {
       // la réponse peut dater d'avant l'inscription : on revérifie avec les identifiants avant de les oublier

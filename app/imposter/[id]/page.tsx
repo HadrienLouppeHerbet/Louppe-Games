@@ -7,7 +7,7 @@ import { HostBar } from "@/components/HostRoom";
 import RoomChat from "@/components/RoomChat";
 import ImposterTools from "@/components/imposter/Tools";
 import { EndPanel, History, impostersLeft, nameOf, OrderPanel, RevealPanel } from "@/components/imposter/Board";
-import { api, loadCreds, saveCreds, usePoll, useSession, type Creds } from "@/lib/client";
+import { api, loadCreds, saveCreds, usePoll, useSession, type Creds, POLL } from "@/lib/client";
 import { seats, type RoomView } from "@/lib/imposter/logic";
 import { useLang } from "@/lib/i18n";
 import { Who } from "@/components/AvatarView";
@@ -33,7 +33,7 @@ function GameScreen() {
   const url = `/api/imposter/rooms/${id}` + (creds ? `?pid=${creds.pid}&token=${creds.token}` : "");
   const { data: room, error, setData } = usePoll(
     creds === undefined ? null : () => api<{ room: RoomView }>(url).then((d) => d.room),
-    1500,
+    POLL.play,
   );
 
   // Identifiants plus valables (retiré de la salle…)

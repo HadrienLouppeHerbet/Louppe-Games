@@ -4,7 +4,7 @@ import { ChatLog } from "@/components/RoomChat";
 import AdminGate from "@/components/AdminGate";
 import ImposterTools from "@/components/imposter/Tools";
 import { EndPanel, History, nameOf, OrderPanel, RevealPanel, Tally } from "@/components/imposter/Board";
-import { api, usePoll } from "@/lib/client";
+import { api, usePoll, POLL } from "@/lib/client";
 import { MAX_IMPOSTERS, MAX_PLAYERS, maxImpostersFor, MIN_PLAYERS, minPlayersFor, NO_LIMIT, seats, unlimited, type RoomSummary, type RoomView } from "@/lib/imposter/logic";
 import type { Preset } from "@/lib/imposter/presets";
 import { BUILTIN_WORDS, CATEGORIES } from "@/lib/imposter/words";
@@ -27,7 +27,7 @@ const PHASE_FR: Record<string, string> = {
 };
 
 function Manager() {
-  const rooms = usePoll(() => api<{ rooms: RoomView[] }>("/api/imposter/rooms?admin=1").then((d) => d.rooms), 2000);
+  const rooms = usePoll(() => api<{ rooms: RoomView[] }>("/api/imposter/rooms?admin=1").then((d) => d.rooms), POLL.admin);
   const [selected, setSelected] = useState<string | null>(null);
   const [tab, setTab] = useState<"overview" | "detail">("overview");
 
@@ -392,7 +392,7 @@ function CreateRoom({ onCreated }: { onCreated: () => void }) {
 function RoomPanel({ id, onDeleted }: { id: string; onDeleted: () => void }) {
   const { data: room, error, setData } = usePoll(
     () => api<{ room: RoomView }>(`/api/imposter/rooms/${id}?admin=1`).then((d) => d.room),
-    1500,
+    POLL.adminRoom,
   );
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);

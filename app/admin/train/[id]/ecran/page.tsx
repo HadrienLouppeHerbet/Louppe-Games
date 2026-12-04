@@ -9,7 +9,7 @@ import { useEffect, useState } from "react";
 import { Countdown } from "@/components/common";
 import TrainStage from "@/components/train/Stage";
 import { Avatar, LootTokens, nameOf, PlayOrder, WaitingWagon } from "@/components/train/Train";
-import { api, usePoll, useSession } from "@/lib/client";
+import { api, usePoll, useSession, POLL } from "@/lib/client";
 import { LangProvider } from "@/lib/i18n";
 import type { RoomView } from "@/lib/train/logic";
 
@@ -24,7 +24,7 @@ export default function ClassScreen() {
 function Screen() {
   const { id } = useParams<{ id: string }>();
   const { session } = useSession();
-  const { data: room, error } = usePoll(() => api<{ room: RoomView }>(`/api/train/rooms/${id}?screen=1`).then((d) => d.room), 1000);
+  const { data: room, error } = usePoll(() => api<{ room: RoomView }>(`/api/train/rooms/${id}?screen=1`).then((d) => d.room), POLL.screen);
   const [full, setFull] = useState(false);
 
   useEffect(() => {
