@@ -5,6 +5,7 @@ import AdminGate from "@/components/AdminGate";
 import ImposterTools from "@/components/imposter/Tools";
 import { EndPanel, History, nameOf, OrderPanel, RevealPanel, Tally } from "@/components/imposter/Board";
 import { api, usePoll, POLL } from "@/lib/client";
+import Liveness, { isAsleep } from "@/components/admin/Liveness";
 import { MAX_IMPOSTERS, MAX_PLAYERS, maxImpostersFor, MIN_PLAYERS, minPlayersFor, NO_LIMIT, seats, unlimited, type RoomSummary, type RoomView } from "@/lib/imposter/logic";
 import type { Preset } from "@/lib/imposter/presets";
 import { BUILTIN_WORDS, CATEGORIES } from "@/lib/imposter/words";
@@ -60,10 +61,11 @@ function Manager() {
             <h2>Salles</h2>
             {rooms.data?.length === 0 && <p className="muted">Aucune salle pour l'instant.</p>}
             {rooms.data?.map((r) => (
-              <div key={r.id} className={`room-item ${selected === r.id ? "selected" : ""}`} style={{ cursor: "pointer" }} onClick={() => setSelected(r.id)}>
+              <div key={r.id} className={`room-item ${selected === r.id ? "selected" : ""} ${isAsleep(r) ? "room-asleep" : ""}`} style={{ cursor: "pointer" }} onClick={() => setSelected(r.id)}>
                 <div>
                   <div style={{ fontWeight: 800 }}>{r.name}</div>
                   <div className="small muted">{seats(r.players.length, r.maxPlayers)} joueurs</div>
+                  <Liveness idleMs={(r as { idleMs?: number | null }).idleMs} />
                 </div>
                 <PhaseBadge room={r} />
               </div>

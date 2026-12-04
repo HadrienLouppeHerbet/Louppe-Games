@@ -345,3 +345,10 @@ table.tally td { padding: 4px 6px; border-bottom: 1px solid var(--glass-line); }
 }
 .legal-links { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; color: var(--muted); }
 .legal-footer { margin-top: 28px; }
+
+/* espace formateur : salle active ou endormie (components/admin/Liveness.tsx) */
+.live-badge { display: inline-flex; align-items: center; gap: 4px; align-self: flex-start; width: fit-content; padding: 2px 9px; border-radius: 999px; font-size: .75rem; font-weight: 800; }
+.live-badge.on { background: rgba(79, 214, 154, 0.18); color: var(--green); }
+.live-badge.off { background: rgba(156, 195, 255, 0.12); color: rgba(220, 232, 255, 0.7); }
+.room-asleep { opacity: .62; }
+.room-asleep:hover, .room-asleep.selected, .room-asleep.selected-card { opacity: 1; }

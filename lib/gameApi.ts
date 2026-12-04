@@ -4,6 +4,7 @@
  */
 import { currentStudent, isStaff } from "./auth.ts";
 import { addChat, chatFor, clearChat, type ChatMessage } from "./chat.ts";
+import { markSeen, withIdle } from "./presence.ts";
 import { createHosted, hostedName, isHost, notHost, purgeHosted, touchHosted, unregisterHosted } from "./hosted.ts";
 import { body, fail, handle, ok } from "./http.ts";
 import { GameError } from "./imposter/logic.ts";
@@ -53,7 +54,7 @@ export function roomsRoutes<R extends BaseRoom & { name: string; players: P[] }>
       await purgeHosted();
       const rooms = await g.repo.listRooms();
       if (new URL(req.url).searchParams.get("admin") === "1" && (await isStaff()))
-        return ok({ rooms: rooms.map((r) => ({ ...(g.view(r, null, true) as object), host: hostOf(r) })) });
+        return ok({ rooms: await Promise.all(rooms.map((r) => withIdle(g.repo.prefix, r, { ...(g.view(r, null, true) as object), host: hostOf(r) }))) });
       return ok({ rooms: rooms.map((r) => ({ ...(g.summarize(r) as object), host: hostOf(r) })) });
     });
   }
@@ -102,6 +103,8 @@ export function roomRoutes<R extends BaseRoom & { name: string; players: P[] }>(
       const token = u.searchParams.get("token");
       const me = room.players.find((p) => p.id === pid && p.token === token);
       const admin = u.searchParams.get("admin") === "1" && (await isStaff());
+      // salle active : un joueur l'a ouverte (lib/presence.ts)
+      if (me) await markSeen(g.repo.prefix, id);
       // l'écran de classe se signale à chaque appel
       if (g.screenKey && u.searchParams.get("screen") === "1" && (await isStaff())) await kv.set(g.screenKey(id), 1, SCREEN_TTL);
       return ok({ room: await viewOf(g, room, me?.id ?? null, admin) });

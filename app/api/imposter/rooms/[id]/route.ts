@@ -3,6 +3,7 @@ import { isHost, unregisterHosted } from "@/lib/hosted";
 import { fail, handle, ok } from "@/lib/http";
 import { viewFor } from "@/lib/imposter/logic";
 import { deleteRoom, getRoom, readRoom } from "@/lib/imposter/repo";
+import { markSeen } from "@/lib/presence";
 
 export const dynamic = "force-dynamic";
 
@@ -19,6 +20,7 @@ export async function GET(req: Request, { params }: Ctx) {
     const token = u.searchParams.get("token");
     const player = room.players.find((p) => p.id === pid && p.token === token);
     const admin = u.searchParams.get("admin") === "1" && (await isStaff());
+    if (player) await markSeen("imposter", id);
     return ok({ room: { ...viewFor(room, player?.id ?? null, admin), host: room.host ?? null } });
   });
 }

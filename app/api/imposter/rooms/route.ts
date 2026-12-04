@@ -4,6 +4,7 @@ import { body, fail, handle, ok } from "@/lib/http";
 import { createRoom, summarize, viewFor, type ClueMode, type ImposterMode, type Room } from "@/lib/imposter/logic";
 import { listRooms, readRoom, saveRoom } from "@/lib/imposter/repo";
 import { parseWordList } from "@/lib/imposter/words";
+import { withIdle } from "@/lib/presence";
 
 export const dynamic = "force-dynamic";
 
@@ -15,7 +16,7 @@ export async function GET(req: Request) {
     if (new URL(req.url).searchParams.get("admin") === "1" && (await isStaff())) {
       // apply pending time-based transitions (end of reveal screen)
       const fresh = await Promise.all(rooms.map((r) => (r.phase === "reveal" ? readRoom(r.id) : r)));
-      return ok({ rooms: fresh.filter((r): r is Room => !!r).map((r) => ({ ...viewFor(r, null, true), host: r.host ?? null })) });
+      return ok({ rooms: await Promise.all(fresh.filter((r): r is Room => !!r).map((r) => withIdle("imposter", r, { ...viewFor(r, null, true), host: r.host ?? null }))) });
     }
     return ok({ rooms: rooms.map((r) => ({ ...summarize(r), host: r.host ?? null })) });
   });

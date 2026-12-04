@@ -5,6 +5,7 @@ import AdminGate from "@/components/AdminGate";
 import GmConsole from "@/components/werewolf/GmConsole";
 import { nameOf } from "@/components/werewolf/Parts";
 import { api, usePoll, POLL } from "@/lib/client";
+import Liveness, { isAsleep } from "@/components/admin/Liveness";
 import { composition, defaultWolves, MAX_PLAYERS, MIN_PLAYERS, ROLES, type RoomSummary, type RoomView } from "@/lib/werewolf/logic";
 
 export default function AdminWerewolf() {
@@ -32,7 +33,7 @@ function Manager() {
             {rooms.data?.map((r) => {
               const alive = r.players.filter((p) => p.alive);
               return (
-                <div key={r.id} className={`card stack ${selected === r.id ? "selected-card" : ""}`} style={{ padding: 16, cursor: "pointer" }} onClick={() => setSelected(r.id)}>
+                <div key={r.id} className={`card stack ${selected === r.id ? "selected-card" : ""} ${isAsleep(r) ? "room-asleep" : ""}`} style={{ padding: 16, cursor: "pointer" }} onClick={() => setSelected(r.id)}>
                   <div className="row between">
                     <b>{r.name}</b>
                     <span className={`badge ${r.phase === "lobby" ? "gold" : r.phase === "end" ? (r.winner === "wolves" ? "red" : "green") : "green"}`}>
@@ -40,6 +41,7 @@ function Manager() {
                       {r.round && r.phase !== "lobby" && r.phase !== "end" ? ` ${r.round}` : ""}
                     </span>
                   </div>
+                  <Liveness idleMs={(r as { idleMs?: number | null }).idleMs} />
                   <div className="small">🎩 {r.gmName ?? <span className="muted">pas de MJ (tu peux mener la partie)</span>}</div>
                   <div className="small muted">
                     {r.phase === "lobby"

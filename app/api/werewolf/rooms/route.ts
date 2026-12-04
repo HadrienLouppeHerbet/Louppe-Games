@@ -3,6 +3,7 @@ import { createHosted, hostedName, purgeHosted } from "@/lib/hosted";
 import { body, fail, handle, ok } from "@/lib/http";
 import { createRoom, summarize, viewFor, type Config } from "@/lib/werewolf/logic";
 import { listRooms, saveRoom } from "@/lib/werewolf/repo";
+import { withIdle } from "@/lib/presence";
 
 export const dynamic = "force-dynamic";
 
@@ -12,7 +13,7 @@ export async function GET(req: Request) {
     await purgeHosted();
     const rooms = await listRooms();
     if (new URL(req.url).searchParams.get("admin") === "1" && (await isStaff()))
-      return ok({ rooms: rooms.map((r) => ({ ...viewFor(r, null, true), host: r.host ?? null })) });
+      return ok({ rooms: await Promise.all(rooms.map((r) => withIdle("werewolf", r, { ...viewFor(r, null, true), host: r.host ?? null }))) });
     return ok({ rooms: rooms.map((r) => ({ ...summarize(r), host: r.host ?? null })) });
   });
 }

@@ -3,6 +3,7 @@ import { isHost, unregisterHosted } from "@/lib/hosted";
 import { fail, handle, ok } from "@/lib/http";
 import { viewFor } from "@/lib/werewolf/logic";
 import { deleteRoom, getRoom } from "@/lib/werewolf/repo";
+import { markSeen } from "@/lib/presence";
 
 export const dynamic = "force-dynamic";
 
@@ -19,6 +20,7 @@ export async function GET(req: Request, { params }: Ctx) {
     const valid =
       (room.gm && room.gm.id === pid && room.gm.token === token) || room.players.some((p) => p.id === pid && p.token === token);
     const admin = u.searchParams.get("admin") === "1" && (await isStaff());
+    if (valid) await markSeen("werewolf", id);
     return ok({ room: { ...viewFor(room, valid ? pid : null, admin), host: room.host ?? null } });
   });
 }
