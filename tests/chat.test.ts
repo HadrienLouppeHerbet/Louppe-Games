@@ -12,7 +12,12 @@ test("tchat de salle : message nettoyé, limité, une seconde entre deux message
   addChat(r, ana, "x".repeat(500), 2100);
   assert.equal(r.chat![2].text.length, CHAT_MAX);
   assert.throws(() => addChat(r, bob, "   ", 5000), /vide/);
-  for (let i = 0; i < 80; i++) addChat(r, ana, `m${i}`, 10_000 + i * 1000);
+  // élève : 2 messages par minute au plus (Ana en a déjà envoyé 2) ; le formateur n'est pas limité
+  assert.throws(() => addChat(r, ana, "trop", 3000), /2 messages en une minute : réessaie dans 58 s/);
+  addChat(r, ana, "enfin", 61_000);
+  const prof = { id: "p", name: "Prof", staff: true };
+  for (let i = 0; i < 5; i++) addChat(r, prof, `p${i}`, 62_000 + i * 1000);
+  for (let i = 0; i < 80; i++) addChat(r, prof, `m${i}`, 100_000 + i * 1000);
   assert.equal(r.chat!.length, CHAT_KEEP);
   assert.equal(chatFor(r, false), null); // hors de la salle : rien
   assert.equal(chatFor(r, true)!.length, CHAT_KEEP);

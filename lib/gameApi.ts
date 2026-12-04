@@ -151,7 +151,7 @@ export function actionRoute<R extends BaseRoom & { name: string; players: P[] }>
         const { room } = await g.repo.mutateRoom(id, (r) => {
           const me = r.players.find((p) => p.id === pid && p.token === b.token);
           if (!me) throw new GameError("Tu ne fais pas partie de cette salle.");
-          addChat(r as R & WithChat, me, b.text);
+          addChat(r as R & WithChat, me as typeof me & { staff?: boolean }, b.text);
         });
         await touchHosted(g.repo.prefix, room as R & Hostable);
         return ok({ room: await viewOf(g, room, pid, false) });
