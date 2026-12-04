@@ -6,10 +6,10 @@
 import QRCode from "qrcode";
 import { StepTimer } from "@/components/StepTimer";
 import { useParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Who } from "@/components/AvatarView";
 import {
-  Board, BuildingIcon, EventCard, IsoMap, PhaseBar, ProfileCard, Ranking, signed, TeamName, teamById, TerritoryBadge, TerritoryComparison,
+  BuildingIcon, EventCard, Indicators, IsoMap, PhaseBar, ProfileCard, Ranking, Resources, signed, TeamName, teamById, TerritoryBadge, TerritoryComparison,
 } from "@/components/rural/Rural";
 import { api, usePoll, useSession } from "@/lib/client";
 import { BUILDINGS, EVENTS, IND_INFO, INDICATORS, PHASE_INFO, PROFILES, TERRITORIES, TERRITORY_IDS } from "@/lib/rural/config";
@@ -36,7 +36,7 @@ export default function RuralScreen() {
   const info = room.phase in PHASE_INFO ? PHASE_INFO[room.phase as keyof typeof PHASE_INFO] : null;
 
   return (
-    <div className="screen re-screen">
+    <div className={`screen re-screen ${room.phase !== "lobby" && room.phase !== "end" ? "re-show" : ""}`}>
       <header className="screen-head">
         <h1>🚜 {room.name}</h1>
         <button className="btn secondary small" onClick={toggleFull}>{full ? "↙ Quitter le plein écran" : "⛶ Plein écran"}</button>
@@ -46,11 +46,13 @@ export default function RuralScreen() {
 
       {room.phase !== "lobby" && room.phase !== "end" && (
         <>
-          <PhaseBar room={room} />
-          <StepTimer timer={room.timer} serverNow={room.serverNow} speed={room.settings.speed ?? "normal"} lobby={false} canManage={false} act={async () => {}} />
-          {info && <div className="screen-big re-screen-todo">{info.emoji} {info.name} — {info.todo}</div>}
-          {room.paused && <div className="screen-big">⏸ Pause</div>}
+          <div className="re-show-top">
+            <PhaseBar room={room} />
+            <StepTimer timer={room.timer} serverNow={room.serverNow} speed={room.settings.speed ?? "normal"} lobby={false} canManage={false} act={async () => {}} />
+          </div>
+          {info && <div className="re-show-todo">{info.emoji} {info.name} — {info.todo}</div>}
           <PhaseScreen room={room} />
+          {room.paused && <div className="re-show-pause">⏸ Pause</div>}
         </>
       )}
 
@@ -59,72 +61,172 @@ export default function RuralScreen() {
   );
 }
 
+/** Durée d'affichage de chaque commune dans le diaporama. */
+const SLIDE_MS = 8000;
+
+/**
+ * Pendant l'année : une seule commune en grand (carte, élèves, état de l'étape), les communes défilent chacune à leur tour ;
+ * à côté, ce qu'il faut toujours voir (événement, habitants présentés, nouveaux arrivants, classement).
+ */
 function PhaseScreen({ room }: { room: RoomView }) {
-  if (room.phase === "event" && room.event)
-    return (
-      <>
-        <section className="screen-banner"><EventCard event={room.event} big /></section>
-        <div className="row screen-sub" style={{ justifyContent: "center", gap: 24 }}>
-          {room.teams.map((t) => <span key={t.id}><TeamName team={t} /> {concerned(t as unknown as Team, room.event!) ? "⚠️ concernée" : "✅ pas concernée"}</span>)}
-        </div>
-      </>
-    );
-  if (room.phase === "profiles")
-    return (
-      <section className="screen-banner">
-        <div className="re-screen-profiles">
-          {room.profiles.map((p, i) => (
-            <div key={p} className="stack" style={{ gap: 6 }}>
-              <ProfileCard profile={p} />
-              <div className="re-checkrow">{room.teams.map((t) => <span key={t.id}><TeamName team={t} /> {t.checks[i]?.ok ? "✅" : "❌"}</span>)}</div>
-            </div>
-          ))}
-        </div>
-      </section>
-    );
-  const counter = (t: TeamView) => {
-    const n = t.members.length;
-    if (room.phase === "proposals" || room.phase === "discussion") return <div className="re-counter">💡 {t.plans} / {n} idées</div>;
-    if (room.phase === "vote") return <div className={`re-counter ${t.voted >= n ? "full" : ""}`}>🗳️ {t.voted} / {n} votes</div>;
-    const pend = room.pending?.find((x) => x.teamId === t.id);
-    if (room.phase === "placement")
-      return (
-        <div className={`re-counter ${pend?.bought.length && !t.reserveCount ? "full" : ""}`}>
-          {!pend?.bought.length ? "🚫 Rien acheté" : t.reserveCount ? <>📍 {t.placerName ?? "Placement"} place… {pend.bought.map((b) => <BuildingIcon key={b} b={b} size={26} />)}</> : "✅ Construit !"}
-        </div>
-      );
-    if (room.phase === "settle") {
-      const people = pend?.arrivals.reduce((s, a) => s + a.people, 0) ?? 0;
-      return (
-        <div className={`re-counter ${people ? "full" : ""}`}>
-          {pend?.arrivals.length ? pend.arrivals.map((a, i) => <span key={i}>{a.profile ? PROFILES[a.profile].emoji : "🚚"} </span>) : "Personne"} {people ? `+${people} habitants` : ""}
-        </div>
-      );
-    }
-    if (room.phase === "summary") {
-      const last = room.rounds.at(-1)?.teams.find((x) => x.teamId === t.id);
-      if (!last?.after) return null;
-      const good = last.rules.filter((r) => r.good).length;
-      const bad = last.rules.length - good;
-      return (
-        <div className="re-counter">
-          💶 +{Math.round((last.income + (last.grant ?? 0) + last.eventMoney) / 1000)} k€ · 👥 +{last.after.population - last.before.population} · ⭐ {signed(last.after.score - last.before.score)}
-          <div className="small">{INDICATORS.map((k) => { const d = last.after!.ind[k] - last.before.ind[k]; return d ? <span key={k}> {IND_INFO[k].emoji}{signed(d)}</span> : null; })} · 🟩 {good} · 🟧 {bad}</div>
-        </div>
-      );
-    }
-    return null;
-  };
+  const n = room.teams.length;
+  const [idx, setIdx] = useState(0);
+  const [tick, setTick] = useState(0);
+  const go = useCallback((d: number) => { setIdx((i) => (i + d + n) % n); setTick((t) => t + 1); }, [n]);
+  useEffect(() => {
+    if (n < 2) return;
+    const id = setInterval(() => setIdx((i) => (i + 1) % n), SLIDE_MS);
+    return () => clearInterval(id);
+  }, [n, tick]);
+  // flèches du clavier (ou télécommande de présentation) : commune précédente / suivante
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "ArrowRight" || e.key === "PageDown") go(1);
+      if (e.key === "ArrowLeft" || e.key === "PageUp") go(-1);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [go]);
+  const team = room.teams[Math.min(idx, n - 1)];
+  const side = <SidePanel room={room} />;
   return (
-    <>
-      {room.phase === "summary" && (
-        <div className="row screen-sub" style={{ justifyContent: "center", gap: 18 }}>
-          {[...room.teams].sort((a, b) => b.score - a.score).map((t, i) => <span key={t.id}><b>{i + 1}.</b> <TeamName team={t} /> <span className="re-score">{t.score}</span></span>)}
-        </div>
+    <div className="re-show-main">
+      {team && (
+        <section className="re-slide" style={{ ["--team" as string]: team.color }}>
+          <Slide key={team.id} room={room} team={team} />
+          {n > 1 && (
+            <div className="re-slide-dots" aria-label="Communes">
+              {room.teams.map((t, i) => (
+                <button key={t.id} type="button" className={i === idx ? "on" : ""} style={{ ["--team" as string]: t.color }} title={t.name} aria-label={t.name} onClick={() => { setIdx(i); setTick((x) => x + 1); }} />
+              ))}
+            </div>
+          )}
+        </section>
       )}
-      <Board room={room} extra={counter} />
-    </>
+      {side}
+    </div>
   );
+}
+
+/** Une commune en plein écran. */
+function Slide({ room, team }: { room: RoomView; team: TeamView }) {
+  const pend = room.pending?.find((x) => x.teamId === team.id);
+  const fresh = room.phase === "settle" || room.phase === "placement" ? team.buildings.filter((b) => pend?.bought.includes(b.b)).map((b) => b.id) : [];
+  const players = room.players.filter((p) => p.teamId === team.id);
+  return (
+    <div className="re-slide-body">
+      <div className="re-slide-head">
+        <TeamName team={team} big />
+        <TerritoryBadge land={team.territory} />
+        {room.event && (concerned(team as unknown as Team, room.event) ? <span className="re-slide-hit">⚠️ {EVENTS[room.event].name}</span> : null)}
+        <span style={{ marginLeft: "auto" }}><Resources team={team} /></span>
+      </div>
+      <div className="re-slide-players">
+        {players.map((p) => <span key={p.id} className="chip"><Who p={p} size={34} /></span>)}
+        {!players.length && <span className="muted">Aucun élève</span>}
+      </div>
+      <div className="re-slide-map">
+        <IsoMap territory={team.territory} variant={team.variant} buildings={team.buildings} fresh={fresh} style={{ width: "100%", height: "100%", maxWidth: "none" }} />
+      </div>
+      <div className="re-slide-foot">
+        <TeamStatus room={room} team={team} />
+        <Indicators ind={team.stats.ind} compact />
+      </div>
+    </div>
+  );
+}
+
+/** Où en est la commune dans l'étape (compteurs seulement : idées, votes et placements restent secrets). */
+function TeamStatus({ room, team: t }: { room: RoomView; team: TeamView }) {
+  const n = t.members.length;
+  if (room.phase === "proposals" || room.phase === "discussion") return <div className="re-counter">💡 {t.plans} / {n} idées</div>;
+  if (room.phase === "vote") return <div className={`re-counter ${t.voted >= n ? "full" : ""}`}>🗳️ {t.voted} / {n} votes</div>;
+  const pend = room.pending?.find((x) => x.teamId === t.id);
+  if (room.phase === "placement")
+    return (
+      <div className={`re-counter ${pend?.bought.length && !t.reserveCount ? "full" : ""}`}>
+        {!pend?.bought.length ? "🚫 Rien acheté" : t.reserveCount ? <>📍 {t.placerName ?? "Placement"} place… {pend.bought.map((b) => <BuildingIcon key={b} b={b} size={30} />)}</> : "✅ Construit !"}
+      </div>
+    );
+  if (room.phase === "settle") {
+    const people = pend?.arrivals.reduce((s, a) => s + a.people, 0) ?? 0;
+    return (
+      <div className={`re-counter ${people ? "full" : ""}`}>
+        {pend?.arrivals.length ? pend.arrivals.map((a, i) => <span key={i}>{a.profile ? PROFILES[a.profile].emoji : "🚚"} </span>) : "Personne n'arrive"} {people ? `+${people} habitants` : ""}
+      </div>
+    );
+  }
+  if (room.phase === "summary") {
+    const last = room.rounds.at(-1)?.teams.find((x) => x.teamId === t.id);
+    if (!last?.after) return null;
+    return (
+      <div className="re-counter">
+        💶 +{Math.round((last.income + (last.grant ?? 0) + last.eventMoney) / 1000)} k€ · 👥 +{last.after.population - last.before.population} · ⭐ {signed(last.after.score - last.before.score)}
+        <span className="small">{INDICATORS.map((k) => { const d = last.after!.ind[k] - last.before.ind[k]; return d ? <span key={k}> {IND_INFO[k].emoji}{signed(d)}</span> : null; })}</span>
+      </div>
+    );
+  }
+  return null;
+}
+
+/** Ce qui reste toujours affiché à côté du diaporama : l'événement de l'année et les infos de l'étape. */
+function SidePanel({ room }: { room: RoomView }) {
+  const blocks: React.ReactNode[] = [];
+  if (room.event) {
+    const hit = room.teams.filter((t) => concerned(t as unknown as Team, room.event!));
+    blocks.push(
+      <div key="ev" className="re-side-block">
+        <EventCard event={room.event} big={room.phase === "event"} />
+        <div className="re-side-teams">
+          {hit.length ? <>⚠️ Concernées : {hit.map((t) => <TeamName key={t.id} team={t} />)}</> : "✅ Aucune commune concernée"}
+        </div>
+      </div>,
+    );
+  }
+  if (room.phase === "profiles")
+    blocks.push(
+      <div key="pr" className="re-side-block">
+        <h3>Ils voudraient s'installer</h3>
+        {room.profiles.map((p, i) => {
+          const ok = room.teams.filter((t) => t.checks[i]?.ok);
+          return (
+            <div key={p} className="stack" style={{ gap: 4 }}>
+              <ProfileCard profile={p} />
+              <div className="re-side-teams">{ok.length ? <>✅ {ok.map((t) => <TeamName key={t.id} team={t} />)}</> : "❌ Aucune commune ne l'accueille pour l'instant"}</div>
+            </div>
+          );
+        })}
+      </div>,
+    );
+  if (room.phase === "settle") {
+    const came = room.teams
+      .map((t) => ({ t, arr: room.pending?.find((x) => x.teamId === t.id)?.arrivals ?? [] }))
+      .filter((x) => x.arr.length);
+    blocks.push(
+      <div key="st" className="re-side-block">
+        <h3>🏠 Nouveaux arrivants</h3>
+        {came.length ? (
+          <ul className="re-side-list">
+            {came.map(({ t, arr }) => (
+              <li key={t.id}>
+                <TeamName team={t} />{" "}
+                {arr.map((a, i) => <span key={i}>{a.profile ? `${PROFILES[a.profile].emoji} ${PROFILES[a.profile].name}` : "🚚 des citadins"} (+{a.people}){i < arr.length - 1 ? ", " : ""}</span>)}
+              </li>
+            ))}
+          </ul>
+        ) : <p className="muted">Personne n'arrive cette année.</p>}
+      </div>,
+    );
+  }
+  if (room.phase === "summary")
+    blocks.push(
+      <div key="sm" className="re-side-block">
+        <h3>🏆 Classement</h3>
+        <Ranking room={room} />
+      </div>,
+    );
+  if (!blocks.length) return null;
+  return <aside className="re-show-side">{blocks}</aside>;
 }
 
 function WaitingRoom({ room }: { room: RoomView }) {
