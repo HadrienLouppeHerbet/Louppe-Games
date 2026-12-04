@@ -662,36 +662,84 @@ const cellPx = (i: number, k: number) => {
   return { x: (c.sx - MAP_VIEW.x) * k, y: (c.sy - MAP_VIEW.y) * k };
 };
 
-/** Carte de la commune dans un cadre : `pan` = zoom (+/−) et glisser pour déplacer, centrée sur `focus`. */
+/** Carte de la commune dans un cadre : `pan` = zoom au pincement (ou à la molette) et glisser pour déplacer, centrée sur `focus`. */
 function MapFrame({ pan, focus, children, overlay, legend }: {
   pan?: boolean; focus?: number | null; children: (k: number) => React.ReactNode; overlay?: React.ReactNode; legend?: boolean;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const size = useBoxSize(box);
   const fit = Math.max(0.05, Math.min(size.w / MAP_VIEW.w, size.h / MAP_VIEW.h));
-  const levels = [fit, Math.max(fit * 1.5, 0.3), Math.max(fit * 2.2, 0.44)];
-  const [z, setZ] = useState(1);
-  const k = pan ? levels[z] : fit;
+  const kMax = Math.max(fit * 3, 0.6);
+  const clampK = (v: number) => Math.min(kMax, Math.max(fit, v));
+  /** échelle choisie au pincement (null : zoom de départ) */
+  const [zoom, setZoom] = useState<number | null>(null);
+  const k = pan ? clampK(zoom ?? Math.max(fit * 1.5, 0.3)) : fit;
   const W = MAP_VIEW.w * k, H = MAP_VIEW.h * k;
-  const clamp = (x: number, y: number) => ({
-    x: W <= size.w ? (size.w - W) / 2 : Math.min(0, Math.max(size.w - W, x)),
-    y: H <= size.h ? (size.h - H) / 2 : Math.min(0, Math.max(size.h - H, y)),
-  });
+  const clampAt = (x: number, y: number, kk: number) => {
+    const w = MAP_VIEW.w * kk, h = MAP_VIEW.h * kk;
+    return {
+      x: w <= size.w ? (size.w - w) / 2 : Math.min(0, Math.max(size.w - w, x)),
+      y: h <= size.h ? (size.h - h) / 2 : Math.min(0, Math.max(size.h - h, y)),
+    };
+  };
+  const clamp = (x: number, y: number) => clampAt(x, y, k);
   const [off, setOff] = useState({ x: 0, y: 0 });
   useEffect(() => {
     const c = focus != null ? cellPx(focus, k) : { x: W / 2, y: H / 2 };
     setOff(clamp(size.w / 2 - c.x, size.h / 2 - c.y));
+    // le zoom au pincement garde sa propre position : on ne recentre qu'au changement de parcelle ou de cadre
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [focus, k, size.w, size.h]);
+  }, [focus, size.w, size.h]);
   const drag = useRef<{ x: number; y: number; ox: number; oy: number; moved: boolean } | null>(null);
   const moved = useRef(false);
+  const pts = useRef(new Map<number, { x: number; y: number }>());
+  const pinch = useRef<{ d: number; k: number; mx: number; my: number } | null>(null);
+  /** zoome à l'échelle kk en gardant le point (mx, my) de la carte sous (px, py) dans le cadre */
+  const zoomAt = (kk: number, px: number, py: number, mx: number, my: number) => {
+    const k1 = clampK(kk);
+    setZoom(k1);
+    setOff(clampAt(px - mx * k1, py - my * k1, k1));
+  };
+  const local = (x: number, y: number) => {
+    const r = box.current!.getBoundingClientRect();
+    return { x: x - r.left, y: y - r.top };
+  };
+  const two = () => {
+    const [p, q] = [...pts.current.values()];
+    return { d: Math.hypot(p.x - q.x, p.y - q.y) || 1, ...local((p.x + q.x) / 2, (p.y + q.y) / 2) };
+  };
+  const release = (id: number) => {
+    pts.current.delete(id);
+    if (pts.current.size < 2) pinch.current = null;
+    drag.current = null;
+  };
   const o = pan ? off : clamp(0, 0);
   return (
     <div
       ref={box}
       className={`ra-map ${pan ? "pan" : ""}`}
-      onPointerDown={pan ? (e) => { drag.current = { x: e.clientX, y: e.clientY, ox: off.x, oy: off.y, moved: false }; moved.current = false; } : undefined}
+      onPointerDown={pan ? (e) => {
+        pts.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (pts.current.size === 2) {
+          // deux doigts : pincement, le glisser s'arrête et le toucher ne compte pas comme un clic
+          const t = two();
+          pinch.current = { d: t.d, k, mx: (t.x - off.x) / k, my: (t.y - off.y) / k };
+          drag.current = null;
+          moved.current = true;
+        } else if (pts.current.size === 1) {
+          drag.current = { x: e.clientX, y: e.clientY, ox: off.x, oy: off.y, moved: false };
+          moved.current = false;
+        }
+      } : undefined}
       onPointerMove={pan ? (e) => {
+        if (!pts.current.has(e.pointerId)) return;
+        pts.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        const p = pinch.current;
+        if (p && pts.current.size >= 2) {
+          const t = two();
+          zoomAt(p.k * (t.d / p.d), t.x, t.y, p.mx, p.my);
+          return;
+        }
         const d = drag.current;
         if (!d) return;
         const dx = e.clientX - d.x, dy = e.clientY - d.y;
@@ -699,17 +747,16 @@ function MapFrame({ pan, focus, children, overlay, legend }: {
         d.moved = moved.current = true;
         setOff(clamp(d.ox + dx, d.oy + dy));
       } : undefined}
-      onPointerUp={pan ? () => { drag.current = null; } : undefined}
-      onPointerLeave={pan ? () => { drag.current = null; } : undefined}
+      onPointerUp={pan ? (e) => release(e.pointerId) : undefined}
+      onPointerCancel={pan ? (e) => release(e.pointerId) : undefined}
+      onPointerLeave={pan ? (e) => release(e.pointerId) : undefined}
+      onWheel={pan ? (e) => {
+        const c = local(e.clientX, e.clientY);
+        zoomAt(k * Math.exp(-e.deltaY * 0.0015), c.x, c.y, (c.x - off.x) / k, (c.y - off.y) / k);
+      } : undefined}
       onClickCapture={pan ? (e) => { if (moved.current) { e.stopPropagation(); e.preventDefault(); moved.current = false; } } : undefined}
     >
       <div className="ra-map-layer" style={{ width: W, height: H, transform: `translate(${o.x}px, ${o.y}px)` }}>{children(k)}</div>
-      {pan && (
-        <div className="ra-zoom">
-          <button type="button" aria-label="Zoomer" disabled={z >= levels.length - 1} onClick={() => setZ(Math.min(levels.length - 1, z + 1))}>+</button>
-          <button type="button" aria-label="Dézoomer" disabled={z <= 0} onClick={() => setZ(Math.max(0, z - 1))}>−</button>
-        </div>
-      )}
       {legend && (
         <div className="ra-legend">
           <span><i style={{ background: "#3fbf4a" }} />bonus</span>

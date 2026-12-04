@@ -210,8 +210,6 @@ button.ra-compare-col { cursor: pointer; }
 .ra-map.pan { cursor: grab; }
 .ra-map-layer { position: absolute; left: 0; top: 0; }
 .ra-map-layer .re-iso { display: block; }
-.ra-zoom { position: absolute; right: 8px; top: 8px; display: flex; flex-direction: column; gap: 6px; }
-.ra-zoom button { width: 40px; height: 40px; border-radius: 10px; border: 0; background: rgba(16, 37, 26, .88); color: var(--ra-cream); font-weight: 900; font-size: 20px; cursor: pointer; }
 .ra-legend { position: absolute; left: 8px; bottom: 8px; display: flex; gap: 5px; font-size: 11px; font-weight: 800; }
 .ra-legend span { background: rgba(16, 37, 26, .88); padding: 4px 8px; border-radius: 999px; display: flex; align-items: center; gap: 4px; }
 .ra-legend i { width: 9px; height: 9px; border-radius: 2px; }
