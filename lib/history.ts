@@ -2,7 +2,7 @@
  * Historique des parties des élèves inscrits.
  * Enregistré une seule fois par partie, au moment où la salle passe en phase « end ».
  */
-import { addGame } from "./points.ts";
+import { addGame, applyGame, savePoints, type Points } from "./points.ts";
 import { getSchool } from "./school.ts";
 import { kv } from "./store.ts";
 
@@ -46,6 +46,46 @@ export async function logIfEnded<R extends Endable>(game: string, room: R, outco
   } catch (e) {
     console.error("historique", e); // ne jamais bloquer la partie pour ça
   }
+}
+
+/** Parties solo d'avant les points : reconnues au nom de la salle (« Solo · … » au rami, « Test · … » à Rural Empire). */
+const SOLO_ROOM = /^(Solo|Test) · /;
+
+/**
+ * Recalcule les points de chaque élève inscrit à partir de son historique (classement rétroactif)
+ * et note les points gagnés sur chaque partie de l'historique. Sans danger si on le relance : tout est recalculé.
+ */
+export async function rebuildPoints() {
+  const school = await getSchool();
+  let games = 0;
+  let students = 0;
+  await Promise.all(
+    school.students.map(async (s) => {
+      const h = await getHistory(s.id);
+      if (!h.length) return;
+      const p: Points = { total: 0, games: {} };
+      // du plus ancien au plus récent
+      for (const e of [...h].reverse()) {
+        const vsBots = typeof e.points === "number" ? e.points === 0 : SOLO_ROOM.test(e.room);
+        e.points = applyGame(p, e.game, e.result, vsBots);
+        if (!vsBots) games++;
+      }
+      students++;
+      await savePoints(s.id, p);
+      await kv.set(key(s.id), h);
+    }),
+  );
+  return { students, games };
+}
+
+const BACKFILL = "points:backfill:v1";
+
+/** Classement rétroactif : fait une seule fois, à la première ouverture du classement. */
+export async function backfillPointsOnce() {
+  if (await kv.get(BACKFILL)) return;
+  if (!(await kv.setnx(`${BACKFILL}:lock`, "1", 60_000))) return;
+  const done = await rebuildPoints();
+  await kv.set(BACKFILL, { at: Date.now(), ...done });
 }
 
 /** Efface l'historique d'un élève (suppression de son compte : droit à l'effacement). */

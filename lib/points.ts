@@ -44,6 +44,8 @@ export async function addGame(studentId: string, game: string, result: GameResul
   });
 }
 
+export const savePoints = (studentId: string, p: Points) => kv.set(key(studentId), p);
+
 /** Suppression du compte de l'élève (droit à l'effacement). */
 export const deletePoints = (studentId: string) => kv.del(key(studentId));
 

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { getHistory, logIfEnded } from "../lib/history.ts";
+import { backfillPointsOnce, getHistory, logIfEnded, rebuildPoints } from "../lib/history.ts";
+import { kv } from "../lib/store.ts";
 import { applyGame, getPoints, leaderboard, type Points } from "../lib/points.ts";
 import { createClass, register } from "../lib/school.ts";
 
@@ -42,4 +43,24 @@ test("points : donnés en fin de partie aux seuls inscrits, classement sans la c
   const board = await leaderboard();
   assert.deepEqual(board.map((r) => r.name).sort(), ["Ana POINT", "Bob POINT"]);
   assert.equal(board.find((r) => r.id === bob.id)!.games.rummy.games, 1);
+});
+
+test("points : classement rétroactif à partir de l'historique", async () => {
+  const c = await createClass("3e Retro");
+  const zoe = await register({ prenom: "Zoé", nom: "Retro", name: "Zoé RETRO" }, c.id, "motdepasse1");
+  // historique d'avant les points (sans champ points), du plus récent au plus ancien
+  await kv.set(`history:${zoe.id}`, [
+    { game: "rummy", room: "Solo · Zoé RETRO", at: 4, result: "win", players: 3 },
+    { game: "train", room: "Train 2", at: 3, result: "draw", players: 4 },
+    { game: "imposter", room: "Salle 1", at: 2, result: "lose", players: 5 },
+    { game: "rural", room: "Test · Zoé RETRO", at: 1, result: "win", players: 6 },
+  ]);
+  await backfillPointsOnce();
+  const p = await getPoints(zoe.id);
+  assert.equal(p.total, 9); // 6 (égalité) + 3 (défaite) ; les parties solo ne comptent pas
+  assert.deepEqual(Object.keys(p.games).sort(), ["imposter", "train"]);
+  assert.deepEqual((await getHistory(zoe.id)).map((e) => e.points), [0, 6, 3, 0]);
+  // relancer ne compte rien en double
+  await rebuildPoints();
+  assert.equal((await getPoints(zoe.id)).total, 9);
 });
