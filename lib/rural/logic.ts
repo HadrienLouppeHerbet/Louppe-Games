@@ -645,7 +645,8 @@ export function nextPhase(r: Room) {
   switch (r.phase) {
     case "event": r.phase = "profiles"; break;
     case "profiles": r.phase = "proposals"; break;
-    case "proposals": r.phase = "discussion"; break;
+    // une commune par élève : pas de concertation, on passe directement au vote
+    case "proposals": r.phase = r.settings.oneEach ? "vote" : "discussion"; break;
     case "discussion": r.phase = "vote"; break;
     case "vote": resolvePurchases(r); r.phase = "placement"; break;
     case "placement": resolvePlacement(r); resolveSettle(r); r.phase = "settle"; break;

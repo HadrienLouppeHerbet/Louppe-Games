@@ -542,6 +542,26 @@ test("équipes : 22 élèves, n'importe quel nombre de communes de 2 à 22", () 
   assert.ok(r2.settings.oneEach);
 });
 
+test("une commune par élève : pas d'étape de concertation (idée puis vote) ; communes partagées : concertation gardée", () => {
+  const solo = createRoom({ name: "R", maxPlayers: 30, teams: 2, rounds: 3 });
+  for (const n of ["Ana", "Bob", "Cléo"]) join(solo, n);
+  while (addTeam(solo)) {}
+  assert.ok(solo.settings.oneEach);
+  startGame(solo, () => 0.5);
+  nextPhase(solo); // habitants
+  nextPhase(solo); // idée
+  assert.equal(solo.phase, "proposals");
+  nextPhase(solo);
+  assert.equal(solo.phase, "vote");
+  const shared = createRoom({ name: "R2", maxPlayers: 30, teams: 2, rounds: 3 });
+  for (const n of ["Ana", "Bob", "Cléo", "Dan"]) join(shared, n);
+  startGame(shared, () => 0.5);
+  nextPhase(shared);
+  nextPhase(shared);
+  nextPhase(shared);
+  assert.equal(shared.phase, "discussion");
+});
+
 test("chrono : chaque étape a son temps, puis phase suivante ; pause et temps ajouté", () => {
   const r = createRoom({ name: "R", maxPlayers: 30, teams: 2, rounds: 5, speed: "rapide" });
   for (const n of ["Ana", "Bob", "Cléo", "Dan"]) join(r, n);

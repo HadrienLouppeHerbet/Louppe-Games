@@ -6,7 +6,7 @@
  */
 import { useEffect, useState } from "react";
 import {
-  BUILDINGS, EVENTS, GRID, IND_INFO, IND_MAX, INDICATORS, MAPS, PHASE_INFO, PROFILES, RISKS, SCORE, TERRAINS, TERRITORIES, TERRITORY_IDS, YEAR_PHASES,
+  BUILDINGS, EVENTS, GRID, IND_INFO, IND_MAX, INDICATORS, MAPS, PHASE_INFO, PROFILES, RISKS, SCORE, TERRAINS, TERRITORIES, TERRITORY_IDS, YEAR_PHASES, phasesFor,
   type BuildingId, type EventId, type Ind, type ProfileId, type Terrain, type Territory,
 } from "@/lib/rural/config";
 import { cellsFor, checkProfile, computeStats, indSum, preview, profileGap, terrainOf, xy, type Dir, type Placed, type ProfileCheck, type Stats, type Tone } from "@/lib/rural/board";
@@ -481,12 +481,13 @@ export function HelpBadge({ team, b, profiles, extra }: { team: TeamView; b: Bui
 
 /** Bandeau : année, les 8 étapes de l'année, pause. */
 export function PhaseBar({ room }: { room: RoomView }) {
-  const idx = YEAR_PHASES.indexOf(room.phase as (typeof YEAR_PHASES)[number]);
+  const phases = phasesFor(room.oneEach);
+  const idx = phases.indexOf(room.phase as (typeof YEAR_PHASES)[number]);
   return (
     <div className="re-phasebar">
       <span className="re-year">Année {room.round} / {room.settings.rounds}</span>
       <ol className="re-steps">
-        {YEAR_PHASES.map((s, i) => (
+        {phases.map((s, i) => (
           <li key={s} className={i === idx ? "on" : i < idx ? "done" : ""} title={PHASE_INFO[s].name}>
             <span aria-hidden="true">{PHASE_INFO[s].emoji}</span><span className="re-step-name"> {PHASE_INFO[s].name}</span>
           </li>
@@ -519,8 +520,9 @@ export function PhaseHint({ room }: { room: RoomView }) {
 
 export const nextPhaseName = (room: RoomView) => {
   if (room.phase === "summary") return room.round >= room.settings.rounds ? "Résultats" : `Année ${room.round + 1}`;
-  const i = YEAR_PHASES.indexOf(room.phase as (typeof YEAR_PHASES)[number]);
-  return i >= 0 ? PHASE_NAMES[YEAR_PHASES[i + 1]] : "";
+  const phases = phasesFor(room.oneEach);
+  const i = phases.indexOf(room.phase as (typeof YEAR_PHASES)[number]);
+  return i >= 0 ? PHASE_NAMES[phases[i + 1]] : "";
 };
 
 /* ------------------------------ commune et plateau ------------------------------ */

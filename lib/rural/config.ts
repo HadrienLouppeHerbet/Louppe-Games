@@ -525,6 +525,8 @@ export const COMMUNES: { name: string; color: string; symbol: string }[] = [
 export type Phase = "lobby" | "event" | "profiles" | "proposals" | "discussion" | "vote" | "placement" | "settle" | "summary" | "end";
 export const YEAR_PHASES = ["event", "profiles", "proposals", "discussion", "vote", "placement", "settle", "summary"] as const;
 export type YearPhase = (typeof YEAR_PHASES)[number];
+/** Étapes de l'année jouées : sans concertation quand chaque élève a sa propre commune (personne avec qui se concerter). */
+export const phasesFor = (oneEach?: boolean): readonly YearPhase[] => (oneEach ? YEAR_PHASES.filter((p) => p !== "discussion") : YEAR_PHASES);
 
 /** Chrono : durée de chaque phase au rythme « normal », en secondes (×1,5 en lent, ×0,6 en rapide). */
 export const PHASE_SECONDS: Record<YearPhase, number> = {

@@ -62,7 +62,7 @@ export default function RuralScreen() {
 }
 
 /** Durée d'affichage de chaque commune dans le diaporama. */
-const SLIDE_MS = 8000;
+const SLIDE_MS = 12000;
 
 /**
  * Pendant l'année : une seule commune en grand (carte, élèves, état de l'étape), les communes défilent chacune à leur tour ;

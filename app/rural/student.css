@@ -42,6 +42,9 @@ body:has(.ra-app) .chat-panel { bottom: 156px; }
 .ra-event-chip { height: 34px; max-width: 46%; padding: 0 10px; border-radius: 999px; font-weight: 800; font-size: 12px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; }
 .ra-event-chip.bad { border: 1px solid #e0703f; background: rgba(224, 112, 63, .15); color: #ffcfb5; }
 .ra-event-chip.good { border: 1px solid #3fbf4a; background: rgba(63, 191, 74, .15); color: #c4f0bf; }
+.ra-people-chip { flex: none; }
+.ra-people { display: flex; flex-direction: column; gap: 10px; }
+.ra-people-card { flex: none; padding: 10px; gap: 6px; overflow: visible; }
 .ra-event-chip.calm { border: 1px solid var(--ra-line-2); background: var(--ra-panel); color: var(--ra-muted); }
 .ra-icon-btn { width: 44px; height: 44px; flex: none; border-radius: 12px; border: 1px solid var(--ra-line-2); background: var(--ra-panel); color: var(--ra-cream); display: flex; align-items: center; justify-content: center; cursor: pointer; }
 .ra-paused { flex: none; text-align: center; font-size: 13px; font-weight: 800; padding: 4px; background: rgba(242, 195, 91, .18); color: var(--ra-gold); }

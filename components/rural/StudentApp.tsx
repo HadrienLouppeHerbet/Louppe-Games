@@ -13,7 +13,7 @@ import type { Session } from "@/lib/client";
 import {
   Board, BuildingIcon, cellCenter, EventCard, forecast, IsoMap, kEuros, MAP_VIEW, nextPhaseName, profileHelp, RuralRules,
 } from "@/components/rural/Rural";
-import { BUILDINGS, EVENTS, IND_INFO, INDICATORS, MAPS, PHASE_INFO, PROFILES, TERRAINS, TERRITORIES, YEAR_PHASES, type BuildingId, type Ind, type ProfileId } from "@/lib/rural/config";
+import { BUILDINGS, EVENTS, IND_INFO, INDICATORS, MAPS, PHASE_INFO, PROFILES, TERRAINS, TERRITORIES, YEAR_PHASES, phasesFor, type BuildingId, type Ind, type ProfileId } from "@/lib/rural/config";
 import { bestSpot, cellsFor, checkProfile, computeStats, preview, type Dir, type Placed } from "@/lib/rural/board";
 import { available, concerned, eventMoney, exposedBuildings, planCost, priceOf, type ProposalView, type RoomView, type Team, type TeamView } from "@/lib/rural/logic";
 
@@ -87,6 +87,9 @@ export function RuralStudentApp({ room, team, act, session, canManage }: { room:
   const phase = room.phase as Phase;
   const [menu, setMenu] = useState(false);
   const [eventOpen, setEventOpen] = useState(false);
+  const [peopleOpen, setPeopleOpen] = useState(false);
+  // pendant les achats (idée, concertation, vote) : rappel des habitants de l'année et de leurs conditions
+  const buying = phase === "proposals" || phase === "discussion" || phase === "vote";
   const ev = eventFor(room, team);
   const sub = `${kEuros(team.budget)} · ${team.population}/${team.stats.capacity} hab. · ${team.score} points`;
   const head: Record<Phase, { title: string; sub: string }> = {
@@ -111,6 +114,11 @@ export function RuralStudentApp({ room, team, act, session, canManage }: { room:
         {ev && phase !== "event" && (
           <button type="button" className={`ra-event-chip ${ev.bad ? "bad" : ev.good ? "good" : "calm"}`} onClick={() => setEventOpen(true)}>{ev.chip}</button>
         )}
+        {buying && room.profiles.length > 0 && (
+          <button type="button" className="ra-event-chip calm ra-people-chip" onClick={() => setPeopleOpen(true)} aria-label="Rappel : les habitants de l'année et leurs conditions">
+            👥 Habitants {team.checks.filter((c) => c?.ok).length}/{room.profiles.length}
+          </button>
+        )}
         <button type="button" className="ra-icon-btn" aria-label="Menu" onClick={() => setMenu(true)}>
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
         </button>
@@ -132,6 +140,11 @@ export function RuralStudentApp({ room, team, act, session, canManage }: { room:
           <EventCard event={room.event} team={team} />
         </Modal>
       )}
+      {peopleOpen && (
+        <Modal title="Les habitants de l'année" onClose={() => setPeopleOpen(false)}>
+          <PeopleReminder room={room} team={team} />
+        </Modal>
+      )}
       {menu && <AppMenu room={room} team={team} act={act} session={session} canManage={canManage} onClose={() => setMenu(false)} />}
     </div>
   );
@@ -139,17 +152,18 @@ export function RuralStudentApp({ room, team, act, session, canManage }: { room:
 
 /** Ligne du temps : un point par étape, le nom de l'étape en cours, l'année et le chrono (ou « suivant » en partie de test). */
 function Timeline({ room, act }: { room: RoomView; act: Act }) {
-  const idx = YEAR_PHASES.indexOf(room.phase as Phase);
-  const last = YEAR_PHASES.length - 1;
+  const phases = phasesFor(room.oneEach);
+  const idx = phases.indexOf(room.phase as Phase);
+  const last = phases.length - 1;
   const { busy, run } = useRun(act);
   return (
     <footer className="ra-foot">
       <div className="ra-year"><span>Année</span><b>{room.round}/{room.settings.rounds}</b></div>
-      <div className="ra-line" role="img" aria-label={`Étape ${idx + 1} sur ${YEAR_PHASES.length} : ${PHASE_INFO[room.phase as Phase].name}`}>
+      <div className="ra-line" role="img" aria-label={`Étape ${idx + 1} sur ${phases.length} : ${PHASE_INFO[room.phase as Phase].name}`}>
         <div className="ra-line-track" />
         <div className="ra-line-done" style={{ width: `calc((100% - 12px) * ${idx} / ${last})` }} />
         <div className="ra-dots">
-          {YEAR_PHASES.map((p, i) => (
+          {phases.map((p, i) => (
             <div key={p} className="ra-dot-slot">
               <div className={`ra-dot ${i === idx ? "on" : i < idx ? "done" : ""}`} />
               {i === idx && <div className={`ra-dot-label ${i === 0 ? "start" : i === last ? "end" : ""}`}>{PHASE_INFO[p].name}</div>}
@@ -318,16 +332,7 @@ function StepProfiles({ room, team }: { room: RoomView; team: TeamView }) {
             <span className={`ra-badge ${miss ? "miss" : "ok"}`}>{miss ? `il manque ${miss}` : "peut venir"}</span>
           </div>
           <span className="ra-kicker">Pour s'installer, il lui faut</span>
-          {check?.conditions.map((c, j) => {
-            const m = c.label.match(/^(.*?)\s*\(vous : (.+)\)$/);
-            return (
-              <div key={j} className={`ra-need ${c.ok ? "ok" : "ko"}`}>
-                <span className="ra-need-mark" aria-label={c.ok ? "réuni" : "manquant"}>{c.ok ? "✓" : "✗"}</span>
-                <span className="ra-need-text">{noEmoji(m ? m[1] : c.label)}</span>
-                {m && <span className="ra-need-you">vous : {m[2]}</span>}
-              </div>
-            );
-          })}
+          <Needs check={check} />
           <div className="ra-row" style={{ marginTop: "auto", gap: 8 }}>
             <button type="button" className="ra-btn-outline square" aria-label="Habitant précédent" onClick={() => setI((k + n - 1) % n)}>
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>
@@ -337,6 +342,51 @@ function StepProfiles({ room, team }: { room: RoomView; team: TeamView }) {
         </div>
       </article>
     </main>
+  );
+}
+
+/** Liste des conditions d'un habitant (réunies ou non, et la valeur actuelle de la commune). */
+function Needs({ check }: { check?: TeamView["checks"][number] }) {
+  return (
+    <>
+      {check?.conditions.map((c, j) => {
+        const m = c.label.match(/^(.*?)\s*\(vous : (.+)\)$/);
+        return (
+          <div key={j} className={`ra-need ${c.ok ? "ok" : "ko"}`}>
+            <span className="ra-need-mark" aria-label={c.ok ? "réuni" : "manquant"}>{c.ok ? "✓" : "✗"}</span>
+            <span className="ra-need-text">{noEmoji(m ? m[1] : c.label)}</span>
+            {m && <span className="ra-need-you">vous : {m[2]}</span>}
+          </div>
+        );
+      })}
+    </>
+  );
+}
+
+/** Rappel pendant les achats : chaque habitant de l'année, ce qu'il lui faut, et ce qui manque encore à la commune. */
+function PeopleReminder({ room, team }: { room: RoomView; team: TeamView }) {
+  return (
+    <div className="ra-people">
+      {room.profiles.map((p, k) => {
+        const P = PROFILES[p];
+        const check = team.checks[k];
+        const miss = check?.conditions.filter((c) => !c.ok).length ?? 0;
+        return (
+          <article key={p} className="ra-paper ra-people-card">
+            <div className="ra-row" style={{ gap: 10 }}>
+              <Portrait p={p} size={48} />
+              <div className="ra-col" style={{ flex: 1, gap: 2 }}>
+                <b>{P.name}</b>
+                <span className="small">+{P.people} {plural(P.people, "habitant")}</span>
+              </div>
+              <span className={`ra-badge ${miss ? "miss" : "ok"}`}>{miss ? `il manque ${miss}` : "peut venir"}</span>
+            </div>
+            <Needs check={check} />
+          </article>
+        );
+      })}
+      <p className="ra-muted small" style={{ margin: 0 }}>Dans la liste des bâtiments, « Fait venir » et « Utile pour » indiquent ce qui aide ces habitants.</p>
+    </div>
   );
 }
 
