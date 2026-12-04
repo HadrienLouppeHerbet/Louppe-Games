@@ -80,11 +80,33 @@ function Editor({ initial }: { initial: AvatarConfig | null }) {
   const [saved, setSaved] = useState<boolean>(!!initial);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  /** l'éditeur ne s'ouvre qu'avec le bouton « Modifier » */
+  const [editing, setEditing] = useState(false);
+  /** dernier avatar enregistré (null : pas encore d'avatar) */
+  const [current, setCurrent] = useState<AvatarConfig | null>(initial);
 
-  // premier passage : un avatar au hasard plutôt que toujours le même (après l'hydratation)
+  function startEditing() {
+    // premier avatar : on part d'un avatar au hasard plutôt que toujours le même
+    if (!current) {
+      setAv(randomAvatar());
+      setSaved(false);
+    }
+    setMsg(null);
+    setEditing(true);
+  }
+
+  // lien « Modifier mon avatar » de la page des jeux : /profil?edit=1 ouvre directement l'éditeur
   useEffect(() => {
-    if (!initial) setAv(randomAvatar());
-  }, [initial]);
+    if (new URLSearchParams(window.location.search).get("edit") === "1") startEditing();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  function cancel() {
+    setAv(current ?? { ...DEFAULT_AVATAR });
+    setSaved(!!current);
+    setMsg(null);
+    setEditing(false);
+  }
 
   const set = (patch: AvatarConfig) => {
     setAv((a) => ({ ...a, ...patch }));
@@ -94,11 +116,11 @@ function Editor({ initial }: { initial: AvatarConfig | null }) {
 
   // prévient avant de quitter sans enregistrer
   useEffect(() => {
-    if (saved) return;
+    if (saved || !editing) return;
     const h = (e: BeforeUnloadEvent) => e.preventDefault();
     window.addEventListener("beforeunload", h);
     return () => window.removeEventListener("beforeunload", h);
-  }, [saved]);
+  }, [saved, editing]);
 
   // panier : les éléments « payants » choisis depuis le dernier enregistrement
   const cart: CartLine[] = SLOTS.flatMap((s) => {
@@ -116,6 +138,8 @@ function Editor({ initial }: { initial: AvatarConfig | null }) {
       await api("/api/profil", { body: { action: "avatar", avatar: av } });
       setSaved(true);
       setOwned(av);
+      setCurrent(av);
+      setEditing(false);
       // c'est seulement à la validation qu'on « encaisse »… et que tout devient offert
       if (cart.length) setReceipt(cart);
       else setMsg({ ok: true, text: t("Avatar enregistré ! Il te suivra dans tous les jeux.", "Avatar saved! It will follow you in every game.") });
@@ -145,6 +169,25 @@ function Editor({ initial }: { initial: AvatarConfig | null }) {
       })();
   const hatMaskable = !!(av.hat && HAT_MASK[av.hat]);
 
+  if (!editing)
+    return (
+      <>
+      <div className="card stack center avatar-show">
+        {current ? (
+          <AvatarView avatar={current} size="min(100%, 300px)" className="avatar-big" />
+        ) : (
+          <p className="muted" style={{ margin: 0 }}>{t("Tu n'as pas encore d'avatar.", "You don't have an avatar yet.")}</p>
+        )}
+        <div className="row avatar-actions">
+          <button className="btn" onClick={startEditing}>{current ? `✏️ ${t("Modifier mon avatar", "Edit my avatar")}` : `🎨 ${t("Créer mon avatar", "Create my avatar")}`}</button>
+          {current && <button className="btn secondary small" onClick={exportPng}>⬇️ PNG</button>}
+        </div>
+        {msg && <div className={msg.ok ? "notice small" : "error"}>{msg.text}</div>}
+      </div>
+      {receipt && <Receipt lines={receipt} onClose={() => setReceipt(null)} />}
+      </>
+    );
+
   return (
     <div className="avatar-editor">
       <div className="card stack center avatar-preview">
@@ -154,9 +197,12 @@ function Editor({ initial }: { initial: AvatarConfig | null }) {
           <button className="btn secondary small" onClick={() => set({ ...DEFAULT_AVATAR, tuck: true })}>↺ {t("Réinitialiser", "Reset")}</button>
           <button className="btn secondary small" onClick={exportPng}>⬇️ PNG</button>
         </div>
-        <button className="btn" disabled={busy || saved} onClick={save}>
-          {saved ? `✓ ${t("Enregistré", "Saved")}` : busy ? "…" : cart.length ? `💳 ${t("Valider", "Checkout")}` : `💾 ${t("Enregistrer", "Save")}`}
-        </button>
+        <div className="row avatar-actions">
+          <button className="btn" disabled={busy || saved} onClick={save}>
+            {saved ? `✓ ${t("Enregistré", "Saved")}` : busy ? "…" : cart.length ? `💳 ${t("Valider", "Checkout")}` : `💾 ${t("Enregistrer", "Save")}`}
+          </button>
+          <button className="btn ghost" disabled={busy} onClick={cancel}>{saved ? t("Fermer", "Close") : t("Annuler", "Cancel")}</button>
+        </div>
         {cart.length > 0 && (
           <div className="cart">
             <div className="row between">

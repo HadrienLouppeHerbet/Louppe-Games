@@ -373,3 +373,6 @@ table.tally td { padding: 4px 6px; border-bottom: 1px solid var(--glass-line); }
 .lb-view { width: min(320px, 100%); margin: 4px auto 0; }
 .lb-table tr.lb-click { cursor: pointer; }
 .lb-table tr.lb-click:hover td { background: rgba(156, 195, 255, 0.08); }
+/* profil : avatar en consultation, l'éditeur s'ouvre avec « Modifier » */
+.avatar-show { width: min(420px, 100%); margin: 0 auto; }
+.avatar-show > span[role=img] { display: block !important; width: 100%; }
