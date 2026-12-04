@@ -3,6 +3,7 @@
  * et peut l'effacer (l'élève hôte d'une salle d'élève aussi).
  */
 import { GameError } from "./imposter/logic.ts";
+import { hasBadWord } from "./chatFilter.ts";
 
 export type ChatMessage = { pid: string; name: string; text: string; at: number };
 export const CHAT_MAX = 200;
@@ -19,6 +20,8 @@ type WithChat = { chat?: ChatMessage[] | null; chatTimes?: Record<string, number
 export function addChat(r: WithChat, who: { id: string; name: string; staff?: boolean }, raw: unknown, now = Date.now()) {
   const text = String(raw ?? "").replace(/\s+/g, " ").trim().slice(0, CHAT_MAX);
   if (!text) throw new GameError("Message vide.");
+  // insultes refusées pour tout le monde (lib/chatFilter.ts) ; un message refusé ne compte pas dans la limite par minute
+  if (hasBadWord(text)) throw new GameError("Message refusé : pas d'insultes ni de gros mots dans le tchat.");
   const chat = r.chat ?? [];
   const last = [...chat].reverse().find((m) => m.pid === who.id);
   if (last && now - last.at < CHAT_GAP_MS) throw new GameError("Doucement : attends une seconde entre deux messages.");
