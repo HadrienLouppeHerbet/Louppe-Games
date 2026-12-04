@@ -1,15 +1,17 @@
 "use client";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { useRef, useState } from "react";
 import { Countdown, Lobby, Modal, RulesButton, useGameRoom } from "@/components/common";
 import { CardBack, nameOf, PlayingCard, rankOf, RummyRules } from "@/components/rummy/Cards";
+import { RummyTableApp } from "@/components/rummy/TableApp";
+import { useCardFlights } from "@/components/rummy/flights";
 import StudentBar from "@/components/StudentBar";
 import { HostBar } from "@/components/HostRoom";
 import RoomChat from "@/components/RoomChat";
 import Confetti from "@/components/Confetti";
 import { useSession } from "@/lib/client";
-import { card, lineBlocks, roundName, roundNameLower, wildRankForRound, type RoomView } from "@/lib/rummy/logic";
+import { roundName, roundNameLower, wildRankForRound, type RoomView } from "@/lib/rummy/logic";
 import { useLang } from "@/lib/i18n";
 import { Who } from "@/components/AvatarView";
 
@@ -21,6 +23,15 @@ export default function RummyGame() {
   const { room, error, act, join, forget } = useGameRoom<RoomView>("rummy", id);
   const notFound = (error as { status?: number } | null)?.status === 404;
   const [scores, setScores] = useState(false);
+
+  // pendant une manche, le joueur a l'écran plein téléphone (components/rummy/TableApp.tsx)
+  if (room?.me && (room.phase === "draw" || room.phase === "discard"))
+    return (
+      <>
+        <RummyTableApp room={room} act={act} />
+        <RoomChat game="rummy" room={room} act={act} />
+      </>
+    );
 
   return (
     <>
@@ -89,13 +100,10 @@ function ScoreTable({ room }: { room: RoomView }) {
   );
 }
 
+/** Vue hors manche (fin de manche, fin de partie) et vue des spectateurs ; les joueurs jouent leur manche dans RummyTableApp. */
 function Table({ room, act }: { room: RoomView; act: (b: Record<string, unknown>) => Promise<void> }) {
   const { t, lang } = useLang();
   const me = room.me;
-  const myTurn = !!me && room.current === me.id;
-  const [selected, setSelected] = useState<number | null>(null);
-  // ordre de la main choisi par l'élève (tri automatique puis glisser-déposer)
-  const [order, setOrder] = useState<number[]>([]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
@@ -104,7 +112,6 @@ function Table({ room, act }: { room: RoomView; act: (b: Record<string, unknown>
     setBusy(true);
     try {
       await act(body);
-      setSelected(null);
     } catch (e) {
       setErr((e as Error).message);
     } finally {
@@ -112,38 +119,13 @@ function Table({ room, act }: { room: RoomView; act: (b: Record<string, unknown>
     }
   }
 
-  const handKey = (me?.hand ?? []).join(",");
-  // cartes gardées dans l'ordre choisi ; les nouvelles (pioche, nouvelle manche) arrivent à droite, triées par famille
-  const hand = useMemo(() => {
-    const ids = me?.hand ?? [];
-    const inHand = new Set(ids);
-    const kept = order.filter((id) => inHand.has(id));
-    const keptSet = new Set(kept);
-    return [...kept, ...sortCards(ids.filter((id) => !keptSet.has(id)), "suit")];
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [handKey, order]);
-  const { dragId, bind } = useReorder(hand, setOrder);
-  // combinaisons que le joueur a lui-même formées côte à côte : légèrement écartées du reste de la main
-  const meldEdge = useMemo(() => {
-    const edge = new Map<number, string>();
-    for (const [a, b] of lineBlocks(hand, room.wildRank)) {
-      edge.set(a, "meld-first");
-      edge.set(b - 1, edge.has(b - 1) ? "meld-first meld-last" : "meld-last");
-      for (let k = a; k < b; k++) if (!edge.has(k)) edge.set(k, "meld-in");
-    }
-    return edge;
-  }, [hand, room.wildRank]);
-  // repères des animations de cartes (pioche, défausse, joueur dont c'est le tour, main)
   // fin de partie : les confettis partent de la couronne
   const crownRef = useRef<HTMLDivElement>(null);
   const deckRef = useRef<HTMLDivElement>(null);
   const pileRef = useRef<HTMLDivElement>(null);
   const turnRef = useRef<HTMLDivElement>(null);
   const handRef = useRef<HTMLDivElement>(null);
-  useCardFlights(room, hand, { deck: deckRef, pile: pileRef, turn: turnRef, hand: handRef });
-  const canDraw = myTurn && room.phase === "draw";
-  const canDiscard = myTurn && room.phase === "discard";
-  const lastTurn = !!room.outPlayer && room.outPlayer !== me?.id;
+  useCardFlights(room, [], { deck: deckRef, pile: pileRef, turn: turnRef, hand: handRef });
 
   return (
     <>
@@ -165,65 +147,20 @@ function Table({ room, act }: { room: RoomView; act: (b: Record<string, unknown>
       {(room.phase === "draw" || room.phase === "discard") && (
         <div className="card stack">
           <div className="center" ref={turnRef}>
-            {myTurn ? (
-              <b className="gold">{canDraw ? t("🎯 À toi ! Prends une carte (pioche ou défausse).", "🎯 Your turn! Take a card (deck or discard pile).") : t("Choisis une carte à défausser.", "Choose a card to discard.")}</b>
-            ) : (
-              <>{t("C'est au tour de", "It's the turn of")} <b className="gold">{nameOf(room, room.current)}</b>…</>
-            )}
-            {room.outPlayer && <div className="notice small" style={{ marginTop: 8 }}>👑 {nameOf(room, room.outPlayer)} {t("est sorti·e !", "went out!")} {lastTurn ? t("Dernier tour pour chacun.", "One last turn for everyone.") : ""}</div>}
+            {t("C'est au tour de", "It's the turn of")} <b className="gold">{nameOf(room, room.current)}</b>…
+            {room.outPlayer && <div className="notice small" style={{ marginTop: 8 }}>👑 {nameOf(room, room.outPlayer)} {t("est sorti·e ! Dernier tour pour chacun.", "went out! One last turn for everyone.")}</div>}
           </div>
           <div className="row" style={{ justifyContent: "center", gap: 24 }}>
             <div className="center" ref={deckRef}>
-              <CardBack count={room.deckCount} onClick={canDraw ? () => run({ action: "draw", from: "deck" }) : undefined} disabled={busy} />
+              <CardBack count={room.deckCount} />
               <div className="small muted">{t("Pioche", "Deck")}</div>
             </div>
             <div className="center" ref={pileRef}>
-              {room.discardTop !== null ? (
-                <PlayingCard key={room.discardTop} id={room.discardTop} wild={room.wildRank} onClick={canDraw ? () => run({ action: "draw", from: "discard" }) : undefined} />
-              ) : (
-                <span className="pcard empty" />
-              )}
+              {room.discardTop !== null ? <PlayingCard key={room.discardTop} id={room.discardTop} wild={room.wildRank} /> : <span className="pcard empty" />}
               <div className="small muted">{t("Défausse", "Discard")}</div>
             </div>
           </div>
-        </div>
-      )}
-
-      {me && room.phase !== "end" && room.phase !== "roundEnd" && (
-        <div className="card stack">
-          <div className="row between">
-            <h3 style={{ margin: 0 }}>{t("Ta main", "Your hand")} ({hand.length})</h3>
-            <div className="row">
-              <button className="btn ghost small" onClick={() => setOrder(sortCards(hand, "suit"))}>{t("Trier par famille", "Sort by suit")}</button>
-              <button className="btn ghost small" onClick={() => setOrder(sortCards(hand, "rank"))}>{t("Trier par valeur", "Sort by value")}</button>
-            </div>
-          </div>
-          <div className="hand" ref={handRef}>
-            {hand.map((id, k) => (
-              <span key={id} className={`hand-slot ${meldEdge.get(k) ?? ""} ${dragId === id ? "dragging" : ""}`} {...bind(id)}>
-                <PlayingCard
-                  id={id}
-                  wild={room.wildRank}
-                  selected={selected === id}
-                  onClick={canDiscard ? () => setSelected(selected === id ? null : id) : undefined}
-                />
-              </span>
-            ))}
-          </div>
-          <div className="small muted center" style={{ marginTop: -4 }}>
-            {t("Pour sortir, range toutes tes cartes en combinaisons côte à côte.", "To go out, line up all your cards as combinations side by side.")}
-          </div>
-          {canDiscard && (
-            <div className="row" style={{ justifyContent: "center" }}>
-              <button className="btn" disabled={selected === null || busy} onClick={() => run({ action: "discard", card: selected })}>{t("Défausser", "Discard")}</button>
-              {!room.outPlayer && (
-                <button className="btn secondary" disabled={selected === null || busy} onClick={() => run({ action: "discard", card: selected, goOut: true, order: hand.filter((id) => id !== selected) })}>
-                  👑 {t("Défausser et sortir", "Discard and go out")}
-                </button>
-              )}
-            </div>
-          )}
-          {err && <div className="error">{err}</div>}
+          <div ref={handRef} />
         </div>
       )}
 
@@ -249,201 +186,6 @@ function Table({ room, act }: { room: RoomView; act: (b: Record<string, unknown>
     </>
   );
 }
-
-/* ------------------------------ animations ------------------------------ */
-
-const FLY_MS = 650;
-const EASE = "cubic-bezier(.2,.75,.25,1)";
-const center = (r: DOMRect) => ({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
-
-/** La carte (déjà à sa place) arrive en volant depuis `from`. */
-function flyIn(el: HTMLElement | null | undefined, from: DOMRect | undefined, delay = 0) {
-  if (!el || !from) return;
-  const a = center(from), b = center(el.getBoundingClientRect());
-  el.animate(
-    [
-      { transform: `translate(${a.x - b.x}px, ${a.y - b.y}px) rotate(-10deg) scale(.85)`, opacity: 0 },
-      { opacity: 1, offset: 0.15 },
-      { transform: "none", opacity: 1 },
-    ],
-    { duration: FLY_MS, delay, easing: EASE, fill: "backwards" },
-  );
-}
-
-/** Un dos de carte vole de `from` vers `to` (carte prise par un adversaire). */
-function flyBack(from: DOMRect | undefined, to: DOMRect | undefined, delay = 0) {
-  if (!from || !to) return;
-  const el = document.createElement("div");
-  el.className = "pcard back card-flyer";
-  el.innerHTML = '<span class="st">👑</span>';
-  const r = from;
-  Object.assign(el.style, { left: `${r.left + r.width / 2 - 29}px`, top: `${r.top + r.height / 2 - 42}px` });
-  document.body.appendChild(el);
-  const a = center(from), b = center(to);
-  el.animate(
-    [
-      { transform: "none", opacity: 1 },
-      { transform: `translate(${b.x - a.x}px, ${b.y - a.y}px) rotate(12deg) scale(.6)`, opacity: 0 },
-    ],
-    { duration: FLY_MS, delay, easing: EASE, fill: "both" },
-  ).onfinish = () => el.remove();
-}
-
-/**
- * Anime les mouvements de cartes en comparant l'état précédent et l'état actuel :
- * mes cartes piochées volent vers ma main, ma défausse vole vers la défausse,
- * les cartes des adversaires partent de / arrivent depuis la ligne « C'est au tour de… ».
- */
-function useCardFlights(room: RoomView, hand: number[], refs: { deck: RefObject<HTMLDivElement | null>; pile: RefObject<HTMLDivElement | null>; turn: RefObject<HTMLDivElement | null>; hand: RefObject<HTMLDivElement | null> }) {
-  const prev = useRef<{ hand: number[]; top: number | null; deck: number; round: number; phase: string; rects: Map<number, DOMRect>; turn?: DOMRect } | null>(null);
-  useLayoutEffect(() => {
-    const p = prev.current;
-    const box = refs.hand.current;
-    const rects = new Map<number, DOMRect>();
-    box?.querySelectorAll<HTMLElement>("[data-card]").forEach((el) => rects.set(Number(el.dataset.card), el.getBoundingClientRect()));
-    const turnR = refs.turn.current?.getBoundingClientRect();
-    prev.current = { hand: [...hand], top: room.discardTop, deck: room.deckCount, round: room.round, phase: room.phase, rects, turn: turnR };
-    if (!p || p.phase === "lobby" || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    if (p.hand.join() === hand.join() && p.top === room.discardTop && p.deck === room.deckCount) return;
-
-    const deckR = refs.deck.current?.getBoundingClientRect();
-    const pileR = refs.pile.current?.getBoundingClientRect();
-    const pileCard = refs.pile.current?.querySelector<HTMLElement>(".pcard");
-    const slot = (id: number) => box?.querySelector<HTMLElement>(`[data-card="${id}"]`);
-    const before = new Set(p.hand);
-    const added = hand.filter((id) => !before.has(id));
-    const removed = p.hand.filter((id) => !hand.includes(id));
-    const oppFrom = turnR ?? p.turn;
-
-    // nouvelle manche : la donne, carte par carte, puis la première carte de la défausse
-    if (room.round !== p.round) {
-      added.forEach((id, k) => flyIn(slot(id), deckR, k * 110));
-      if (room.discardTop !== null) flyIn(pileCard, deckR, added.length * 110);
-      return;
-    }
-    // mes cartes piochées
-    for (const id of added) flyIn(slot(id), id === p.top ? pileR : deckR);
-    if (room.discardTop === p.top) {
-      // un adversaire pioche (sans défausser encore)
-      if (!added.length && room.deckCount < p.deck) flyBack(deckR, oppFrom);
-      return;
-    }
-    if (room.discardTop !== null && removed.includes(room.discardTop)) {
-      // ma défausse
-      flyIn(pileCard, p.rects.get(room.discardTop));
-    } else if (added.includes(p.top ?? -1)) {
-      // j'ai pris la défausse : la carte du dessous apparaît simplement
-    } else if (!added.length) {
-      const drewDeck = room.deckCount < p.deck;
-      // un adversaire (ou un robot, qui joue tout son tour d'un coup) pioche puis défausse
-      if (drewDeck) flyBack(deckR, oppFrom);
-      const tookDiscard = !drewDeck && p.phase === "draw" && room.phase === "discard";
-      if (tookDiscard) flyBack(pileR, oppFrom);
-      else flyIn(pileCard, oppFrom, drewDeck ? FLY_MS * 0.8 : 0);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hand.join(), room.discardTop, room.deckCount, room.round, room.phase]);
-}
-
-function sortCards(ids: number[], by: "suit" | "rank") {
-  return [...ids].sort((a, b) => {
-    const A = card(a), B = card(b);
-    if (A.joker !== B.joker) return A.joker ? 1 : -1;
-    return by === "suit" ? A.suit - B.suit || A.rank - B.rank : A.rank - B.rank || A.suit - B.suit;
-  });
-}
-
-/**
- * Glisser-déposer des cartes de la main. Souris : on glisse directement ;
- * tactile : appui long (le temps de ne pas gêner le défilement de la page) puis on glisse.
- * Un simple clic/toucher reste un clic (sélection de la carte à défausser).
- */
-function useReorder(hand: number[], setOrder: (o: number[]) => void) {
-  const [dragId, setDragId] = useState<number | null>(null);
-  const handRef = useRef(hand);
-  handRef.current = hand;
-  const drag = useRef<{ id: number; x: number; y: number; active: boolean; timer: ReturnType<typeof setTimeout> | null } | null>(null);
-  const justDragged = useRef(false);
-
-  useEffect(() => {
-    const start = () => {
-      const d = drag.current;
-      if (!d) return;
-      d.active = true;
-      setDragId(d.id);
-      navigator.vibrate?.(20);
-    };
-    const move = (e: PointerEvent) => {
-      const d = drag.current;
-      if (!d) return;
-      if (!d.active) {
-        if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 8) return;
-        // tactile : bouger avant la fin de l'appui long = faire défiler la page
-        if (e.pointerType === "touch") return stop();
-        start();
-      }
-      const el = (document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null)?.closest<HTMLElement>("[data-card]");
-      if (!el) return;
-      const target = Number(el.dataset.card);
-      const cur = [...handRef.current];
-      const from = cur.indexOf(d.id);
-      const to = cur.indexOf(target);
-      if (from < 0 || to < 0 || from === to) return;
-      cur.splice(from, 1);
-      cur.splice(to, 0, d.id);
-      setOrder(cur);
-    };
-    const stop = () => {
-      const d = drag.current;
-      if (!d) return;
-      if (d.timer) clearTimeout(d.timer);
-      if (d.active) justDragged.current = true;
-      drag.current = null;
-      setDragId(null);
-    };
-    // pendant un glissement tactile, la page ne défile pas
-    const touchMove = (e: TouchEvent) => drag.current?.active && e.cancelable && e.preventDefault();
-    window.addEventListener("pointermove", move);
-    window.addEventListener("pointerup", stop);
-    window.addEventListener("pointercancel", stop);
-    window.addEventListener("touchmove", touchMove, { passive: false });
-    return () => {
-      window.removeEventListener("pointermove", move);
-      window.removeEventListener("pointerup", stop);
-      window.removeEventListener("pointercancel", stop);
-      window.removeEventListener("touchmove", touchMove);
-    };
-  }, [setOrder]);
-
-  const bind = (id: number) => ({
-    "data-card": id,
-    onPointerDown: (e: React.PointerEvent) => {
-      if (e.button !== 0) return;
-      const d = { id, x: e.clientX, y: e.clientY, active: false, timer: null as ReturnType<typeof setTimeout> | null };
-      if (e.pointerType === "touch")
-        d.timer = setTimeout(() => {
-          if (drag.current !== d) return;
-          d.active = true;
-          setDragId(id);
-          navigator.vibrate?.(20);
-        }, 280);
-      drag.current = d;
-      justDragged.current = false;
-    },
-    // après un glissement, le « clic » de fin ne sélectionne pas la carte
-    onClickCapture: (e: React.MouseEvent) => {
-      if (justDragged.current) {
-        e.stopPropagation();
-        e.preventDefault();
-        justDragged.current = false;
-      }
-    },
-    onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
-  });
-
-  return { dragId, bind };
-}
-
 
 function RoundResults({ room }: { room: RoomView }) {
   const { t } = useLang();
