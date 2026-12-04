@@ -1,5 +1,6 @@
 "use client";
-import { useEffect, useState } from "react";
+import Link from "next/link";
+import { useEffect, useMemo, useState } from "react";
 import AvatarView, { LayerStack, type StackLayer, type View } from "@/components/AvatarView";
 import { LegalLinks } from "@/components/Legal";
 import StudentBar from "@/components/StudentBar";
@@ -13,20 +14,32 @@ import { downloadAvatar } from "@/lib/avatar/render";
 import { transformFor } from "@/lib/avatar/transforms";
 import { GAMES } from "@/lib/games";
 import type { HistoryEntry } from "@/lib/history";
-import { api, usePoll, useSession } from "@/lib/client";
+import type { LeaderRow } from "@/lib/points";
+import { api, usePoll, useSession, type Session } from "@/lib/client";
 import { useLang } from "@/lib/i18n";
+
+/*
+ * Page profil (maquette « Créateur de perso ») :
+ * - « Mon perso » : l'avatar sur son piédestal, la plaque au nom de l'élève, ses points et l'écart avec la place au-dessus ;
+ * - « Mes parties » : l'historique ;
+ * - l'éditeur ne s'ouvre qu'avec « Modifier mon perso » : flèches ◀ ▶ pour faire défiler les choix d'une catégorie,
+ *   ronds des catégories en bas, « Voir tout » pour la grille complète.
+ */
+
+type Student = NonNullable<NonNullable<Session>["student"]>;
 
 export default function Profil() {
   const { session } = useSession();
-  const { t, lang } = useLang();
+  const { t } = useLang();
   const student = session?.student;
 
+  if (session && student?.id) return <ProfilBody key={student.id} session={session} student={student} />;
   return (
     <>
       <StudentBar session={session} back={{ href: "/jeux", label: t("← Jeux", "← Games") }} />
-      <main className="container stack" style={{ maxWidth: 1100 }}>
+      <main className="container stack" style={{ maxWidth: 560 }}>
         {!session && <p className="muted pulse center">{t("Chargement…", "Loading…")}</p>}
-        {session && !student?.id && (
+        {session && (
           <div className="card center stack">
             <h2 style={{ margin: 0 }}>🪪 {t("Réservé aux élèves inscrits", "For registered students only")}</h2>
             <p className="muted" style={{ margin: 0 }}>
@@ -34,30 +47,155 @@ export default function Profil() {
             </p>
           </div>
         )}
-        {student?.id && (
-          <>
-            <section className="center">
-              <h1 style={{ marginBottom: 4 }}>{t("Mon avatar", "My avatar")}</h1>
-              <p className="muted" style={{ margin: 0 }}>
-                {student.name}
-                {student.classe && <> · {student.classe}</>}
-              </p>
-              <div className="credit">💰 {t("Crédit", "Credit")} : <b>{euros(0, lang)}</b></div>
-            </section>
-            <Editor initial={student.avatar ?? null} />
-            <History />
-            <PasswordCard />
-            <p className="small muted center">
-              {t(
-                "Pour consulter, corriger ou supprimer tes données, demande à ton formateur.",
-                "To see, correct or delete your data, ask your teacher.",
-              )}
-            </p>
-            <LegalLinks />
-          </>
-        )}
       </main>
     </>
+  );
+}
+
+function ProfilBody({ session, student }: { session: Session; student: Student }) {
+  const { t } = useLang();
+  const [tab, setTab] = useState<"perso" | "parties">("perso");
+  const [editing, setEditing] = useState(false);
+  /** dernier avatar enregistré (null : pas encore d'avatar) */
+  const [current, setCurrent] = useState<AvatarConfig | null>(student.avatar ?? null);
+  const [receipt, setReceipt] = useState<CartLine[] | null>(null);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  // lien « Modifier mon avatar » de la page des jeux : /profil?edit=1 ouvre directement l'éditeur
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("edit") === "1") setEditing(true);
+  }, []);
+
+  if (editing)
+    return (
+      <Editor
+        initial={current}
+        onCancel={() => setEditing(false)}
+        onSaved={(av, cart) => {
+          setCurrent(av);
+          setEditing(false);
+          setTab("perso");
+          if (cart.length) setReceipt(cart);
+          else setMsg({ ok: true, text: t("Avatar enregistré ! Il te suivra dans tous les jeux.", "Avatar saved! It will follow you in every game.") });
+        }}
+      />
+    );
+
+  return (
+    <>
+      <StudentBar session={session} back={{ href: "/jeux", label: t("← Jeux", "← Games") }} />
+      <main className="container pf-main">
+        {tab === "perso" ? (
+          <Showcase
+            student={student}
+            avatar={current}
+            msg={msg}
+            onEdit={() => {
+              setMsg(null);
+              setEditing(true);
+            }}
+          />
+        ) : (
+          <History />
+        )}
+      </main>
+      <nav className="pf-nav" aria-label={t("Profil", "Profile")}>
+        <button className={tab === "perso" ? "active" : ""} aria-current={tab === "perso" ? "page" : undefined} onClick={() => setTab("perso")}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" /></svg>
+          {t("Mon perso", "My character")}
+        </button>
+        <button className={tab === "parties" ? "active" : ""} aria-current={tab === "parties" ? "page" : undefined} onClick={() => setTab("parties")}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16H5z" /><path d="M9 8h6M9 12h6M9 16h4" /></svg>
+          {t("Mes parties", "My games")}
+        </button>
+        <Link href="/classement">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21h8M12 17v4" /><path d="M7 4h10v5a5 5 0 0 1-10 0z" /><path d="M7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4" /></svg>
+          {t("Classement", "Leaderboard")}
+        </Link>
+      </nav>
+      {receipt && <Receipt lines={receipt} onClose={() => setReceipt(null)} />}
+    </>
+  );
+}
+
+/** Mes points et l'écart avec l'élève juste au-dessus dans ma classe. */
+function useMyRank(studentId: string) {
+  const [rows, setRows] = useState<LeaderRow[] | null>(null);
+  useEffect(() => {
+    api<{ rows: LeaderRow[] }>("/api/classement").then((d) => setRows(d.rows), () => setRows([]));
+  }, []);
+  return useMemo(() => {
+    if (!rows) return null;
+    const me = rows.find((r) => r.id === studentId);
+    if (!me) return { pts: 0, rank: null as number | null, size: 0, nextGap: null as number | null, nextPts: null as number | null };
+    const mates = rows.filter((r) => r.classe === me.classe).sort((a, b) => b.total - a.total);
+    const rank = mates.filter((r) => r.total > me.total).length + 1;
+    const above = mates.filter((r) => r.total > me.total).at(-1);
+    return { pts: me.total, rank, size: mates.length, nextGap: above ? above.total - me.total : null, nextPts: above?.total ?? null };
+  }, [rows, studentId]);
+}
+
+function Showcase({ student, avatar, msg, onEdit }: { student: Student; avatar: AvatarConfig | null; msg: { ok: boolean; text: string } | null; onEdit: () => void }) {
+  const { t, lang } = useLang();
+  const r = useMyRank(student.id!);
+  const [err, setErr] = useState<string | null>(null);
+  const ordinal = (n: number) => (lang === "fr" ? (n === 1 ? "1re" : `${n}e`) : `#${n}`);
+
+  return (
+    <div className="pf-show">
+      <div className="pf-credit">💰 {t("Crédit", "Credit")} : <b>{euros(0, lang)}</b></div>
+      <div className="pf-stage">
+        <div className="pf-pedestal" aria-hidden="true" />
+        {avatar ? (
+          <div className="pf-figure"><AvatarView avatar={avatar} size="100%" /></div>
+        ) : (
+          <div className="pf-figure pf-empty">?</div>
+        )}
+      </div>
+      <div className="pf-plate"><h1>{student.name}</h1></div>
+      <div className="pf-sub">
+        {student.classe}
+        {r?.rank && <> · {t(`${ordinal(r.rank)} de la classe`, `${ordinal(r.rank)} in class`)}</>}
+      </div>
+
+      {r && (
+        <div className="pf-points">
+          <div className="row between">
+            <b className="gold">{r.pts} pts</b>
+            <span className="small muted">
+              {r.rank === null
+                ? t("Joue une partie à plusieurs pour gagner tes premiers points", "Play a multiplayer game to earn your first points")
+                : r.nextGap === null
+                  ? t("Tu es en tête de ta classe !", "You lead your class!")
+                  : t(`encore ${r.nextGap} pts pour la ${ordinal(r.rank - 1)} place`, `${r.nextGap} pts to reach ${ordinal(r.rank - 1)}`)}
+            </span>
+          </div>
+          <div className="pf-bar"><div style={{ width: `${r.nextPts ? Math.max(4, Math.round((r.pts / r.nextPts) * 100)) : r.rank ? 100 : 0}%` }} /></div>
+        </div>
+      )}
+
+      <div className="pf-actions">
+        <button className="btn" onClick={onEdit}>{avatar ? `✏️ ${t("Modifier mon perso", "Edit my character")}` : `🎨 ${t("Créer mon perso", "Create my character")}`}</button>
+        {avatar && (
+          <button
+            className="btn secondary pf-icon"
+            aria-label={t("Télécharger en PNG", "Download as PNG")}
+            title={t("Télécharger en PNG", "Download as PNG")}
+            onClick={() => downloadAvatar(avatar).catch((e: Error) => setErr(e.message))}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11" /><path d="M7 10l5 5 5-5" /><path d="M5 20h14" /></svg>
+          </button>
+        )}
+      </div>
+      {msg && <div className={msg.ok ? "notice small" : "error"}>{msg.text}</div>}
+      {err && <div className="error">{err}</div>}
+
+      <PasswordCard />
+      <p className="small muted center" style={{ margin: 0 }}>
+        {t("Pour consulter, corriger ou supprimer tes données, demande à ton formateur.", "To see, correct or delete your data, ask your teacher.")}
+      </p>
+      <LegalLinks />
+    </div>
   );
 }
 
@@ -70,57 +208,40 @@ const GROUP_LABEL: Record<string, [string, string]> = {
   fille: ["Fille", "Girls"],
 };
 
-function Editor({ initial }: { initial: AvatarConfig | null }) {
+type Option = { item: PackItem | null; section: string };
+
+/** Les choix d'une catégorie, dans l'ordre de la grille (« rien » d'abord pour les accessoires). */
+function optionsOf(slot: SlotName): Option[] {
+  const def = slotDef(slot);
+  const opts: Option[] = def.optional ? [{ item: null, section: "" }] : [];
+  for (const c of def.cats) for (const item of ITEMS[c]) opts.push({ item, section: def.cats.length > 1 ? c : item.group ?? "" });
+  return opts;
+}
+
+function Editor({ initial, onCancel, onSaved }: { initial: AvatarConfig | null; onCancel: () => void; onSaved: (av: AvatarConfig, cart: CartLine[]) => void }) {
   const { t, lang } = useLang();
-  const [av, setAv] = useState<AvatarConfig>(() => initial ?? { ...DEFAULT_AVATAR });
+  // premier avatar : on part d'un avatar au hasard plutôt que toujours le même
+  const [av, setAv] = useState<AvatarConfig>(() => initial ?? randomAvatar());
   /** dernier avatar enregistré : ses éléments « payants » sont déjà « achetés » */
-  const [owned, setOwned] = useState<AvatarConfig>(() => initial ?? {});
-  const [receipt, setReceipt] = useState<CartLine[] | null>(null);
+  const owned = initial ?? {};
   const [slot, setSlot] = useState<SlotName>("face");
-  const [saved, setSaved] = useState<boolean>(!!initial);
+  const [grid, setGrid] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  /** l'éditeur ne s'ouvre qu'avec le bouton « Modifier » */
-  const [editing, setEditing] = useState(false);
-  /** dernier avatar enregistré (null : pas encore d'avatar) */
-  const [current, setCurrent] = useState<AvatarConfig | null>(initial);
-
-  function startEditing() {
-    // premier avatar : on part d'un avatar au hasard plutôt que toujours le même
-    if (!current) {
-      setAv(randomAvatar());
-      setSaved(false);
-    }
-    setMsg(null);
-    setEditing(true);
-  }
-
-  // lien « Modifier mon avatar » de la page des jeux : /profil?edit=1 ouvre directement l'éditeur
-  useEffect(() => {
-    if (new URLSearchParams(window.location.search).get("edit") === "1") startEditing();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  function cancel() {
-    setAv(current ?? { ...DEFAULT_AVATAR });
-    setSaved(!!current);
-    setMsg(null);
-    setEditing(false);
-  }
+  const [msg, setMsg] = useState<string | null>(null);
+  const dirty = !initial || JSON.stringify(av) !== JSON.stringify(initial);
 
   const set = (patch: AvatarConfig) => {
     setAv((a) => ({ ...a, ...patch }));
-    setSaved(false);
     setMsg(null);
   };
 
   // prévient avant de quitter sans enregistrer
   useEffect(() => {
-    if (saved || !editing) return;
+    if (!dirty) return;
     const h = (e: BeforeUnloadEvent) => e.preventDefault();
     window.addEventListener("beforeunload", h);
     return () => window.removeEventListener("beforeunload", h);
-  }, [saved, editing]);
+  }, [dirty]);
 
   // panier : les éléments « payants » choisis depuis le dernier enregistrement
   const cart: CartLine[] = SLOTS.flatMap((s) => {
@@ -131,147 +252,143 @@ function Editor({ initial }: { initial: AvatarConfig | null }) {
   const total = cart.reduce((a, l) => a + (l.price.kind === "euros" ? l.price.amount : 0), 0);
   const gages = cart.filter((l) => l.price.kind === "gage").length;
 
+  const def = slotDef(slot);
+  const options = useMemo(() => optionsOf(slot), [slot]);
+  const index = Math.max(0, options.findIndex((o) => (o.item?.id ?? null) === (av[slot] ?? null)));
+  const cur = options[index];
+  const price = cur.item ? priceOf(cur.item.id) : null;
+  const hatMaskable = !!(av.hat && HAT_MASK[av.hat]);
+
+  /** ◀ ▶ : choix précédent / suivant, en sautant ceux qui ne vont pas avec le reste */
+  function step(dir: 1 | -1) {
+    for (let k = 1; k <= options.length; k++) {
+      const o = options[(index + dir * k + options.length * k) % options.length];
+      if (!conflictWith(av, slot, o.item?.id ?? null)) return set({ [slot]: o.item?.id ?? null });
+    }
+  }
+
   async function save() {
     setBusy(true);
     setMsg(null);
     try {
       await api("/api/profil", { body: { action: "avatar", avatar: av } });
-      setSaved(true);
-      setOwned(av);
-      setCurrent(av);
-      setEditing(false);
-      // c'est seulement à la validation qu'on « encaisse »… et que tout devient offert
-      if (cart.length) setReceipt(cart);
-      else setMsg({ ok: true, text: t("Avatar enregistré ! Il te suivra dans tous les jeux.", "Avatar saved! It will follow you in every game.") });
+      onSaved(av, cart);
     } catch (e) {
-      setMsg({ ok: false, text: (e as Error).message });
-    } finally {
+      setMsg((e as Error).message);
       setBusy(false);
     }
   }
 
-  async function exportPng() {
-    try {
-      await downloadAvatar(av);
-    } catch (e) {
-      setMsg({ ok: false, text: (e as Error).message });
-    }
-  }
-
-  const def = slotDef(slot);
-  // sections : par catégorie (coiffures / tenues garçon-fille) ou par groupe du pack (visages, yeux…)
-  const sections: { key: string; items: PackItem[] }[] = def.cats.length > 1
-    ? def.cats.map((c) => ({ key: c, items: ITEMS[c] }))
-    : (() => {
-        const all = ITEMS[def.cats[0]];
-        const groups = [...new Set(all.map((i) => i.group ?? ""))];
-        return groups.map((g) => ({ key: g, items: all.filter((i) => (i.group ?? "") === g) }));
-      })();
-  const hatMaskable = !!(av.hat && HAT_MASK[av.hat]);
-
-  if (!editing)
-    return (
-      <>
-      <div className="card stack center avatar-show">
-        {current ? (
-          <AvatarView avatar={current} size="min(100%, 300px)" className="avatar-big" />
-        ) : (
-          <p className="muted" style={{ margin: 0 }}>{t("Tu n'as pas encore d'avatar.", "You don't have an avatar yet.")}</p>
-        )}
-        <div className="row avatar-actions">
-          <button className="btn" onClick={startEditing}>{current ? `✏️ ${t("Modifier mon avatar", "Edit my avatar")}` : `🎨 ${t("Créer mon avatar", "Create my avatar")}`}</button>
-          {current && <button className="btn secondary small" onClick={exportPng}>⬇️ PNG</button>}
-        </div>
-        {msg && <div className={msg.ok ? "notice small" : "error"}>{msg.text}</div>}
-      </div>
-      {receipt && <Receipt lines={receipt} onClose={() => setReceipt(null)} />}
-      </>
-    );
+  const sectionLabel = cur.item ? GROUP_LABEL[cur.section] : null;
+  const sections = [...new Set(options.filter((o) => o.item).map((o) => o.section))].map((key) => ({ key, items: options.filter((o) => o.item && o.section === key).map((o) => o.item!) }));
 
   return (
-    <div className="avatar-editor">
-      <div className="card stack center avatar-preview">
-        <AvatarView avatar={av} size="min(100%, 340px)" className="avatar-big" />
-        <div className="row avatar-actions">
-          <button className="btn secondary small" onClick={() => set(randomAvatar())}>🎲 {t("Aléatoire", "Random")}</button>
-          <button className="btn secondary small" onClick={() => set({ ...DEFAULT_AVATAR, tuck: true })}>↺ {t("Réinitialiser", "Reset")}</button>
-          <button className="btn secondary small" onClick={exportPng}>⬇️ PNG</button>
-        </div>
-        <div className="row avatar-actions">
-          <button className="btn" disabled={busy || saved} onClick={save}>
-            {saved ? `✓ ${t("Enregistré", "Saved")}` : busy ? "…" : cart.length ? `💳 ${t("Valider", "Checkout")}` : `💾 ${t("Enregistrer", "Save")}`}
+    <div className="pf-edit">
+      <header className="pf-edit-top">
+        <button className="btn ghost small" onClick={onCancel} disabled={busy}>{t("Annuler", "Cancel")}</button>
+        <div className="row" style={{ gap: 8 }}>
+          <button className="btn ghost pf-round" onClick={() => set({ ...DEFAULT_AVATAR, tuck: true })} aria-label={t("Réinitialiser", "Reset")} title={t("Réinitialiser", "Reset")}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 3-6.2" /><path d="M4 4v5h5" /></svg>
           </button>
-          <button className="btn ghost" disabled={busy} onClick={cancel}>{saved ? t("Fermer", "Close") : t("Annuler", "Cancel")}</button>
+          <button className="btn ghost pf-round" onClick={() => set(randomAvatar())} aria-label={t("Aléatoire", "Random")} title={t("Aléatoire", "Random")}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3" /><circle cx="9" cy="9" r="1" /><circle cx="15" cy="15" r="1" /><circle cx="15" cy="9" r="1" /><circle cx="9" cy="15" r="1" /></svg>
+          </button>
         </div>
-        {cart.length > 0 && (
-          <div className="cart">
-            <div className="row between">
-              <b>🛒 {t("Panier", "Cart")}</b>
-              <span className="small muted">{cart.length} {t(cart.length > 1 ? "articles" : "article", cart.length > 1 ? "items" : "item")}</span>
-            </div>
-            {cart.map((l) => (
-              <div key={l.slot.name} className="row between small">
-                <span>{t(l.slot.fr, l.slot.en)}</span>
-                <span className={l.price.kind === "euros" ? "gold" : "gage-text"}>{l.price.kind === "euros" ? euros(l.price.amount, lang) : `🎯 ${t(l.price.fr, l.price.en)}`}</span>
-              </div>
-            ))}
-            <div className="row between cart-total">
-              <span>{t("Total", "Total")}</span>
-              <b>
-                {[total > 0 ? euros(total, lang) : null, gages > 0 ? `${gages} ${t(gages > 1 ? "gages" : "gage", gages > 1 ? "dares" : "dare")}` : null].filter(Boolean).join(" + ")}
-              </b>
-            </div>
-          </div>
-        )}
-        {msg && <div className={msg.ok ? "notice small" : "error"}>{msg.text}</div>}
+      </header>
+
+      <div className="pf-edit-title">
+        <button className="pf-title-btn" onClick={() => setGrid(true)} title={t("Voir tous les choix", "See all choices")}>
+          {t(def.fr, def.en)} <span aria-hidden="true">▾</span>
+        </button>
+        <div className="small muted">
+          {sectionLabel ? `${t(...sectionLabel)} · ` : ""}
+          {cur.item ? cur.item.label : t("Aucun", "None")} · {index + 1} / {options.length}
+          {price && <> · <b className={price.kind === "euros" ? "gold" : "gage-text"}>{price.kind === "euros" ? euros(price.amount, lang) : `🎯 ${t(price.fr, price.en)}`}</b></>}
+        </div>
       </div>
-      <div className="card stack avatar-parts">
-        <div className="slot-tabs" role="tablist">
-          {SLOTS.map((s) => (
-            <button key={s.name} role="tab" aria-selected={slot === s.name} className={`${slot === s.name ? "active" : ""} ${s.optional && av[s.name] ? "filled" : ""}`} onClick={() => setSlot(s.name)}>
-              <span aria-hidden>{s.icon}</span> {t(s.fr, s.en)}
+
+      <div className="pf-stage pf-stage-edit">
+        <div className="pf-pedestal" aria-hidden="true" />
+        <div className="pf-figure"><AvatarView avatar={av} size="100%" /></div>
+        <button className="pf-arrow left" onClick={() => step(-1)} aria-label={t("Choix précédent", "Previous choice")}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+        </button>
+        <button className="pf-arrow right" onClick={() => step(1)} aria-label={t("Choix suivant", "Next choice")}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
+        </button>
+      </div>
+
+      <div className="pf-progress" aria-hidden="true"><div style={{ width: `${((index + 1) / options.length) * 100}%` }} /></div>
+
+      {slot === "hat" && hatMaskable && (
+        <label className="row small tuck pf-note">
+          <input type="checkbox" checked={av.tuck !== false} onChange={(e) => set({ tuck: e.target.checked })} />
+          {t("Cacher les mèches qui dépassent du chapeau", "Hide hair sticking out of the hat")}
+        </label>
+      )}
+      {(slot === "hand_left" || slot === "hand_right") && (
+        <p className="small muted pf-note">{t("Gauche et droite comme tu les vois à l'écran.", "Left and right as seen on screen.")}</p>
+      )}
+
+      <nav className="pf-cats" aria-label={t("Catégories", "Categories")}>
+        {SLOTS.map((s) => {
+          const it = findItem(av[s.name])?.item;
+          const th = it ? thumb(s.name, it, av) : null;
+          return (
+            <button key={s.name} className={`pf-cat ${slot === s.name ? "active" : ""}`} aria-pressed={slot === s.name} onClick={() => setSlot(s.name)}>
+              <span className="pf-cat-thumb">{th ? <LayerStack layers={th.layers} view={th.view} /> : <span aria-hidden="true">+</span>}</span>
+              {t(s.fr, s.en)}
             </button>
-          ))}
+          );
+        })}
+      </nav>
+
+      <footer className="pf-edit-foot">
+        <div className="small muted" style={{ flex: 1, lineHeight: 1.3 }}>
+          {cart.length > 0 ? (
+            <>
+              🛒 {cart.length} {t(cart.length > 1 ? "articles" : "article", cart.length > 1 ? "items" : "item")}
+              <br />
+              <b className="gold">{[total > 0 ? euros(total, lang) : null, gages > 0 ? `${gages} ${t(gages > 1 ? "gages" : "gage", gages > 1 ? "dares" : "dare")}` : null].filter(Boolean).join(" + ")}</b>
+            </>
+          ) : dirty ? t("Pense à enregistrer.", "Don't forget to save.") : t("Aucun changement.", "No changes.")}
         </div>
-        {slot === "hat" && hatMaskable && (
-          <label className="row small tuck">
-            <input type="checkbox" checked={av.tuck !== false} onChange={(e) => set({ tuck: e.target.checked })} />
-            {t("Cacher les mèches qui dépassent du chapeau", "Hide hair sticking out of the hat")}
-          </label>
-        )}
-        {(slot === "hand_left" || slot === "hand_right") && (
-          <p className="small muted" style={{ margin: 0 }}>
-            {t("Gauche et droite comme tu les vois à l'écran. Chaque main peut tenir un objet différent.", "Left and right as seen on screen. Each hand can hold a different item.")}
-          </p>
-        )}
-        {sections.map((sec) => (
-          <div key={sec.key} className="stack" style={{ gap: 6 }}>
-            {sections.length > 1 && GROUP_LABEL[sec.key] && <div className="small muted part-group">{t(...GROUP_LABEL[sec.key])}</div>}
-            <div className="part-grid">
-              {def.optional && sec === sections[0] && (
-                <button className={`part ${!av[slot] ? "active" : ""}`} onClick={() => set({ [slot]: null })} title={t("Retirer", "Remove")}>
-                  <span className="muted">∅</span>
-                </button>
-              )}
-              {sec.items.map((item) => {
-                const clash = conflictWith(av, slot, item.id);
-                return (
-                  <PartButton
-                    key={item.id}
-                    item={item}
-                    slot={def}
-                    av={av}
-                    active={av[slot] === item.id}
-                    clash={clash ? t(`Ne va pas avec : ${slotDef(clash).fr.toLowerCase()}`, `Doesn't fit with: ${slotDef(clash).en.toLowerCase()}`) : null}
-                    onPick={() => set({ [slot]: item.id })}
-                  />
-                );
-              })}
+        <button className="btn" disabled={busy || !dirty} onClick={save}>
+          {busy ? "…" : cart.length ? `💳 ${t("Valider", "Checkout")}` : `💾 ${t("Enregistrer", "Save")}`}
+        </button>
+      </footer>
+      {msg && <div className="error pf-note">{msg}</div>}
+
+      {grid && (
+        <Modal title={t(def.fr, def.en)} onClose={() => setGrid(false)}>
+          {sections.map((sec, si) => (
+            <div key={sec.key} className="stack" style={{ gap: 6 }}>
+              {sections.length > 1 && GROUP_LABEL[sec.key] && <div className="small muted part-group">{t(...GROUP_LABEL[sec.key])}</div>}
+              <div className="part-grid">
+                {def.optional && si === 0 && (
+                  <button className={`part ${!av[slot] ? "active" : ""}`} onClick={() => { set({ [slot]: null }); setGrid(false); }} title={t("Retirer", "Remove")}>
+                    <span className="muted">∅</span>
+                  </button>
+                )}
+                {sec.items.map((item) => {
+                  const clash = conflictWith(av, slot, item.id);
+                  return (
+                    <PartButton
+                      key={item.id}
+                      item={item}
+                      slot={def}
+                      av={av}
+                      active={av[slot] === item.id}
+                      clash={clash ? t(`Ne va pas avec : ${slotDef(clash).fr.toLowerCase()}`, `Doesn't fit with: ${slotDef(clash).en.toLowerCase()}`) : null}
+                      onPick={() => { set({ [slot]: item.id }); setGrid(false); }}
+                    />
+                  );
+                })}
+              </div>
             </div>
-          </div>
-        ))}
-      </div>
-      {receipt && <Receipt lines={receipt} onClose={() => setReceipt(null)} />}
+          ))}
+        </Modal>
+      )}
     </div>
   );
 }
