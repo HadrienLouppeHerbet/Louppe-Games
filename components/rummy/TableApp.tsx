@@ -17,14 +17,14 @@ import { useCardFlights } from "@/components/rummy/flights";
 type Act = (b: Record<string, unknown>) => Promise<void>;
 type Tray = { cards: number[]; label: string; kind: "meld" | "loose"; color: string };
 
-const TRAY_COLORS = ["#2f6fd6", "#e0a400", "#c2257a", "#13917a", "#7048e8"];
+export const TRAY_COLORS = ["#2f6fd6", "#e0a400", "#c2257a", "#13917a", "#7048e8"];
 // mise en page des bacs (px)
 const GAP = 8, PAD = 5, BORDER = 3, CGAP = 3, HEAD = 20, MAX_CW = 84;
 
 /* ------------------------------- la main ------------------------------- */
 
 /** Range une combinaison pour l'affichage (suite dans l'ordre, jokers dans les trous) et la nomme. */
-function describe(meld: number[], wild: number, lang: "fr" | "en") {
+export function describe(meld: number[], wild: number, lang: "fr" | "en") {
   const nat = meld.filter((id) => !isWild(id, wild)).sort((a, b) => card(a).rank - card(b).rank);
   const wilds = meld.filter((id) => isWild(id, wild));
   const ranks = new Set(nat.map((id) => card(id).rank));
@@ -103,7 +103,7 @@ function layout(trays: Tray[], W: number, H: number) {
   return best;
 }
 
-function useSize(ref: RefObject<HTMLElement | null>) {
+export function useSize(ref: RefObject<HTMLElement | null>) {
   const [size, setSize] = useState({ w: 0, h: 0 });
   useLayoutEffect(() => {
     const el = ref.current;
@@ -117,7 +117,7 @@ function useSize(ref: RefObject<HTMLElement | null>) {
 
 /* ------------------------------- cartes ------------------------------- */
 
-function RmCard({ id, wild, cw, selected, onClick, style }: { id: number; wild: number; cw: number; selected?: boolean; onClick?: () => void; style?: React.CSSProperties }) {
+export function RmCard({ id, wild, cw, selected, onClick, style }: { id: number; wild: number; cw: number; selected?: boolean; onClick?: () => void; style?: React.CSSProperties }) {
   const { lang, t } = useLang();
   const c = card(id);
   const w = isWild(id, wild);
@@ -191,7 +191,7 @@ export function climbSpots(totals: number[], W: number, H: number): [number, num
   return spots;
 }
 
-const CLIMB_COLORS = ["#e4572e", "#0ca678", "#4c6ef5", "#c2850a", "#d6336c", "#1098ad", "#7048e8"];
+export const CLIMB_COLORS = ["#e4572e", "#0ca678", "#4c6ef5", "#c2850a", "#d6336c", "#1098ad", "#7048e8"];
 
 function Mountain({ room, turnRef }: { room: RoomView; turnRef: RefObject<HTMLDivElement | null> }) {
   const { t } = useLang();

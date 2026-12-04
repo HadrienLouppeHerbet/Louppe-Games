@@ -12,9 +12,9 @@
 - L'ancien code (avant le commit `ba89c42`) dans `app/rummy/[id]/page.tsx` contient `sortCards` et `useReorder` (glisser-déposer) : à récupérer avec `git show ba89c42^:app/rummy/[id]/page.tsx`.
 - Tout doit rester sans défilement sur téléphone.
 
-## 2. Design du résumé de la manche
+## 2. Design du résumé de la manche : fait (2026-12-04)
 
-- La phase `roundEnd` (fin de manche) utilise encore l'ancien affichage (`RoundResults` dans `app/rummy/[id]/page.tsx`).
-- La passer dans l'univers Alpage, plein téléphone sans défilement : pour chaque joueur, ses combinaisons et ses cartes seules, les points pris, la montée sur la montagne, le compte à rebours de la manche suivante.
-- Penser aussi à l'écran de fin de partie (`end`).
-- Pour les visuels : faire un prompt pour GPT (livraison en ZIP), comme pour `rami-alpage-portrait.zip`.
+- Fin de manche et fin de partie : `components/rummy/EndScreens.tsx` (styles `rm-end-*` dans `app/rummy/table.css`).
+- Fin de manche : les mains de chacun posées sur le pré (bacs de couleur, cartes seules en orange avec leurs points), compte à rebours de la manche suivante.
+- Fin de partie : confettis et podium, courbe des totaux manche après manche, tableau des scores, boutons Tables / Rejouer (rejouer : partie solo seulement).
+- Les spectateurs gardent l'ancien affichage (`RoundResults` dans `app/rummy/[id]/page.tsx`).

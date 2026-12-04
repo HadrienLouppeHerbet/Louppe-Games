@@ -5,6 +5,7 @@ import { useRef, useState } from "react";
 import { Countdown, Lobby, Modal, RulesButton, useGameRoom } from "@/components/common";
 import { CardBack, nameOf, PlayingCard, rankOf, RummyRules } from "@/components/rummy/Cards";
 import { RummyTableApp } from "@/components/rummy/TableApp";
+import { RummyGameEnd, RummyRoundEnd } from "@/components/rummy/EndScreens";
 import { useCardFlights } from "@/components/rummy/flights";
 import StudentBar from "@/components/StudentBar";
 import { HostBar } from "@/components/HostRoom";
@@ -29,6 +30,14 @@ export default function RummyGame() {
     return (
       <>
         <RummyTableApp room={room} act={act} />
+        <RoomChat game="rummy" room={room} act={act} />
+      </>
+    );
+  // fin de manche et fin de partie : écrans plein téléphone aussi (components/rummy/EndScreens.tsx)
+  if (room?.me && (room.phase === "roundEnd" || room.phase === "end"))
+    return (
+      <>
+        {room.phase === "roundEnd" ? <RummyRoundEnd room={room} /> : <RummyGameEnd room={room} act={act} />}
         <RoomChat game="rummy" room={room} act={act} />
       </>
     );
