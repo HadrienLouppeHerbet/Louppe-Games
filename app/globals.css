@@ -182,7 +182,6 @@ table.tally td { padding: 4px 6px; border-bottom: 1px solid var(--glass-line); }
 .winter { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
 .winter .sky { position: absolute; inset: 0; width: 100%; height: 100%; }
 .winter .land { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: min(40vh, 400px); }
-.winter .moon { position: absolute; top: max(9vh, 90px); right: 9vw; width: clamp(60px, 9vw, 110px); aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle at 38% 35%, #fffdf3, #f3e7c0 70%); box-shadow: 0 0 60px 18px rgba(255, 244, 205, 0.25); }
 .twinkle { animation: twinkle 3s ease-in-out infinite; }
 @keyframes twinkle { 50% { opacity: .2; } }
 .snowfall, .snowfall::after { position: absolute; inset: -100vh 0 0; background-image:
@@ -206,7 +205,6 @@ table.tally td { padding: 4px 6px; border-bottom: 1px solid var(--glass-line); }
 .game-hero:hover .name { color: var(--glow); }
 @keyframes bob { 50% { transform: translateY(-10px); } }
 @media (max-width: 600px) {
-  .winter .moon { top: 120px; right: 5vw; width: 52px; }
   .heroes { gap: 12px; padding-bottom: 22vh; }
   .game-hero { width: calc(50% - 8px); }
   .game-hero .art { font-size: 5.5rem; }

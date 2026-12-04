@@ -49,7 +49,6 @@ export default function WinterScene() {
           <circle key={i} cx={`${s.x}%`} cy={`${s.y}%`} r={s.r} fill="#fff" className="twinkle" style={{ animationDelay: `${s.d}s` }} />
         ))}
       </svg>
-      <div className="moon" />
       <svg className="land" viewBox="0 0 1440 360" preserveAspectRatio="xMidYMax slice">
         <defs>
           <linearGradient id="mtn" x1="0" y1="0" x2="0" y2="1">
