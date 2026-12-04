@@ -13,7 +13,8 @@ test("tchat de salle : message nettoyé, limité, une seconde entre deux message
   assert.equal(r.chat![2].text.length, CHAT_MAX);
   assert.throws(() => addChat(r, bob, "   ", 5000), /vide/);
   // élève : 2 messages par minute au plus (Ana en a déjà envoyé 2) ; le formateur n'est pas limité
-  assert.throws(() => addChat(r, ana, "trop", 3000), /2 messages en une minute : réessaie dans 58 s/);
+  // (plus d'une seconde après son dernier message, sinon c'est la règle « une seconde entre deux messages » qui s'applique)
+  assert.throws(() => addChat(r, ana, "trop", 3200), /2 messages en une minute : réessaie dans 58 s/);
   addChat(r, ana, "enfin", 61_000);
   const prof = { id: "p", name: "Prof", staff: true };
   for (let i = 0; i < 5; i++) addChat(r, prof, `p${i}`, 62_000 + i * 1000);
