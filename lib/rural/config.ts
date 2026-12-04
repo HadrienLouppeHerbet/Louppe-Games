@@ -538,7 +538,7 @@ export const PHASE_INFO: Record<YearPhase, { name: string; emoji: string; todo: 
   },
   proposals: {
     name: "Mon idée", emoji: "💡", todo: "Choisis seul 1 ou 2 bâtiments que tu voudrais acheter… ou propose d'économiser.",
-    tuto: "Touche un bâtiment pour voir sa fiche, puis « Je propose ». Tu peux aussi proposer de ne rien acheter cette année pour garder l'argent. Personne ne voit encore ton idée. Rien n'est acheté ni placé pour l'instant : tu peux changer d'avis.",
+    tuto: "Touche un bâtiment pour voir sa fiche, puis + pour le choisir : c'est enregistré tout de suite, pas besoin de valider. Tu peux aussi proposer de ne rien acheter cette année pour garder l'argent. Personne ne voit encore ton idée. Rien n'est acheté ni placé pour l'instant : tu peux changer d'avis jusqu'à la fin du temps.",
   },
   discussion: {
     name: "Concertation", emoji: "💬", todo: "Comparez vos idées en équipe. Vous pouvez encore changer la vôtre.",

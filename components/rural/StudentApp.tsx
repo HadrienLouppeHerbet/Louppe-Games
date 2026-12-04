@@ -364,8 +364,29 @@ function catOf(b: BuildingId): Cat {
 function StepIdea({ room, team, act, onBack }: { room: RoomView; team: TeamView; act: Act; onBack?: () => void }) {
   const mine = room.proposals.find((p) => p.playerId === room.me?.id);
   const [draft, setDraft] = useState<BuildingId[]>(mine?.buildings ?? []);
-  const { busy, err, run, setErr } = useRun(act);
+  const { err, run, setErr } = useRun(act);
   const max = room.settings.maxPurchases;
+  // chaque choix est enregistré tout de suite (pas de bouton « Proposer ») ; modifiable jusqu'à la fin de l'étape.
+  // Envois l'un après l'autre, seul le dernier choix compte ; en cas de refus, on revient à ce que le serveur a gardé.
+  const mineRef = useRef(mine);
+  mineRef.current = mine;
+  const want = useRef<Record<string, unknown> | null>(null);
+  const sending = useRef(false);
+  const [pending, setPending] = useState(false);
+  async function sync(body: Record<string, unknown>) {
+    want.current = body;
+    if (sending.current) return;
+    sending.current = true;
+    setPending(true);
+    while (want.current) {
+      const b = want.current;
+      want.current = null;
+      const ok = await run(b);
+      if (!ok && !want.current) setDraft(mineRef.current?.buildings ?? []);
+    }
+    sending.current = false;
+    setPending(false);
+  }
   const unlocked = available(team.territory, room.round);
   const byCat = useMemo(() => Object.fromEntries(CATS.map((c) => [c.id, unlocked.filter((b) => catOf(b) === c.id)])) as Record<Cat, BuildingId[]>, [unlocked]);
   const [cat, setCat] = useState<Cat>(() => CATS.find((c) => byCat[c.id].length)?.id ?? "vivre");
@@ -373,8 +394,7 @@ function StepIdea({ room, team, act, onBack }: { room: RoomView; team: TeamView;
   const [open, setOpen] = useState<BuildingId | null>(null);
   const cost = planCost(room, draft);
   const left = team.budget - cost;
-  const changed = JSON.stringify(draft) !== JSON.stringify(mine?.buildings ?? []);
-  const saving = !!mine && !mine.buildings.length;
+  const saving = !pending && !!mine && !mine.buildings.length;
   const owned = (b: BuildingId) => team.buildings.some((x) => x.b === b);
   const blocked = (b: BuildingId) => {
     if (draft.includes(b)) return null;
@@ -385,10 +405,22 @@ function StepIdea({ room, team, act, onBack }: { room: RoomView; team: TeamView;
   };
   const toggle = (b: BuildingId) => {
     setErr(null);
-    if (draft.includes(b)) setDraft(draft.filter((x) => x !== b));
-    else if (!blocked(b)) setDraft([...draft, b]);
+    let next: BuildingId[];
+    if (draft.includes(b)) next = draft.filter((x) => x !== b);
+    else if (!blocked(b)) next = [...draft, b];
+    else return;
+    setDraft(next);
+    // tout retirer = plus d'idée (ce n'est pas « économiser », qui est un choix à part)
+    sync(next.length ? { action: "plan", buildings: next } : { action: "withdraw" });
   };
-  const status = mine && !changed ? (saving ? "✅ Tu proposes d'économiser." : `✅ Idée enregistrée${room.phase === "proposals" ? " : personne ne la voit encore." : "."}`) : null;
+  const until = "tu peux changer d'avis jusqu'à la fin du temps.";
+  const status = pending
+    ? "Enregistrement…"
+    : saving
+      ? `✅ Tu proposes d'économiser : ${until}`
+      : mine
+        ? `✅ Choix enregistré${room.phase === "proposals" ? " (personne ne le voit encore)" : ""} : ${until}`
+        : null;
   return (
     <>
       <nav className="ra-cats" aria-label="Catégories">
@@ -443,17 +475,14 @@ function StepIdea({ room, team, act, onBack }: { room: RoomView; team: TeamView;
           </div>
           <div className="ra-bar"><div style={{ width: `${Math.min(100, team.budget ? (cost / team.budget) * 100 : 0)}%` }} /></div>
           <span className="ra-basket-text">
-            {draft.length ? draft.map((b) => BUILDINGS[b].name).join(" + ") : saving ? "Économiser : ne rien acheter cette année" : "Ajoute un bâtiment avec le bouton +"}
+            {draft.length ? draft.map((b) => BUILDINGS[b].name).join(" + ") : saving ? "Économiser : ne rien acheter cette année" : "Touche + pour choisir un bâtiment : c'est enregistré tout de suite"}
           </span>
-          {(err || status) && <span className={err ? "ra-err" : "ra-ok small"}>{err ?? status}</span>}
+          {(err || status) && <span className={err ? "ra-err" : pending ? "ra-basket-text" : "ra-ok small"}>{err ?? status}</span>}
           <div className="ra-row" style={{ gap: 8 }}>
-            <button type="button" className="ra-btn-gold" disabled={busy || !draft.length || !changed} onClick={() => run({ action: "plan", buildings: draft })}>
-              {mine && mine.buildings.length ? "Changer mon idée" : "Proposer mon idée"}
-            </button>
             {saving ? (
-              <button type="button" className="ra-btn-outline" disabled={busy} onClick={() => { setDraft([]); run({ action: "withdraw" }); }}>Retirer</button>
+              <button type="button" className="ra-btn-outline" style={{ flex: 1 }} onClick={() => { setErr(null); setDraft([]); sync({ action: "withdraw" }); }}>Ne plus économiser</button>
             ) : (
-              <button type="button" className="ra-btn-outline" disabled={busy} onClick={() => { setDraft([]); run({ action: "plan", buildings: [] }); }}>Économiser</button>
+              <button type="button" className="ra-btn-outline" style={{ flex: 1 }} onClick={() => { setErr(null); setDraft([]); sync({ action: "plan", buildings: [] }); }}>Économiser : ne rien acheter cette année</button>
             )}
           </div>
         </div>
