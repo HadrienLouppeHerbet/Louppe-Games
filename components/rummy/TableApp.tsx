@@ -516,8 +516,8 @@ export function RummyTableApp({ room, act }: { room: RoomView; act: Act }) {
           aria-label={`${t("Cartes seules", "Loose cards")} : ${pen} pts`}
         >
           <div className="rm-bar">
-            <span className="rm-mark now" style={{ left: pct(pen) }} />
-            {second !== null && second !== undefined && <span className={`rm-mark after ${after === null ? "soft" : ""}`} style={{ left: pct(second) }} />}
+            <span className="rm-mark now" style={{ left: pct(pen) }}>{pen}</span>
+            {second !== null && second !== undefined && <span className={`rm-mark after ${after === null ? "soft" : ""}`} style={{ left: pct(second) }}>{second}</span>}
           </div>
         </div>
       </main>

@@ -221,3 +221,6 @@ body:has(.rm-app) .card-flyer .st { display: none; }
 .rm-tools .rm-sort { align-self: auto; }
 .rm-hint { font-size: .85rem; padding: 3px 10px; }
 .rm-hint.mine { font-size: 1rem; padding: 4px 12px; }
+/* le nombre de points écrit dans le pointeur de la jauge */
+.rm-mark { min-width: 26px; width: auto; height: 22px; padding: 0 4px; border-radius: 11px; box-sizing: border-box; display: grid; place-items: center; color: #fff; font-size: .72rem; font-weight: 900; line-height: 1; text-shadow: 0 1px 0 rgba(0, 0, 0, .3); }
+.rm-gauge.bar-only { padding: 8px 14px; }
