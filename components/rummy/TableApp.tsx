@@ -10,7 +10,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject }
 import { Modal } from "@/components/common";
 import AvatarView from "@/components/AvatarView";
 import { nameOf, rankOf, RummyRules } from "@/components/rummy/Cards";
-import { bestArrangement, card, isWild, roundName, SUITS, type RoomView } from "@/lib/rummy/logic";
+import { card, isLinedUp, isWild, lineBlocks, penalty, roundName, SUITS, type RoomView } from "@/lib/rummy/logic";
 import { useLang } from "@/lib/i18n";
 import { useCardFlights } from "@/components/rummy/flights";
 
@@ -45,19 +45,21 @@ export function describe(meld: number[], wild: number, lang: "fr" | "en") {
   return { cards, label: `${lang === "fr" ? "Suite" : "Run"} ${SUITS[card(nat[0]).suit].symbol}` };
 }
 
-function traysFor(hand: number[], wild: number, lang: "fr" | "en"): { trays: Tray[]; pen: number } {
-  const a = bestArrangement(hand, wild);
-  const trays: Tray[] = a.melds.map((m, i) => ({ ...describe(m, wild, lang), kind: "meld", color: TRAY_COLORS[i % TRAY_COLORS.length] }));
-  if (a.leftover.length) {
-    const loose = [...a.leftover].sort((x, y) => card(x).rank - card(y).rank || card(x).suit - card(y).suit);
-    trays.push({ cards: loose, label: `${a.penalty}`, kind: "loose", color: "#e8740c" });
-  }
-  return { trays, pen: a.penalty };
+/**
+ * Ce que le joueur a lui-même rangé : les combinaisons qu'il a formées en mettant des cartes côte à côte
+ * (rien n'est calculé à sa place) et les points des cartes restées seules.
+ */
+function arranged(order: number[], wild: number) {
+  const blocks = lineBlocks(order, wild);
+  const blockOf = new Map<number, number>();
+  blocks.forEach(([s, e], b) => { for (let i = s; i < e; i++) blockOf.set(i, b); });
+  const pen = order.reduce((sum, id, i) => (blockOf.has(i) ? sum : sum + penalty(id, wild)), 0);
+  return { blocks, blockOf, pen };
 }
 
 /* ------------------------------- tri à la main ------------------------------- */
 
-type SortMode = "auto" | "rank" | "suit";
+type SortMode = "rank" | "suit";
 const SORT_KEY = "rm-sort";
 
 function sortCards(ids: number[], by: "suit" | "rank") {
@@ -68,13 +70,18 @@ function sortCards(ids: number[], by: "suit" | "rank") {
   });
 }
 
-/** Cartes en rangées régulières (mode trié) : 1 à 3 rangées, la plus grande carte possible. */
-function freeLayout(n: number, W: number, H: number) {
+/**
+ * Cartes en rangées régulières : 1 à 3 rangées, la plus grande carte possible.
+ * `framed` : des combinaisons sont encadrées (bandeau du nom + bordure à prévoir dans chaque rangée).
+ */
+function freeLayout(n: number, W: number, H: number, framed = false) {
   let best = { cw: 0, perRow: n || 1 };
   if (!n || W <= 0 || H <= 0) return best;
+  const extraH = framed ? HEAD + 2 * (PAD + BORDER) : 0;
+  const extraW = framed ? 4 * (PAD + BORDER) : 0;
   for (let r = 1; r <= 3; r++) {
     const perRow = Math.ceil(n / r);
-    const cw = Math.floor(Math.min(MAX_CW, (W - (perRow - 1) * 4) / perRow, (H - (r - 1) * GAP) / r / 1.4));
+    const cw = Math.floor(Math.min(MAX_CW, (W - extraW - (perRow - 1) * 4) / perRow, (H - (r - 1) * GAP - r * extraH) / r / 1.4));
     if (cw > best.cw) best = { cw, perRow };
   }
   return best;
@@ -165,53 +172,8 @@ function useReorder(hand: number[], setOrder: (o: number[]) => void) {
   return { dragId, bind };
 }
 
-/** Pénalité restante après avoir retiré une carte. */
-const without = (hand: number[], id: number, wild: number) => {
-  const rest = [...hand];
-  rest.splice(rest.indexOf(id), 1);
-  return bestArrangement(rest, wild).penalty;
-};
-
-/**
- * Taille des cartes : on essaie 1 à 3 rangées de bacs et on garde la plus grande carte possible.
- * Si la largeur manque, les cartes d'un bac se chevauchent (le coin reste lisible) jusqu'à 60 %.
- */
-function layout(trays: Tray[], W: number, H: number) {
-  let best = { cw: 0, rows: [] as { trays: Tray[]; v: number }[] };
-  if (!trays.length || W <= 0 || H <= 0) return best;
-  const total = trays.reduce((s, t) => s + t.cards.length, 0);
-  for (let r = 1; r <= Math.min(3, trays.length); r++) {
-    const rows: Tray[][] = [[]];
-    let acc = 0;
-    for (const t of trays) {
-      const cur = rows[rows.length - 1];
-      if (cur.length && rows.length < r && acc + t.cards.length / 2 > (total / r) * rows.length) rows.push([]);
-      rows[rows.length - 1].push(t);
-      acc += t.cards.length;
-    }
-    const hCw = Math.min(MAX_CW, (H - (rows.length - 1) * GAP - rows.length * (HEAD + 2 * PAD + 2 * BORDER + 4)) / rows.length / 1.4);
-    // largeur de carte permise par chaque rangée, sans puis avec chevauchement
-    const avail = rows.map((row) => W - (row.length - 1) * GAP - row.length * 2 * (PAD + BORDER));
-    const fit = rows.map((row, i) => {
-      const n = row.reduce((s, t) => s + t.cards.length, 0), k = row.length;
-      const flat = (avail[i] - (n - k) * CGAP) / n;
-      if (flat >= hCw) return hCw;
-      return Math.min(hCw, avail[i] / (k + (n - k) * 0.6));
-    });
-    const cw = Math.floor(Math.min(hCw, ...fit));
-    if (cw > best.cw) {
-      best = {
-        cw,
-        rows: rows.map((row, i) => {
-          const n = row.reduce((s, t) => s + t.cards.length, 0), k = row.length;
-          const flat = (avail[i] - (n - k) * CGAP) / n;
-          return { trays: row, v: flat >= cw || n === k ? 1 : Math.min(0.97, Math.max(0.6, (avail[i] / cw - k) / (n - k))) };
-        }),
-      };
-    }
-  }
-  return best;
-}
+/** La main rangée sans une carte (celle qu'on va défausser). */
+const minus = (order: number[], id: number) => order.filter((x) => x !== id);
 
 export function useSize(ref: RefObject<HTMLElement | null>) {
   const [size, setSize] = useState({ w: 0, h: 0 });
@@ -366,19 +328,38 @@ export function RummyTableApp({ room, act }: { room: RoomView; act: Act }) {
   const [modal, setModal] = useState<"rules" | "scores" | null>(null);
 
   const handKey = me.hand.join(",");
-  const { trays, pen } = useMemo(() => traysFor(me.hand, wild, lang), [handKey, wild, lang]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (selected !== null && !me.hand.includes(selected)) setSelected(null); }, [handKey]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!canDiscard && selected !== null) setSelected(null);
 
-  // ce qu'on prendrait après la défausse choisie / au mieux / en prenant la carte de la défausse
-  const after = canDiscard && selected !== null ? without(me.hand, selected, wild) : null;
-  const bestAfter = useMemo(() => (canDiscard ? Math.min(...me.hand.map((id) => without(me.hand, id, wild))) : null), [canDiscard, handKey, wild]); // eslint-disable-line react-hooks/exhaustive-deps
-  const withTop = useMemo(() => {
-    if (!canDraw || room.discardTop === null) return null;
-    const h = [...me.hand, room.discardTop];
-    return Math.min(...me.hand.map((id) => without(h, id, wild)));
-  }, [canDraw, handKey, room.discardTop, wild]); // eslint-disable-line react-hooks/exhaustive-deps
-  const canGoOut = canDiscard && after === 0 && !room.outPlayer;
+  // la main est rangée par le joueur : tri par valeur / par famille, puis glisser-déposer
+  const [mode, setMode] = useState<SortMode>("suit");
+  useEffect(() => {
+    try {
+      const m = localStorage.getItem(SORT_KEY);
+      if (m === "rank" || m === "suit") setMode(m);
+    } catch {}
+  }, []);
+  const [order, setOrder] = useState<number[]>([]);
+  const freeHand = useMemo(() => {
+    const inHand = new Set(me.hand);
+    const kept = order.filter((id) => inHand.has(id));
+    const keptSet = new Set(kept);
+    // les nouvelles cartes (pioche, nouvelle manche) arrivent à droite, triées
+    return [...kept, ...sortCards(me.hand.filter((id) => !keptSet.has(id)), mode)];
+  }, [handKey, order, mode]); // eslint-disable-line react-hooks/exhaustive-deps
+  function sortBy(m: SortMode) {
+    setMode(m);
+    setOrder(sortCards(me.hand, m));
+    try {
+      localStorage.setItem(SORT_KEY, m);
+    } catch {}
+  }
+
+  // combinaisons repérées dans l'ordre choisi par le joueur (rien n'est rangé à sa place)
+  const mine = useMemo(() => arranged(freeHand, wild), [freeHand, wild]);
+  const pen = mine.pen;
+  const after = canDiscard && selected !== null ? arranged(minus(freeHand, selected), wild).pen : null;
+  const canGoOut = canDiscard && selected !== null && !room.outPlayer && isLinedUp(minus(freeHand, selected), wild);
 
   async function run(body: Record<string, unknown>) {
     setErr(null);
@@ -394,9 +375,7 @@ export function RummyTableApp({ room, act }: { room: RoomView; act: Act }) {
   }
   function goOut() {
     if (selected === null) return;
-    const rest = [...me.hand];
-    rest.splice(rest.indexOf(selected), 1);
-    run({ action: "discard", card: selected, goOut: true, order: bestArrangement(rest, wild).melds.flat() });
+    run({ action: "discard", card: selected, goOut: true, order: minus(freeHand, selected) });
   }
 
   const deckRef = useRef<HTMLDivElement>(null);
@@ -405,33 +384,25 @@ export function RummyTableApp({ room, act }: { room: RoomView; act: Act }) {
   const handRef = useRef<HTMLDivElement>(null);
   useCardFlights(room, me.hand, { deck: deckRef, pile: pileRef, turn: turnRef, hand: handRef });
   const box = useSize(handRef);
-  const lay = useMemo(() => layout(trays, box.w, box.h), [trays, box.w, box.h]);
-
-  // tri : rangement automatique en combinaisons, ou main triée (valeur / famille) que l'on peut réordonner à la main
-  const [mode, setMode] = useState<SortMode>("auto");
-  useEffect(() => {
-    try {
-      const m = localStorage.getItem(SORT_KEY);
-      if (m === "rank" || m === "suit") setMode(m);
-    } catch {}
-  }, []);
-  const [order, setOrder] = useState<number[]>([]);
-  const freeHand = useMemo(() => {
-    const inHand = new Set(me.hand);
-    const kept = order.filter((id) => inHand.has(id));
-    const keptSet = new Set(kept);
-    // les nouvelles cartes (pioche, nouvelle manche) arrivent à droite, triées
-    return [...kept, ...sortCards(me.hand.filter((id) => !keptSet.has(id)), mode === "rank" ? "rank" : "suit")];
-  }, [handKey, order, mode]); // eslint-disable-line react-hooks/exhaustive-deps
   const { dragId, bind } = useReorder(freeHand, setOrder);
-  const free = useMemo(() => freeLayout(freeHand.length, box.w, box.h), [freeHand.length, box.w, box.h]);
-  function pickMode(m: SortMode) {
-    setMode(m);
-    if (m !== "auto") setOrder(sortCards(me.hand, m));
-    try {
-      localStorage.setItem(SORT_KEY, m);
-    } catch {}
-  }
+  const framed = mine.blocks.length > 0;
+  const free = useMemo(() => freeLayout(freeHand.length, box.w, box.h, framed), [freeHand.length, box.w, box.h, framed]);
+
+  // chaque rangée découpée en morceaux : une combinaison formée par le joueur (encadrée) ou des cartes seules
+  const rows = useMemo(() => {
+    const out: { cards: number[]; block: number | null; first: boolean }[][] = [];
+    for (let s = 0; s < freeHand.length; s += free.perRow) {
+      const row: { cards: number[]; block: number | null; first: boolean }[] = [];
+      for (let i = s; i < Math.min(s + free.perRow, freeHand.length); i++) {
+        const b = mine.blockOf.get(i) ?? null;
+        const last = row[row.length - 1];
+        if (last && last.block === b) last.cards.push(freeHand[i]);
+        else row.push({ cards: [freeHand[i]], block: b, first: b !== null && mine.blocks[b][0] === i });
+      }
+      out.push(row);
+    }
+    return out;
+  }, [freeHand, free.perRow, mine]);
 
   const wildName = lang === "fr" ? (wild === 11 ? "Valet" : wild === 12 ? "Dame" : wild === 13 ? "Roi" : String(wild)) : wild === 11 ? "Jack" : wild === 12 ? "Queen" : wild === 13 ? "King" : String(wild);
   const topName = room.discardTop === null ? "" : (() => { const c = card(room.discardTop); return c.joker ? "joker" : `${rankOf(c.rank, lang)} ${SUITS[c.suit].symbol}`; })();
@@ -446,9 +417,9 @@ export function RummyTableApp({ room, act }: { room: RoomView; act: Act }) {
         : `${t("Au tour de", "Turn of")} ${nameOf(room, room.current)}…`;
 
   // jauge : échelle de 30 pts, agrandie si la main coûte plus
-  const max = Math.max(30, Math.ceil(Math.max(pen, withTop ?? 0) / 10) * 10);
+  const max = Math.max(30, Math.ceil(pen / 10) * 10);
   const pct = (v: number) => `${Math.min(100, (v / max) * 100)}%`;
-  const second = after ?? withTop ?? bestAfter;
+  const second = after;
 
   return (
     <div className="rm-app">
@@ -486,49 +457,33 @@ export function RummyTableApp({ room, act }: { room: RoomView; act: Act }) {
           </div>
         </div>
 
-        <div className="rm-sort" role="group" aria-label={t("Ranger ma main", "Arrange my hand")}>
-          {([["auto", t("Combinaisons", "Combinations")], ["rank", t("Par valeur", "By value")], ["suit", t("Par famille", "By suit")]] as [SortMode, string][]).map(([m, label]) => (
-            <button key={m} type="button" className={mode === m ? "on" : ""} aria-pressed={mode === m} onClick={() => pickMode(m)}>{label}</button>
+        <div className="rm-sort" role="group" aria-label={t("Trier ma main", "Sort my hand")}>
+          {([["rank", t("Trier par valeur", "Sort by value")], ["suit", t("Trier par famille", "Sort by suit")]] as [SortMode, string][]).map(([m, label]) => (
+            <button key={m} type="button" onClick={() => sortBy(m)}>{label}</button>
           ))}
         </div>
 
         <div className="rm-hand" ref={handRef}>
-          {mode !== "auto" && Array.from({ length: Math.ceil(freeHand.length / free.perRow) }, (_, ri) => (
+          {rows.map((row, ri) => (
             <div key={ri} className="rm-row rm-free">
-              {freeHand.slice(ri * free.perRow, (ri + 1) * free.perRow).map((id) => (
-                <span key={id} className={`rm-slot ${dragId === id ? "dragging" : ""}`} {...bind(id)}>
-                  <RmCard
-                    id={id}
-                    wild={wild}
-                    cw={free.cw}
-                    selected={selected === id}
-                    onClick={canDiscard && !busy ? () => setSelected(selected === id ? null : id) : undefined}
-                  />
-                </span>
-              ))}
-            </div>
-          ))}
-          {mode === "auto" && lay.rows.map((row, ri) => (
-            <div key={ri} className="rm-row">
-              {row.trays.map((tr, ti) => {
-                const w = tr.cards.length * lay.cw - (tr.cards.length - 1) * (row.v < 1 ? lay.cw * (1 - row.v) : -CGAP);
-                const label = tr.kind === "loose" ? (w >= 150 ? t(`Cartes seules : ${tr.label} pts`, `Loose cards: ${tr.label} pts`) : t(`Seules : ${tr.label} pts`, `Loose: ${tr.label} pts`)) : tr.label;
+              {row.map((part, pi) => {
+                const cards = part.cards.map((id) => (
+                  <span key={id} className={`rm-slot ${dragId === id ? "dragging" : ""}`} {...bind(id)}>
+                    <RmCard
+                      id={id}
+                      wild={wild}
+                      cw={free.cw}
+                      selected={selected === id}
+                      onClick={canDiscard && !busy ? () => setSelected(selected === id ? null : id) : undefined}
+                    />
+                  </span>
+                ));
+                if (part.block === null) return <span key={pi} className="rm-loose">{cards}</span>;
+                const [s, e] = mine.blocks[part.block];
                 return (
-                  <div key={ti} className={`rm-tray ${tr.kind}`} style={{ ["--tc" as string]: tr.color }}>
-                    <div className="rm-tray-h" style={{ maxWidth: Math.max(w, 60) }}>{label}</div>
-                    <div className="rm-tray-c">
-                      {tr.cards.map((id, k) => (
-                        <RmCard
-                          key={id}
-                          id={id}
-                          wild={wild}
-                          cw={lay.cw}
-                          selected={selected === id}
-                          onClick={canDiscard && !busy ? () => setSelected(selected === id ? null : id) : undefined}
-                          style={k ? { marginLeft: row.v < 1 ? -lay.cw * (1 - row.v) : CGAP } : undefined}
-                        />
-                      ))}
-                    </div>
+                  <div key={pi} className="rm-tray meld" style={{ ["--tc" as string]: TRAY_COLORS[part.block % TRAY_COLORS.length] }}>
+                    <div className="rm-tray-h">{part.first ? describe(freeHand.slice(s, e), wild, lang).label : "…"}</div>
+                    <div className="rm-tray-c">{cards}</div>
                   </div>
                 );
               })}
@@ -539,10 +494,9 @@ export function RummyTableApp({ room, act }: { room: RoomView; act: Act }) {
         <div className="rm-gauge">
           <div className="rm-gauge-t">{room.outPlayer ? t("Fin de la manche : tu prendras", "End of the round: you will take") : t("Si quelqu'un finit maintenant, tu prends :", "If someone goes out now, you take:")}</div>
           <div className="rm-gauge-v">
-            <span className="now">{t("Main actuelle", "Current hand")} <b>{pen} pts</b></span>
+            <span className="now">{t("Cartes seules", "Loose cards")} <b>{pen} pts</b></span>
             {after !== null && <span className="after">{t("Après défausse du", "After discarding")} {selName} : <b>{after} pts</b></span>}
-            {after === null && canDiscard && bestAfter !== null && <span className="after soft">{t("Touche une carte · au mieux", "Tap a card · at best")} <b>{bestAfter} pts</b></span>}
-            {withTop !== null && <span className="after soft">{t("En prenant le", "Taking the")} {topName} : <b>{withTop} pts</b></span>}
+            {after === null && <span className="after soft">{t("Mets des cartes côte à côte pour former tes combinaisons", "Put cards side by side to build your combinations")}</span>}
           </div>
           <div className="rm-bar">
             <span className="rm-mark now" style={{ left: pct(pen) }} />
@@ -556,7 +510,7 @@ export function RummyTableApp({ room, act }: { room: RoomView; act: Act }) {
         {err && <div className="rm-err" onClick={() => setErr(null)}>{err}</div>}
         {canDiscard ? (
           <>
-            <button className={`rm-btn light ${canGoOut ? "ready" : ""}`} disabled={!canGoOut || busy} onClick={goOut} title={t("Défausser cette carte et sortir : toutes les autres sont en combinaisons", "Discard this card and go out: all the others are in combinations")}>
+            <button className={`rm-btn light ${canGoOut ? "ready" : ""}`} disabled={!canGoOut || busy} onClick={goOut} title={t("Défausser cette carte et sortir : range d'abord toutes les autres en combinaisons côte à côte", "Discard this card and go out: first line up all the others in combinations")}>
               👑 {t("Finir", "Go out")}
             </button>
             <button className="rm-btn go" disabled={selected === null || busy} onClick={() => run({ action: "discard", card: selected })}>
