@@ -25,6 +25,10 @@ test("classes, registration, passwords", async () => {
   await assert.rejects(() => changePassword(st.id, "soleil", "nouveau"));
   await changePassword(st.id, pw, "nouveau");
   assert.ok(checkStudentPassword((await findStudent(st.id))!, "nouveau"));
+  // ancien mot de passe : 10 erreurs au plus, puis blocage (même le bon est refusé)
+  for (let i = 0; i < 10; i++) await assert.rejects(() => changePassword(st.id, "faux" + i, "autre22"), /incorrect/);
+  await assert.rejects(() => changePassword(st.id, "nouveau", "autre22"), /Trop d.essais/);
+  assert.ok(checkStudentPassword((await findStudent(st.id))!, "nouveau"));
   await assert.rejects(() => deleteClass(c.id)); // still has a student
   await assert.rejects(() => setAvatar(st.id, { animal: "../../etc", hat: null }));
   const a = randomAvatar();

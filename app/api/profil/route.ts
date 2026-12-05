@@ -5,12 +5,12 @@ import { changePassword, setAvatar } from "@/lib/school";
 
 export const dynamic = "force-dynamic";
 
-/** Historique des parties de l'élève inscrit (et son crédit… toujours à 0 €). */
+/** Historique des parties de l'élève inscrit. */
 export async function GET() {
   return handle(async () => {
     const me = await currentStudent();
     if (!me?.id) return fail("Réservé aux élèves inscrits.", 401);
-    return ok({ history: await getHistory(me.id), credit: 0 });
+    return ok({ history: await getHistory(me.id) });
   });
 }
 

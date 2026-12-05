@@ -266,48 +266,22 @@ table.tally td { padding: 4px 6px; border-bottom: 1px solid var(--glass-line); }
 /* ---------- Avatar personnalisé ---------- */
 .avatar-view { position: relative; display: block; aspect-ratio: 1; overflow: hidden; }
 .avatar-view img { position: absolute; inset: 0; width: 100%; height: 100%; user-select: none; pointer-events: none; }
-.avatar-editor { display: grid; grid-template-columns: minmax(260px, 360px) 1fr; gap: 16px; align-items: start; }
-.avatar-preview { position: sticky; top: 12px; }
-.avatar-big { margin: 0 auto; background: radial-gradient(circle at 50% 40%, rgba(255, 213, 107, .2), transparent 70%); border-radius: 18px; }
-.avatar-preview > span[role=img] { display: block !important; width: 100%; }
-.avatar-actions { justify-content: center; flex-wrap: wrap; gap: 6px; }
-.tuck { gap: 8px; align-items: center; cursor: pointer; flex-wrap: nowrap; }
-.tuck input { width: auto; margin: 0; flex: none; }
-.part-group { font-weight: 800; text-transform: uppercase; letter-spacing: .06em; font-size: .72rem; }
-.slot-tabs button.filled:not(.active) { border-color: rgba(255, 213, 107, .55); color: var(--glow); }
 .part .avatar-view { width: 100%; }
-.part.clash { opacity: .35; cursor: not-allowed; }
-.clash-tag { position: absolute; top: 2px; right: 4px; font-size: .8rem; }
-.slot-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
-.slot-tabs button { appearance: none; border: 1px solid var(--glass-line); cursor: pointer; font: inherit; font-size: .88rem; font-weight: 700; padding: 6px 11px; border-radius: 999px; background: transparent; color: var(--muted); }
-.slot-tabs button.active { background: var(--glow); border-color: var(--glow); color: #2a1a05; }
 .part-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 8px; }
 .part { appearance: none; cursor: pointer; aspect-ratio: 1; display: grid; place-items: center; padding: 4px; border-radius: 12px; border: 2px solid transparent; background: rgba(4, 14, 38, .45); font-size: 1.6rem; }
 .part:hover { border-color: var(--glass-line); }
 .part.active { border-color: var(--glow); background: rgba(255, 213, 107, .14); }
 .narrow-card { max-width: 460px; width: 100%; margin: 0 auto; }
 .me-avatar { display: inline-flex; align-items: center; gap: 6px; }
-.me-avatar .avatar-view, .avatar-head .avatar-view { border-radius: 50%; background: rgba(255, 213, 107, .2); }
-.avatar-editor > * { min-width: 0; }
+.me-avatar .avatar-view { border-radius: 50%; background: rgba(255, 213, 107, .2); }
 @media (max-width: 760px) {
-  .avatar-editor { grid-template-columns: minmax(0, 1fr); }
-  .avatar-preview { position: static; }
-  .avatar-preview .avatar-big { width: min(70vw, 260px) !important; }
   .part-grid { grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); }
-  .slot-tabs { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; scrollbar-width: thin; }
-  .slot-tabs button { flex: none; }
 }
 .student-row { padding: 8px 0; border-top: 1px solid var(--navy-600, rgba(255,255,255,.1)); flex-wrap: wrap; gap: 8px; }
 .avatar-empty { width: 40px; height: 40px; display: inline-grid; place-items: center; border-radius: 50%; background: rgba(4, 14, 38, .45); }
 .part { position: relative; }
-.price-tag { position: absolute; left: 50%; bottom: -6px; transform: translateX(-50%); white-space: nowrap; font-size: .62rem; font-weight: 900; padding: 1px 6px; border-radius: 999px; background: #ffd56b; color: #3a2400; box-shadow: 0 2px 6px rgba(0,0,0,.35); }
-.price-tag.gage { background: #ff8fb1; color: #4a0a22; }
 .part-grid { row-gap: 12px; }
-.credit { display: inline-block; margin-top: 8px; padding: 4px 12px; border-radius: 999px; border: 1px solid var(--glass-line); font-size: .95rem; }
 .history-row { padding: 6px 0; border-top: 1px solid rgba(255,255,255,.08); flex-wrap: wrap; gap: 6px; }
-.cart { width: 100%; text-align: left; display: grid; gap: 4px; padding: 10px 12px; border-radius: 12px; background: rgba(4, 14, 38, .5); border: 1px dashed var(--glass-line); }
-.cart-total { border-top: 1px solid rgba(255,255,255,.12); padding-top: 6px; margin-top: 2px; }
-.gage-text { color: #ff8fb1; }
 .who-av { display: inline-flex; align-items: center; gap: 5px; vertical-align: middle; }
 .head-mini { border-radius: 50%; background: rgba(255, 213, 107, .22); flex: none; }
 /* Dernier Wagon : salle d'attente dans le wagon */
@@ -355,7 +329,6 @@ table.tally td { padding: 4px 6px; border-bottom: 1px solid var(--glass-line); }
 /* profil « Créateur de perso » (app/profil/page.tsx) */
 .pf-main { max-width: 560px; padding-bottom: 110px; }
 .pf-show { display: flex; flex-direction: column; align-items: center; gap: 10px; }
-.pf-credit { align-self: flex-end; padding: 5px 12px; border-radius: 999px; border: 1px solid rgba(255, 213, 107, .5); color: var(--glow); font-size: .85rem; }
 .pf-stage { position: relative; width: min(100%, 420px); aspect-ratio: 1 / .95; display: flex; justify-content: center; }
 .pf-stage::before { content: ""; position: absolute; inset: 6% 10% 20%; border-radius: 50%; background: radial-gradient(closest-side, rgba(156, 195, 255, .3), rgba(156, 195, 255, 0)); }
 .pf-pedestal { position: absolute; bottom: 2%; width: 66%; height: 16%; border-radius: 50%; background: linear-gradient(180deg, #f2f7ff, #b9d2f5); box-shadow: 0 0 30px rgba(156, 195, 255, .5), 0 10px 0 #7ea3d6; }

@@ -9,7 +9,8 @@ import { downloadAvatar } from "@/lib/avatar/render";
 import { GAMES } from "@/lib/games";
 import type { HistoryEntry } from "@/lib/history";
 import type { LeaderRow } from "@/lib/points";
-import { api, usePoll, useSession, type Session } from "@/lib/client";
+import { api, useSession, type Session } from "@/lib/client";
+import { ALL, placeOf, studentRanking } from "@/lib/leaderView";
 import { useLang } from "@/lib/i18n";
 
 /*
@@ -52,12 +53,7 @@ function ProfilBody({ session, student }: { session: Session; student: Student }
   const [editing, setEditing] = useState(false);
   /** dernier avatar enregistré (null : pas encore d'avatar) */
   const [current, setCurrent] = useState<AvatarConfig | null>(student.avatar ?? null);
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-
-  // lien « Modifier mon avatar » de la page des jeux : /profil?edit=1 ouvre directement l'éditeur
-  useEffect(() => {
-    if (new URLSearchParams(window.location.search).get("edit") === "1") setEditing(true);
-  }, []);
+  const [msg, setMsg] = useState<string | null>(null);
 
   if (editing)
     return (
@@ -68,7 +64,7 @@ function ProfilBody({ session, student }: { session: Session; student: Student }
           setCurrent(av);
           setEditing(false);
           setTab("perso");
-          setMsg({ ok: true, text: t("Avatar enregistré ! Il te suivra dans tous les jeux.", "Avatar saved! It will follow you in every game.") });
+          setMsg(t("Avatar enregistré ! Il te suivra dans tous les jeux.", "Avatar saved! It will follow you in every game."));
         }}
       />
     );
@@ -113,26 +109,22 @@ function ProfilTabs({ tab, setTab }: { tab: "perso" | "parties"; setTab: (t: "pe
   );
 }
 
-/** Mes points et l'écart avec l'élève juste au-dessus dans ma classe. */
-function useMyRank(studentId: string) {
+/** Ma place dans ma classe, calculée comme sur la page Classement (points, puis victoires) ; null tant que ça charge. */
+function useMyRank(student: Student) {
   const [rows, setRows] = useState<LeaderRow[] | null>(null);
   useEffect(() => {
     api<{ rows: LeaderRow[] }>("/api/classement").then((d) => setRows(d.rows), () => setRows([]));
   }, []);
   return useMemo(() => {
     if (!rows) return null;
-    const me = rows.find((r) => r.id === studentId);
-    if (!me) return { pts: 0, rank: null as number | null, size: 0, nextGap: null as number | null, nextPts: null as number | null };
-    const mates = rows.filter((r) => r.classe === me.classe).sort((a, b) => b.total - a.total);
-    const rank = mates.filter((r) => r.total > me.total).length + 1;
-    const above = mates.filter((r) => r.total > me.total).at(-1);
-    return { pts: me.total, rank, size: mates.length, nextGap: above ? above.total - me.total : null, nextPts: above?.total ?? null };
-  }, [rows, studentId]);
+    const place = placeOf(studentRanking(rows.filter((r) => r.classe === student.classe), ALL), student.id);
+    return { pts: place?.me.pts ?? 0, rank: place?.me.rank ?? null, toNext: place?.toNext ?? null, progress: place?.progress ?? 0 };
+  }, [rows, student]);
 }
 
-function Showcase({ student, avatar, msg, onEdit }: { student: Student; avatar: AvatarConfig | null; msg: { ok: boolean; text: string } | null; onEdit: () => void }) {
+function Showcase({ student, avatar, msg, onEdit }: { student: Student; avatar: AvatarConfig | null; msg: string | null; onEdit: () => void }) {
   const { t, lang } = useLang();
-  const r = useMyRank(student.id!);
+  const r = useMyRank(student);
   const [err, setErr] = useState<string | null>(null);
   const ordinal = (n: number) => (lang === "fr" ? (n === 1 ? "1re" : `${n}e`) : `#${n}`);
 
@@ -159,12 +151,12 @@ function Showcase({ student, avatar, msg, onEdit }: { student: Student; avatar: 
             <span className="small muted">
               {r.rank === null
                 ? t("Joue une partie à plusieurs pour gagner tes premiers points", "Play a multiplayer game to earn your first points")
-                : r.nextGap === null
+                : r.toNext === null
                   ? t("Tu es en tête de ta classe !", "You lead your class!")
-                  : t(`encore ${r.nextGap} pts pour la ${ordinal(r.rank - 1)} place`, `${r.nextGap} pts to reach ${ordinal(r.rank - 1)}`)}
+                  : t(`encore ${r.toNext.pts} pts pour la ${ordinal(r.toNext.rank)} place`, `${r.toNext.pts} pts to reach ${ordinal(r.toNext.rank)}`)}
             </span>
           </div>
-          <div className="pf-bar"><div style={{ width: `${r.nextPts ? Math.max(4, Math.round((r.pts / r.nextPts) * 100)) : r.rank ? 100 : 0}%` }} /></div>
+          <div className="pf-bar"><div style={{ width: `${r.rank === null ? 0 : Math.max(4, Math.round(r.progress * 100))}%` }} /></div>
         </div>
       )}
 
@@ -181,7 +173,7 @@ function Showcase({ student, avatar, msg, onEdit }: { student: Student; avatar: 
           </button>
         )}
       </div>
-      {msg && <div className={msg.ok ? "notice small" : "error"}>{msg.text}</div>}
+      {msg && <div className="notice small">{msg}</div>}
       {err && <div className="error">{err}</div>}
 
       <PasswordCard />
@@ -305,7 +297,11 @@ function Editor({ initial, onCancel, onSaved }: { initial: AvatarConfig | null; 
 
 function History() {
   const { t, lang } = useLang();
-  const { data, error } = usePoll(() => api<{ history: HistoryEntry[] }>("/api/profil"), 30000);
+  const [data, setData] = useState<{ history: HistoryEntry[] } | null>(null);
+  const [error, setError] = useState<Error | null>(null);
+  useEffect(() => {
+    api<{ history: HistoryEntry[] }>("/api/profil").then(setData, setError);
+  }, []);
   const list = data?.history ?? [];
   const wins = list.filter((h) => h.result === "win").length;
   const gameName = (slug: string) => {

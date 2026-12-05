@@ -266,10 +266,19 @@ export async function setAvatar(id: string, avatar: unknown) {
 
 export async function changePassword(id: string, oldPw: string, newPw: string) {
   validPassword(newPw);
-  return mutate((s) => {
+  // même limite d'essais que la connexion (app/api/session/inscrit) : 10 erreurs, puis 15 minutes d'attente
+  const rl = `rl:eleve:${id}`;
+  if (((await kv.get<number>(rl)) ?? 0) >= 10) throw new GameError("Trop d'essais. Réessaie dans 15 minutes.");
+  let wrong = false;
+  await mutate((s) => {
     const st = s.students.find((x) => x.id === id);
     if (!st) throw new GameError("Élève introuvable.");
-    if (!checkStudentPassword(st, oldPw)) throw new GameError("L'ancien mot de passe est incorrect.");
+    if (!checkStudentPassword(st, oldPw)) return (wrong = true);
     Object.assign(st, hashPassword(newPw));
   });
+  if (wrong) {
+    await kv.incr(rl, 900);
+    throw new GameError("L'ancien mot de passe est incorrect.");
+  }
+  await kv.del(rl);
 }
