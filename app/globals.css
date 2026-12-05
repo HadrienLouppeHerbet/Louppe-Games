@@ -361,6 +361,7 @@ table.tally td { padding: 4px 6px; border-bottom: 1px solid var(--glass-line); }
 .lb-table td:nth-child(2), .lb-table td:nth-child(3) { text-align: left; }
 .lb-table tr.top .lb-pts { color: var(--glow); }
 .lb-table tr.me td { background: rgba(255, 213, 107, 0.12); }
+.lb-table tr.lb-gap td { padding: 0 8px; line-height: 1.2; color: var(--muted); font-weight: 800; letter-spacing: .2em; border-bottom: 1px dashed var(--glass-line); }
 .lb-table tr.me td:first-child { box-shadow: inset 3px 0 0 var(--glow); }
 .lb-rank { font-weight: 800; font-size: 1.05rem; width: 42px; }
 .lb-pts { font-weight: 800; font-size: 1.05rem; }

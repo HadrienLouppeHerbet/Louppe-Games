@@ -1,12 +1,13 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import AvatarView from "@/components/AvatarView";
 import StudentBar from "@/components/StudentBar";
 import { api, useSession } from "@/lib/client";
 import { GAMES } from "@/lib/games";
 import { useLang } from "@/lib/i18n";
 import type { LeaderRow } from "@/lib/points";
+import { TOP, topAndMine } from "@/lib/topRows";
 
 type Data = { rows: LeaderRow[]; me: string | null; registered: boolean };
 const MEDALS = ["🥇", "🥈", "🥉"];
@@ -71,6 +72,11 @@ export default function Classement() {
   }, [players]);
 
   const myClasse = data?.rows.find((r) => r.id === data.me)?.classe;
+  const topRows = useMemo(() => topAndMine(rows, (r) => r.id === data?.me), [rows, data]);
+  const topClasses = useMemo(() => topAndMine(classRows, (c) => !!myClasse && c.classe === myClasse), [classRows, myClasse]);
+  const gapRow = (cols: number) => (
+    <tr className="lb-gap" aria-hidden="true"><td colSpan={cols}>⋯</td></tr>
+  );
 
   const gameName = (slug: string) => {
     const g = GAMES.find((x) => x.slug === slug)!;
@@ -142,9 +148,10 @@ export default function Classement() {
                   </tr>
                 </thead>
                 <tbody>
-                  {classRows.map((c) => (
+                  {topClasses.shown.map((c, i) => (
+                    <Fragment key={c.classe}>
+                    {topClasses.gap && i === TOP && gapRow(7)}
                     <tr
-                      key={c.classe}
                       className={`lb-click ${c.classe === myClasse ? "me" : ""} ${c.rank <= 3 ? "top" : ""}`}
                       title={t("Voir les élèves de cette classe", "See this class's students")}
                       onClick={() => { setClasse(c.classe); setView("eleves"); }}
@@ -157,6 +164,7 @@ export default function Classement() {
                       <td className="num muted">{Math.round(c.pts / c.students)}</td>
                       <td className="num lb-pts">{c.pts}</td>
                     </tr>
+                    </Fragment>
                   ))}
                 </tbody>
               </table>
@@ -176,8 +184,10 @@ export default function Classement() {
                   </tr>
                 </thead>
                 <tbody>
-                  {rows.map((r) => (
-                    <tr key={r.id} className={`${r.id === data?.me ? "me" : ""} ${r.rank <= 3 ? "top" : ""}`}>
+                  {topRows.shown.map((r, i) => (
+                    <Fragment key={r.id}>
+                    {topRows.gap && i === TOP && gapRow(6)}
+                    <tr className={`${r.id === data?.me ? "me" : ""} ${r.rank <= 3 ? "top" : ""}`}>
                       <td className="lb-rank">{r.rank <= 3 ? MEDALS[r.rank - 1] : r.rank}</td>
                       <td>
                         <span className="lb-who">
@@ -191,6 +201,7 @@ export default function Classement() {
                       <td className="num">{r.wins}</td>
                       <td className="num lb-pts">{r.pts}</td>
                     </tr>
+                    </Fragment>
                   ))}
                 </tbody>
               </table>
