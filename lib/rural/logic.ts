@@ -2,7 +2,8 @@
  * Rural Empire V2 : chaque équipe aménage une commune rurale (campagne, montagne ou littoral).
  * Le serveur est seul juge : budgets, propositions, votes, placements, événements et scores sont calculés ici.
  *
- * Une année = 8 phases, TOUJOURS passées à la main par l'enseignant (aucun chronomètre) :
+ * Une année = 8 phases ; chacune a un chrono (lib/timer.ts) qui passe à la suivante à la fin du temps, et l'enseignant
+ * peut la passer plus tôt (parties de test : pas de chrono, le joueur passe lui-même) :
  *   1. Événement  2. Habitants  3. Mon idée (propositions privées)  4. Concertation (propositions visibles par l'équipe)
  *   5. Vote → achat (les bâtiments vont dans la réserve)  6. Placement (brouillon partagé, validé par toute l'équipe)
  *   7. Installation (effets de l'événement, conditions des habitants)  8. Bilan (revenus versés)
@@ -307,13 +308,18 @@ export function moveToTeam(r: Room, playerId: string, teamId: string) {
  */
 export const maxSharedTeams = (r: Room) => Math.max(MIN_TEAMS, Math.min(MAX_TEAMS, r.players.filter((p) => !p.bot).length - 1));
 
+/** Configuration de carte la moins utilisée par les autres communes de ce territoire. */
+function freeVariant(r: Room, t: Team, land: Territory) {
+  const used = (v: number) => r.teams.filter((o) => o !== t && o.territory === land && o.variant === v).length;
+  return [...Array(MAP_VARIANTS).keys()].sort((a, b) => used(a) - used(b) || a - b)[0];
+}
+
 /** Nouvelle commune : première place libre (nom, couleur et symbole qui ne sont pas déjà pris). */
 function newTeam(r: Room) {
   let i = 0;
   while (r.teams.some((t) => t.id === `t${i + 1}` || t.symbol === COMMUNES[i % COMMUNES.length].symbol)) i++;
   const t = freshTeam(i);
-  const used = (v: number) => r.teams.filter((o) => o.territory === t.territory && o.variant === v).length;
-  t.variant = [...Array(MAP_VARIANTS).keys()].sort((a, b) => used(a) - used(b) || a - b)[0];
+  t.variant = freeVariant(r, t, t.territory);
   t.score = scoreOf(t);
   r.teams.push(t);
   r.settings.teams = r.teams.length;
@@ -392,9 +398,7 @@ export function chooseTerritory(r: Room, playerId: string | null, teamId: string
   if (playerId !== null && find(r, playerId)?.teamId !== teamId) throw new GameError("Tu ne peux choisir que le territoire de ta commune.");
   if (t.territory !== land) {
     t.territory = land as Territory;
-    // configuration de carte la moins utilisée par les autres communes du même territoire
-    const used = (v: number) => r.teams.filter((o) => o !== t && o.territory === land && o.variant === v).length;
-    t.variant = [...Array(MAP_VARIANTS).keys()].sort((a, b) => used(a) - used(b) || a - b)[0];
+    t.variant = freeVariant(r, t, t.territory);
   }
   t.score = scoreOf(t);
 }
@@ -439,7 +443,7 @@ export function startGame(r: Room, rng: Rng = Math.random) {
       const p = members(r, big.id).reduce((last, x) => (x.joinedAt >= last.joinedAt ? x : last));
       p.teamId = t.id;
     }
-  r.teams = r.teams.map((t, i) => ({ ...freshTeam(i, t.name, t.territory, t.variant), id: t.id, color: t.color, symbol: t.symbol }));
+  resetTeams(r);
   r.seed = Math.floor(rng() * 2 ** 31);
   const deckRng = seeded(r.seed);
   // événements : en priorité ceux qui concernent les territoires en jeu
@@ -460,6 +464,11 @@ export function startGame(r: Room, rng: Rng = Math.random) {
   say(r, `🚜 La partie commence : ${r.teams.length} communes, ${r.settings.rounds} années.`);
   nextRound(r);
 }
+
+/** Chaque commune repart de zéro (budget, bâtiments, score) en gardant son nom, son territoire et sa carte. */
+const resetTeams = (r: Room) => {
+  r.teams = r.teams.map((t, i) => ({ ...freshTeam(i, t.name, t.territory, t.variant), id: t.id, color: t.color, symbol: t.symbol }));
+};
 
 const BOT_NAMES = ["Martin (IA)", "Léa (IA)", "Hugo (IA)", "Chloé (IA)", "Nathan (IA)", "Manon (IA)", "Louis (IA)", "Jade (IA)", "Gabin (IA)", "Inès (IA)", "Tom (IA)", "Lina (IA)"];
 
@@ -529,7 +538,7 @@ export function backToLobby(r: Room) {
   r.log = [];
   r.ranking = [];
   r.winners = [];
-  r.teams = r.teams.map((t, i) => ({ ...freshTeam(i, t.name, t.territory, t.variant), id: t.id, color: t.color, symbol: t.symbol }));
+  resetTeams(r);
 }
 
 export const currentEvent = (r: Room): EventId | null => (r.round >= 1 ? r.deck[r.round - 1] ?? null : null);
@@ -638,7 +647,7 @@ function nextRound(r: Room) {
 
 const pendingOf = (r: Room, teamId: string) => r.pending!.find((x) => x.teamId === teamId)!;
 
-/** L'enseignant (ou le joueur d'une partie de test) passe à la phase suivante. Aucun chronomètre. */
+/** Phase suivante : l'enseignant, le joueur d'une partie de test, ou le chrono à la fin du temps. */
 export function nextPhase(r: Room) {
   if (!inGame(r)) throw new GameError("Aucune partie en cours.");
   r.paused = false;
@@ -1130,36 +1139,12 @@ function runBots(r: Room): boolean {
   return changed;
 }
 
-/** Appelé à chaque lecture et action : migration des anciennes salles, et les IA jouent. Aucun passage automatique de phase. */
+/** Appelé à chaque lecture et action : les IA jouent, et le chrono passe à la phase suivante à la fin du temps. */
 export function advance(r: Room, now = Date.now()): boolean {
   let changed = false;
-  if ((r as { v?: number }).v !== 2) {
-    migrate(r);
-    changed = true;
-  }
-  // salle créée avant les configurations de carte : première configuration
-  for (const t of r.teams)
-    if (t.variant === undefined) {
-      t.variant = 0;
-      changed = true;
-    }
   if (inGame(r) && !r.paused && r.players.some((p) => p.bot) && runBots(r)) changed = true;
   if (tickPhaseTimer(r, now)) changed = true;
   return changed;
-}
-
-/** Salle créée avec la première version des règles : on la remet en salle d'attente avec les nouvelles règles. */
-function migrate(r: Room) {
-  const old = r as unknown as { teams?: { name?: string }[]; settings?: { teams?: number; rounds?: number } };
-  const n = Math.max(MIN_TEAMS, Math.min(MAX_TEAMS, old.teams?.length || old.settings?.teams || 3));
-  r.v = 2;
-  r.settings = { teams: n, rounds: Math.min(MAX_ROUNDS, Math.max(3, old.settings?.rounds ?? DEFAULT_ROUNDS)), maxPurchases: RULES.maxPurchases };
-  r.teams = Array.from({ length: n }, (_, i) => freshTeam(i, old.teams?.[i]?.name));
-  r.players = (r.players ?? []).filter((p) => !p.bot).map((p) => ({ ...p, teamId: r.teams.some((t) => t.id === p.teamId) ? p.teamId : r.teams[0].id }));
-  r.deck = [];
-  r.profileDeck = [];
-  r.gamesPlayed ??= 0;
-  backToLobby(r);
 }
 
 /* ------------------------------ vues ------------------------------ */

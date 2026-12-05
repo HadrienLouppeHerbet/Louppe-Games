@@ -60,15 +60,8 @@
 .re-dot { width: .8em; height: .8em; border-radius: 50%; background: var(--team); box-shadow: 0 0 0 2px rgba(255, 255, 255, .7); flex: none; }
 
 /* ---------- carte isométrique ---------- */
-.re-map { width: 100%; height: auto; display: block; }
-.re-tile { fill: #a9cf86; stroke: rgba(40, 80, 30, .55); stroke-width: 1.5; transition: fill .2s; }
-.re-num { fill: rgba(30, 60, 25, .75); font-weight: 800; font-family: inherit; }
 .re-emoji { dominant-baseline: middle; }
 .re-emoji.planned { opacity: .6; }
-.re-slot.clickable { cursor: pointer; }
-.re-slot.clickable:hover .re-tile { fill: #d7ecb8; }
-.re-slot.pick .re-tile { fill: #fff0b0; stroke: #d9902e; stroke-width: 2.5; animation: re-blink 1.1s ease-in-out infinite; }
-.re-slot.fresh { animation: re-pop .7s cubic-bezier(.3, 1.6, .5, 1) both; transform-box: fill-box; transform-origin: center bottom; }
 @keyframes re-blink { 50% { fill: #ffe27a; } }
 @keyframes re-pop { from { transform: translateY(-30px) scale(.4); opacity: 0; } }
 
@@ -76,8 +69,6 @@
 .re-commune { background: var(--wood-deep, rgba(4, 14, 38, .5)); border: 3px solid var(--team); border-radius: 16px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .re-commune.mine { box-shadow: 0 0 0 3px var(--glow), 0 0 18px rgba(242, 195, 91, .5); }
 .re-commune-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
-.re-stats { display: flex; gap: 12px; flex-wrap: wrap; font-weight: 700; font-size: .95rem; }
-.re-stats small { opacity: .7; }
 .re-score { color: var(--glow); font-weight: 900; white-space: nowrap; }
 .re-board { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); }
 
@@ -88,9 +79,6 @@
 .re-ind-label { white-space: nowrap; }
 .re-bar { height: 8px; border-radius: 6px; background: rgba(255, 255, 255, .15); overflow: hidden; min-width: 30px; }
 .re-bar span { display: block; height: 100%; background: linear-gradient(90deg, #f2c35b, #8fd46b); border-radius: 6px; transition: width .6s; }
-.re-effects { display: inline-flex; flex-wrap: wrap; gap: 4px; }
-.re-eff { font-size: .78rem; font-weight: 800; padding: 1px 6px; border-radius: 8px; background: rgba(143, 212, 107, .2); white-space: nowrap; }
-.re-eff.neg { background: rgba(255, 120, 100, .25); }
 
 /* ---------- événement, profil ---------- */
 .re-event { display: flex; gap: 14px; align-items: center; padding: 12px 16px; border-radius: 16px; background: linear-gradient(135deg, #f7ecd0, #e9d3a0); color: #3a2a10; border: 3px solid #c9963b; box-shadow: 0 6px 18px rgba(0, 0, 0, .3); text-align: left; }
@@ -115,30 +103,8 @@
 .re-steps li { font-size: .78rem; font-weight: 800; padding: 3px 8px; border-radius: 999px; background: rgba(255, 255, 255, .08); opacity: .6; }
 .re-steps li.done { opacity: .85; background: rgba(143, 212, 107, .25); }
 .re-steps li.on { opacity: 1; background: var(--glow); color: #2a1a05; }
-.re-clock { font-weight: 900; font-variant-numeric: tabular-nums; font-size: 1.1rem; }
-.re-clock.soon { color: #ffb19e; }
-.re-clock.paused { color: var(--sky, #6fb8e6); }
 
 /* ---------- catalogue et plans (téléphone) ---------- */
-.re-catalog { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); }
-.re-build { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; align-items: center; text-align: left; padding: 8px 10px; border-radius: 12px; border: 2px solid var(--glass-line); background: rgba(12, 30, 16, .5); color: var(--snow); font: inherit; cursor: pointer; }
-.re-build:disabled { opacity: .4; cursor: not-allowed; }
-.re-build.on { border-color: var(--glow); background: rgba(242, 195, 91, .18); }
-.re-build-icon { font-size: 1.9rem; grid-row: span 3; }
-.re-build > .re-bicon { grid-row: span 5; align-self: start; }
-.re-build > :not(.re-bicon) { grid-column: 2; }
-.re-build.exclusive { border-style: dashed; }
-.re-build-only { font-size: .75rem; font-weight: 800; color: var(--glow); }
-.re-build-hint { font-size: .78rem; color: var(--muted); font-style: italic; }
-.re-build-name { font-weight: 800; }
-.re-build-meta { font-size: .8rem; color: var(--muted); }
-.re-plan { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border-radius: 12px; border: 2px solid var(--glass-line); background: rgba(12, 30, 16, .5); color: var(--snow); font: inherit; text-align: left; width: 100%; }
-button.re-plan { cursor: pointer; }
-.re-plan.on { border-color: var(--glow); background: rgba(242, 195, 91, .2); box-shadow: 0 0 0 2px var(--glow); }
-.re-plan + .re-plan { margin-top: 8px; }
-.re-plan-votes { font-weight: 900; color: var(--glow); white-space: nowrap; }
-.re-result { list-style: none; margin: 0; padding: 0; }
-.re-result li { padding: 4px 0; border-bottom: 1px solid var(--navy-600); }
 
 /* ---------- classement ---------- */
 .re-ranking { list-style: none; margin: 0; padding: 0; }
@@ -152,12 +118,10 @@ button.re-plan { cursor: pointer; }
 .re-screen { max-width: 1920px; margin: 0 auto; }
 .re-screen .re-phasebar { font-size: clamp(1rem, 1.4vw, 1.5rem); }
 .re-screen .re-steps li { font-size: clamp(.8rem, 1vw, 1.1rem); padding: 4px 12px; }
-.re-screen .re-clock { font-size: clamp(1.3rem, 2.2vw, 2.4rem); }
 .re-screen .re-board.n2, .re-screen .re-board.n4 { grid-template-columns: repeat(2, 1fr); }
 .re-screen .re-board.n3, .re-screen .re-board.n5, .re-screen .re-board.n6 { grid-template-columns: repeat(3, 1fr); }
 @media (min-width: 1500px) { .re-screen .re-board.n4 { grid-template-columns: repeat(4, 1fr); } }
 .re-screen .re-commune-head { font-size: clamp(1rem, 1.4vw, 1.5rem); }
-.re-screen .re-stats { font-size: clamp(.95rem, 1.2vw, 1.3rem); }
 .re-counter { text-align: center; font-weight: 900; font-size: clamp(1rem, 1.3vw, 1.4rem); padding: 4px 8px; border-radius: 10px; background: rgba(255, 255, 255, .08); }
 .re-counter.full { background: rgba(143, 212, 107, .3); }
 .re-debrief { columns: 2 380px; column-gap: 28px; font-size: clamp(1rem, 1.3vw, 1.35rem); }
@@ -167,7 +131,6 @@ button.re-plan { cursor: pointer; }
 .re-evolution th:first-child, .re-evolution td:first-child { text-align: left; }
 
 @media (prefers-reduced-motion: reduce) { .re-slot.pick .re-tile, .re-slot.fresh { animation: none; } }
-.container .re-commune > .re-map { max-width: 560px; margin: 0 auto; }
 
 /* version simplifiée : territoires, icônes de bâtiments, cartes sans illustration */
 .re-bicon { display: inline-flex; align-items: center; justify-content: center; object-fit: contain; flex-shrink: 0; }
@@ -190,9 +153,6 @@ button.re-plan { cursor: pointer; }
 /* ================= V2 : carte isométrique, fiches, phases ================= */
 .re-iso { width: 100%; height: auto; display: block; max-width: 620px; margin: 0 auto; overflow: visible; }
 .re-iso.small { max-width: 260px; pointer-events: none; }
-.re-iso .re-tile { stroke: rgba(30, 40, 20, .35); stroke-width: .8; }
-.re-cell.clickable { cursor: pointer; }
-.re-cell.clickable:hover .re-tile { filter: brightness(1.12); }
 .re-tone { opacity: .82; stroke: rgba(0, 0, 0, .35); stroke-width: .8; pointer-events: none; }
 .re-tone.neutral { opacity: .55; }
 .re-tone.no { opacity: .78; }
@@ -203,14 +163,6 @@ button.re-plan { cursor: pointer; }
 .re-mb.fresh { animation: re-pop .7s cubic-bezier(.3, 1.6, .5, 1) both; transform-box: fill-box; transform-origin: center bottom; }
 .re-mb-label { fill: #fff7dc; font-weight: 800; paint-order: stroke; stroke: rgba(0, 0, 0, .7); stroke-width: 2.5px; }
 .re-iso .re-emoji { filter: drop-shadow(0 2px 1px rgba(0, 0, 0, .45)); }
-.re-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; justify-content: center; color: var(--muted); }
-.re-legend i { display: inline-block; width: .9em; height: .9em; border-radius: 3px; vertical-align: -1px; border: 1px solid rgba(0, 0, 0, .3); }
-.re-tones { display: flex; flex-wrap: wrap; gap: 4px 14px; }
-.re-preview { padding: 10px 12px; border-radius: 12px; border: 2px solid; display: flex; flex-direction: column; gap: 3px; }
-.re-preview.good { border-color: #58c25a; background: rgba(88, 194, 90, .15); }
-.re-preview.neutral { border-color: var(--glass-line); background: rgba(255, 255, 255, .06); }
-.re-preview.bad { border-color: #f0a030; background: rgba(240, 160, 48, .16); }
-.re-preview.no { border-color: #d8483a; background: rgba(216, 72, 58, .18); }
 
 /* ressources, indicateurs */
 .re-res { display: inline-flex; flex-wrap: wrap; gap: 4px 14px; font-weight: 800; }
@@ -219,31 +171,13 @@ button.re-plan { cursor: pointer; }
 .re-ind-val small, .re-report small { font-weight: 800; }
 .up { color: #8fd46b; }
 .down { color: #ffb19e; }
-.re-eff.money { background: rgba(242, 195, 91, .22); }
 
 /* fiches bâtiments */
-.re-catalog { grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); }
-.re-bcard { display: flex; flex-direction: column; gap: 6px; text-align: left; padding: 10px 12px; border-radius: 14px; border: 2px solid var(--glass-line); background: rgba(12, 30, 16, .55); color: var(--snow); font: inherit; }
-button.re-bcard { cursor: pointer; }
-.re-bcard:disabled { opacity: .5; cursor: not-allowed; }
-.re-bcard.on { border-color: var(--glow); background: rgba(242, 195, 91, .18); box-shadow: 0 0 0 2px var(--glow); }
-.re-bcard.exclusive { border-style: dashed; }
-.re-bcard-head { display: flex; gap: 10px; align-items: center; }
-.re-bcard-title { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-.re-bcard-name { font-weight: 900; font-size: 1.05rem; }
-.re-bcard-meta { font-size: .82rem; }
-.re-bcard-only { font-size: .75rem; font-weight: 800; color: var(--glow); }
-.re-bcard-rules { display: flex; flex-direction: column; gap: 2px; font-size: .8rem; }
-.re-bcard-rules .bad { color: #ffcf9e; }
-.re-bcard-where { font-size: .76rem; color: var(--muted); }
-.re-bcard-hint { font-size: .78rem; color: var(--muted); font-style: italic; }
-.re-bcard-why { font-size: .8rem; font-weight: 800; color: #ffb19e; }
 
 /* consignes */
 .re-hint { padding: 10px 14px; border-radius: 14px; background: rgba(242, 195, 91, .14); border: 2px solid rgba(242, 195, 91, .6); display: flex; flex-direction: column; gap: 6px; }
 .re-hint-todo { font-size: 1.05rem; }
 .re-hint-tuto { font-size: .92rem; line-height: 1.4; }
-.re-hint-more { align-self: flex-start; }
 .re-steps .re-step-name { display: inline; }
 @media (max-width: 720px) { .re-steps li:not(.on) .re-step-name { display: none; } }
 .re-paused { font-weight: 900; color: var(--sky, #6fb8e6); }
@@ -259,14 +193,6 @@ button.re-bcard { cursor: pointer; }
 .re-arrival { font-weight: 800; }
 
 /* idées, réserve, validation */
-.re-idea { padding: 10px 12px; border-radius: 12px; border: 2px solid var(--glass-line); background: rgba(12, 30, 16, .5); display: flex; flex-direction: column; gap: 6px; }
-.re-idea.mine { border-color: var(--glow); }
-.re-forecast { display: flex; flex-wrap: wrap; gap: 2px 12px; }
-.re-reserve { display: flex; flex-wrap: wrap; gap: 8px; }
-.re-reserve-item { display: flex; align-items: center; gap: 8px; padding: 6px 12px 6px 6px; border-radius: 12px; border: 2px solid var(--glass-line); background: rgba(12, 30, 16, .55); color: var(--snow); font: inherit; text-align: left; cursor: pointer; }
-.re-reserve-item > span { display: flex; flex-direction: column; }
-.re-reserve-item.on { border-color: var(--glow); box-shadow: 0 0 0 2px var(--glow); }
-.re-approve { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding-top: 6px; border-top: 1px solid var(--navy-600); }
 
 /* bilan */
 .re-report { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
@@ -276,10 +202,7 @@ button.re-bcard { cursor: pointer; }
 .re-compare td { vertical-align: top; }
 
 /* écran projeté */
-.re-screen-todo { font-size: clamp(1.2rem, 2vw, 2rem); }
-.re-screen-profiles { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); font-size: clamp(1rem, 1.3vw, 1.4rem); }
 .re-screen .re-profile-icon img { width: clamp(80px, 8vw, 140px); height: clamp(80px, 8vw, 140px); }
-.re-checkrow { display: flex; flex-wrap: wrap; gap: 4px 14px; justify-content: center; }
 .re-screen .re-iso { max-width: none; }
 @media (prefers-reduced-motion: reduce) { .re-mb.fresh { animation: none; } }
 .re-inds.compact { grid-template-columns: repeat(5, 1fr); }
@@ -289,7 +212,6 @@ button.re-bcard { cursor: pointer; }
 /* illustrations V2 : icônes, légende des parcelles, vignettes de territoire */
 .re-icon { display: inline-block; vertical-align: -4px; object-fit: contain; flex-shrink: 0; }
 .re-ind-label { display: inline-flex; align-items: center; gap: 4px; }
-.re-legend-img { vertical-align: middle; object-fit: contain; }
 .re-land-art { width: 100%; max-width: 220px; aspect-ratio: 1; object-fit: contain; align-self: center; }
 
 /* placement plus facile : zones de toucher exactes, parcelle choisie, zoom, barre d'action qui reste visible */
@@ -298,20 +220,8 @@ button.re-bcard { cursor: pointer; }
 .re-hit:hover { fill: rgba(255, 255, 255, .25); }
 .re-selected { fill: none; stroke: #fff; stroke-width: 2.5; pointer-events: none; filter: drop-shadow(0 0 2px rgba(0, 0, 0, .9)); animation: re-sel 1s ease-in-out infinite alternate; }
 @keyframes re-sel { to { stroke: #f2c35b; } }
-.re-zoom { overflow: auto; -webkit-overflow-scrolling: touch; border-radius: 12px; }
-.re-zoom-bar { gap: 6px; align-items: center; }
-.re-place-bar { position: sticky; bottom: 8px; z-index: 5; display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 14px; background: rgba(18, 40, 22, .97); border: 2px solid var(--glow); box-shadow: 0 6px 24px rgba(0, 0, 0, .5); }
 /* rappel des habitants */
-.re-reminder summary { cursor: pointer; }
-.re-reminder-list { display: grid; gap: 6px; margin-top: 8px; }
-.re-reminder-item { display: flex; gap: 10px; align-items: center; padding: 6px 10px; border-radius: 12px; background: rgba(111, 184, 230, .14); border: 1px solid rgba(111, 184, 230, .45); }
-.re-reminder-item.ok { background: rgba(143, 212, 107, .18); border-color: #8fd46b; }
-.re-reminder-item > span { display: flex; flex-direction: column; }
-.re-reminder-need { color: #ffcf9e; }
-.re-reminder-item.ok .re-reminder-need { color: #b9f09a; }
-.re-helps { display: flex; flex-direction: column; gap: 2px; font-size: .78rem; font-weight: 800; color: #9fe0ff; }
 @media (prefers-reduced-motion: reduce) { .re-selected { animation: none; } }
-.re-sprite { pointer-events: none; } .re-sprite.dim { opacity: .45; }
 
 /* Rural Empire V2 : carte illustrée (coordonnées de l'image 2048 × 1280, soit 4 fois celles de la V1) */
 .re-iso.v2 { max-width: 760px; }

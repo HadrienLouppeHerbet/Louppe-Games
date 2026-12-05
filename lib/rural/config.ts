@@ -28,12 +28,6 @@ export const IND_INFO: Record<Ind, { name: string; emoji: string; hint: string }
 export const IND_MAX = 20;
 
 /** Ressources principales (affichage) */
-export const RESOURCES = {
-  money: { name: "Argent", emoji: "💶" },
-  people: { name: "Habitants", emoji: "👥" },
-  land: { name: "Terrain à bâtir libre", emoji: "🧱" },
-};
-
 /* ------------------------------ terrains ------------------------------ */
 
 export type Terrain = "constructible" | "agricole" | "foret" | "riviere" | "pente" | "rocher" | "plage" | "mer" | "protege";
@@ -48,7 +42,6 @@ export const TERRAINS: Record<Terrain, { name: string; emoji: string; color: str
   mer: { name: "Mer", emoji: "🌊", color: "#3f8fcf", side: "#2a6597", hint: "On ne construit pas en mer. Tempêtes sur les parcelles voisines." },
   protege: { name: "Espace naturel protégé", emoji: "🦋", color: "#7fbf7a", side: "#58904f", hint: "Protégé : seulement un sentier." },
 };
-export const TERRAIN_IDS = Object.keys(TERRAINS) as Terrain[];
 
 /** Terrains « à risque » : une parcelle voisine est exposée (affiché en orange au placement). */
 export const RISKS: Partial<Record<Terrain, string>> = {
@@ -378,7 +371,6 @@ export const BUILDING_IDS = Object.keys(BUILDINGS) as BuildingId[];
 export const buildingsFor = (land: Territory) => BUILDING_IDS.filter((b) => !BUILDINGS[b].land || BUILDINGS[b].land!.includes(land));
 export const isBuilding = (x: string): x is BuildingId => x in BUILDINGS;
 export const nearName = (n: Near) => (isBuilding(n) ? BUILDINGS[n].name : TERRAINS[n].name);
-export const nearEmoji = (n: Near) => (isBuilding(n) ? BUILDINGS[n].emoji : TERRAINS[n].emoji);
 
 /* ------------------------------ événements ------------------------------ */
 

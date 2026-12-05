@@ -326,16 +326,6 @@ test("partie en classe avec des IA : l'élève est toujours l'architecte, les IA
   assert.equal(Object.keys(mine.drafts).length, 0);
 });
 
-test("ancienne salle (V1) : remise en salle d'attente avec les nouvelles règles", () => {
-  const old = { id: "x", name: "Vieille", maxPlayers: 20, autoStart: false, phase: "vote", round: 3, players: [{ id: "p", token: "t", name: "A", teamId: "t1", joinedAt: 0 }], teams: [{ name: "Ici" }, { name: "Là" }], settings: { teams: 2, rounds: 10 }, log: [], gamesPlayed: 1, createdAt: 0, updatedAt: 0 } as unknown as Room;
-  assert.equal(advance(old), true);
-  assert.equal(old.v, 2);
-  assert.equal(old.phase, "lobby");
-  assert.equal(old.teams[0].name, "Ici");
-  assert.equal(old.players.length, 1);
-  assert.ok(viewFor(old, "p", false));
-});
-
 test("données : chaque bâtiment a 1 ou 2 effets et au plus 3 voisinages, et un emplacement possible dans son territoire", () => {
   for (const b of BUILDING_IDS) {
     const B = BUILDINGS[b];
