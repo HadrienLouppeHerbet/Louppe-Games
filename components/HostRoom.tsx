@@ -18,7 +18,7 @@ const IDLE_H = 2;
 const sameName = (a?: string | null, b?: string | null) => !!a && !!b && a.trim().toLowerCase() === b.trim().toLowerCase();
 
 /** L'élève connecté est-il l'hôte de cette salle ? */
-export const amHost = (room: object, session: Session | null) => !session?.staff && sameName((room as { host?: string | null }).host, session?.student?.name);
+export const amHost = (room: object, session: Session | null) => sameName((room as { host?: string | null }).host, session?.student?.name);
 
 export type HostedSummary = { id: string; name: string; host?: string | null };
 
@@ -38,14 +38,14 @@ export function HostCreate({ slug, session, min, max, def, timed, onCreated, inl
   const [speed, setSpeed] = useState<Speed>("normal");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  if (!session?.student || session.staff) return null;
+  if (!session?.student) return null;
 
   async function create(e: React.FormEvent) {
     e.preventDefault();
     setErr(null);
     setBusy(true);
     try {
-      const res = await api<{ rooms: HostedSummary[] }>(`/api/${slug}/rooms`, { body: { name, maxPlayers: players, ...(timed ? { speed } : {}) } });
+      const res = await api<{ rooms: HostedSummary[] }>(`/api/${slug}/rooms`, { body: { name, maxPlayers: players, asPlayer: true, ...(timed ? { speed } : {}) } });
       await onCreated(res.rooms[0]);
     } catch (e) {
       setErr((e as Error).message);

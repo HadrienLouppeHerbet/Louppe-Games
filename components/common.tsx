@@ -54,7 +54,7 @@ type RoomTab = "join" | "create" | "solo";
  * « Rejoindre » (les salles), « Créer » (sa salle d'élève, ou le lien formateur) et « Robots » (`solo`, si le jeu en a).
  * `tools` remplace le bouton Règles si fourni.
  */
-export function RoomList({ slug, title, rules, tools, solo, hosting }: {
+export function RoomList({ slug, title, rules, tools, solo, hosting, create }: {
   slug: string; title: React.ReactNode;
   /** résumé du jeu : plus affiché ici (il est dans les règles), gardé pour mémoire */
   intro?: React.ReactNode;
@@ -63,6 +63,8 @@ export function RoomList({ slug, title, rules, tools, solo, hosting }: {
   solo?: React.ReactNode;
   /** les élèves peuvent créer leur propre salle (nombre de joueurs : min, max, par défaut) */
   hosting?: { min: number; max: number; def: number; timed?: boolean };
+  /** onglet « Créer » propre au jeu (remplace le formulaire commun) ; `join` : rejoindre la salle créée */
+  create?: (join: (room: { id: string }) => Promise<void>) => React.ReactNode;
 }) {
   const router = useRouter();
   const { session, reload } = useSession();
@@ -96,7 +98,7 @@ export function RoomList({ slug, title, rules, tools, solo, hosting }: {
   return (
     <>
       <StudentBar session={session} back={{ href: "/jeux", label: t("← Jeux", "← Games") }} />
-      <main className="container narrow stack rl-page">
+      <main className={`container narrow stack rl-page rl-on-${tab}`}>
         <section className="rl-banner">
           <div className="rl-banner-text">
             <h1>{title}</h1>
@@ -121,13 +123,16 @@ export function RoomList({ slug, title, rules, tools, solo, hosting }: {
 
         {tab === "create" && (
           <div className="card stack">
-            {session?.staff ? (
-              <TeacherPanel slug={slug} session={session} reload={reload} />
-            ) : !session?.student ? (
-              <p className="muted" style={{ margin: 0 }}>{t("Connecte-toi pour créer ta salle.", "Log in to create your room.")}</p>
-            ) : hosting ? (
+            {/* un formateur qui a un nom de joueur crée sa table comme un élève (il en est l'hôte) */}
+            {session?.student && create ? (
+              create(join)
+            ) : session?.student && hosting ? (
               <HostCreate slug={slug} session={session} {...hosting} onCreated={join} inline />
-            ) : null}
+            ) : session?.staff ? (
+              <TeacherPanel slug={slug} session={session} reload={reload} />
+            ) : (
+              <p className="muted" style={{ margin: 0 }}>{t("Connecte-toi pour créer ta salle.", "Log in to create your room.")}</p>
+            )}
           </div>
         )}
         {tab === "solo" && solo}
@@ -136,7 +141,7 @@ export function RoomList({ slug, title, rules, tools, solo, hosting }: {
         <div className="card">
           {error && <div className="error">{error.message}</div>}
           {!data && !error && <p className="muted pulse">{t("Chargement…", "Loading…")}</p>}
-          {data && rooms.length === 0 && <p className="muted">{hosting && session?.student && !session.staff ? t("Aucune salle n'est ouverte pour l'instant. Attends ton formateur ou crée ta salle !", "No room is open yet. Wait for your teacher or create your room!") : t("Aucune salle n'est ouverte pour l'instant. Attends ton formateur !", "No room is open yet. Wait for your teacher!")}</p>}
+          {data && rooms.length === 0 && <p className="muted">{hosting && session?.student ? t("Aucune salle n'est ouverte pour l'instant. Attends ton formateur ou crée ta salle !", "No room is open yet. Wait for your teacher or create your room!") : t("Aucune salle n'est ouverte pour l'instant. Attends ton formateur !", "No room is open yet. Wait for your teacher!")}</p>}
           {rooms.map((r) => {
             const mine = !!loadCreds(slug, r.id);
             const full = r.players >= r.maxPlayers;
@@ -160,7 +165,7 @@ export function RoomList({ slug, title, rules, tools, solo, hosting }: {
               </div>
             );
           })}
-          {data && rooms.length === 0 && hosting && session?.student && !session.staff && (
+          {data && rooms.length === 0 && hosting && session?.student && (
             <button className="btn" style={{ marginTop: 8 }} onClick={() => setTab("create")}>{t("Créer ma salle", "Create my room")}</button>
           )}
         </div>

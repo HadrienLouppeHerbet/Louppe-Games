@@ -528,3 +528,34 @@ table.tally td { padding: 4px 6px; border-bottom: 1px solid var(--glass-line); }
 .rl-modes button small { font-size: .72rem; font-weight: 700; opacity: .8; }
 .rl-modes button.active { background: rgba(255, 213, 107, .16); border: 2px solid var(--glow); color: var(--glow); }
 .theme-dossier .lobby-name { font-size: .68rem; letter-spacing: -.02em; }
+/* Rami : onglet « Créer », la table à construire (app/rummy/page.tsx, CreateTable) */
+.ct { gap: 10px; }
+.ct-hint { text-align: center; font-size: .82rem; color: var(--muted); }
+.ct-scene { position: relative; height: clamp(200px, 34dvh, 290px); }
+.ct-table { width: 50%; height: 62%; gap: 6px; }
+.ct-count { display: flex; align-items: center; gap: 12px; }
+.ct-count button { appearance: none; cursor: pointer; width: 44px; height: 44px; border-radius: 50%; border: 0; background: rgba(255, 255, 255, .92); color: #1d5e3b; font: 900 1.4rem var(--text); line-height: 1; }
+.ct-count button.plus { background: var(--glow); color: #2a1a05; }
+.ct-count button:disabled { opacity: .35; cursor: default; }
+.ct-me, .ct-empty { position: absolute; transform: translate(-50%, -50%); }
+.ct-me { display: flex; flex-direction: column; align-items: center; gap: 2px; z-index: 1; }
+.ct-head { display: block; width: 54px; height: 54px; border-radius: 50%; overflow: hidden; background: rgba(255, 213, 107, .25); border: 3px solid var(--glow); }
+.ct-me b { font-size: .7rem; padding: 1px 8px; border-radius: 999px; background: var(--glow); color: #2a1a05; white-space: nowrap; }
+.ct-empty { width: 44px; height: 44px; border-radius: 50%; border: 3px dashed rgba(200, 222, 255, .5); box-sizing: border-box; }
+.ct-toggle { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border-radius: 12px; background: rgba(4, 14, 38, .5); font-size: .88rem; font-weight: 700; cursor: pointer; }
+.ct-toggle input { appearance: none; flex: none; width: 46px; height: 28px; margin: 0; border-radius: 999px; background: rgba(200, 222, 255, .25); position: relative; cursor: pointer; transition: background .15s; }
+.ct-toggle input::after { content: ""; position: absolute; left: 3px; top: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; transition: left .15s; }
+.ct-toggle input:checked { background: var(--green); }
+.ct-toggle input:checked::after { left: 21px; }
+.ct-go { width: 100%; justify-content: center; }
+.ct-note { text-align: center; font-size: .78rem; color: var(--muted); margin-top: -4px; }
+/* onglet Créer du Rami : bandeau réduit et table à la hauteur de l'écran, pour tout voir sans défiler */
+.rl-on-create .rl-banner { min-height: 0; padding: 10px 14px; }
+.rl-on-create .rl-banner h1 { margin-bottom: 6px; font-size: clamp(1.6rem, 6vw, 2.1rem); }
+.rl-on-create .rl-banner img { width: min(30%, 120px); bottom: -10px; }
+.rl-on-create .rl-banner .btn { padding: 5px 10px; }
+.rl-on-create > .card { padding: 12px; }
+.rl-on-create .ct { gap: 8px; }
+.ct-scene { height: clamp(140px, calc(100dvh - 580px), 280px); }
+.ct-toggle { font-size: .82rem; }
+@media (max-height: 760px) { .ct-hint, .ct-note { display: none; } .ct-scene { height: clamp(140px, calc(100dvh - 540px), 280px); } }

@@ -61,12 +61,12 @@ export function roomsRoutes<R extends BaseRoom & { name: string; players: P[] }>
   async function POST(req: Request) {
     return handle(async () => {
       const b = await body<Body>(req);
-      if (!(await isStaff())) {
-        // un élève crée une salle temporaire dont il est l'hôte
+      // un élève (ou un formateur qui joue : `asPlayer`) crée une salle temporaire dont il est l'hôte
+      if (b.asPlayer === true || !(await isStaff())) {
         const student = await currentStudent();
         if (!student) return fail("Connecte-toi d'abord avec ton prénom et ton nom.", 401);
         const room = await createHosted(g.repo.prefix, student.name, async () => {
-          const r = g.create({ ...b, autoStart: false }, hostedName(b.name, student.name));
+          const r = g.create({ ...b, autoStart: b.autoStart === true }, hostedName(b.name, student.name));
           (r as R & Hostable).host = student.name;
           await g.repo.saveRoom(r);
           return r;
