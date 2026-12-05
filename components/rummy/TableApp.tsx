@@ -13,10 +13,9 @@ import { nameOf, rankOf, RummyRules } from "@/components/rummy/Cards";
 import { card, isLinedUp, isWild, lineBlocks, penalty, roundName, SUITS, type RoomView } from "@/lib/rummy/logic";
 import { useLang } from "@/lib/i18n";
 import { useCardFlights } from "@/components/rummy/flights";
-import { DECOR, framing, pointAt, progressOf, SUMMIT, TRAIL_D, TRAIL_END } from "@/lib/rummy/trail";
+import { DECOR, framing, pointAt, progressOf, TRAIL_D, TRAIL_END } from "@/lib/rummy/trail";
 
 type Act = (b: Record<string, unknown>) => Promise<void>;
-type Tray = { cards: number[]; label: string; kind: "meld" | "loose"; color: string };
 
 export const TRAY_COLORS = ["#2f6fd6", "#e0a400", "#c2257a", "#13917a", "#7048e8"];
 // mise en page des bacs (px)
@@ -221,8 +220,6 @@ export function RmCard({ id, wild, cw, selected, onClick, style }: { id: number;
  * Décor : public/rummy/decor-montagne.webp (560 × 1080). Le sentier, sa longueur et le cadrage sont dans lib/rummy/trail.ts :
  * chaque grimpeur est posé sur le centre du sentier, à la fraction de sa longueur qui correspond à son score (200 pts = drapeau).
  */
-export { SUMMIT };
-
 export const CLIMB_COLORS = ["#e4572e", "#0ca678", "#4c6ef5", "#c2850a", "#d6336c", "#1098ad", "#7048e8"];
 
 /** taille d'une tête de grimpeur (px) : en dessous de cet écart, deux grimpeurs se chevauchent */
@@ -471,7 +468,6 @@ export function RummyTableApp({ room, act }: { room: RoomView; act: Act }) {
   // jauge : échelle de 30 pts, agrandie si la main coûte plus
   const max = Math.max(30, Math.ceil(pen / 10) * 10);
   const pct = (v: number) => `${Math.min(100, (v / max) * 100)}%`;
-  const second = after;
 
   return (
     <div className="rm-app">
@@ -572,7 +568,7 @@ export function RummyTableApp({ room, act }: { room: RoomView; act: Act }) {
         >
           <div className="rm-bar">
             <span className="rm-mark now" style={{ left: pct(pen) }}>{pen}</span>
-            {second !== null && second !== undefined && <span className={`rm-mark after ${after === null ? "soft" : ""}`} style={{ left: pct(second) }}>{second}</span>}
+            {after !== null && <span className="rm-mark after" style={{ left: pct(after) }}>{after}</span>}
           </div>
         </div>
       </main>

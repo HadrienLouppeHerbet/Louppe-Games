@@ -1,5 +1,5 @@
 "use client";
-/** Rami : animations des cartes (pioche, défausse, donne), partagées par l'écran de table et la vue spectateur. */
+/** Rami : animations des cartes (pioche, défausse, donne), de l'écran de table. */
 import { useLayoutEffect, useRef, type RefObject } from "react";
 import type { RoomView } from "@/lib/rummy/logic";
 
@@ -25,8 +25,7 @@ function flyIn(el: HTMLElement | null | undefined, from: DOMRect | undefined, de
 function flyBack(from: DOMRect | undefined, to: DOMRect | undefined, delay = 0) {
   if (!from || !to) return;
   const el = document.createElement("div");
-  el.className = "pcard back card-flyer";
-  el.innerHTML = '<span class="st">👑</span>';
+  el.className = "card-flyer";
   const r = from;
   Object.assign(el.style, { left: `${r.left + r.width / 2 - 29}px`, top: `${r.top + r.height / 2 - 42}px` });
   document.body.appendChild(el);
@@ -59,7 +58,7 @@ export function useCardFlights(room: RoomView, hand: number[], refs: { deck: Ref
 
     const deckR = refs.deck.current?.getBoundingClientRect();
     const pileR = refs.pile.current?.getBoundingClientRect();
-    const pileCard = refs.pile.current?.querySelector<HTMLElement>(".pcard, .rm-card");
+    const pileCard = refs.pile.current?.querySelector<HTMLElement>(".rm-card");
     const slot = (id: number) => box?.querySelector<HTMLElement>(`[data-card="${id}"]`);
     const before = new Set(p.hand);
     const added = hand.filter((id) => !before.has(id));

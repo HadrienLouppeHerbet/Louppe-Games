@@ -1,48 +1,9 @@
 "use client";
 import { useLang, type Lang } from "@/lib/i18n";
-import { card, rankLabel, rankLabelEn, SUITS, TOTAL_ROUNDS, type RoomView } from "@/lib/rummy/logic";
+import { rankLabel, rankLabelEn, TOTAL_ROUNDS, type RoomView } from "@/lib/rummy/logic";
 
 export const nameOf = (room: RoomView, id: string | null | undefined) => room.players.find((p) => p.id === id)?.name ?? "?";
 export const rankOf = (rank: number, lang: Lang = "fr") => (lang === "fr" ? rankLabel(rank) : rankLabelEn(rank));
-
-/** Une carte à jouer. `wild` = valeur joker de la manche. */
-export function PlayingCard({ id, wild, selected, onClick, small, hint }: { id: number; wild: number; selected?: boolean; onClick?: () => void; small?: boolean; hint?: boolean }) {
-  const { lang, t } = useLang();
-  const c = card(id);
-  const isWild = c.joker || c.rank === wild;
-  const cls = `pcard ${c.joker ? "joker" : `s${c.suit}`} ${isWild ? "wild" : ""} ${selected ? "selected" : ""} ${small ? "small" : ""} ${hint ? "hint" : ""}`;
-  const inner = c.joker ? (
-    <>
-      <span className="rk">★</span>
-      <span className="st">🃏</span>
-    </>
-  ) : (
-    <>
-      <span className="rk">{rankOf(c.rank, lang)}</span>
-      <span className="st">{SUITS[c.suit].symbol}</span>
-    </>
-  );
-  const title = c.joker
-    ? "Joker"
-    : lang === "fr"
-      ? `${rankLabel(c.rank)} de ${SUITS[c.suit].name}${isWild ? " (joker de la manche)" : ""}`
-      : `${rankLabelEn(c.rank)} of ${SUITS[c.suit].en}${isWild ? " (wild this round)" : ""}`;
-  return onClick ? (
-    <button type="button" className={cls} onClick={onClick} title={title}>{inner}</button>
-  ) : (
-    <span className={cls} title={title} aria-label={t("carte", "card") + " " + title}>{inner}</span>
-  );
-}
-
-export function CardBack({ count, onClick, disabled }: { count: number; onClick?: () => void; disabled?: boolean }) {
-  const { t } = useLang();
-  return (
-    <button type="button" className="pcard back" onClick={onClick} disabled={disabled || !onClick} title={t("Pioche", "Deck")}>
-      <span className="st">👑</span>
-      <span className="cnt">{count}</span>
-    </button>
-  );
-}
 
 export function RummyRules() {
   const { lang } = useLang();
@@ -61,7 +22,7 @@ export function RummyRules() {
           <li><b>Suite</b> : au moins 3 valeurs qui se suivent dans la même famille (ex. 5-6-7 ♥). Pas de Roi → 3.</li>
           <li>Un <b>joker</b> remplace n'importe quelle carte.</li>
         </ul>
-        <p>À la fin de la manche, <b>le jeu combine automatiquement les cartes de chacun</b> pour compter les points. Mais <b>pour sortir, c'est à toi de ranger</b> toutes tes cartes en combinaisons côte à côte (fais-les glisser), puis d'appuyer sur « 👑 Défausser et sortir ».</p>
+        <p>À la fin de la manche, <b>le jeu combine automatiquement les cartes de chacun</b> pour compter les points. Mais <b>pour sortir, c'est à toi de ranger</b> toutes tes cartes en combinaisons côte à côte (fais-les glisser), choisis la carte à défausser et appuie sur « Finir ».</p>
         <h3>🔁 Ton tour</h3>
         <ol>
           <li>Prends une carte : la pioche (cachée) ou la carte visible de la défausse.</li>
@@ -94,7 +55,7 @@ export function RummyRules() {
         <li><b>Run</b>: at least 3 consecutive values of the same suit (e.g. 5-6-7 ♥). No King → 3.</li>
         <li>A <b>joker</b> replaces any card.</li>
       </ul>
-      <p>At the end of the round, <b>the game automatically combines everyone's cards</b> to count the points. But <b>to go out, you must line up</b> all your cards as combinations side by side (drag them), then press “👑 Discard and go out”.</p>
+      <p>At the end of the round, <b>the game automatically combines everyone's cards</b> to count the points. But <b>to go out, you must line up</b> all your cards as combinations side by side (drag them), pick the card to discard and press “Go out”.</p>
       <h3>🔁 Your turn</h3>
       <ol>
         <li>Take a card: from the deck (hidden) or the visible card on the discard pile.</li>

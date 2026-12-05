@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  advance, BOT_DELAY_MS, isLinedUp, lineBlocks, createSolo, replaySolo, bestArrangement, card, createRoom, currentId, DECK_SIZE, discard, draw, isMeld, join, penalty, startGame, viewFor, type Room,
+  advance, BOT_DELAY_MS, isLinedUp, kick, lineBlocks, createSolo, replaySolo, bestArrangement, card, createRoom, currentId, DECK_SIZE, discard, draw, isMeld, join, penalty, startGame, viewFor, type Room,
 } from "../lib/rummy/logic.ts";
 
 /** id d'une carte : famille s (0..4), valeur v (3..13), exemplaire c (0/1). */
@@ -172,4 +172,23 @@ test("hand blocks: only combinations the player lined up side by side", () => {
   assert.deepEqual(lineBlocks([C(0, 5), C(0, 6), C(0, 7), C(0, 8)], W), [[0, 4]]);
   assert.deepEqual(lineBlocks([C(0, 5), J(), C(0, 7)], W), [[0, 3]]);
   assert.deepEqual(lineBlocks([C(0, 5), C(1, 6)], W), []);
+});
+
+test("kick: the dealer and the turn stay on the right players", () => {
+  const r = room(4);
+  r.order = r.players.map((p) => p.id); // ordre A, B, C, D
+  const [A, B, C, D] = r.order;
+  r.dealerIdx = 3; // D donne, B joue
+  r.turnIdx = 1;
+  r.phase = "draw";
+  kick(r, A);
+  assert.equal(r.order[r.dealerIdx], D, "D reste le donneur");
+  assert.equal(currentId(r), B, "B garde son tour");
+  // pendant les derniers tours : retirer le joueur dont c'est le tour fait passer au suivant
+  r.outPlayer = D;
+  r.lastTurns = [B, C];
+  kick(r, B);
+  assert.equal(currentId(r), C);
+  assert.deepEqual(r.lastTurns, [C]);
+  assert.equal(r.phase, "draw");
 });

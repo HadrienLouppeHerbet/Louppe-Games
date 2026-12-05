@@ -2,8 +2,8 @@
  * « Rami Royal » — rami en manches, joker tournant, 5 familles.
  * Mécaniques inspirées de la fiche fournie ; nom et habillage originaux.
  *
- * Le serveur calcule automatiquement la meilleure façon de combiner une main
- * (partition optimale par masque de bits), les joueurs n'ont qu'à piocher / défausser.
+ * Pour sortir, le joueur range lui-même sa main en combinaisons côte à côte (isLinedUp).
+ * À la fin de la manche, le serveur compte les autres mains au mieux (partition optimale par masque de bits).
  * Conventions : pioche épuisée → la défausse (sauf sa carte du dessus) est remélangée ;
  * égalité finale → victoire partagée.
  */
@@ -497,6 +497,7 @@ export function kick(r: Room, id: string, now = Date.now()) {
     return;
   }
   if (idx < r.turnIdx) r.turnIdx -= 1;
+  if (idx < r.dealerIdx) r.dealerIdx -= 1;
   if (r.dealerIdx >= r.order.length) r.dealerIdx = 0;
   if (r.turnIdx >= r.order.length) r.turnIdx = 0;
   if (wasCurrent && (r.phase === "draw" || r.phase === "discard")) r.phase = "draw";

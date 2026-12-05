@@ -34,8 +34,6 @@ body:has(.rm-app) .chat-panel { top: calc(60px + env(safe-area-inset-top, 0px));
 .rm-head { --hz: clamp(28px, 5.2dvh, 44px); width: var(--hz); height: var(--hz); border-radius: 50%; overflow: hidden; background: var(--pc); border: 3px solid #fff; box-shadow: 0 2px 4px rgba(0, 0, 0, .3); display: grid; place-items: center; margin-bottom: -4px; }
 .rm-head > span { width: 100%; height: 100%; display: block !important; }
 .rm-initial { color: #fff; font-weight: 800; font-size: calc(var(--hz) * .45); display: grid !important; place-items: center; }
-.rm-tag { position: relative; background: #fff; border-radius: 999px; padding: 1px 9px; font-size: .78rem; font-weight: 800; white-space: nowrap; box-shadow: 0 2px 0 rgba(0, 0, 0, .18); max-width: 120px; overflow: hidden; text-overflow: ellipsis; }
-.rm-climber.me .rm-tag { background: #5b3cc4; color: #fff; outline: 3px solid var(--rm-gold); }
 .rm-climber.turn .rm-head { animation: rm-turn 1.4s ease-in-out infinite; }
 @keyframes rm-turn { 0%, 100% { box-shadow: 0 0 0 0 rgba(255, 212, 59, .9); } 50% { box-shadow: 0 0 0 7px rgba(255, 212, 59, 0); } }
 
@@ -47,16 +45,12 @@ body:has(.rm-app) .chat-panel { top: calc(60px + env(safe-area-inset-top, 0px));
 .rm-deck:not(:disabled):hover { transform: translateY(-2px); }
 .rm-count { position: absolute; top: -9px; right: -10px; min-width: 26px; height: 26px; padding: 0 5px; border-radius: 13px; background: #fff; color: var(--rm-ink); font-size: .8rem; font-weight: 800; line-height: 22px; border: 2px solid #d9cfba; }
 .rm-empty { display: block; width: 54px; height: 76px; border-radius: 8px; border: 2px dashed #ffffffaa; }
-.rm-last { display: block; color: #c92a2a; font-size: .78rem; }
 .rm-wild { background: linear-gradient(90deg, #ffd6e0, #fff1b8, #d3f9d8, #d0ebff, #e5dbff); border: 1px solid #b197fc; border-radius: 999px; padding: 2px 12px; font-weight: 800; font-size: .82rem; color: #3b2a7a; white-space: nowrap; }
 
 
 /* zone de jeu : pioche et défausse au centre, consigne courte dessous */
 .rm-play { flex: none; display: flex; flex-direction: column; align-items: center; gap: 6px; padding-top: 4px; }
 .rm-piles { display: flex; align-items: center; justify-content: center; gap: 16px; }
-.rm-say { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; }
-.rm-bubble { background: #fff; border-radius: 999px; padding: 3px 12px; font-weight: 800; font-size: .8rem; line-height: 1.3; text-align: center; box-shadow: 0 2px 0 rgba(0, 0, 0, .12); }
-.rm-bubble.go { box-shadow: 0 0 0 2px var(--rm-gold), 0 2px 0 rgba(0, 0, 0, .12); }
 /* cartes : même visuel que le reste du Rami (valeur et symbole au centre, jokers arc-en-ciel) */
 .rm-card { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; border: 2px solid #d9cfb8; text-align: center; }
 .rm-card .rk { font-size: calc(var(--cw) * .4); line-height: 1; }
@@ -82,18 +76,11 @@ body:has(.rm-app) .chat-panel { top: calc(60px + env(safe-area-inset-top, 0px));
 
 /* jauge */
 .rm-gauge { flex: none; background: #fff; border-radius: 16px; padding: 6px 12px 5px; box-shadow: 0 3px 0 rgba(0, 0, 0, .12); }
-.rm-gauge-t { font-size: .85rem; font-weight: 800; text-align: center; }
-.rm-gauge-v { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 0 10px; font-size: .8rem; font-weight: 700; margin-top: 1px; }
-.rm-gauge-v .now { color: #e8590c; }
-.rm-gauge-v .after { color: #2b8a3e; }
-.rm-gauge-v .soft { color: #4f7d4a; }
-.rm-gauge-v b { font-size: .95rem; }
 .rm-bar { position: relative; height: 10px; border-radius: 5px; margin: 8px 6px 2px; background: linear-gradient(90deg, #2f9e44, #ffd43b 45%, #e03131); }
 .rm-mark { position: absolute; top: 50%; width: 18px; height: 18px; border-radius: 50%; transform: translate(-50%, -50%); border: 3px solid #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .45); transition: left .3s ease; }
 .rm-mark.now { background: #f08c00; }
 .rm-mark.after { background: #2f9e44; z-index: 1; }
 .rm-mark.after.soft { opacity: .65; }
-.rm-scale { display: flex; justify-content: space-between; font-size: .72rem; color: #555; }
 
 /* bas de l'écran : les boutons du tour, posés sur le pré (plus de planche en bois) */
 .rm-plank { flex: none; position: relative; display: flex; align-items: center; gap: 10px; padding: 6px 12px calc(10px + env(safe-area-inset-bottom, 0px)); background: #6cc04a url(/rummy/pre-texture.webp) 0 0 / 384px repeat; }
@@ -101,9 +88,7 @@ body:has(.rm-app) .chat-panel { top: calc(60px + env(safe-area-inset-top, 0px));
 .rm-btn.light { flex: .8; background: #fbf3e2; color: #3b2a16; border-color: #d8c29a; }
 .rm-btn.go { flex: 1.4; background: linear-gradient(#4fc153, #2b8a3e); color: #fff; border-color: #1e6b2e; text-shadow: 0 1px 0 rgba(0, 0, 0, .3); }
 .rm-btn:disabled { opacity: .55; cursor: default; }
-.rm-btn.ready { background: linear-gradient(#ffe066, #fab005); border-color: #e67700; color: #4a2a00; animation: rm-ready 1.2s ease-in-out infinite; }
 @keyframes rm-ready { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.05); } }
-.rm-wait { flex: 1; text-align: center; color: #4a2a0f; font-weight: 800; font-size: 1rem; padding: 13px 0; text-shadow: 0 1px 0 rgba(255, 240, 210, .6); }
 .rm-err { position: absolute; left: 12px; right: 12px; bottom: calc(100% + 6px); background: #c92a2a; color: #fff; border-radius: 12px; padding: 8px 12px; font-size: .85rem; font-weight: 700; cursor: pointer; }
 
 /* scores */
@@ -114,8 +99,7 @@ body:has(.rm-app) .chat-panel { top: calc(60px + env(safe-area-inset-top, 0px));
 
 @media (prefers-reduced-motion: reduce) { .rm-climber.turn .rm-head, .rm-btn.ready { animation: none; } .rm-climber { transition: none; } }
 /* carte qui vole (pioche d'un adversaire) : le dos des cartes de la montagne */
-body:has(.rm-app) .card-flyer { background: #7c1a28 url(/rummy/dos-carte.webp) center / 100% 100% no-repeat; border: 0; width: 54px; height: 76px; }
-body:has(.rm-app) .card-flyer .st { display: none; }
+body:has(.rm-app) .card-flyer { background: #7c1a28 url(/rummy/dos-carte.webp) center / 100% 100% no-repeat; border-radius: 8px; box-shadow: 0 3px 8px rgba(0, 0, 0, .35); width: 54px; height: 76px; }
 
 /* fin de manche et fin de partie (components/rummy/EndScreens.tsx) */
 .rm-end-sky { flex: none; position: relative; background: #8fd0ff url(/rummy/decor-montagne.webp) 0 0 / 100% auto no-repeat; }
@@ -195,7 +179,6 @@ body:has(.rm-app) .card-flyer .st { display: none; }
 /* petits téléphones (écran bas) : montagne et jauge plus compactes pour laisser la place à la main */
 @media (max-height: 760px) {
   .rm-mountain { height: clamp(120px, 22dvh, 200px); }
-  .rm-gauge-t, .rm-scale, .rm-gauge-v .soft { display: none; }
   .rm-gauge { padding: 4px 10px; }
   .rm-bar { margin: 4px 6px 2px; }
   .rm-meadow { gap: 5px; }
@@ -217,8 +200,6 @@ body:has(.rm-app) .card-flyer .st { display: none; }
 @media (prefers-reduced-motion: reduce) { .rm-side.ready { animation: none; } }
 /* bandeau « À toi ! » / « Léa joue » en haut de la montagne, et ligne de tri au-dessus de Finir + pioche */
 .rm-hint.mine { background: #ffd43b; color: #3b2a00; font-weight: 900; box-shadow: 0 0 14px rgba(255, 212, 59, .8); }
-.rm-tools { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 6px; box-sizing: border-box; }
-.rm-tools .rm-sort { align-self: auto; }
 .rm-hint { font-size: .85rem; padding: 3px 10px; }
 .rm-hint.mine { font-size: 1rem; padding: 4px 12px; }
 /* le nombre de points écrit dans le pointeur de la jauge */
