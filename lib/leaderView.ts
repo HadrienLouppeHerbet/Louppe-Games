@@ -1,0 +1,72 @@
+/**
+ * Calculs de la page Classement (côté client, testables) : classements par jeu,
+ * podium, place de l'élève connecté (ou de sa classe) et écart avec la place au-dessus.
+ */
+export type Stats = { pts: number; games: number; wins: number };
+export type Ranked<T> = T & Stats & { rank: number };
+/** élève tel que renvoyé par /api/classement (points par jeu) */
+export type RowLike<A = unknown> = { id: string; name: string; classe: string; avatar?: A; games: Record<string, Stats> };
+/** une ligne de classement d'élève */
+export type Entry<A = unknown> = Stats & { id: string; name: string; classe: string; avatar?: A };
+
+export const ALL = "all";
+
+const zero = (): Stats => ({ pts: 0, games: 0, wins: 0 });
+const add = (a: Stats, b: Stats): Stats => ({ pts: a.pts + b.pts, games: a.games + b.games, wins: a.wins + b.wins });
+
+/** points d'un élève pour un jeu, ou pour tous les jeux */
+export function statsFor(r: RowLike, game: string): Stats {
+  if (game === ALL) return Object.values(r.games).reduce(add, zero());
+  return r.games[game] ?? zero();
+}
+
+/** Tri par points puis victoires ; les ex æquo ont le même rang. */
+export function ranked<T extends Stats>(list: T[], tie: (a: T, b: T) => number): (T & { rank: number })[] {
+  const sorted = [...list].sort((a, b) => b.pts - a.pts || b.wins - a.wins || tie(a, b));
+  let rank = 0;
+  return sorted.map((r, i) => {
+    if (i === 0 || r.pts !== sorted[i - 1].pts || r.wins !== sorted[i - 1].wins) rank = i + 1;
+    return { ...r, rank };
+  });
+}
+
+/** classement des élèves ayant joué à ce jeu (ou à n'importe quel jeu) */
+export function studentRanking<A>(rows: RowLike<A>[], game: string): (Entry<A> & { rank: number })[] {
+  const players: Entry<A>[] = rows.map((r) => ({ id: r.id, name: r.name, classe: r.classe, avatar: r.avatar, ...statsFor(r, game) })).filter((r) => r.games > 0);
+  return ranked(players, (a, b) => a.name.localeCompare(b.name, "fr"));
+}
+
+export type ClassRow = Stats & { id: string; name: string; students: number };
+
+/** classement des classes : somme des points de leurs élèves qui ont joué */
+export function classRanking<A>(rows: RowLike<A>[], game: string): Ranked<ClassRow>[] {
+  const by = new Map<string, ClassRow>();
+  for (const r of rows) {
+    const s = statsFor(r, game);
+    if (s.games === 0) continue;
+    const c = by.get(r.classe) ?? { id: r.classe, name: r.classe, students: 0, ...zero() };
+    by.set(r.classe, { ...c, ...add(c, s), students: c.students + 1 });
+  }
+  return ranked([...by.values()], (a, b) => a.name.localeCompare(b.name, "fr", { numeric: true }));
+}
+
+export type Place<T extends Stats & { rank: number }> = {
+  me: T;
+  total: number;
+  /** points qu'il manque pour rattraper la place juste au-dessus (null : déjà premier) */
+  toNext: { pts: number; rank: number } | null;
+  /** avancée vers la place au-dessus, de 0 à 1 */
+  progress: number;
+};
+
+/** Sa place dans un classement (null s'il n'y figure pas). */
+export function placeOf<T extends Stats & { id: string; rank: number }>(list: T[], id: string | null | undefined): Place<T> | null {
+  const i = id == null ? -1 : list.findIndex((r) => r.id === id);
+  if (i < 0) return null;
+  const me = list[i];
+  const above = [...list.slice(0, i)].reverse().find((r) => r.rank < me.rank);
+  if (!above) return { me, total: list.length, toNext: null, progress: 1 };
+  // à égalité de points, il faut au moins un point de plus pour passer devant
+  const pts = Math.max(1, above.pts - me.pts + (above.wins > me.wins ? 1 : 0));
+  return { me, total: list.length, toNext: { pts, rank: above.rank }, progress: above.pts > 0 ? Math.min(1, me.pts / above.pts) : 0 };
+}
