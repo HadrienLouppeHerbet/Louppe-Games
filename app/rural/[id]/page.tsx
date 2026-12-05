@@ -101,6 +101,7 @@ export default function RuralGame() {
                 host={(room as { host?: string | null }).host}
                   meId={room.me?.id ?? null}
                   canJoin={!!session?.student}
+                game="rural"
                   onJoin={join}
                   onLeave={async () => { await act({ action: "leave" }); forget(); router.push("/rural"); }}
                 />

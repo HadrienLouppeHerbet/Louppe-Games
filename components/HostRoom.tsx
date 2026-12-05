@@ -22,12 +22,14 @@ export const amHost = (room: object, session: Session | null) => !session?.staff
 
 export type HostedSummary = { id: string; name: string; host?: string | null };
 
-export function HostCreate({ slug, session, min, max, def, timed, onCreated }: {
+export function HostCreate({ slug, session, min, max, def, timed, onCreated, inline }: {
   slug: string; session: Session | null; min: number; max: number; def: number;
   /** jeu avec chrono des étapes : choix du rythme */
   timed?: boolean;
   /** salle créée : la rejoindre (chaque jeu a sa façon de rejoindre) */
   onCreated: (room: HostedSummary) => Promise<void> | void;
+  /** onglet « Créer » de la liste des salles : le formulaire est affiché tout de suite */
+  inline?: boolean;
 }) {
   const { t } = useLang();
   const [open, setOpen] = useState(false);
@@ -50,6 +52,30 @@ export function HostCreate({ slug, session, min, max, def, timed, onCreated }: {
       setBusy(false);
     }
   }
+
+  if (inline)
+    return (
+      <form className="stack rl-create" onSubmit={create}>
+        <label className="rl-label" htmlFor="rl-name">{t("Nom de ta salle", "Your room's name")}</label>
+        <input id="rl-name" value={name} maxLength={30} onChange={(e) => setName(e.target.value)} placeholder={t(`Salle de ${session.student.prenom}`, `${session.student.prenom}'s room`)} />
+        <div className="rl-label">{t("Nombre de joueurs", "Number of players")}{max - min > 7 && <> : <b>{players}</b></>}</div>
+        {max - min <= 7 ? (
+          <div className="rl-chips" role="radiogroup" aria-label={t("Nombre de joueurs", "Number of players")}>
+            {Array.from({ length: max - min + 1 }, (_, i) => min + i).map((n) => (
+              <button key={n} type="button" role="radio" aria-checked={players === n} className={players === n ? "active" : ""} onClick={() => setPlayers(n)}>{n}</button>
+            ))}
+          </div>
+        ) : (
+          <input type="range" min={min} max={max} value={players} onChange={(e) => setPlayers(Number(e.target.value))} aria-label={t("Nombre de joueurs", "Number of players")} />
+        )}
+        {timed && <SpeedSelect value={speed} onChange={setSpeed} />}
+        <p className="small muted" style={{ margin: 0 }}>
+          {t(`Tu deviens l'hôte : c'est toi qui lances la partie. Elle est fermée après ${IDLE_H} h sans activité.`, `You become the host: you start the game. It closes after ${IDLE_H} h without activity.`)}
+        </p>
+        {err && <div className="error">{err}</div>}
+        <button className="btn" disabled={busy}>{busy ? "…" : t("Créer ma salle", "Create my room")}</button>
+      </form>
+    );
 
   return (
     <div className="card stack">

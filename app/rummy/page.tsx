@@ -16,7 +16,7 @@ export default function RummyRooms() {
       title={`👑 ${t("Rami Royal", "Royal Rummy")}`}
       intro={t("Forme des groupes et des suites, méfie-toi du joker qui change à chaque manche, et finis avec le moins de points !", "Make sets and runs, watch out for the wild card that changes every round, and finish with the fewest points!")}
       rules={<RummyRules />}
-      before={<Solo />}
+      solo={<Solo />}
     />
   );
 }
@@ -44,13 +44,13 @@ function Solo() {
 
   return (
     <div className="card stack">
-      <h2 style={{ margin: 0 }}>🤖 {t("Mode solo", "Solo mode")}</h2>
-      <p className="small muted" style={{ margin: 0 }}>{t("Une partie à 3 joueurs : toi contre 2 robots.", "A 3-player game: you against 2 robots.")}</p>
+      <h2 style={{ margin: 0 }}>🤖 {t("Jouer contre les robots", "Play the robots")}</h2>
+      <p className="small muted" style={{ margin: 0 }}>{t("Toi contre 2 robots, pour t'entraîner. Pas de points au classement.", "You against 2 robots, to practise. No leaderboard points.")}</p>
       {err && <div className="error">{err}</div>}
       {session?.student ? (
-        <div className="row">
-          <button className="btn" disabled={busy} onClick={() => start(5)}>⚡ {t("Partie rapide (5 manches)", "Quick game (5 rounds)")}</button>
-          <button className="btn secondary" disabled={busy} onClick={() => start(TOTAL_ROUNDS)}>👑 {t(`Partie complète (${TOTAL_ROUNDS} manches)`, `Full game (${TOTAL_ROUNDS} rounds)`)}</button>
+        <div className="rl-duo">
+          <button className="btn" disabled={busy} onClick={() => start(5)}>{t("Rapide", "Quick")}<small>{t("5 manches · ~20 min", "5 rounds · ~20 min")}</small></button>
+          <button className="btn secondary" disabled={busy} onClick={() => start(TOTAL_ROUNDS)}>{t("Complète", "Full")}<small>{t(`${TOTAL_ROUNDS} manches · ~45 min`, `${TOTAL_ROUNDS} rounds · ~45 min`)}</small></button>
         </div>
       ) : (
         <p className="small muted" style={{ margin: 0 }}>{t("Connecte-toi pour jouer en solo.", "Log in to play solo.")}</p>

@@ -482,3 +482,41 @@ table.tally td { padding: 4px 6px; border-bottom: 1px solid var(--glass-line); }
   .mbar-flag { width: 30px; height: 21px; border-radius: 5px; overflow: hidden; display: block; box-shadow: 0 0 0 1px var(--glass-line); }
   .mbar .mbar-flag svg { width: 100%; height: 100%; display: block; stroke: none; }
 }
+/* salle d'attente : la table vue de dessus (components/common.tsx, Lobby) */
+.lobby { width: min(100%, 460px); margin: 14px auto 0; text-align: center; }
+.lobby-stage { position: relative; width: 100%; aspect-ratio: 1 / 1.08; max-height: 470px; margin: 0 auto; }
+.lobby-table { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 58%; height: 66%; border-radius: 999px; background: radial-gradient(ellipse at 50% 40%, #2f8f5b, #1d5e3b 70%); border: 8px solid #6b4426; box-shadow: inset 0 0 30px rgba(0, 0, 0, .35), 0 12px 30px rgba(0, 6, 25, .5); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; text-align: center; }
+.lobby-table img { width: 62%; max-width: 140px; aspect-ratio: 1; object-fit: contain; }
+.lobby-table b { font-size: clamp(1.6rem, 7vw, 2rem); line-height: 1; color: var(--snow); }
+.lobby-table span { font-size: .8rem; color: #d8f5e4; }
+.lobby-seat { position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 3px; width: 82px; text-align: center; }
+.lobby-head { width: 60px; height: 60px; border-radius: 50%; overflow: hidden; display: grid; place-items: center; background: rgba(156, 195, 255, .2); border: 3px solid rgba(200, 222, 255, .45); font: 800 1.4rem var(--text); color: var(--snow); box-sizing: border-box; }
+.lobby-head > span[role=img] { display: block !important; width: 100%; }
+.lobby-name { font-size: .78rem; font-weight: 800; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lobby-seat.me .lobby-head { border-color: var(--glow); background: rgba(255, 213, 107, .25); }
+.lobby-seat.me .lobby-name { padding: 1px 8px; border-radius: 999px; background: var(--glow); color: #2a1a05; }
+.lobby-seat.free .lobby-head { background: transparent; border: 3px dashed rgba(200, 222, 255, .45); color: var(--muted); }
+.lobby-seat.free .lobby-name { color: var(--muted); font-weight: 700; }
+.lobby-more { position: absolute; right: 4%; bottom: 4%; padding: 4px 10px; border-radius: 999px; background: rgba(4, 14, 38, .8); font-weight: 800; font-size: .85rem; }
+.lobby-status { padding: 12px 14px; }
+.lobby-status b { font-size: 1.05rem; }
+@media (max-width: 380px) { .lobby-head { width: 52px; height: 52px; } .lobby-seat { width: 70px; } }
+/* liste des salles d'un jeu : bandeau + onglets (components/common.tsx, RoomList) */
+.rl-banner { position: relative; overflow: hidden; display: flex; align-items: center; min-height: 150px; padding: 16px; border-radius: 22px; background: radial-gradient(circle at 80% 50%, #3a5f99, #0d2150 70%); border: 1px solid var(--glass-line); }
+.rl-banner-text { position: relative; z-index: 1; max-width: 62%; }
+.rl-banner h1 { margin: 0; font-size: clamp(1.9rem, 7vw, 2.6rem); line-height: 1; text-align: left; }
+.rl-banner p { margin: 6px 0 10px; font-size: .85rem; color: #d6defa; line-height: 1.35; }
+.rl-banner img { position: absolute; right: -8px; bottom: -14px; width: min(46%, 200px); aspect-ratio: 1; object-fit: contain; }
+.rl-tabs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; padding: 4px; border-radius: 14px; background: rgba(4, 14, 38, .7); }
+.rl-tabs button { appearance: none; border: 0; cursor: pointer; font: 700 .9rem var(--text); padding: 11px 4px; border-radius: 10px; background: transparent; color: var(--muted); display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.rl-tabs button.active { background: var(--glow); color: #2a1a05; font-weight: 800; }
+.rl-count { padding: 1px 7px; border-radius: 999px; background: var(--green); color: #052a18; font-size: .72rem; font-weight: 800; }
+.rl-label { font-size: .78rem; font-weight: 800; color: var(--muted); margin-bottom: -4px; }
+.rl-chips { display: grid; grid-template-columns: repeat(auto-fit, minmax(40px, 1fr)); gap: 6px; }
+.rl-chips button { appearance: none; cursor: pointer; padding: 10px 0; border-radius: 10px; border: 1px solid var(--glass-line); background: transparent; color: var(--snow); font: 800 .95rem var(--text); }
+.rl-chips button.active { background: var(--glow); border-color: var(--glow); color: #2a1a05; }
+.rl-duo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.rl-duo .btn { flex-direction: column; justify-content: center; gap: 2px; }
+.rl-duo .btn small { font-size: .72rem; font-weight: 700; opacity: .8; }
+.rl-page .rules-btn-row { justify-content: flex-start; }
+.rl-create .btn { width: 100%; justify-content: center; }

@@ -4,7 +4,9 @@ import { useEffect, useState } from "react";
 import StudentBar from "@/components/StudentBar";
 import { api, loadCreds, POLL, roomPollMs, saveCreds, usePoll, useSession } from "@/lib/client";
 import { useLang } from "@/lib/i18n";
-import { Who } from "@/components/AvatarView";
+import AvatarView from "@/components/AvatarView";
+import type { AvatarConfig } from "@/lib/avatar/avatar";
+import { GAMES } from "@/lib/games";
 import TeacherPanel from "@/components/TeacherPanel";
 import { HostCreate } from "@/components/HostRoom";
 
@@ -45,9 +47,17 @@ export function RulesButton({ children }: { children: React.ReactNode }) {
   );
 }
 
-/** Page « liste des salles » d'un jeu. `tools` remplace le bouton Règles si fourni ; `before` s'affiche au-dessus des salles (ex. mode solo). */
-export function RoomList({ slug, title, intro, rules, tools, before, hosting }: {
-  slug: string; title: React.ReactNode; intro: React.ReactNode; rules?: React.ReactNode; tools?: React.ReactNode; before?: React.ReactNode;
+type RoomTab = "join" | "create" | "solo";
+
+/**
+ * Page « liste des salles » d'un jeu : un bandeau illustré, puis trois onglets
+ * « Rejoindre » (les salles), « Créer » (sa salle d'élève, ou le lien formateur) et « Robots » (`solo`, si le jeu en a).
+ * `tools` remplace le bouton Règles si fourni.
+ */
+export function RoomList({ slug, title, intro, rules, tools, solo, hosting }: {
+  slug: string; title: React.ReactNode; intro: React.ReactNode; rules?: React.ReactNode; tools?: React.ReactNode;
+  /** onglet « Robots » : partie contre des joueurs virtuels */
+  solo?: React.ReactNode;
   /** les élèves peuvent créer leur propre salle (nombre de joueurs : min, max, par défaut) */
   hosting?: { min: number; max: number; def: number; timed?: boolean };
 }) {
@@ -73,21 +83,55 @@ export function RoomList({ slug, title, intro, rules, tools, before, hosting }: 
 
   // les parties solo des autres élèves ne sont pas affichées
   const rooms = (data?.rooms ?? []).filter((r) => !r.solo || !!loadCreds(slug, r.id));
+  const openCount = rooms.filter((r) => r.phase === "lobby" && r.players < r.maxPlayers).length;
+  const art = GAMES.find((g) => g.slug === slug)?.image;
+  const canCreate = !!hosting || !!session?.staff;
+  const [picked, setTab] = useState<RoomTab | null>(null);
+  // par défaut : « Rejoindre » s'il y a une salle ouverte, sinon « Créer »
+  const tab: RoomTab = picked ?? (data && openCount === 0 && canCreate ? "create" : "join");
+
   return (
     <>
       <StudentBar session={session} back={{ href: "/jeux", label: t("← Jeux", "← Games") }} />
-      <main className="container narrow stack">
-        <div className="center">
-          <h1>{title}</h1>
-          <p className="muted" style={{ margin: "0 0 10px" }}>{intro}</p>
-          <div className="row" style={{ justifyContent: "center" }}>{tools ?? <RulesButton>{rules}</RulesButton>}</div>
-        </div>
+      <main className="container narrow stack rl-page">
+        <section className="rl-banner">
+          <div className="rl-banner-text">
+            <h1>{title}</h1>
+            <p>{intro}</p>
+            <div className="row">{tools ?? <RulesButton>{rules}</RulesButton>}</div>
+          </div>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          {art && <img src={art} alt="" />}
+        </section>
         {err && <div className="error">{err}</div>}
-        <TeacherPanel slug={slug} session={session} reload={reload} />
-        {hosting && <HostCreate slug={slug} session={session} {...hosting} onCreated={join} />}
-        {before}
+
+        <div className="rl-tabs" role="tablist">
+          <button role="tab" aria-selected={tab === "join"} className={tab === "join" ? "active" : ""} onClick={() => setTab("join")}>
+            {t("Rejoindre", "Join")} {openCount > 0 && <span className="rl-count">{openCount}</span>}
+          </button>
+          {canCreate && (
+            <button role="tab" aria-selected={tab === "create"} className={tab === "create" ? "active" : ""} onClick={() => setTab("create")}>{t("Créer", "Create")}</button>
+          )}
+          {solo && (
+            <button role="tab" aria-selected={tab === "solo"} className={tab === "solo" ? "active" : ""} onClick={() => setTab("solo")}>{t("Robots", "Robots")}</button>
+          )}
+        </div>
+
+        {tab === "create" && (
+          <div className="card stack">
+            {session?.staff ? (
+              <TeacherPanel slug={slug} session={session} reload={reload} />
+            ) : !session?.student ? (
+              <p className="muted" style={{ margin: 0 }}>{t("Connecte-toi pour créer ta salle.", "Log in to create your room.")}</p>
+            ) : hosting ? (
+              <HostCreate slug={slug} session={session} {...hosting} onCreated={join} inline />
+            ) : null}
+          </div>
+        )}
+        {tab === "solo" && solo}
+
+        {tab === "join" && (
         <div className="card">
-          <h2>{t("Salles", "Rooms")}</h2>
           {error && <div className="error">{error.message}</div>}
           {!data && !error && <p className="muted pulse">{t("Chargement…", "Loading…")}</p>}
           {data && rooms.length === 0 && <p className="muted">{hosting && session?.student && !session.staff ? t("Aucune salle n'est ouverte pour l'instant. Attends ton formateur ou crée ta salle !", "No room is open yet. Wait for your teacher or create your room!") : t("Aucune salle n'est ouverte pour l'instant. Attends ton formateur !", "No room is open yet. Wait for your teacher!")}</p>}
@@ -114,7 +158,11 @@ export function RoomList({ slug, title, intro, rules, tools, before, hosting }: 
               </div>
             );
           })}
+          {data && rooms.length === 0 && hosting && session?.student && !session.staff && (
+            <button className="btn" style={{ marginTop: 8 }} onClick={() => setTab("create")}>{t("Créer ma salle", "Create my room")}</button>
+          )}
         </div>
+        )}
       </main>
     </>
   );
@@ -169,12 +217,20 @@ export function Countdown({ endsAt, serverNow }: { endsAt: number | null; server
   return <>{Math.max(0, Math.ceil((endsAt - (now + offset)) / 1000))} s</>;
 }
 
-/** Salon commun : joueurs présents, rejoindre / quitter. */
-export function Lobby({ players, maxPlayers, autoStart, meId, canJoin, onJoin, onLeave, extra, host }: {
-  players: { id: string; name: string }[]; maxPlayers: number; autoStart: boolean; meId: string | null;
+/** au-delà de ce nombre de places, on ne dessine que les joueurs présents (plus une place libre) */
+const SEATS_MAX = 10;
+
+/**
+ * Salle d'attente commune : la table vue de dessus, les joueurs assis autour (la place libre en pointillés),
+ * le nombre de joueurs au centre, puis rejoindre / quitter.
+ */
+export function Lobby({ players, maxPlayers, autoStart, meId, canJoin, onJoin, onLeave, extra, host, game }: {
+  players: { id: string; name: string; look?: AvatarConfig | null; bot?: boolean }[]; maxPlayers: number; autoStart: boolean; meId: string | null;
   canJoin: boolean; onJoin: () => Promise<void>; onLeave: () => Promise<void>; extra?: React.ReactNode;
   /** salle d'élève : l'élève hôte lance la partie */
   host?: string | null;
+  /** jeu de la salle : son illustration au centre de la table */
+  game?: string;
 }) {
   const { t } = useLang();
   const [busy, setBusy] = useState(false);
@@ -190,25 +246,71 @@ export function Lobby({ players, maxPlayers, autoStart, meId, canJoin, onJoin, o
       setBusy(false);
     }
   };
-  const full = players.length >= maxPlayers;
+  const unlimited = maxPlayers >= NO_LIMIT;
+  const full = !unlimited && players.length >= maxPlayers;
+  const left = maxPlayers - players.length;
+
+  // moi en haut de la table, les autres dans l'ordre d'arrivée
+  const mine = players.findIndex((p) => p.id === meId);
+  const ordered = mine > 0 ? [...players.slice(mine), ...players.slice(0, mine)] : players;
+  const seatCount = !unlimited && maxPlayers <= SEATS_MAX ? maxPlayers : Math.min(SEATS_MAX, players.length + (full ? 0 : 1));
+  const shown = ordered.slice(0, seatCount);
+  const seats: (typeof players[number] | null)[] = Array.from({ length: seatCount }, (_, i) => shown[i] ?? null);
+  const hidden = players.length - seats.filter(Boolean).length;
+  const art = GAMES.find((g) => g.slug === game)?.image;
+
+  const title = full
+    ? t("La table est complète !", "The table is full!")
+    : unlimited
+      ? t(`${players.length} joueur${players.length > 1 ? "s" : ""} dans la salle`, `${players.length} player${players.length > 1 ? "s" : ""} in the room`)
+      : left === 1
+        ? t("Plus qu'un joueur !", "Just one more player!")
+        : t(`Encore ${left} joueurs`, `${left} more players`);
+  const sub = full
+    ? (host ? t(`${host} (l'hôte) va lancer la partie…`, `${host} (the host) will start the game…`) : t("Le formateur va lancer la partie…", "Your teacher will start the game…"))
+    : autoStart && !unlimited
+      ? t("La partie démarre dès que la table est complète.", "The game starts as soon as the table is full.")
+      : (host ? t(`${host} (l'hôte) lancera la partie.`, `${host} (the host) will start the game.`) : t("Le formateur lancera la partie.", "Your teacher will start the game."));
+
   return (
-    <div className="card stack center">
-      <div className="big-result">{maxPlayers >= NO_LIMIT ? players.length : `${players.length} / ${maxPlayers}`}</div>
-      <p className="muted pulse" style={{ margin: 0 }}>
-        {full
-          ? (host ? t(`La salle est complète — ${host} (l'hôte) va lancer la partie…`, `The room is full — ${host} (the host) will start the game…`) : t("La salle est complète — le formateur va lancer la partie…", "The room is full — your teacher will start the game…"))
-          : autoStart
-            ? t("En attente des joueurs… La partie démarre quand la salle est complète.", "Waiting for players… The game starts when the room is full.")
-            : (host ? t(`En attente des joueurs… ${host} (l'hôte) lancera la partie.`, `Waiting for players… ${host} (the host) will start the game.`) : t("En attente des joueurs… Le formateur lancera la partie.", "Waiting for players… Your teacher will start the game."))}
-      </p>
-      <div className="players" style={{ justifyContent: "center" }}>
-        {players.map((p) => <span key={p.id} className={`chip ${meId === p.id ? "me" : ""}`}><Who p={p} /></span>)}
+    <div className="lobby stack">
+      <div className="lobby-stage">
+        <div className="lobby-table">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          {art && <img src={art} alt="" />}
+          <b>{unlimited ? players.length : `${players.length} / ${maxPlayers}`}</b>
+          <span>{t("joueurs à table", "players at the table")}</span>
+        </div>
+        {seats.map((p, i) => {
+          const a = -Math.PI / 2 + (i * 2 * Math.PI) / seats.length;
+          const style = { left: `${50 + 41 * Math.cos(a)}%`, top: `${50 + 43 * Math.sin(a)}%` };
+          if (!p)
+            return (
+              <div key={`free${i}`} className="lobby-seat free" style={style}>
+                <span className="lobby-head" aria-hidden="true">?</span>
+                <span className="lobby-name">{t("Place libre", "Free seat")}</span>
+              </div>
+            );
+          const me = p.id === meId;
+          return (
+            <div key={p.id} className={`lobby-seat ${me ? "me" : ""}`} style={style}>
+              <span className="lobby-head">{p.look ? <AvatarView avatar={p.look} size="100%" crop="tete" /> : <span aria-hidden="true">{p.bot ? "🤖" : p.name[0]}</span>}</span>
+              <span className="lobby-name">{me ? t("Toi", "You") : p.name.split(" ")[0]}</span>
+            </div>
+          );
+        })}
+        {hidden > 0 && <div className="lobby-more">+{hidden}</div>}
+      </div>
+
+      <div className="card center lobby-status">
+        <b>{title}</b>
+        <div className="small muted pulse">{sub}</div>
       </div>
       {extra}
       {meId ? (
-        <button className="btn ghost small" style={{ alignSelf: "center" }} disabled={busy} onClick={() => run(onLeave)}>{t("Quitter la salle", "Leave the room")}</button>
+        <button className="btn ghost small" style={{ alignSelf: "center" }} disabled={busy} onClick={() => run(onLeave)}>{t("Quitter la table", "Leave the table")}</button>
       ) : canJoin && !full ? (
-        <button className="btn" style={{ alignSelf: "center" }} disabled={busy} onClick={() => run(onJoin)}>{t("Rejoindre cette salle", "Join this room")}</button>
+        <button className="btn" style={{ alignSelf: "center" }} disabled={busy} onClick={() => run(onJoin)}>{t("Rejoindre cette table", "Join this table")}</button>
       ) : null}
       {err && <div className="error">{err}</div>}
     </div>

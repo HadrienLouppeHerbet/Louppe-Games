@@ -71,6 +71,7 @@ export default function RummyGame() {
                 host={(room as { host?: string | null }).host}
                 meId={room.me?.id ?? null}
                 canJoin={!!session?.student}
+                game="rummy"
                 onJoin={join}
                 onLeave={async () => { await act({ action: "leave" }); forget(); router.push("/rummy"); }}
                 extra={<div className="small muted">{t(`Partie en ${room.rounds} manche${room.rounds > 1 ? "s" : ""}`, `${room.rounds}-round game`)}</div>}

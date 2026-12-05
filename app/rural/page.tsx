@@ -15,7 +15,7 @@ export default function RuralRooms() {
       title="🚜 Rural Empire"
       intro="En équipe, dirigez une commune rurale : construisez, attirez des habitants et trouvez le bon équilibre entre économie, services et environnement."
       rules={<RuralRules />}
-      before={session?.staff ? <Solo /> : undefined}
+      solo={session?.staff ? <Solo /> : undefined}
     />
   );
 }

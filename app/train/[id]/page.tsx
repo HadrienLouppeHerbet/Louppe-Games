@@ -62,6 +62,7 @@ export default function TrainGame() {
                 host={(room as { host?: string | null }).host}
                 meId={room.me?.id ?? null}
                 canJoin={!!session?.student}
+                game="train"
                 onJoin={join}
                 onLeave={async () => { await act({ action: "leave" }); forget(); router.push("/train"); }}
                 extra={<AvatarPicker room={room} act={act} />}
