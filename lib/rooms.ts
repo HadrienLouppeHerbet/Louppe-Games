@@ -5,6 +5,7 @@
 import { NotFound } from "./imposter/repo.ts";
 import { logIfEnded, type Outcome } from "./history.ts";
 import { kv, withLock } from "./store.ts";
+import { endedLongAgo, markEnded } from "./roomExpiry.ts";
 
 export type BaseRoom = { id: string; createdAt: number; updatedAt: number };
 
@@ -19,10 +20,19 @@ export function createRepo<R extends BaseRoom>(
   const INDEX = `${prefix}:rooms`;
   const key = (id: string) => `${prefix}:room:${id}`;
 
-  const getRoom = (id: string) => kv.get<R>(key(id));
+  /** partie terminée depuis 5 minutes : la salle est supprimée (lib/roomExpiry.ts) */
+  async function getRoom(id: string): Promise<R | null> {
+    const r = await kv.get<R>(key(id));
+    if (r && endedLongAgo(r as R & { phase?: unknown })) {
+      await deleteRoom(id);
+      return null;
+    }
+    return r;
+  }
 
   async function saveRoom(room: R) {
     room.updatedAt = Date.now();
+    markEnded(room as R & { phase?: unknown; endedAt?: number | null });
     const e = room as R & { name?: string; phase?: string; gamesPlayed?: number };
     if (outcomes && typeof e.phase === "string" && typeof e.gamesPlayed === "number")
       await logIfEnded(prefix, e as R & { name: string; phase: string; gamesPlayed: number }, outcomes);

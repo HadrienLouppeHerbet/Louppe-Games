@@ -1,5 +1,6 @@
 import { logIfEnded } from "../history.ts";
 import { kv, withLock } from "../store.ts";
+import { endedLongAgo, markEnded } from "../roomExpiry.ts";
 import { advanceIfDue, GameError, isImposter, kickPlayer, migrate, type Room } from "./logic.ts";
 
 const INDEX = "imposter:rooms";
@@ -8,11 +9,17 @@ const TTL = 60 * 60 * 24; // rooms vanish 24h after their last activity
 
 export async function getRoom(id: string): Promise<Room | null> {
   const r = await kv.get<Room>(key(id));
+  // partie terminée depuis 5 minutes : la salle est supprimée (lib/roomExpiry.ts)
+  if (r && endedLongAgo(r as Room & { endedAt?: number | null })) {
+    await deleteRoom(id);
+    return null;
+  }
   return r ? migrate(r) : null;
 }
 
 export async function saveRoom(room: Room) {
   room.updatedAt = Date.now();
+  markEnded(room as Room & { endedAt?: number | null });
   await logIfEnded("imposter", room, (r) =>
     r.players.map((p) => {
       const imp = isImposter(r, p.id);

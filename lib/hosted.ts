@@ -7,6 +7,7 @@
  */
 import { GameError } from "./imposter/logic.ts";
 import { kv, withLock } from "./store.ts";
+import { endedLongAgo } from "./roomExpiry.ts";
 
 export const MAX_HOSTED = 5;
 export const IDLE_S = 2 * 60 * 60;
@@ -49,7 +50,9 @@ async function purgeNow(): Promise<Hosted[]> {
   const live: Hosted[] = [];
   for (const m of await kv.smembers(SET)) {
     const h = parse(m);
-    if (await kv.get(alive(h.slug, h.id))) {
+    // salle encore active : ni expirée, ni supprimée, ni terminée depuis 5 minutes (lib/roomExpiry.ts)
+    const room = await kv.get<{ phase?: unknown; endedAt?: number | null; updatedAt?: number }>(`${h.slug}:room:${h.id}`);
+    if ((await kv.get(alive(h.slug, h.id))) && room && !endedLongAgo(room)) {
       live.push(h);
       continue;
     }
