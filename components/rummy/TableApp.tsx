@@ -491,18 +491,16 @@ export function RummyTableApp({ room, act }: { room: RoomView; act: Act }) {
           ))}
         </div>
 
-        <div className="rm-gauge">
-          <div className="rm-gauge-t">{room.outPlayer ? t("Fin de la manche : tu prendras", "End of the round: you will take") : t("Si quelqu'un finit maintenant, tu prends :", "If someone goes out now, you take:")}</div>
-          <div className="rm-gauge-v">
-            <span className="now">{t("Cartes seules", "Loose cards")} <b>{pen} pts</b></span>
-            {after !== null && <span className="after">{t("Après défausse du", "After discarding")} {selName} : <b>{after} pts</b></span>}
-            {after === null && <span className="after soft">{t("Mets des cartes côte à côte pour former tes combinaisons", "Put cards side by side to build your combinations")}</span>}
-          </div>
+        {/* jauge seule (sans texte) : les points des cartes restées seules, et après la défausse choisie */}
+        <div
+          className="rm-gauge bar-only"
+          title={`${t("Cartes seules", "Loose cards")} : ${pen} pts${after !== null ? ` · ${t("après défausse", "after discard")} : ${after} pts` : ""}`}
+          aria-label={`${t("Cartes seules", "Loose cards")} : ${pen} pts`}
+        >
           <div className="rm-bar">
             <span className="rm-mark now" style={{ left: pct(pen) }} />
             {second !== null && second !== undefined && <span className={`rm-mark after ${after === null ? "soft" : ""}`} style={{ left: pct(second) }} />}
           </div>
-          <div className="rm-scale"><span>0</span><span>{max / 2}</span><span>{max} pts</span></div>
         </div>
       </main>
 
