@@ -524,3 +524,6 @@ table.tally td { padding: 4px 6px; border-bottom: 1px solid var(--glass-line); }
 .rl-selects label { display: flex; flex-direction: column; gap: 4px; font-weight: 800; color: var(--muted); min-width: 0; }
 .rl-selects select { width: 100%; min-width: 0; padding: 9px 6px; font-size: .85rem; }
 @media (max-width: 640px) { .rl-page { padding-bottom: 16px; } }
+.rl-modes button { appearance: none; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 11px 8px; border-radius: 12px; border: 1px solid var(--glass-line); background: transparent; color: var(--snow); font: 800 .95rem var(--text); }
+.rl-modes button small { font-size: .72rem; font-weight: 700; opacity: .8; }
+.rl-modes button.active { background: rgba(255, 213, 107, .16); border: 2px solid var(--glow); color: var(--glow); }
