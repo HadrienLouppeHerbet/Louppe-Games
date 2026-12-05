@@ -215,3 +215,9 @@ body:has(.rm-app) .card-flyer .st { display: none; }
 .rm-side.end:not(:disabled) .rm-side-ic { color: #2b8a3e; border-color: #1e6b2e; }
 .rm-err-float { position: absolute; top: 4px; bottom: auto; left: 10px; right: 10px; z-index: 5; }
 @media (prefers-reduced-motion: reduce) { .rm-side.ready { animation: none; } }
+/* bandeau « À toi ! » / « Léa joue » en haut de la montagne, et ligne de tri au-dessus de Finir + pioche */
+.rm-hint.mine { background: #ffd43b; color: #3b2a00; font-weight: 900; box-shadow: 0 0 14px rgba(255, 212, 59, .8); }
+.rm-tools { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 6px; box-sizing: border-box; }
+.rm-tools .rm-sort { align-self: auto; }
+.rm-hint { font-size: .85rem; padding: 3px 10px; }
+.rm-hint.mine { font-size: 1rem; padding: 4px 12px; }

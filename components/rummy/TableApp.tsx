@@ -277,7 +277,11 @@ function Mountain({ room, turnRef }: { room: RoomView; turnRef: RefObject<HTMLDi
     <section className="rm-mountain" ref={ref} aria-label={t("Classement", "Ranking")}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img className="rm-decor" src="/rummy/decor-montagne.webp" alt="" style={{ width: w || "100%", top: -f.off }} />
-      <span className="rm-hint">⛰ {t(`Chaque point fait grimper · sommet à ${SUMMIT} pts`, `Every point climbs · summit at ${SUMMIT} pts`)}</span>
+      {/* à qui de jouer (remplace l'ancienne phrase sur le sommet) */}
+      <span className={`rm-hint ${room.current === room.me?.id ? "mine" : ""}`}>
+        {room.current === room.me?.id ? t("À toi !", "Your turn!") : t(`${nameOf(room, room.current).split(" ")[0]} joue`, `${nameOf(room, room.current).split(" ")[0]} is playing`)}
+        {room.outPlayer && <> · {t("dernier tour", "last turn")}</>}
+      </span>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       {w > 0 && <img className="rm-flag" src="/rummy/drapeau-sommet.webp" alt="" style={{ left: fx + 6, top: fy }} />}
       {w > 0 && ranked.map((p, i) => {
@@ -406,14 +410,6 @@ export function RummyTableApp({ room, act }: { room: RoomView; act: Act }) {
 
   const wildName = lang === "fr" ? (wild === 11 ? "Valet" : wild === 12 ? "Dame" : wild === 13 ? "Roi" : String(wild)) : wild === 11 ? "Jack" : wild === 12 ? "Queen" : wild === 13 ? "King" : String(wild);
   const selName = selected === null ? "" : (() => { const c = card(selected); return c.joker ? "joker" : `${rankOf(c.rank, lang)} ${SUITS[c.suit].symbol}`; })();
-  const lastTurn = !!room.outPlayer && room.outPlayer !== me.id;
-  const prompt = canDraw
-    ? t("À toi : pioche ou prends la défausse", "Your turn: draw or take the discard")
-    : canDiscard
-      ? t("À toi : défausse une carte", "Your turn: discard a card")
-      : room.outPlayer === me.id
-        ? t("Tu es sorti·e ! Les autres jouent leur dernier tour.", "You went out! The others play one last turn.")
-        : `${t("Au tour de", "Turn of")} ${nameOf(room, room.current)}…`;
 
   // jauge : échelle de 30 pts, agrandie si la main coûte plus
   const max = Math.max(30, Math.ceil(pen / 10) * 10);
@@ -434,6 +430,15 @@ export function RummyTableApp({ room, act }: { room: RoomView; act: Act }) {
       <main className="rm-meadow">
         {err && <div className="rm-err rm-err-float" onClick={() => setErr(null)}>{err}</div>}
         <div className="rm-play">
+          {/* au-dessus de Finir et de la pioche : le tri de la main ; à droite, le joker de la manche */}
+          <div className="rm-tools">
+            <div className="rm-sort" role="group" aria-label={t("Trier ma main", "Sort my hand")}>
+              {([["rank", t("Par valeur", "By value")], ["suit", t("Par famille", "By suit")]] as [SortMode, string][]).map(([m, label]) => (
+                <button key={m} type="button" onClick={() => sortBy(m)}>{label}</button>
+              ))}
+            </div>
+            <span className="rm-wild">★ {wildName} = joker</span>
+          </div>
           <div className="rm-piles">
           {/* à gauche de la pioche : Finir (grisé tant qu'on ne peut pas sortir) */}
           <button
@@ -474,19 +479,6 @@ export function RummyTableApp({ room, act }: { room: RoomView; act: Act }) {
             {t("Fin de tour", "End turn")}
           </button>
           </div>
-          <div className="rm-say">
-            <div className={`rm-bubble ${myTurn ? "go" : ""}`}>
-              {lastTurn && <b className="rm-last">👑 {nameOf(room, room.outPlayer)} {t("est sorti·e : dernier tour !", "went out: last turn!")}</b>}
-              {prompt}
-            </div>
-            <span className="rm-wild">★ {wildName} = joker</span>
-          </div>
-        </div>
-
-        <div className="rm-sort" role="group" aria-label={t("Trier ma main", "Sort my hand")}>
-          {([["rank", t("Trier par valeur", "Sort by value")], ["suit", t("Trier par famille", "Sort by suit")]] as [SortMode, string][]).map(([m, label]) => (
-            <button key={m} type="button" onClick={() => sortBy(m)}>{label}</button>
-          ))}
         </div>
 
         <div className="rm-hand" ref={handRef}>
