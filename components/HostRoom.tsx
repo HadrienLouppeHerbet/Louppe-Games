@@ -22,8 +22,10 @@ export const amHost = (room: object, session: Session | null) => sameName((room 
 
 export type HostedSummary = { id: string; name: string; host?: string | null };
 
-export function HostCreate({ slug, session, min, max, def, timed, onCreated, inline }: {
+export function HostCreate({ slug, session, min, max, def, timed, teams: teamsOpt, onCreated, inline }: {
   slug: string; session: Session | null; min: number; max: number; def: number;
+  /** jeu en équipes (Rural Empire : les communes) : choix du nombre d'équipes, jamais plus que de joueurs */
+  teams?: { min: number; max: number; def: number };
   /** jeu avec chrono des étapes : choix du rythme */
   timed?: boolean;
   /** salle créée : la rejoindre (chaque jeu a sa façon de rejoindre) */
@@ -35,6 +37,9 @@ export function HostCreate({ slug, session, min, max, def, timed, onCreated, inl
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [players, setPlayers] = useState(def);
+  const [teams, setTeams] = useState(teamsOpt?.def ?? 0);
+  const teamsMax = teamsOpt ? Math.max(teamsOpt.min, Math.min(teamsOpt.max, players)) : 0;
+  const teamCount = Math.min(teams, teamsMax);
   const [speed, setSpeed] = useState<Speed>("normal");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -45,7 +50,7 @@ export function HostCreate({ slug, session, min, max, def, timed, onCreated, inl
     setErr(null);
     setBusy(true);
     try {
-      const res = await api<{ rooms: HostedSummary[] }>(`/api/${slug}/rooms`, { body: { name, maxPlayers: players, asPlayer: true, ...(timed ? { speed } : {}) } });
+      const res = await api<{ rooms: HostedSummary[] }>(`/api/${slug}/rooms`, { body: { name, maxPlayers: players, asPlayer: true, ...(timed ? { speed } : {}), ...(teamsOpt ? { teams: teamCount } : {}) } });
       await onCreated(res.rooms[0]);
     } catch (e) {
       setErr((e as Error).message);
@@ -67,6 +72,12 @@ export function HostCreate({ slug, session, min, max, def, timed, onCreated, inl
           </div>
         ) : (
           <input type="range" min={min} max={max} value={players} onChange={(e) => setPlayers(Number(e.target.value))} aria-label={t("Nombre de joueurs", "Number of players")} />
+        )}
+        {teamsOpt && (
+          <>
+            <div className="rl-label">{t("Nombre de communes", "Number of towns")} : <b>{teamCount}</b></div>
+            <input type="range" min={teamsOpt.min} max={teamsMax} value={teamCount} onChange={(e) => setTeams(Number(e.target.value))} aria-label={t("Nombre de communes", "Number of towns")} />
+          </>
         )}
         {timed && <SpeedSelect value={speed} onChange={setSpeed} />}
         <p className="small muted" style={{ margin: 0 }}>

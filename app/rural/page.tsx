@@ -10,7 +10,7 @@ export default function RuralRooms() {
   const { session } = useSession();
   return (
     <RoomList
-      hosting={{ min: 2, max: 30, def: 8, timed: true }}
+      hosting={{ min: 2, max: 30, def: 8, timed: true, teams: { min: MIN_TEAMS, max: 6, def: 3 } }}
       slug="rural"
       title="🚜 Rural Empire"
       intro="En équipe, dirigez une commune rurale : construisez, attirez des habitants et trouvez le bon équilibre entre économie, services et environnement."
