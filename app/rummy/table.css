@@ -203,3 +203,15 @@ body:has(.rm-app) .card-flyer .st { display: none; }
 /* jauge réduite à la barre (plus de phrases) : plus de place pour la main */
 .rm-gauge.bar-only { padding: 6px 10px; }
 .rm-gauge.bar-only .rm-bar { margin: 2px 4px; }
+/* boutons à côté de la pioche (Finir) et de la défausse (Fin de tour) : plus de bande de boutons en bas */
+.rm-meadow { position: relative; }
+.rm-side { flex: none; width: 66px; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 2px; border: 0; border-radius: 14px; background: rgba(255, 255, 255, .7); color: var(--rm-ink); font-size: .74rem; font-weight: 800; cursor: pointer; box-shadow: 0 2px 0 rgba(0, 0, 0, .15); }
+.rm-side-ic { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; background: #fff; border: 3px solid #d8c29a; }
+.rm-side-ic svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.rm-side:disabled { opacity: .45; cursor: default; filter: grayscale(1); }
+.rm-side.ready { background: linear-gradient(#ffe066, #fab005); color: #4a2a00; animation: rm-ready 1.2s ease-in-out infinite; }
+.rm-side.ready .rm-side-ic { border-color: #e67700; }
+.rm-side.end:not(:disabled) { background: linear-gradient(#4fc153, #2b8a3e); color: #fff; }
+.rm-side.end:not(:disabled) .rm-side-ic { color: #2b8a3e; border-color: #1e6b2e; }
+.rm-err-float { position: absolute; top: 4px; bottom: auto; left: 10px; right: 10px; z-index: 5; }
+@media (prefers-reduced-motion: reduce) { .rm-side.ready { animation: none; } }

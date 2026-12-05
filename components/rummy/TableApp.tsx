@@ -405,7 +405,6 @@ export function RummyTableApp({ room, act }: { room: RoomView; act: Act }) {
   }, [freeHand, free.perRow, mine]);
 
   const wildName = lang === "fr" ? (wild === 11 ? "Valet" : wild === 12 ? "Dame" : wild === 13 ? "Roi" : String(wild)) : wild === 11 ? "Jack" : wild === 12 ? "Queen" : wild === 13 ? "King" : String(wild);
-  const topName = room.discardTop === null ? "" : (() => { const c = card(room.discardTop); return c.joker ? "joker" : `${rankOf(c.rank, lang)} ${SUITS[c.suit].symbol}`; })();
   const selName = selected === null ? "" : (() => { const c = card(selected); return c.joker ? "joker" : `${rankOf(c.rank, lang)} ${SUITS[c.suit].symbol}`; })();
   const lastTurn = !!room.outPlayer && room.outPlayer !== me.id;
   const prompt = canDraw
@@ -433,8 +432,22 @@ export function RummyTableApp({ room, act }: { room: RoomView; act: Act }) {
       <Mountain room={room} turnRef={turnRef} />
 
       <main className="rm-meadow">
+        {err && <div className="rm-err rm-err-float" onClick={() => setErr(null)}>{err}</div>}
         <div className="rm-play">
           <div className="rm-piles">
+          {/* à gauche de la pioche : Finir (grisé tant qu'on ne peut pas sortir) */}
+          <button
+            type="button"
+            className={`rm-side ${canGoOut ? "ready" : ""}`}
+            disabled={!canGoOut || busy}
+            onClick={goOut}
+            title={t("Défausser la carte choisie et sortir : range d'abord toutes les autres en combinaisons côte à côte", "Discard the chosen card and go out: first line up all the others in combinations")}
+          >
+            <span className="rm-side-ic" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z" /></svg>
+            </span>
+            {t("Finir", "Go out")}
+          </button>
           <div ref={deckRef} className="rm-deckwrap">
             <button className="rm-deck" disabled={!canDraw || busy} onClick={() => run({ action: "draw", from: "deck" })} title={t("Pioche", "Deck")}>
                             <span className="rm-count">{room.deckCount}</span>
@@ -447,6 +460,19 @@ export function RummyTableApp({ room, act }: { room: RoomView; act: Act }) {
               <span className="rm-empty" />
             )}
           </div>
+          {/* à droite de la défausse : fin de tour = défausser la carte choisie */}
+          <button
+            type="button"
+            className="rm-side end"
+            disabled={!canDiscard || selected === null || busy}
+            onClick={() => run({ action: "discard", card: selected })}
+            title={selected === null ? t("Choisis une carte de ta main à défausser", "Pick a card from your hand to discard") : `${t("Défausser le", "Discard the")} ${selName} ${t("et finir ton tour", "and end your turn")}`}
+          >
+            <span className="rm-side-ic" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M5 12h11" /><path d="M12 7l5 5-5 5" /><path d="M20 4v16" /></svg>
+            </span>
+            {t("Fin de tour", "End turn")}
+          </button>
           </div>
           <div className="rm-say">
             <div className={`rm-bubble ${myTurn ? "go" : ""}`}>
@@ -504,26 +530,6 @@ export function RummyTableApp({ room, act }: { room: RoomView; act: Act }) {
         </div>
       </main>
 
-      <footer className="rm-plank">
-        {err && <div className="rm-err" onClick={() => setErr(null)}>{err}</div>}
-        {canDiscard ? (
-          <>
-            <button className={`rm-btn light ${canGoOut ? "ready" : ""}`} disabled={!canGoOut || busy} onClick={goOut} title={t("Défausser cette carte et sortir : range d'abord toutes les autres en combinaisons côte à côte", "Discard this card and go out: first line up all the others in combinations")}>
-              👑 {t("Finir", "Go out")}
-            </button>
-            <button className="rm-btn go" disabled={selected === null || busy} onClick={() => run({ action: "discard", card: selected })}>
-              {selected === null ? t("Choisis une carte", "Pick a card") : `${t("Défausser", "Discard")} ${selName}`}
-            </button>
-          </>
-        ) : canDraw ? (
-          <>
-            <button className="rm-btn light" disabled={busy || room.discardTop === null} onClick={() => run({ action: "draw", from: "discard" })}>{t("Prendre le", "Take the")} {topName}</button>
-            <button className="rm-btn go" disabled={busy} onClick={() => run({ action: "draw", from: "deck" })}>{t("Piocher", "Draw")}</button>
-          </>
-        ) : (
-          <div className="rm-wait">{prompt}</div>
-        )}
-      </footer>
 
       {modal === "rules" && <Modal title={`📜 ${t("Règles du jeu", "Game rules")}`} onClose={() => setModal(null)}><div className="rules"><RummyRules /></div></Modal>}
       {modal === "scores" && (
