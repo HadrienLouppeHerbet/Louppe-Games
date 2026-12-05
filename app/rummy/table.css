@@ -95,8 +95,8 @@ body:has(.rm-app) .chat-panel { top: calc(60px + env(safe-area-inset-top, 0px));
 .rm-mark.after.soft { opacity: .65; }
 .rm-scale { display: flex; justify-content: space-between; font-size: .72rem; color: #555; }
 
-/* planche : public/rummy/planche-bois.webp posée sur le pré */
-.rm-plank { flex: none; position: relative; display: flex; align-items: center; gap: 10px; padding: 12px 30px calc(12px + env(safe-area-inset-bottom, 0px)); background: url(/rummy/planche-bois.webp) center top / 100% calc(100% - env(safe-area-inset-bottom, 0px)) no-repeat, #6cc04a url(/rummy/pre-texture.webp) 0 0 / 384px repeat; }
+/* bas de l'écran : les boutons du tour, posés sur le pré (plus de planche en bois) */
+.rm-plank { flex: none; position: relative; display: flex; align-items: center; gap: 10px; padding: 6px 12px calc(10px + env(safe-area-inset-bottom, 0px)); background: #6cc04a url(/rummy/pre-texture.webp) 0 0 / 384px repeat; }
 .rm-btn { height: 50px; border-radius: 26px; font-size: 1.1rem; font-weight: 800; cursor: pointer; border: 3px solid; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 12px; }
 .rm-btn.light { flex: .8; background: #fbf3e2; color: #3b2a16; border-color: #d8c29a; }
 .rm-btn.go { flex: 1.4; background: linear-gradient(#4fc153, #2b8a3e); color: #fff; border-color: #1e6b2e; text-shadow: 0 1px 0 rgba(0, 0, 0, .3); }
@@ -187,3 +187,16 @@ body:has(.rm-app) .card-flyer .st { display: none; }
 .rm-free .rm-tray-c { gap: 3px; }
 .rm-free .rm-tray { padding: 4px; }
 .rm-sort button:active { background: #fff; }
+/* téléphone : la barre du bas du site (Accueil, Profil, Classement…) reste visible sous l'écran du Rami */
+@media (max-width: 640px) {
+  body:has(.rm-app):has(.mbar) .rm-app { bottom: calc(72px + env(safe-area-inset-bottom, 0px)); height: auto; }
+  body:has(.rm-app):has(.mbar) .rm-plank { padding-bottom: 8px; }
+}
+/* petits téléphones (écran bas) : montagne et jauge plus compactes pour laisser la place à la main */
+@media (max-height: 760px) {
+  .rm-mountain { height: clamp(120px, 22dvh, 200px); }
+  .rm-gauge-t, .rm-scale, .rm-gauge-v .soft { display: none; }
+  .rm-gauge { padding: 4px 10px; }
+  .rm-bar { margin: 4px 6px 2px; }
+  .rm-meadow { gap: 5px; }
+}

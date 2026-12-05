@@ -29,6 +29,8 @@ export default function RummyGame() {
   if (room?.me && (room.phase === "draw" || room.phase === "discard"))
     return (
       <>
+        {/* barre du bas du site (téléphone), sous l'écran de jeu */}
+        <StudentBar session={session} />
         <RummyTableApp room={room} act={act} />
         <RoomChat game="rummy" room={room} act={act} />
       </>
@@ -37,6 +39,7 @@ export default function RummyGame() {
   if (room?.me && (room.phase === "roundEnd" || room.phase === "end"))
     return (
       <>
+        <StudentBar session={session} />
         {room.phase === "roundEnd" ? <RummyRoundEnd room={room} /> : <RummyGameEnd room={room} act={act} />}
         <RoomChat game="rummy" room={room} act={act} />
       </>

@@ -3,7 +3,7 @@
  * Rami : écran du joueur pendant une manche (pioche / défausse), plein téléphone et sans défilement.
  * En haut, la montagne : les joueurs grimpent le sentier, le moins de points au sommet.
  * En bas, dans le pré : pioche et défausse, la main rangée en combinaisons (bacs de couleur),
- * la jauge des points que l'on prendrait si quelqu'un finissait maintenant, et les boutons sur la planche.
+ * la jauge des points que l'on prendrait si quelqu'un finissait maintenant, et les boutons du tour en bas (sur le pré).
  */
 import Link from "next/link";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
