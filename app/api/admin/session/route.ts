@@ -4,6 +4,7 @@ import {
   adminConfigured,
   checkPassword,
   checkTotp,
+  clearStudentSession,
   clientIp,
   loginBlocked,
   loginFailed,
@@ -33,6 +34,7 @@ export async function POST(req: Request) {
       path: "/",
       maxAge: 60 * 60 * 24 * 30,
     });
+    await clearStudentSession(); // se connecter en admin ferme la session joueur
     return ok({ admin: true });
   });
 }

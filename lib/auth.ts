@@ -126,7 +126,12 @@ function verifyRegistered(raw: string | undefined): string | null {
   return a.length === b.length && timingSafeEqual(a, b) ? id : null;
 }
 
+/**
+ * Le compte admin et le compte joueur sont séparés : une session admin n'a pas de joueur
+ * (et ouvrir l'une ferme l'autre, voir setStudentSession et /api/admin/session).
+ */
 export async function currentStudent(): Promise<Student | null> {
+  if (await isAdmin()) return null;
   const jar = await cookies();
   const regId = verifyRegistered(jar.get(REGISTERED_COOKIE)?.value);
   if (regId) {
@@ -166,6 +171,7 @@ const cookieOpts = (maxAge: number) => ({ httpOnly: true, sameSite: "lax" as con
 /** Ouvre la session élève (invité : prénom + nom ; inscrit : en plus l'identifiant signé). */
 export async function setStudentSession(s: { prenom: string; nom: string }, registeredId?: string) {
   const jar = await cookies();
+  jar.delete(ADMIN_COOKIE); // se connecter en joueur ferme la session admin
   const age = registeredId ? 60 * 60 * 24 * 30 : 60 * 60 * 12;
   jar.set(STUDENT_COOKIE, encodeURIComponent(JSON.stringify({ prenom: s.prenom, nom: s.nom })), cookieOpts(age));
   if (registeredId) jar.set(REGISTERED_COOKIE, registeredCookieValue(registeredId), cookieOpts(age));

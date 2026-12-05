@@ -1,53 +1,26 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
-import { api, type Session } from "@/lib/client";
+import type { Session } from "@/lib/client";
 import { useLang } from "@/lib/i18n";
 
 /**
- * Formateur connecté, sur la liste des salles d'un jeu : il peut créer une salle
- * (page de gestion du jeu) et, après avoir choisi un nom de joueur, rejoindre une partie.
+ * Formateur connecté (compte admin), sur la liste des salles d'un jeu : il gère les salles
+ * depuis la page de gestion du jeu. Le compte admin ne joue pas : pour jouer, on se connecte
+ * avec son compte joueur (les deux sessions sont séparées).
  */
-export default function TeacherPanel({ slug, session, reload }: { slug: string; session: Session | null; reload: () => unknown }) {
+export default function TeacherPanel({ slug, session }: { slug: string; session: Session | null; reload?: () => unknown }) {
   const { t } = useLang();
-  const [prenom, setPrenom] = useState("");
-  const [nom, setNom] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
   if (!session?.staff) return null;
-
-  async function setName(e: React.FormEvent) {
-    e.preventDefault();
-    setBusy(true);
-    setErr(null);
-    try {
-      await api("/api/session/eleve", { body: { prenom, nom } });
-      await reload();
-    } catch (e) {
-      setErr((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  }
-
   return (
     <div className="card stack">
       <div className="row between">
         <h2 style={{ margin: 0 }}>🎓 {t("Mode formateur", "Teacher mode")}</h2>
-        <Link className="btn small" href={`/admin/${slug}`}>➕ {t("Créer une salle", "Create a room")}</Link>
+        <Link className="btn small" href={`/admin/${slug}`}>➕ {t("Gérer les salles", "Manage rooms")}</Link>
       </div>
-      {session.student ? (
-        <p className="small muted" style={{ margin: 0 }}>{t(`Tu rejoins les parties sous le nom « ${session.student.name} ».`, `You join games as "${session.student.name}".`)}</p>
-      ) : (
-        <form className="stack" onSubmit={setName}>
-          <p className="small muted" style={{ margin: 0 }}>{t("Pour rejoindre une partie, choisis ton nom de joueur :", "To join a game, choose your player name:")}</p>
-          <div className="row">
-            <input style={{ flex: 1, minWidth: 120 }} value={prenom} onChange={(e) => setPrenom(e.target.value)} placeholder={t("Prénom", "First name")} />
-            <input style={{ flex: 1, minWidth: 120 }} value={nom} onChange={(e) => setNom(e.target.value)} placeholder={t("Nom", "Last name")} />
-            <button className="btn small" disabled={busy || !prenom.trim() || !nom.trim()}>{t("Valider", "OK")}</button>
-          </div>
-          {err && <div className="error">{err}</div>}
-        </form>
+      {!session.student && (
+        <p className="small muted" style={{ margin: 0 }}>
+          {t("Tu es connecté avec le compte admin, qui ne joue pas. Pour jouer, déconnecte-toi et connecte-toi avec ton compte joueur.", "You are logged in with the admin account, which doesn't play. To play, log out and log in with your player account.")}
+        </p>
       )}
     </div>
   );

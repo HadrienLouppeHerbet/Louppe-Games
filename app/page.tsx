@@ -24,7 +24,8 @@ function Login() {
   useEffect(() => {
     if (!session) return;
     if (tab === "eleve" && session.student) router.replace("/jeux");
-    if (tab === "formateur" && session.admin) router.replace("/admin");
+    // compte admin connecté : il reste dans l'espace formateur (pour jouer, il se déconnecte d'abord)
+    if (session.admin) router.replace("/admin");
   }, [session, tab, router]);
 
   return (
