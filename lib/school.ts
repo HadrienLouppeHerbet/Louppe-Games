@@ -4,7 +4,7 @@
  * Le prénom et le nom des élèves sont chiffrés dans la base (voir crypto.ts) : jamais stockés en clair.
  */
 import { randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
-import { cleanAvatar, type AvatarConfig } from "./avatar/avatar.ts";
+import { cleanAvatar, isLegacyAvatar, randomAvatar, type AvatarConfig } from "./avatar/avatar.ts";
 import { decrypt, dedicatedKey, encrypt } from "./crypto.ts";
 import { GameError } from "./imposter/logic.ts";
 import { kv, withLock } from "./store.ts";
@@ -55,9 +55,29 @@ const newId = () => randomBytes(6).toString("hex");
 
 export async function getSchool(migrate = true): Promise<School> {
   const raw = (await kv.get<Stored>(KEY)) ?? { classes: [], students: [] };
+  // avatars de l'ancien pack (visage, yeux, coiffure…) : remplacés une fois pour toutes par un animal tiré au hasard
+  // (avant le chiffrement ci-dessous, qui oublierait ces avatars au lieu de les remplacer)
+  if (migrate && raw.students.some((x) => isLegacyAvatar(x.avatar))) {
+    await migrateAvatars();
+    return getSchool(migrate);
+  }
   // anciennes fiches encore en clair : on les chiffre tout de suite
   if (migrate && raw.students.some((x) => !x.enc)) return mutate((s) => s);
   return { classes: raw.classes, students: raw.students.map(decode) };
+}
+
+/** Chaque élève qui avait un avatar de l'ancien pack reçoit une combinaison animal + accessoire au hasard. */
+async function migrateAvatars() {
+  await withLock("school", async () => {
+    const raw = (await kv.get<Stored>(KEY)) ?? { classes: [], students: [] };
+    let changed = false;
+    for (const st of raw.students)
+      if (isLegacyAvatar(st.avatar)) {
+        st.avatar = randomAvatar();
+        changed = true;
+      }
+    if (changed) await kv.set(KEY, raw);
+  });
 }
 
 /** Pour vérifier que rien n'est en clair (tests, page formateur). */
