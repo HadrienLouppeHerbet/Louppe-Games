@@ -1,7 +1,7 @@
 import type { GameDef } from "../gameApi.ts";
 import { placesBy } from "../history.ts";
 import { createRepo } from "../rooms.ts";
-import { advance, autoPlan, setSpeed, timerAdd, timerPause, timerResume, timerSkip, reveal, backToLobby, startWithBots, chooseAvatar, createRoom, join, kick, leave, program, startGame, summarize, viewFor, type Card, type Room } from "./logic.ts";
+import { advance, autoPlan, replaySolo, setSpeed, timerAdd, timerPause, timerResume, timerSkip, reveal, backToLobby, startWithBots, chooseAvatar, createRoom, join, kick, leave, program, startGame, summarize, viewFor, type Card, type Room } from "./logic.ts";
 
 export const repo = createRepo<Room>(
   "train",
@@ -32,6 +32,7 @@ export const trainGame: GameDef<Room> = {
     program: (r, pid, b) => program(r, pid, (Array.isArray(b.plan) ? b.plan : []) as Card[]),
     reveal: (r, pid, b) => reveal(r, pid, Date.now(), String(b.answer ?? "")),
     avatar: (r, pid, b) => chooseAvatar(r, pid, String(b.avatar ?? "")),
+    replay: (r, pid) => replaySolo(r, pid),
   },
   hostActions: ["start", "startBots", "lobby", "kick", "timerPause", "timerResume", "timerAdd", "timerSkip", "speed"],
   adminActions: {

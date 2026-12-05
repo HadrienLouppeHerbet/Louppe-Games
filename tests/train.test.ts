@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { advance, createRoom, doStep, findTarget, join, program, reveal, startGame, startWithBots, BOT_MS, viewFor, type Card, type Room } from "../lib/train/logic.ts";
+import { advance, botPlan, createRoom, createSolo, doStep, findTarget, join, program, replaySolo, reveal, startGame, startWithBots, summarize, BOT_MS, viewFor, type Card, type Room } from "../lib/train/logic.ts";
 
 function room(n: number, ext: { reflex?: boolean; horse?: boolean } = {}) {
   const r = createRoom({ name: "T", maxPlayers: n, autoStart: false, ...ext });
@@ -321,4 +321,43 @@ test("chrono : programmation puis révélation passées à la fin du temps", () 
   r.timer = null;
   advance(r, t0 + 100_000);
   assert.equal(r.timer!.total, 10_000);
+});
+
+test("robot : il ne saute pas du train et ne reste pas dans le wagon de queue", () => {
+  const r = room(3);
+  if (r.phase === "lobby") startGame(r);
+  const p = r.players[0];
+  // seul au bout du train, tourné vers l'arrière : « Avancer » le ferait tomber
+  for (const x of r.players) for (const f of [0, 1]) r.zones[`${x.car}-${f}`] = (r.zones[`${x.car}-${f}`] ?? []).filter((id) => id !== x.id);
+  const tail = r.cars.length - 1;
+  p.car = tail; p.floor = 0; p.dir = 1;
+  r.zones[`${tail}-0`].push(p.id);
+  for (let k = 0; k < 20; k++) {
+    const plan = botPlan(r, p);
+    assert.equal(plan.length, 3);
+    assert.equal(new Set(plan).size, 3);
+    assert.notEqual(plan[0], "move", "il ne commence pas par sauter dans le vide");
+  }
+});
+
+test("solo : l'élève contre des robots, partie jusqu'au bout puis rejouer", () => {
+  const { room: r, me } = createSolo("Léa MARTIN", { bots: 3, bonus: true });
+  assert.equal(r.solo, true);
+  assert.equal(summarize(r).solo, true);
+  assert.equal(r.players.length, 4);
+  assert.equal(r.players.filter((p) => p.bot).length, 3);
+  assert.equal(r.phase, "planning");
+  assert.equal(viewFor(r, me.id, false).timer, null, "pas de chrono en solo");
+  let now = Date.now();
+  const phase = () => r.phase as string;
+  for (let i = 0; i < 400 && phase() !== "end"; i++) {
+    if (phase() === "planning" && !me.plan && me.status !== "eliminated") program(r, me.id, ["move", "floor", "turn", "shoot"], now);
+    if (phase() === "resolving" && r.steps[r.stepIndex]?.playerId === me.id) reveal(r, me.id, now);
+    now += 10_000;
+    advance(r, now);
+  }
+  assert.equal(phase(), "end");
+  replaySolo(r, me.id);
+  assert.equal(phase(), "planning");
+  assert.equal(r.players.length, 4);
 });

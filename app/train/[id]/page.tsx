@@ -97,6 +97,7 @@ function Playing({ room, act }: { room: RoomView; act: (b: Record<string, unknow
                 `${room.winners.map((w) => nameOf(room, w)).join(" and ")} ${room.winners.length > 1 ? "win" : "wins"}!`,
               )}</div>
           {room.winners.includes(me?.id ?? "") && <div className="gold">{t("Bravo, tu es le dernier bandit du train !", "Well done, you are the last bandit on the train!")} 🤠</div>}
+          {room.solo && me && <SoloReplay act={act} />}
         </div>
       )}
       {me && myPlayer?.status === "eliminated" && room.phase !== "end" && <div className="notice center">☠️ {t("Tu es éliminé·e. Regarde la fin de la course !", "You are eliminated. Watch the end of the ride!")}</div>}
@@ -391,5 +392,37 @@ function AvatarPicker({ room, act }: { room: RoomView; act: (b: Record<string, u
       </div>
       {err && <div className="error">{err}</div>}
     </div>
+  );
+}
+
+/** Partie solo terminée : rejouer contre les mêmes robots, ou revenir aux salles. */
+function SoloReplay({ act }: { act: (b: Record<string, unknown>) => Promise<void> }) {
+  const { t } = useLang();
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  return (
+    <>
+      <div className="row" style={{ justifyContent: "center" }}>
+        <Link className="btn ghost" href="/train">{t("Salles", "Rooms")}</Link>
+        <button
+          className="btn"
+          disabled={busy}
+          onClick={async () => {
+            setErr(null);
+            setBusy(true);
+            try {
+              await act({ action: "replay" });
+            } catch (e) {
+              setErr((e as Error).message);
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          🔁 {t("Rejouer contre les robots", "Play the robots again")}
+        </button>
+      </div>
+      {err && <div className="error">{err}</div>}
+    </>
   );
 }

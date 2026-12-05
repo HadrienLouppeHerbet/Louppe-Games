@@ -105,6 +105,8 @@ export type Room = {
   winners: string[];
   draw: boolean;
   gamesPlayed: number;
+  /** partie solo : l'élève contre des joueurs virtuels (hors de la liste des salles, sans chrono, sans points) */
+  solo?: boolean;
   createdAt: number;
   updatedAt: number;
 };
@@ -264,6 +266,24 @@ export function startWithBots(r: Room, rng: Rng = Math.random) {
   startGame(r, rng);
 }
 
+/** Partie solo déjà lancée : l'élève contre `bots` joueurs virtuels (2 à 5). */
+export function createSolo(studentName: string, opts: { bots?: unknown; bonus?: unknown }, rng: Rng = Math.random) {
+  const bots = Math.max(2, Math.min(5, Math.floor(Number(opts.bots) || 3)));
+  const r = createRoom({ name: `Solo · ${studentName}`.slice(0, 40), maxPlayers: bots + 1, autoStart: false, reflex: opts.bonus === true, horse: opts.bonus === true });
+  r.solo = true;
+  const me = join(r, studentName, rng);
+  startWithBots(r, rng);
+  return { room: r, me };
+}
+
+/** Partie solo terminée : l'élève relance une nouvelle partie contre les mêmes robots. */
+export function replaySolo(r: Room, playerId: string, rng: Rng = Math.random) {
+  if (!r.solo) throw new GameError("Seul le formateur peut relancer cette partie.");
+  if (r.phase !== "end") throw new GameError("La partie n'est pas terminée.");
+  if (!find(r, playerId)) throw new GameError("Tu ne fais pas partie de cette salle.");
+  startGame(r, rng);
+}
+
 export function backToLobby(r: Room) {
   r.players = r.players.filter((p) => !p.bot);
   r.phase = "lobby";
@@ -295,6 +315,45 @@ export function program(r: Room, playerId: string, plan: Card[], now = Date.now(
   if (!plan.every((c) => h.includes(c))) throw new GameError("Carte invalide.");
   p.plan = [...plan];
   maybeResolve(r, now);
+}
+
+/* ------------------------------ joueurs virtuels ------------------------------ */
+
+/** Tous les programmes possibles : `size` cartes différentes de la main, dans un ordre donné. */
+function plansOf(cards: Card[], size: number): Card[][] {
+  if (size === 0) return [[]];
+  return cards.flatMap((c) => plansOf(cards.filter((x) => x !== c), size - 1).map((rest) => [c, ...rest]));
+}
+
+/**
+ * Programme d'un joueur virtuel : il joue chaque programme possible « dans sa tête » (sans connaître les cartes des autres,
+ * qui restent sur place) et garde le meilleur : rester à bord, ne pas finir dans le wagon de queue (il se détache),
+ * se rapprocher de la locomotive (le butin va au plus avancé), toucher des adversaires, voire les éjecter.
+ * Un peu de hasard pour qu'il ne soit pas prévisible.
+ */
+export function botPlan(r: Room, p: Player, rng: Rng = Math.random): Card[] {
+  let best: { plan: Card[]; v: number } | null = null;
+  for (const plan of plansOf(hand(r), planSize(r))) {
+    const sim = structuredClone(r);
+    sim.phase = "resolving";
+    const me = find(sim, p.id)!;
+    let hits = 0;
+    for (const card of plan) {
+      if (me.status === "eliminated") break;
+      const before = sim.players.filter((x) => x.id !== me.id && (x.stunned || x.status !== "active")).length;
+      applyCard(sim, me, card);
+      hits += sim.players.filter((x) => x.id !== me.id && (x.stunned || x.status !== "active")).length - before;
+    }
+    let v: number;
+    if (me.status !== "active") v = -1000;
+    else {
+      v = -me.car * 10 + hits * 12 - (me.stunned ? 4 : 0);
+      if (me.car === lastCar(sim) && lastCar(sim) > 0) v -= 400; // il partirait avec le wagon détaché
+    }
+    v += rng() * 6;
+    if (!best || v > best.v) best = { plan, v };
+  }
+  return best!.plan;
 }
 
 /** Le formateur complète au hasard les programmes manquants. */
@@ -601,7 +660,7 @@ export function advance(r: Room, now = Date.now()): boolean {
     }
     // joueurs virtuels : programment tout de suite, révèlent à leur tour après l'animation précédente
     if (r.phase === "planning" && inGame(r).some((p) => p.bot && !p.plan)) {
-      for (const p of inGame(r)) if (p.bot && !p.plan) p.plan = shuffle(hand(r), Math.random).slice(0, planSize(r));
+      for (const p of inGame(r)) if (p.bot && !p.plan) p.plan = botPlan(r, p);
       maybeResolve(r, now);
       changed = true;
       continue;
@@ -643,6 +702,7 @@ export const REVEAL_SECONDS_4E = 35;
 
 /** Étape chronométrée en cours : programmation (tant qu'un vrai joueur n'a pas programmé), révélation d'un vrai joueur. */
 function timerKey(r: Room): string | null {
+  if (r.solo) return null; // partie solo : l'élève prend son temps
   if (r.phase === "planning" && inGame(r).some((p) => !p.bot && !p.plan)) return `${r.round}:plan`;
   if (r.phase === "resolving" && r.stepIndex < r.steps.length && r.nextAt === null && !find(r, r.steps[r.stepIndex].playerId)?.bot)
     return `${r.round}:step:${r.stepIndex}`;
@@ -699,8 +759,8 @@ export function kick(r: Room, id: string, now = Date.now()) {
 
 /* -------------------------------- vues -------------------------------- */
 
-export type RoomSummary = { id: string; name: string; players: number; maxPlayers: number; phase: Phase };
-export const summarize = (r: Room): RoomSummary => ({ id: r.id, name: r.name, players: r.players.length, maxPlayers: r.maxPlayers, phase: r.phase });
+export type RoomSummary = { id: string; name: string; players: number; maxPlayers: number; phase: Phase; solo: boolean };
+export const summarize = (r: Room): RoomSummary => ({ id: r.id, name: r.name, players: r.players.length, maxPlayers: r.maxPlayers, phase: r.phase, solo: !!r.solo });
 
 export function viewFor(r: Room, viewerId: string | null, admin: boolean) {
   const me = find(r, viewerId);
@@ -710,6 +770,7 @@ export function viewFor(r: Room, viewerId: string | null, admin: boolean) {
     name: r.name,
     maxPlayers: r.maxPlayers,
     autoStart: r.autoStart,
+    solo: !!r.solo,
     ext: r.ext,
     level: r.level ?? "2nd",
     planSize: planSize(r),
