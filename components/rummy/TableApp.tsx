@@ -13,6 +13,7 @@ import { nameOf, rankOf, RummyRules } from "@/components/rummy/Cards";
 import { card, isLinedUp, isWild, lineBlocks, penalty, roundName, SUITS, type RoomView } from "@/lib/rummy/logic";
 import { useLang } from "@/lib/i18n";
 import { useCardFlights } from "@/components/rummy/flights";
+import { DECOR, framing, pointAt, progressOf, SUMMIT, TRAIL_D, TRAIL_END } from "@/lib/rummy/trail";
 
 type Act = (b: Record<string, unknown>) => Promise<void>;
 type Tray = { cards: number[]; label: string; kind: "meld" | "loose"; color: string };
@@ -216,86 +217,112 @@ export function RmCard({ id, wild, cw, selected, onClick, style }: { id: number;
 
 /* ------------------------------ montagne ------------------------------ */
 
-/* Décor : public/rummy/decor-montagne.webp (560 × 1080, portrait). On en montre la bande du sommet et des lacets. */
-const DECOR = { w: 560, h: 1080, summit: 262 };
-/** Sentier du décor, du pied (0 pt) au sommet (SUMMIT pts et plus), en pixels de l'image. */
-const TRAIL: [number, number][] = [[505, 470], [470, 450], [400, 437], [330, 425], [262, 412], [228, 400], [245, 380], [300, 362], [372, 345], [392, 330], [362, 305], [338, 285], [323, 263]];
-export const SUMMIT = 200;
-const SPREAD = 64; // px entre deux grimpeurs côte à côte
-
-/** Point du sentier à la fraction t (0 = pied, 1 = sommet), en pixels de l'image. */
-function along(t: number): [number, number] {
-  const seg = TRAIL.slice(1).map((p, i) => Math.hypot(p[0] - TRAIL[i][0], p[1] - TRAIL[i][1]));
-  let d = Math.max(0, Math.min(1, t)) * seg.reduce((x, y) => x + y, 0);
-  for (let i = 0; i < seg.length; i++) {
-    if (d <= seg[i] || i === seg.length - 1) {
-      const k = Math.min(1, d / seg[i]);
-      return [TRAIL[i][0] + (TRAIL[i + 1][0] - TRAIL[i][0]) * k, TRAIL[i][1] + (TRAIL[i + 1][1] - TRAIL[i][1]) * k];
-    }
-    d -= seg[i];
-  }
-  return TRAIL[TRAIL.length - 1];
-}
-
-/** Cadrage du décor dans une zone W × H : largeur pleine, sommet à 58 px du haut. */
-function framing(W: number, H: number) {
-  const s = W / DECOR.w;
-  const off = Math.max(0, Math.min(DECOR.summit * s - 58, DECOR.h * s - H));
-  return { s, off, at: ([x, y]: [number, number]): [number, number] => [x * s, y * s - off] };
-}
-
-/**
- * Position de chaque joueur, en pixels de la zone : on grimpe avec ses points
- * (50 pts = 25 % du sentier, 200 pts et plus = sommet). Les joueurs au même endroit se rangent côte à côte.
+/*
+ * Décor : public/rummy/decor-montagne.webp (560 × 1080). Le sentier, sa longueur et le cadrage sont dans lib/rummy/trail.ts :
+ * chaque grimpeur est posé sur le centre du sentier, à la fraction de sa longueur qui correspond à son score (200 pts = drapeau).
  */
-export function climbSpots(totals: number[], W: number, H: number): [number, number][] {
-  const f = framing(W, H);
-  const spots = totals.map((v) => f.at(along(v / SUMMIT)));
-  const groups: number[][] = [];
-  totals.map((v, i) => ({ v, i })).sort((p, q) => p.v - q.v).forEach(({ v, i }) => {
-    const g = groups[groups.length - 1];
-    if (g && Math.abs(totals[g[0]] - v) <= 6) g.push(i);
-    else groups.push([i]);
-  });
-  for (const g of groups) {
-    const [x, y] = spots[g[0]];
-    const left = Math.min(Math.max(x - ((g.length - 1) * SPREAD) / 2, 36), W - 36 - (g.length - 1) * SPREAD);
-    g.forEach((i, k) => (spots[i] = [g.length > 1 ? left + k * SPREAD : x, Math.min(y, H - 14)]));
-  }
-  return spots;
-}
+export { SUMMIT };
 
 export const CLIMB_COLORS = ["#e4572e", "#0ca678", "#4c6ef5", "#c2850a", "#d6336c", "#1098ad", "#7048e8"];
+
+/** taille d'une tête de grimpeur (px) : en dessous de cet écart, deux grimpeurs se chevauchent */
+const CLIMB_HEAD = 34;
+const ANIM_MS = 900;
+
+/**
+ * Progression affichée de chaque grimpeur : quand un score change, on anime la PROGRESSION (et non x / y),
+ * puis on recalcule le point du sentier à chaque image : le grimpeur suit les virages au lieu de les couper.
+ */
+function useClimb(targets: Record<string, number>) {
+  const [shown, setShown] = useState<Record<string, number>>(targets);
+  const from = useRef<Record<string, number>>(targets);
+  const key = Object.entries(targets).map(([k, v]) => `${k}:${v}`).join("|");
+  useEffect(() => {
+    const start = performance.now();
+    const base = { ...from.current };
+    let raf = 0;
+    const tick = (now: number) => {
+      const k = Math.min(1, (now - start) / ANIM_MS);
+      const e = 1 - Math.pow(1 - k, 3); // ralentit à l'arrivée
+      const next: Record<string, number> = {};
+      for (const [id, to] of Object.entries(targets)) {
+        const a = base[id] ?? to;
+        next[id] = a + (to - a) * e;
+      }
+      from.current = next;
+      setShown(next);
+      if (k < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  return shown;
+}
 
 function Mountain({ room, turnRef, children }: { room: RoomView; turnRef: RefObject<HTMLDivElement | null>; children?: React.ReactNode }) {
   const { t } = useLang();
   const ref = useRef<HTMLElement>(null);
   const { w, h } = useSize(ref);
-  const ranked = [...room.players].sort((a, b) => a.total - b.total || room.order.indexOf(a.id) - room.order.indexOf(b.id));
-  const spots = climbSpots(ranked.map((p) => p.total), w, h);
   const f = framing(w, h);
-  const [fx, fy] = f.at(TRAIL[TRAIL.length - 1]);
+  const [fx, fy] = f.at(TRAIL_END);
+
+  // mode diagnostic (désactivé par défaut) : ajouter ?diag=1 à l'adresse de la partie
+  const [diag, setDiag] = useState(false);
+  const [testScore, setTestScore] = useState(0);
+  useEffect(() => setDiag(new URLSearchParams(window.location.search).get("diag") === "1"), []);
+
+  const targets = useMemo(() => {
+    const o: Record<string, number> = Object.fromEntries(room.players.map((p) => [p.id, progressOf(p.total)]));
+    if (diag) o.__test = progressOf(testScore);
+    return o;
+  }, [room.players, diag, testScore]);
+  const shown = useClimb(targets);
+
+  // ordre d'affichage : les plus avancés derrière, le joueur dont c'est le tour puis moi par-dessus
+  const order = [...room.players].sort((a, b) => b.total - a.total || room.order.indexOf(b.id) - room.order.indexOf(a.id));
+  const z = (id: string) => (id === room.me?.id ? 30 : id === room.current ? 20 : 10 + order.findIndex((p) => p.id === id));
+  // position de chaque grimpeur : le point du sentier (ancrage = bas de la tête, au centre)
+  const spots = Object.fromEntries(Object.entries(shown).map(([id, p]) => [id, f.at(pointAt(p))]));
+  // grimpeurs qui se chevauchent : un peu plus petits, sans les déplacer hors du sentier
+  const crowded = (id: string) => Object.entries(spots).some(([o, s]) => o !== id && o !== "__test" && Math.hypot(s[0] - spots[id][0], s[1] - spots[id][1]) < CLIMB_HEAD * 0.8);
+
   return (
     <section className="rm-mountain" ref={ref} aria-label={t("Classement", "Ranking")}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img className="rm-decor" src="/rummy/decor-montagne.webp" alt="" style={{ width: w || "100%", top: -f.off }} />
-      {/* à qui de jouer (remplace l'ancienne phrase sur le sommet) */}
+      {/* à qui de jouer */}
       <span className={`rm-hint ${room.current === room.me?.id ? "mine" : ""}`}>
         {room.current === room.me?.id ? t("À toi !", "Your turn!") : t(`${nameOf(room, room.current).split(" ")[0]} joue`, `${nameOf(room, room.current).split(" ")[0]} is playing`)}
         {room.outPlayer && <> · {t("dernier tour", "last turn")}</>}
       </span>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       {w > 0 && <img className="rm-flag" src="/rummy/drapeau-sommet.webp" alt="" style={{ left: fx + 6, top: fy }} />}
-      {w > 0 && ranked.map((p, i) => {
-        const [x, y] = spots[i];
+
+      {w > 0 && diag && (
+        <svg className="rm-diag" viewBox={`0 0 ${DECOR.w} ${DECOR.h}`} style={{ top: -f.off, width: w, height: DECOR.h * f.s }} aria-hidden="true">
+          <path d={TRAIL_D} fill="none" stroke="#e03131" strokeWidth={2 / f.s} />
+          {Array.from({ length: 21 }, (_, i) => {
+            const [x, y] = pointAt(i / 20);
+            return (
+              <g key={i}>
+                <circle cx={x} cy={y} r={3 / f.s} fill={i === 0 ? "#2f9e44" : i === 20 ? "#e03131" : "#ffd43b"} stroke="#000" strokeWidth={0.6 / f.s} />
+                {i % 2 === 0 && <text x={x + 5 / f.s} y={y - 3 / f.s} fontSize={8 / f.s} fill="#000" stroke="#fff" strokeWidth={2 / f.s} paintOrder="stroke">{i * 5}% ({Math.round(x)},{Math.round(y)})</text>}
+              </g>
+            );
+          })}
+        </svg>
+      )}
+
+      {w > 0 && room.players.map((p) => {
+        const [x, y] = spots[p.id] ?? [0, 0];
         const me = p.id === room.me?.id;
         const turn = p.id === room.current;
         return (
           <div
             key={p.id}
             ref={turn ? turnRef : undefined}
-            className={`rm-climber ${me ? "me" : ""} ${turn ? "turn" : ""}`}
-            style={{ left: x, top: y, ["--pc" as string]: CLIMB_COLORS[room.order.indexOf(p.id) % CLIMB_COLORS.length] }}
+            className={`rm-climber ${me ? "me" : ""} ${turn ? "turn" : ""} ${crowded(p.id) ? "crowd" : ""}`}
+            style={{ left: x, top: y, zIndex: z(p.id), ["--pc" as string]: CLIMB_COLORS[room.order.indexOf(p.id) % CLIMB_COLORS.length] }}
           >
             <span className="rm-head">
               {p.look ? (
@@ -307,11 +334,25 @@ function Mountain({ room, turnRef, children }: { room: RoomView; turnRef: RefObj
                 <span className="rm-initial">{p.name.charAt(0).toUpperCase()}</span>
               )}
             </span>
-            {/* plus de nom ni de score sous les grimpeurs (on les voit au récap de la manche) ; la couronne reste pour celui qui est sorti */}
+            {/* la couronne reste pour celui qui est sorti */}
             {room.outPlayer === p.id && <span className="rm-crown" aria-label={t("Sorti", "Out")}>👑</span>}
+            {diag && <span className="rm-diag-tag">{Math.round((shown[p.id] ?? 0) * 1000) / 10}%</span>}
           </div>
         );
       })}
+      {w > 0 && diag && Object.entries(spots).map(([id, [x, y]]) => <span key={`a-${id}`} className="rm-anchor" style={{ left: x, top: y }} />)}
+      {w > 0 && diag && (
+        <>
+          <div className="rm-climber rm-ghost" style={{ left: spots.__test?.[0] ?? 0, top: spots.__test?.[1] ?? 0, zIndex: 40 }}>
+            <span className="rm-head"><span className="rm-initial">T</span></span>
+            <span className="rm-diag-tag">{testScore} pts · {Math.round((shown.__test ?? 0) * 1000) / 10}%</span>
+          </div>
+          <label className="rm-diag-slider">
+            {t("Score test", "Test score")} : {testScore}
+            <input type="range" min={0} max={250} value={testScore} onChange={(e) => setTestScore(Number(e.target.value))} />
+          </label>
+        </>
+      )}
       <span className="rm-flowers" aria-hidden />
       {/* en bas à gauche de la montagne : joker de la manche et tri de la main */}
       {children && <div className="rm-mtools">{children}</div>}
