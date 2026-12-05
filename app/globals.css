@@ -472,3 +472,13 @@ table.tally td { padding: 4px 6px; border-bottom: 1px solid var(--glass-line); }
   .jx-dots button img { width: 100%; height: 100%; object-fit: contain; }
   .jx-dots button.active { border-color: transparent; outline: 3px solid var(--glow); }
 }
+/* barre du bas côté élève : sans menu, retour en haut (components/StudentBar.tsx) */
+.mtop { display: none; }
+@media (max-width: 640px) {
+  .mtop { display: flex; padding: 0 16px; }
+  .topbar.has-mobile-bar .topbar-menu { display: none !important; }
+  .mbar > * { font-size: .7rem; padding: 4px 2px; white-space: nowrap; }
+  .mbar:has(> :nth-child(6)) > * { font-size: .6rem; letter-spacing: -.01em; }
+  .mbar-flag { width: 30px; height: 21px; border-radius: 5px; overflow: hidden; display: block; box-shadow: 0 0 0 1px var(--glass-line); }
+  .mbar .mbar-flag svg { width: 100%; height: 100%; display: block; stroke: none; }
+}

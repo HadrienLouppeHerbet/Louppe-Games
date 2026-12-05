@@ -57,7 +57,7 @@ export function useLang(): Ctx {
 }
 
 /** Drapeaux en SVG (les emojis drapeaux ne s'affichent pas sous Windows). */
-function FlagFr() {
+export function FlagFr() {
   return (
     <svg viewBox="0 0 3 2" aria-hidden="true">
       <rect width="1" height="2" fill="#002654" />
@@ -67,7 +67,7 @@ function FlagFr() {
   );
 }
 
-function FlagEn() {
+export function FlagEn() {
   return (
     <svg viewBox="0 0 60 30" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
       <clipPath id="lg-uk-clip">
