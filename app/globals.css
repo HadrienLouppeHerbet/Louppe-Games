@@ -502,9 +502,9 @@ table.tally td { padding: 4px 6px; border-bottom: 1px solid var(--glass-line); }
 .lobby-status b { font-size: 1.05rem; }
 @media (max-width: 380px) { .lobby-head { width: 52px; height: 52px; } .lobby-seat { width: 70px; } }
 /* liste des salles d'un jeu : bandeau + onglets (components/common.tsx, RoomList) */
-.rl-banner { position: relative; overflow: hidden; display: flex; align-items: center; min-height: 150px; padding: 16px; border-radius: 22px; background: radial-gradient(circle at 80% 50%, #3a5f99, #0d2150 70%); border: 1px solid var(--glass-line); }
+.rl-banner { position: relative; overflow: hidden; display: flex; align-items: center; min-height: 120px; padding: 16px; border-radius: 22px; background: radial-gradient(circle at 80% 50%, #3a5f99, #0d2150 70%); border: 1px solid var(--glass-line); }
 .rl-banner-text { position: relative; z-index: 1; max-width: 62%; }
-.rl-banner h1 { margin: 0; font-size: clamp(1.9rem, 7vw, 2.6rem); line-height: 1; text-align: left; }
+.rl-banner h1 { margin: 0 0 12px; font-size: clamp(1.9rem, 7vw, 2.6rem); line-height: 1; text-align: left; }
 .rl-banner p { margin: 6px 0 10px; font-size: .85rem; color: #d6defa; line-height: 1.35; }
 .rl-banner img { position: absolute; right: -8px; bottom: -14px; width: min(46%, 200px); aspect-ratio: 1; object-fit: contain; }
 .rl-tabs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; padding: 4px; border-radius: 14px; background: rgba(4, 14, 38, .7); }

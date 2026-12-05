@@ -54,8 +54,11 @@ type RoomTab = "join" | "create" | "solo";
  * « Rejoindre » (les salles), « Créer » (sa salle d'élève, ou le lien formateur) et « Robots » (`solo`, si le jeu en a).
  * `tools` remplace le bouton Règles si fourni.
  */
-export function RoomList({ slug, title, intro, rules, tools, solo, hosting }: {
-  slug: string; title: React.ReactNode; intro: React.ReactNode; rules?: React.ReactNode; tools?: React.ReactNode;
+export function RoomList({ slug, title, rules, tools, solo, hosting }: {
+  slug: string; title: React.ReactNode;
+  /** résumé du jeu : plus affiché ici (il est dans les règles), gardé pour mémoire */
+  intro?: React.ReactNode;
+  rules?: React.ReactNode; tools?: React.ReactNode;
   /** onglet « Robots » : partie contre des joueurs virtuels */
   solo?: React.ReactNode;
   /** les élèves peuvent créer leur propre salle (nombre de joueurs : min, max, par défaut) */
@@ -97,7 +100,6 @@ export function RoomList({ slug, title, intro, rules, tools, solo, hosting }: {
         <section className="rl-banner">
           <div className="rl-banner-text">
             <h1>{title}</h1>
-            <p>{intro}</p>
             <div className="row">{tools ?? <RulesButton>{rules}</RulesButton>}</div>
           </div>
           {/* eslint-disable-next-line @next/next/no-img-element */}
