@@ -224,3 +224,9 @@ body:has(.rm-app) .card-flyer .st { display: none; }
 /* le nombre de points écrit dans le pointeur de la jauge */
 .rm-mark { min-width: 26px; width: auto; height: 22px; padding: 0 4px; border-radius: 11px; box-sizing: border-box; display: grid; place-items: center; color: #fff; font-size: .72rem; font-weight: 900; line-height: 1; text-shadow: 0 1px 0 rgba(0, 0, 0, .3); }
 .rm-gauge.bar-only { padding: 8px 14px; }
+/* joker et tri posés en bas à gauche de la montagne (les grimpeurs partent du bas à droite) */
+.rm-mtools { position: absolute; left: 8px; bottom: 6px; z-index: 2; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.rm-mtools .rm-sort { align-self: flex-start; background: rgba(255, 255, 255, .8); }
+.rm-hand { overflow: hidden; }
+.rm-mtools .rm-sort button { padding: 4px 9px; }
+.rm-mtools .rm-wild { font-size: .76rem; padding: 2px 10px; }

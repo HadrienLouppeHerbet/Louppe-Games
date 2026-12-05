@@ -265,7 +265,7 @@ export function climbSpots(totals: number[], W: number, H: number): [number, num
 
 export const CLIMB_COLORS = ["#e4572e", "#0ca678", "#4c6ef5", "#c2850a", "#d6336c", "#1098ad", "#7048e8"];
 
-function Mountain({ room, turnRef }: { room: RoomView; turnRef: RefObject<HTMLDivElement | null> }) {
+function Mountain({ room, turnRef, children }: { room: RoomView; turnRef: RefObject<HTMLDivElement | null>; children?: React.ReactNode }) {
   const { t } = useLang();
   const ref = useRef<HTMLElement>(null);
   const { w, h } = useSize(ref);
@@ -313,6 +313,8 @@ function Mountain({ room, turnRef }: { room: RoomView; turnRef: RefObject<HTMLDi
         );
       })}
       <span className="rm-flowers" aria-hidden />
+      {/* en bas à gauche de la montagne : joker de la manche et tri de la main */}
+      {children && <div className="rm-mtools">{children}</div>}
     </section>
   );
 }
@@ -408,6 +410,20 @@ export function RummyTableApp({ room, act }: { room: RoomView; act: Act }) {
     return out;
   }, [freeHand, free.perRow, mine]);
 
+  // largeur réelle de chaque rangée (cadres des combinaisons, espaces) : si ça déborde, les cartes rapetissent
+  const cw = useMemo(() => {
+    if (!box.w) return free.cw;
+    let c = free.cw;
+    for (const row of rows) {
+      const n = row.reduce((s, p) => s + p.cards.length, 0);
+      if (!n) continue;
+      let fixed = (row.length - 1) * 4; // espace entre les morceaux de la rangée
+      for (const p of row) fixed += (p.cards.length - 1) * (p.block === null ? 4 : 3) + (p.block === null ? 0 : 2 * (4 + BORDER));
+      c = Math.min(c, (box.w - 6 - fixed) / n);
+    }
+    return Math.max(16, Math.floor(c));
+  }, [rows, free.cw, box.w]);
+
   const wildName = lang === "fr" ? (wild === 11 ? "Valet" : wild === 12 ? "Dame" : wild === 13 ? "Roi" : String(wild)) : wild === 11 ? "Jack" : wild === 12 ? "Queen" : wild === 13 ? "King" : String(wild);
   const selName = selected === null ? "" : (() => { const c = card(selected); return c.joker ? "joker" : `${rankOf(c.rank, lang)} ${SUITS[c.suit].symbol}`; })();
 
@@ -425,20 +441,18 @@ export function RummyTableApp({ room, act }: { room: RoomView; act: Act }) {
         <button className="rm-round" onClick={() => setModal("rules")} aria-label={t("Règles", "Rules")}>?</button>
       </header>
 
-      <Mountain room={room} turnRef={turnRef} />
+      <Mountain room={room} turnRef={turnRef}>
+        <span className="rm-wild">★ {wildName} = joker</span>
+        <div className="rm-sort" role="group" aria-label={t("Trier ma main", "Sort my hand")}>
+          {([["rank", t("Valeur", "Value"), t("Trier par valeur", "Sort by value")], ["suit", t("Famille", "Suit"), t("Trier par famille", "Sort by suit")]] as [SortMode, string, string][]).map(([m, label, full]) => (
+            <button key={m} type="button" onClick={() => sortBy(m)} title={full} aria-label={full}>{label}</button>
+          ))}
+        </div>
+      </Mountain>
 
       <main className="rm-meadow">
         {err && <div className="rm-err rm-err-float" onClick={() => setErr(null)}>{err}</div>}
         <div className="rm-play">
-          {/* au-dessus de Finir et de la pioche : le tri de la main ; à droite, le joker de la manche */}
-          <div className="rm-tools">
-            <div className="rm-sort" role="group" aria-label={t("Trier ma main", "Sort my hand")}>
-              {([["rank", t("Par valeur", "By value")], ["suit", t("Par famille", "By suit")]] as [SortMode, string][]).map(([m, label]) => (
-                <button key={m} type="button" onClick={() => sortBy(m)}>{label}</button>
-              ))}
-            </div>
-            <span className="rm-wild">★ {wildName} = joker</span>
-          </div>
           <div className="rm-piles">
           {/* à gauche de la pioche : Finir (grisé tant qu'on ne peut pas sortir) */}
           <button
@@ -490,7 +504,7 @@ export function RummyTableApp({ room, act }: { room: RoomView; act: Act }) {
                     <RmCard
                       id={id}
                       wild={wild}
-                      cw={free.cw}
+                      cw={cw}
                       selected={selected === id}
                       onClick={canDiscard && !busy ? () => setSelected(selected === id ? null : id) : undefined}
                     />
