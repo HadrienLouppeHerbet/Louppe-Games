@@ -3,12 +3,13 @@ import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import StudentBar from "@/components/StudentBar";
+import { Lobby } from "@/components/common";
 import { HostBar } from "@/components/HostRoom";
 import RoomChat from "@/components/RoomChat";
 import ImposterTools from "@/components/imposter/Tools";
 import { EndPanel, History, impostersLeft, nameOf, OrderPanel, RevealPanel } from "@/components/imposter/Board";
 import { api, loadCreds, saveCreds, usePoll, useSession, type Creds, POLL } from "@/lib/client";
-import { seats, type RoomView } from "@/lib/imposter/logic";
+import { type RoomView } from "@/lib/imposter/logic";
 import { useLang } from "@/lib/i18n";
 import { Who } from "@/components/AvatarView";
 
@@ -91,7 +92,12 @@ function GameScreen() {
             )}
             {room.phase === "lobby" ? (
               <Lobby
-                room={room}
+                game="imposter"
+                players={room.players}
+                maxPlayers={room.maxPlayers}
+                autoStart={room.autoStart}
+                host={(room as { host?: string | null }).host}
+                meId={room.me?.id ?? null}
                 canJoin={!tv && !!session?.student}
                 onJoin={join}
                 onLeave={async () => {
@@ -99,6 +105,7 @@ function GameScreen() {
                   saveCreds("imposter", id, null);
                   router.push("/imposter");
                 }}
+                extra={room.imposters > 1 ? <div className="badge red" style={{ alignSelf: "center" }}>🕵️ {t(`${room.imposters} imposteurs dans cette partie`, `${room.imposters} imposters in this game`)}</div> : undefined}
               />
             ) : (
               <InGame room={room} act={act} tv={tv} />
@@ -106,64 +113,6 @@ function GameScreen() {
           </>
         )}
       </main>
-    </div>
-  );
-}
-
-function Lobby({
-  room,
-  canJoin,
-  onJoin,
-  onLeave,
-}: {
-  room: RoomView;
-  canJoin: boolean;
-  onJoin: () => Promise<void>;
-  onLeave: () => Promise<void>;
-}) {
-  const { t } = useLang();
-  /** salle d'élève : l'élève hôte lance la partie */
-  const host = (room as { host?: string | null }).host;
-  const [err, setErr] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-
-  async function run(fn: () => Promise<void>) {
-    setErr(null);
-    setBusy(true);
-    try {
-      await fn();
-    } catch (e) {
-      setErr((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  const full = room.players.length >= room.maxPlayers;
-  return (
-    <div className="card stack center">
-      <div className="big-result">
-        {seats(room.players.length, room.maxPlayers).replace("/", " / ")}
-      </div>
-      <p className="muted pulse">
-        {full
-          ? (host ? t(`La salle est complète — ${host} (l'hôte) va lancer la partie…`, `The room is full — ${host} (the host) will start the game…`) : t("La salle est complète — le formateur va lancer la partie…", "The room is full — your teacher will start the game…"))
-          : room.autoStart
-            ? t("En attente des joueurs… La partie démarre quand la salle est complète.", "Waiting for players… The game starts when the room is full.")
-            : (host ? t(`En attente des joueurs… ${host} (l'hôte) lancera la partie.`, `Waiting for players… ${host} (the host) will start the game.`) : t("En attente des joueurs… Le formateur lancera la partie.", "Waiting for players… Your teacher will start the game."))}
-      </p>
-      {room.imposters > 1 && <div className="badge red" style={{ alignSelf: "center" }}>🕵️ {t(`${room.imposters} imposteurs dans cette partie`, `${room.imposters} imposters in this game`)}</div>}
-      <div className="players" style={{ justifyContent: "center" }}>
-        {room.players.map((p) => (
-          <span key={p.id} className={`chip ${room.me?.id === p.id ? "me" : ""}`}><Who p={p} /></span>
-        ))}
-      </div>
-      {room.me ? (
-        <button className="btn ghost small" style={{ alignSelf: "center" }} disabled={busy} onClick={() => run(onLeave)}>{t("Quitter la salle", "Leave the room")}</button>
-      ) : canJoin && !full ? (
-        <button className="btn" style={{ alignSelf: "center" }} disabled={busy} onClick={() => run(onJoin)}>{t("Rejoindre cette salle", "Join this room")}</button>
-      ) : null}
-      {err && <div className="error">{err}</div>}
     </div>
   );
 }

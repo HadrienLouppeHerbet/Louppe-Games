@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import StudentBar from "@/components/StudentBar";
+import { Lobby } from "@/components/common";
 import { HostBar } from "@/components/HostRoom";
 import RoomChat from "@/components/RoomChat";
 import GmConsole from "@/components/werewolf/GmConsole";
@@ -102,19 +103,25 @@ function PlayerScreen({ room, act, onLeft }: { room: RoomView; act: (b: Record<s
   }
 
   if (room.phase === "lobby") {
+    // même salle d'attente que les autres jeux : la table, les joueurs assis autour
     return (
-      <div className="card stack center">
-        <div className="big-result">{room.players.length} / {room.maxPlayers}</div>
-        <p className="muted pulse" style={{ margin: 0 }}>
-          {room.hasGm ? t(`Maître du jeu : ${room.gmName}. `, `Game master: ${room.gmName}. `) : t("Pas encore de maître du jeu. ", "No game master yet. ")}
-          {room.autoStart ? t("La partie démarre quand le village est complet.", "The game starts when the village is full.") : room.host ? t(`${room.host} (l'hôte) lancera la partie.`, `${room.host} (the host) will start the game.`) : t("Le formateur lancera la partie.", "Your teacher will start the game.")}
-        </p>
-        <div className="players" style={{ justifyContent: "center" }}>
-          {room.players.map((p) => <span key={p.id} className={`chip ${me?.id === p.id ? "me" : ""}`}><Who p={p} /></span>)}
-        </div>
-        <div className="small muted">{t("Rôles en jeu", "Roles in play")} : {room.composition.map((r) => ROLES[r].emoji).join(" ")}</div>
-        {me && <LeaveButton act={act} onLeft={onLeft} />}
-      </div>
+      <Lobby
+        game="werewolf"
+        players={room.players}
+        maxPlayers={room.maxPlayers}
+        autoStart={room.autoStart}
+        host={room.host}
+        meId={me?.id ?? null}
+        canJoin={false}
+        onJoin={async () => {}}
+        onLeave={async () => { await act({ action: "leave" }); onLeft(); }}
+        extra={
+          <div className="small muted">
+            {room.hasGm ? t(`Maître du jeu : ${room.gmName}`, `Game master: ${room.gmName}`) : t("Pas encore de maître du jeu", "No game master yet")}
+            {" · "}{t("Rôles en jeu", "Roles in play")} : {room.composition.map((r) => ROLES[r].emoji).join(" ")}
+          </div>
+        }
+      />
     );
   }
 

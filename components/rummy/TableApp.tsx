@@ -79,7 +79,9 @@ function freeLayout(n: number, W: number, H: number, framed = false) {
   if (!n || W <= 0 || H <= 0) return best;
   const extraH = framed ? HEAD + 2 * (PAD + BORDER) : 0;
   const extraW = framed ? 4 * (PAD + BORDER) : 0;
-  for (let r = 1; r <= 3; r++) {
+  // une seule rangée jusqu'à 6 cartes ; 3 rangées seulement pour une grosse main
+  const maxRows = n <= 6 ? 1 : n <= 10 ? 2 : 3;
+  for (let r = 1; r <= maxRows; r++) {
     const perRow = Math.ceil(n / r);
     const cw = Math.floor(Math.min(MAX_CW, (W - extraW - (perRow - 1) * 4) / perRow, (H - (r - 1) * GAP - r * extraH) / r / 1.4));
     if (cw > best.cw) best = { cw, perRow };
@@ -305,10 +307,8 @@ function Mountain({ room, turnRef, children }: { room: RoomView; turnRef: RefObj
                 <span className="rm-initial">{p.name.charAt(0).toUpperCase()}</span>
               )}
             </span>
-            <span className="rm-tag">
-              {room.outPlayer === p.id && "👑 "}
-              {me ? t("Toi", "You") : p.name.split(" ")[0]} · {p.total}
-            </span>
+            {/* plus de nom ni de score sous les grimpeurs (on les voit au récap de la manche) ; la couronne reste pour celui qui est sorti */}
+            {room.outPlayer === p.id && <span className="rm-crown" aria-label={t("Sorti", "Out")}>👑</span>}
           </div>
         );
       })}
