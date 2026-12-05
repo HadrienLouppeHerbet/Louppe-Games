@@ -1,6 +1,6 @@
-import "./dossier.css";
+import "../dossier.css";
 
-/** Toutes les pages élèves de L'Imposteur portent le style « Dossier secret ». */
+/** Dans une partie (salle d’attente comprise), L’Imposteur prend le style « Dossier secret ». */
 export default function ImposterLayout({ children }: { children: React.ReactNode }) {
   return <div className="theme-dossier">{children}</div>;
 }

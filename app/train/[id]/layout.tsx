@@ -1,6 +1,6 @@
-import "./sunset.css";
+import "../sunset.css";
 
-/** Toutes les pages élèves du Dernier Wagon portent le style « Coucher de soleil ». */
+/** Dans une partie (salle d’attente comprise), le Dernier Wagon prend le style « Coucher de soleil ». */
 export default function TrainLayout({ children }: { children: React.ReactNode }) {
   return <div className="theme-sunset">{children}</div>;
 }
