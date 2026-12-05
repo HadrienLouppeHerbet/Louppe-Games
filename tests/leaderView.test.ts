@@ -12,8 +12,8 @@ const rows: RowLike[] = [
 ];
 
 test("points par jeu et tous jeux confondus", () => {
-  assert.deepEqual(statsFor(rows[0], ALL), { pts: 40, games: 4, wins: 3 });
-  assert.deepEqual(statsFor(rows[1], "imposter"), { pts: 0, games: 0, wins: 0 });
+  assert.deepEqual(statsFor(rows[0], ALL), { pts: 40, games: 4, wins: 3, placeSum: 0, placed: 0 });
+  assert.deepEqual(statsFor(rows[1], "imposter"), { pts: 0, games: 0, wins: 0, placeSum: 0, placed: 0 });
 });
 
 test("classement : seuls ceux qui ont joué, points puis victoires", () => {
@@ -39,4 +39,12 @@ test("classes : somme des élèves qui ont joué", () => {
   const cls = classRanking(rows, ALL);
   assert.deepEqual(cls.map((c) => [c.id, c.pts, c.students, c.rank]), [["C2", 60, 2, 1], ["C1", 60, 2, 2]]);
   assert.equal(placeOf(cls, "C3"), null);
+});
+
+test("classement moyen par partie", async () => {
+  const { avgPlace } = await import("../lib/leaderView.ts");
+  const r: RowLike = { id: "x", name: "X", classe: "C", games: { rummy: { pts: 20, games: 3, wins: 1, placeSum: 6, placed: 3 }, imposter: { pts: 10, games: 1, wins: 1, placeSum: 1, placed: 1 }, train: { pts: 3, games: 1, wins: 0 } } };
+  assert.equal(avgPlace(statsFor(r, "rummy")), 2);
+  assert.equal(avgPlace(statsFor(r, ALL)), 7 / 4);
+  assert.equal(avgPlace(statsFor(r, "train")), null);
 });

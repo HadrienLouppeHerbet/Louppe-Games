@@ -14,7 +14,7 @@ export const repo = createRepo<Room>(
       const t = r.teams.find((x) => x.id === p.teamId);
       const place = Math.max(0, r.ranking.indexOf(p.teamId ?? "")) + 1;
       const detail = t ? `${t.symbol} ${t.name} · ${place}${place === 1 ? "re" : "e"} · ${Math.round(t.score)} pts` : undefined;
-      return { name: p.name, result: r.winners.includes(p.teamId ?? "") ? "win" : "lose", detail, detailEn: detail };
+      return { name: p.name, result: r.winners.includes(p.teamId ?? "") ? "win" : "lose", detail, detailEn: detail, place: t ? place : undefined };
     }),
 );
 

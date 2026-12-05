@@ -6,16 +6,18 @@ import StudentBar from "@/components/StudentBar";
 import { api, useSession } from "@/lib/client";
 import { GAMES } from "@/lib/games";
 import { useLang } from "@/lib/i18n";
-import { ALL, classRanking, placeOf, studentRanking, type Place, type Stats } from "@/lib/leaderView";
+import { Modal } from "@/components/common";
+import { ALL, avgPlace, classRanking, placeOf, studentRanking, type Place, type Stats } from "@/lib/leaderView";
 import type { LeaderRow } from "@/lib/points";
 
 type Data = { rows: LeaderRow[]; me: string | null; registered: boolean };
 type View = "eleves" | "classes";
 /** une marche du podium : élève (avatar) ou classe */
-type Step = Stats & { id: string; name: string; rank: number; avatar?: LeaderRow["avatar"] };
+type Step = Stats & { id: string; name: string; rank: number; avatar?: LeaderRow["avatar"]; classe?: string; students?: number };
 
 /**
- * Classement, tout sur un écran : sa place (tous les jeux), le podium du jeu choisi,
+ * Classement, tout sur un écran : sa place dans le classement regardé (tous les jeux ou le jeu choisi),
+ * le podium de ce classement (toucher une marche : parties et classement moyen du joueur),
  * puis sa place dans chaque jeu (toucher une tuile affiche le podium de ce jeu).
  * Vue « Classes » : même page, pour les classes et la sienne.
  */
@@ -26,6 +28,7 @@ export default function Classement() {
   const [error, setError] = useState<string | null>(null);
   const [view, setView] = useState<View>("eleves");
   const [game, setGame] = useState<string>(ALL);
+  const [picked, setPicked] = useState<Step | null>(null);
 
   useEffect(() => {
     api<Data>("/api/classement").then(setData, (e: Error) => setError(e.message));
@@ -44,7 +47,7 @@ export default function Classement() {
     };
   }, [rows, view]);
 
-  const overall = placeOf(rankingFor(ALL), myId);
+  const current = placeOf(rankingFor(game), myId);
   const podium = rankingFor(game).slice(0, 3);
   const perGame = GAMES.map((g) => ({ g, place: placeOf(rankingFor(g.slug), myId) }));
   const best = perGame.filter((x) => x.place).sort((a, b) => a.place!.me.rank - b.place!.me.rank || b.place!.me.pts - a.place!.me.pts)[0]?.g.slug;
@@ -82,10 +85,13 @@ export default function Classement() {
               </section>
             ) : (
               <MyPlace
-                place={overall}
+                place={current}
                 view={view}
                 avatar={rows.find((r) => r.id === data.me)?.avatar ?? null}
-                label={view === "eleves" ? t("Ta place · tous les jeux", "Your place · all games") : t(`Ta classe (${myClasse ?? "?"}) · tous les jeux`, `Your class (${myClasse ?? "?"}) · all games`)}
+                label={(() => {
+                  const where = game === ALL ? t("tous les jeux", "all games") : gameName(game);
+                  return view === "eleves" ? t(`Ta place · ${where}`, `Your place · ${where}`) : t(`Ta classe (${myClasse ?? "?"}) · ${where}`, `Your class (${myClasse ?? "?"}) · ${where}`);
+                })()}
                 ord={ord}
               />
             )}
@@ -105,7 +111,7 @@ export default function Classement() {
                     return (
                       <div key={i} className={`lbx-step s${i + 1} ${s && s.id === myId ? "me" : ""}`}>
                         {s && (
-                          <>
+                          <button className="lbx-step-btn" onClick={() => setPicked(s)} title={t("Voir ses parties", "See their games")}>
                             {i === 0 && (
                               <svg className="lbx-crown" viewBox="0 0 30 20" aria-hidden="true"><path d="M2 18 L5 4 L11 11 L15 2 L19 11 L25 4 L28 18 Z" /></svg>
                             )}
@@ -114,7 +120,7 @@ export default function Classement() {
                             </span>
                             <b className="lbx-name">{s.name || t("(sans classe)", "(no class)")}</b>
                             <span className="lbx-pts">{s.pts} pts</span>
-                          </>
+                          </button>
                         )}
                         <div className="lbx-block">{s ? s.rank : ""}</div>
                       </div>
@@ -150,6 +156,29 @@ export default function Classement() {
                   ))}
                 </div>
               </section>
+            )}
+
+            {picked && (
+              <Modal title={picked.name || t("(sans classe)", "(no class)")} onClose={() => setPicked(null)}>
+                <div className="lbx-pick">
+                  <span className="lbx-pick-face">
+                    {view === "eleves" && picked.avatar ? <AvatarView avatar={picked.avatar} size="100%" crop="tete" /> : <span className="lbx-initial">{(picked.name || "?").slice(0, view === "eleves" ? 1 : 4)}</span>}
+                  </span>
+                  <div>
+                    <div className="lbx-pick-where">
+                      {picked.rank}{ord(picked.rank)} · {game === ALL ? t("tous les jeux", "all games") : gameName(game)}
+                      {view === "eleves" && picked.classe ? <> · {picked.classe}</> : null}
+                      {view === "classes" && picked.students ? <> · {picked.students} {t("élèves", "students")}</> : null}
+                    </div>
+                    <div className="lbx-pick-stats">
+                      <div><b>{picked.games}</b><span>{t("parties", "games")}</span></div>
+                      <div><b>{(() => { const a = avgPlace(picked); return a === null ? "—" : <>{a.toLocaleString(lang === "en" ? "en" : "fr", { maximumFractionDigits: 1 })}<sup>{ord(Math.round(a))}</sup></>; })()}</b><span>{t("classement moyen par partie", "average place per game")}</span></div>
+                      <div><b>{picked.wins}</b><span>{t("victoires", "wins")}</span></div>
+                      <div><b>{picked.pts}</b><span>points</span></div>
+                    </div>
+                  </div>
+                </div>
+              </Modal>
             )}
 
             <details className="lbx-how small">

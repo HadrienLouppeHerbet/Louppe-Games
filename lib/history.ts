@@ -7,8 +7,26 @@ import { getSchool } from "./school.ts";
 import { kv } from "./store.ts";
 
 export type GameResult = "win" | "lose" | "draw";
-export type Outcome = { name: string; result: GameResult; detail?: string; detailEn?: string };
-export type HistoryEntry = { game: string; room: string; at: number; result: GameResult; players: number; detail?: string; detailEn?: string; points?: number };
+/** `place` : rang du joueur à la fin de la partie (1 = premier ; jeux en équipes : 1 gagnants, 2 perdants) */
+export type Outcome = { name: string; result: GameResult; detail?: string; detailEn?: string; place?: number };
+export type HistoryEntry = { game: string; room: string; at: number; result: GameResult; players: number; detail?: string; detailEn?: string; points?: number; place?: number };
+
+/** Rangs « de compétition » (ex æquo au même rang) d'après un score ; `lowWins` : le plus petit score gagne. */
+export function placesBy<T>(list: T[], score: (x: T) => number, lowWins = false): number[] {
+  const s = list.map(score);
+  return s.map((v) => 1 + s.filter((o) => (lowWins ? o < v : o > v)).length);
+}
+
+/** Place d'une partie de l'historique : enregistrée, sinon déduite (anciennes parties). */
+export function placeOfEntry(e: HistoryEntry): number | undefined {
+  if (typeof e.place === "number") return e.place;
+  const m = e.detail && /· (\d+)(?:re|er|e) ·/.exec(e.detail); // Rural Empire : « 🐄 Les Vaches · 2e · 120 pts »
+  if (m) return Number(m[1]);
+  if (e.game === "imposter" || e.game === "werewolf") return e.result === "win" ? 1 : 2;
+  if (e.result === "win") return 1;
+  if (e.players === 2) return 2;
+  return undefined; // inconnue
+}
 
 const MAX = 100;
 const key = (studentId: string) => `history:${studentId}`;
@@ -37,9 +55,9 @@ export async function logIfEnded<R extends Endable>(game: string, room: R, outco
       list.map(async (o) => {
         const id = byName.get(o.name.toLowerCase());
         if (!id) return; // invité : pas d'historique
-        const points = await addGame(id, game, o.result, vsBots);
+        const points = await addGame(id, game, o.result, vsBots, o.place);
         const h = await getHistory(id);
-        h.unshift({ game, room: room.name, at, result: o.result, players: list.length, detail: o.detail, detailEn: o.detailEn, points });
+        h.unshift({ game, room: room.name, at, result: o.result, players: list.length, detail: o.detail, detailEn: o.detailEn, points, place: o.place });
         await kv.set(key(id), h.slice(0, MAX));
       }),
     );
@@ -67,7 +85,7 @@ export async function rebuildPoints() {
       // du plus ancien au plus récent
       for (const e of [...h].reverse()) {
         const vsBots = typeof e.points === "number" ? e.points === 0 : SOLO_ROOM.test(e.room);
-        e.points = applyGame(p, e.game, e.result, vsBots);
+        e.points = applyGame(p, e.game, e.result, vsBots, placeOfEntry(e));
         if (!vsBots) games++;
       }
       students++;
@@ -78,7 +96,8 @@ export async function rebuildPoints() {
   return { students, games };
 }
 
-const BACKFILL = "points:backfill:v1";
+// v2 : recalcul avec la place de chaque partie (classement moyen)
+const BACKFILL = "points:backfill:v2";
 
 /** Classement rétroactif : fait une seule fois, à la première ouverture du classement. */
 export async function backfillPointsOnce() {

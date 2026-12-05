@@ -26,7 +26,7 @@ export async function saveRoom(room: Room) {
       .filter((p) => p.role)
       .map((p) => {
         const role = ROLES[p.role!];
-        return { name: p.name, result: role.team === r.winner ? "win" : "lose", detail: `${role.emoji} ${role.name}`, detailEn: `${role.emoji} ${role.en}` } as const;
+        return { name: p.name, result: role.team === r.winner ? "win" : "lose", detail: `${role.emoji} ${role.name}`, detailEn: `${role.emoji} ${role.en}`, place: role.team === r.winner ? 1 : 2 } as const;
       }),
   );
   await kv.set(key(room.id), room, TTL);

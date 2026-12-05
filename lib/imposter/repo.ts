@@ -28,6 +28,7 @@ export async function saveRoom(room: Room) {
         result: (imp ? r.winner === "imposter" : r.winner === "crew") ? "win" : "lose",
         detail: imp ? "🕵️ Imposteur" : "🧑‍🤝‍🧑 Équipage",
         detailEn: imp ? "🕵️ Imposter" : "🧑‍🤝‍🧑 Crew",
+        place: (imp ? r.winner === "imposter" : r.winner === "crew") ? 1 : 2,
       } as const;
     }),
   );

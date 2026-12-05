@@ -6,7 +6,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "test": "node --experimental-strip-types --test tests/imposter.test.ts tests/werewolf.test.ts tests/train.test.ts tests/rummy.test.ts tests/rural.test.ts tests/school.test.ts tests/roomExpiry.test.ts tests/trail.test.ts tests/leaderView.test.ts"
+    "test": "node --experimental-strip-types --test tests/imposter.test.ts tests/werewolf.test.ts tests/train.test.ts tests/rummy.test.ts tests/rural.test.ts tests/school.test.ts tests/roomExpiry.test.ts tests/trail.test.ts tests/leaderView.test.ts tests/places.test.ts"
   },
   "dependencies": {
     "@upstash/redis": "^1.41.1",

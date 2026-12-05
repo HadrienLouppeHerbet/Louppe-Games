@@ -2,7 +2,8 @@
  * Calculs de la page Classement (côté client, testables) : classements par jeu,
  * podium, place de l'élève connecté (ou de sa classe) et écart avec la place au-dessus.
  */
-export type Stats = { pts: number; games: number; wins: number };
+/** `placeSum` / `placed` : pour le classement moyen par partie */
+export type Stats = { pts: number; games: number; wins: number; placeSum?: number; placed?: number };
 export type Ranked<T> = T & Stats & { rank: number };
 /** élève tel que renvoyé par /api/classement (points par jeu) */
 export type RowLike<A = unknown> = { id: string; name: string; classe: string; avatar?: A; games: Record<string, Stats> };
@@ -11,13 +12,19 @@ export type Entry<A = unknown> = Stats & { id: string; name: string; classe: str
 
 export const ALL = "all";
 
-const zero = (): Stats => ({ pts: 0, games: 0, wins: 0 });
-const add = (a: Stats, b: Stats): Stats => ({ pts: a.pts + b.pts, games: a.games + b.games, wins: a.wins + b.wins });
+const zero = (): Stats => ({ pts: 0, games: 0, wins: 0, placeSum: 0, placed: 0 });
+const add = (a: Stats, b: Stats): Stats => ({
+  pts: a.pts + b.pts, games: a.games + b.games, wins: a.wins + b.wins,
+  placeSum: (a.placeSum ?? 0) + (b.placeSum ?? 0), placed: (a.placed ?? 0) + (b.placed ?? 0),
+});
+
+/** classement moyen par partie (null si aucune place connue) */
+export const avgPlace = (s: Stats): number | null => (s.placed ? (s.placeSum ?? 0) / s.placed : null);
 
 /** points d'un élève pour un jeu, ou pour tous les jeux */
 export function statsFor(r: RowLike, game: string): Stats {
   if (game === ALL) return Object.values(r.games).reduce(add, zero());
-  return r.games[game] ?? zero();
+  return add(zero(), r.games[game] ?? zero());
 }
 
 /** Tri par points puis victoires ; les ex æquo ont le même rang. */

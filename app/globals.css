@@ -607,3 +607,14 @@ table.tally td { padding: 4px 6px; border-bottom: 1px solid var(--glass-line); }
   .lbx-me { padding: 9px 12px; }
   .lbx-how { display: none; }
 }
+.lbx-step-btn { appearance: none; border: 0; background: transparent; color: inherit; cursor: pointer; padding: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 0; max-width: 100%; font: inherit; }
+.lbx-step-btn:hover .lbx-face, .lbx-step-btn:focus-visible .lbx-face { transform: scale(1.06); }
+.lbx-face { transition: transform .15s; }
+.lbx-pick { display: flex; gap: 14px; align-items: center; }
+.lbx-pick-face { flex: none; display: grid; place-items: center; width: 84px; height: 84px; border-radius: 50%; overflow: hidden; border: 3px solid var(--glow); background: rgba(255, 213, 107, .2); }
+.lbx-pick-where { font-size: .82rem; color: var(--muted); font-weight: 700; margin-bottom: 8px; }
+.lbx-pick-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.lbx-pick-stats div { display: flex; flex-direction: column; padding: 8px 10px; border-radius: 12px; background: rgba(4, 14, 38, .5); }
+.lbx-pick-stats b { font-size: 1.35rem; color: var(--glow); line-height: 1.1; }
+.lbx-pick-stats sup { font-size: .7rem; }
+.lbx-pick-stats span { font-size: .72rem; color: var(--muted); line-height: 1.2; }

@@ -13,7 +13,8 @@ import type { AvatarConfig } from "./avatar/avatar.ts";
 
 export const POINTS: Record<GameResult, number> = { win: 10, draw: 6, lose: 3 };
 
-export type GameStats = { pts: number; games: number; wins: number };
+/** `placeSum` / `placed` : somme des places et nombre de parties dont la place est connue (classement moyen) */
+export type GameStats = { pts: number; games: number; wins: number; placeSum?: number; placed?: number };
 export type Points = { total: number; games: Record<string, GameStats> };
 
 const key = (studentId: string) => `points:${studentId}`;
@@ -23,22 +24,26 @@ export async function getPoints(studentId: string): Promise<Points> {
 }
 
 /** Ajoute une partie terminée ; renvoie les points gagnés (0 contre les robots, et la partie n'est pas comptée). */
-export function applyGame(p: Points, game: string, result: GameResult, vsBots: boolean): number {
+export function applyGame(p: Points, game: string, result: GameResult, vsBots: boolean, place?: number): number {
   if (vsBots) return 0;
   const pts = POINTS[result];
   const g = (p.games[game] ??= { pts: 0, games: 0, wins: 0 });
   g.pts += pts;
   g.games += 1;
   if (result === "win") g.wins += 1;
+  if (typeof place === "number" && place >= 1) {
+    g.placeSum = (g.placeSum ?? 0) + place;
+    g.placed = (g.placed ?? 0) + 1;
+  }
   p.total += pts;
   return pts;
 }
 
-export async function addGame(studentId: string, game: string, result: GameResult, vsBots: boolean) {
+export async function addGame(studentId: string, game: string, result: GameResult, vsBots: boolean, place?: number) {
   if (vsBots) return 0;
   return withLock(key(studentId), async () => {
     const p = await getPoints(studentId);
-    const pts = applyGame(p, game, result, vsBots);
+    const pts = applyGame(p, game, result, vsBots, place);
     await kv.set(key(studentId), p);
     return pts;
   });
