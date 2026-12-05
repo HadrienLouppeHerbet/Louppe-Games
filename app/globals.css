@@ -520,3 +520,7 @@ table.tally td { padding: 4px 6px; border-bottom: 1px solid var(--glass-line); }
 .rl-duo .btn small { font-size: .72rem; font-weight: 700; opacity: .8; }
 .rl-page .rules-btn-row { justify-content: flex-start; }
 .rl-create .btn { width: 100%; justify-content: center; }
+.rl-selects { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.rl-selects label { display: flex; flex-direction: column; gap: 4px; font-weight: 800; color: var(--muted); min-width: 0; }
+.rl-selects select { width: 100%; min-width: 0; padding: 9px 6px; font-size: .85rem; }
+@media (max-width: 640px) { .rl-page { padding-bottom: 16px; } }

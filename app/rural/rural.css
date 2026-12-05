@@ -352,3 +352,5 @@ button.re-bcard { cursor: pointer; }
   .re-slide-map { min-height: 50vh; }
   .re-show-side { flex: none; }
 }
+/* téléphone : avec la barre du bas, le thème campagne ne force plus un écran entier (sinon la page défile de 72 px) */
+@media (max-width: 640px) { body:has(.mbar) .theme-rural { min-height: 0; } }
