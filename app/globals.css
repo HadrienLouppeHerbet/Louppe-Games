@@ -175,7 +175,9 @@ label { display: block; font-weight: 700; margin-bottom: 6px; }
 @media (min-width: 820px) { .split { grid-template-columns: 340px 1fr; } }
 .class-grid { display: grid; gap: 16px; grid-template-columns: 1fr; align-items: start; }
 .class-grid > .card { margin: 0; }
-@media (min-width: 700px) { .class-grid { grid-template-columns: 1fr 1fr; } .class-grid > .class-open { grid-column: 1 / -1; } }
+@media (min-width: 700px) { .class-grid { grid-template-columns: 1fr 1fr; } }
+.admin-wide { width: 100%; max-width: 900px; margin: 0 auto; }
+@media (min-width: 900px) { .admin-wide { width: 80vw; max-width: none; margin-left: calc(50% - 40vw); } }
 .split > * { min-width: 0; }
 table.tally { width: 100%; border-collapse: collapse; }
 table.tally td { padding: 4px 6px; border-bottom: 1px solid var(--glass-line); }

@@ -54,7 +54,7 @@ function Classes() {
   const orphans = data.students.filter((s) => !data.classes.some((c) => c.id === s.classId));
 
   return (
-    <div className="stack" style={{ maxWidth: 900, margin: "0 auto", width: "100%" }}>
+    <div className="stack admin-wide">
       <section className="center">
         <h1 style={{ marginBottom: 4 }}>Classes & élèves</h1>
         <p className="muted" style={{ margin: 0 }}>
@@ -96,7 +96,7 @@ function Classes() {
         const key = c.id || "orphans";
         const isOpen = open.has(key);
         return (
-          <div key={key} className={`card stack${isOpen ? " class-open" : ""}`}>
+          <div key={key} className="card stack">
             <div className="row between">
               <h2 style={{ margin: 0 }}>
                 <button
