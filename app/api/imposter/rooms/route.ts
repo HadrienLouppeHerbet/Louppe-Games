@@ -3,7 +3,7 @@ import { createHosted, hostedName, purgeHosted } from "@/lib/hosted";
 import { body, fail, handle, ok } from "@/lib/http";
 import { createRoom, summarize, viewFor, type ClueMode, type ImposterMode, type Room } from "@/lib/imposter/logic";
 import { listRooms, readRoom, saveRoom } from "@/lib/imposter/repo";
-import { parseWordList } from "@/lib/imposter/words";
+import { BUILTIN_WORDS, parseWordList, STUDENT_CATEGORIES } from "@/lib/imposter/words";
 import { withIdle } from "@/lib/presence";
 
 export const dynamic = "force-dynamic";
@@ -41,6 +41,8 @@ export async function POST(req: Request) {
       imposterCount?: number;
       words?: string;
       presetName?: string | null;
+      /** salle d'élève : catégories de mots choisies (aucune : toutes) */
+      categories?: string[];
     }>(req);
     const options = {
       maxPlayers: Number(b.maxPlayers),
@@ -53,9 +55,11 @@ export async function POST(req: Request) {
       presetName: b.presetName ? String(b.presetName) : null,
     };
     if (student) {
-      // un élève crée une salle temporaire dont il est l'hôte (lancée par lui, mots du jeu)
+      // un élève crée une salle temporaire dont il est l'hôte (lancée par lui, mots du jeu des catégories choisies)
+      const cats = new Set((Array.isArray(b.categories) ? b.categories : []).filter((c) => STUDENT_CATEGORIES.some((x) => x.id === c)));
+      const customWords = cats.size ? BUILTIN_WORDS.filter((w) => cats.has(w.category ?? "")) : [];
       const room = await createHosted("imposter", student.name, async () => {
-        const r = createRoom({ ...options, name: hostedName(b.name, student.name), autoStart: false, customWords: [], presetName: null, englishOnly: false });
+        const r = createRoom({ ...options, name: hostedName(b.name, student.name), autoStart: false, customWords, presetName: null, englishOnly: false });
         r.host = student.name;
         await saveRoom(r);
         return r;

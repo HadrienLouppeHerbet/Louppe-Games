@@ -20,6 +20,8 @@ const raw: Record<string, [string, string][]> = {
   School: [
     ["teacher", "headmaster"], ["pencil", "pen"], ["homework", "exam"], ["library", "classroom"],
     ["backpack", "pencil case"], ["ruler", "eraser"], ["blackboard", "screen"], ["playground", "canteen"],
+    ["timetable", "calendar"], ["notebook", "textbook"], ["calculator", "compass"], ["school bus", "taxi"],
+    ["report card", "diploma"], ["glue", "scissors"], ["classmate", "best friend"],
   ],
   House: [
     ["kitchen", "bathroom"], ["bed", "sofa"], ["window", "door"], ["fridge", "oven"],
@@ -32,6 +34,8 @@ const raw: Record<string, [string, string][]> = {
   Sports: [
     ["football", "rugby"], ["tennis", "badminton"], ["swimming", "diving"], ["basketball", "volleyball"],
     ["skiing", "snowboarding"], ["boxing", "karate"], ["cycling", "running"], ["golf", "bowling"],
+    ["handball", "dodgeball"], ["judo", "wrestling"], ["horse riding", "rodeo"], ["surfing", "sailing"],
+    ["climbing", "hiking"], ["table tennis", "squash"], ["ice hockey", "figure skating"],
   ],
   Jobs: [
     ["doctor", "nurse"], ["firefighter", "police officer"], ["cook", "baker"], ["pilot", "astronaut"],
@@ -53,7 +57,48 @@ const raw: Record<string, [string, string][]> = {
     ["video game", "board game"], ["guitar", "piano"], ["smartphone", "computer"], ["painting", "photography"],
     ["reading", "writing"], ["dancing", "singing"], ["camping", "hiking"], ["television", "radio"],
   ],
+  Movies: [
+    ["Titanic", "Avatar"], ["Harry Potter", "The Hobbit"], ["Frozen", "Moana"], ["Spider-Man", "Batman"],
+    ["Shrek", "Kung Fu Panda"], ["Star Wars", "Dune"], ["The Lion King", "The Jungle Book"], ["Toy Story", "Cars"],
+    ["Jurassic Park", "King Kong"], ["Fast and Furious", "Mission Impossible"], ["Minions", "Ice Age"], ["Barbie", "Wonka"],
+    ["Finding Nemo", "The Little Mermaid"], ["Iron Man", "Captain America"], ["James Bond", "Indiana Jones"],
+  ],
+  TikTok: [
+    ["like", "share"], ["follower", "subscriber"], ["influencer", "youtuber"], ["filter", "emoji"],
+    ["live", "story"], ["hashtag", "username"], ["trend", "meme"], ["dance challenge", "prank"],
+    ["comment", "message"], ["selfie", "photo"], ["ring light", "camera"], ["sound", "song"],
+    ["notification", "alarm"], ["scroll", "swipe"], ["viral", "famous"],
+  ],
+  "Car brands": [
+    ["Renault", "Peugeot"], ["Citroen", "Dacia"], ["Ferrari", "Lamborghini"], ["Porsche", "Audi"],
+    ["BMW", "Mercedes"], ["Volkswagen", "Opel"], ["Toyota", "Honda"], ["Fiat", "Alfa Romeo"],
+    ["Ford", "Chevrolet"], ["Jeep", "Land Rover"], ["Mini", "Smart"], ["Kia", "Hyundai"],
+    ["Tesla", "BYD"], ["Bugatti", "McLaren"], ["Suzuki", "Mazda"],
+  ],
+  "Clothing brands": [
+    ["Nike", "Adidas"], ["Puma", "Reebok"], ["Lacoste", "Ralph Lauren"], ["Zara", "H&M"],
+    ["Gucci", "Louis Vuitton"], ["Levi's", "Diesel"], ["The North Face", "Columbia"], ["Vans", "Converse"],
+    ["Supreme", "Stussy"], ["Shein", "Primark"], ["Uniqlo", "Gap"], ["Jordan", "Under Armour"],
+    ["Kappa", "Fila"], ["Dior", "Chanel"], ["Timberland", "Dr. Martens"],
+  ],
+  Dishes: [
+    ["lasagna", "spaghetti bolognese"], ["sushi", "ramen"], ["tacos", "burrito"], ["couscous", "tajine"],
+    ["paella", "risotto"], ["fish and chips", "fried chicken"], ["kebab", "wrap"], ["quiche", "omelette"],
+    ["raclette", "fondue"], ["curry", "chili con carne"], ["steak and fries", "roast chicken"], ["ratatouille", "vegetable soup"],
+    ["mashed potatoes", "french fries"], ["pancakes", "waffles"], ["nuggets", "fish sticks"],
+  ],
 };
+
+/** Catégories proposées aux élèves qui créent leur salle (nom de la catégorie → libellés). */
+export const STUDENT_CATEGORIES: { id: string; fr: string; en: string }[] = [
+  { id: "Movies", fr: "🎬 Films", en: "🎬 Movies" },
+  { id: "School", fr: "🏫 École", en: "🏫 School" },
+  { id: "TikTok", fr: "📱 TikTok", en: "📱 TikTok" },
+  { id: "Car brands", fr: "🚗 Marques de voiture", en: "🚗 Car brands" },
+  { id: "Sports", fr: "⚽ Sport", en: "⚽ Sports" },
+  { id: "Clothing brands", fr: "👕 Marques de vêtements", en: "👕 Clothing brands" },
+  { id: "Dishes", fr: "🍝 Plats de cuisine", en: "🍝 Dishes" },
+];
 
 export const BUILTIN_WORDS: WordEntry[] = Object.entries(raw).flatMap(([category, pairs]) =>
   pairs.map(([word, decoy]) => ({ word, decoy, category })),

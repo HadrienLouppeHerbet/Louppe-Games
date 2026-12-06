@@ -5,7 +5,7 @@
  *  - HostBar : dans la partie, l'élève hôte la lance, la remet en attente, retire un joueur ou la ferme.
  */
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { api, saveCreds, type Session } from "@/lib/client";
 import { useLang } from "@/lib/i18n";
 import type { Speed } from "@/lib/timer";
@@ -22,12 +22,14 @@ export const amHost = (room: object, session: Session | null) => sameName((room 
 
 export type HostedSummary = { id: string; name: string; host?: string | null };
 
-export function HostCreate({ slug, session, min, max, def, timed, teams: teamsOpt, onCreated, inline }: {
+export function HostCreate({ slug, session, min, max, def, timed, teams: teamsOpt, extra, onCreated, inline }: {
   slug: string; session: Session | null; min: number; max: number; def: number;
   /** jeu en équipes (Rural Empire : les communes) : choix du nombre d'équipes, jamais plus que de joueurs */
   teams?: { min: number; max: number; def: number };
   /** jeu avec chrono des étapes : choix du rythme */
   timed?: boolean;
+  /** réglages propres au jeu (Imposteur : imposteurs, catégories), selon le nombre de joueurs choisi */
+  extra?: (players: number) => { node: ReactNode; body: Record<string, unknown> };
   /** salle créée : la rejoindre (chaque jeu a sa façon de rejoindre) */
   onCreated: (room: HostedSummary) => Promise<void> | void;
   /** onglet « Créer » de la liste des salles : le formulaire est affiché tout de suite */
@@ -44,13 +46,14 @@ export function HostCreate({ slug, session, min, max, def, timed, teams: teamsOp
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   if (!session?.student) return null;
+  const more = extra?.(players);
 
   async function create(e: React.FormEvent) {
     e.preventDefault();
     setErr(null);
     setBusy(true);
     try {
-      const res = await api<{ rooms: HostedSummary[] }>(`/api/${slug}/rooms`, { body: { name, maxPlayers: players, asPlayer: true, ...(timed ? { speed } : {}), ...(teamsOpt ? { teams: teamCount } : {}) } });
+      const res = await api<{ rooms: HostedSummary[] }>(`/api/${slug}/rooms`, { body: { ...more?.body, name, maxPlayers: players, asPlayer: true, ...(timed ? { speed } : {}), ...(teamsOpt ? { teams: teamCount } : {}) } });
       await onCreated(res.rooms[0]);
     } catch (e) {
       setErr((e as Error).message);
@@ -79,6 +82,7 @@ export function HostCreate({ slug, session, min, max, def, timed, teams: teamsOp
             <input type="range" min={teamsOpt.min} max={teamsMax} value={teamCount} onChange={(e) => setTeams(Number(e.target.value))} aria-label={t("Nombre de communes", "Number of towns")} />
           </>
         )}
+        {more?.node}
         {timed && <SpeedSelect value={speed} onChange={setSpeed} />}
         <p className="small muted" style={{ margin: 0 }}>
           {t(`Tu deviens l'hôte : c'est toi qui lances la partie. Elle est fermée après ${IDLE_H} h sans activité.`, `You become the host: you start the game. It closes after ${IDLE_H} h without activity.`)}

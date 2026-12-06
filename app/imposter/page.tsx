@@ -1,15 +1,50 @@
 "use client";
+import { useState } from "react";
 import { RoomList } from "@/components/common";
 import ImposterTools from "@/components/imposter/Tools";
 import { useSession } from "@/lib/client";
 import { useLang } from "@/lib/i18n";
+import { maxImpostersFor } from "@/lib/imposter/logic";
+import { STUDENT_CATEGORIES } from "@/lib/imposter/words";
 
 export default function ImposterRooms() {
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const { session } = useSession();
+  const [imposters, setImposters] = useState(1);
+  const [cats, setCats] = useState<string[]>([]);
+  const toggle = (id: string) => setCats((c) => (c.includes(id) ? c.filter((x) => x !== id) : [...c, id]));
+
+  /** salle d'élève : nombre d'imposteurs (selon le nombre de joueurs) et catégories de mots */
+  const extra = (players: number) => {
+    const max = maxImpostersFor(players);
+    const k = Math.min(imposters, max);
+    return {
+      body: { imposterCount: k, categories: cats },
+      node: (
+        <>
+          <div className="rl-label">{t("Nombre d'imposteurs", "Number of imposters")}</div>
+          <div className="rl-chips" role="radiogroup" aria-label={t("Nombre d'imposteurs", "Number of imposters")}>
+            {Array.from({ length: 3 }, (_, i) => i + 1).map((n) => (
+              <button key={n} type="button" role="radio" aria-checked={k === n} className={k === n ? "active" : ""} disabled={n > max}
+                title={n > max ? t(`Il faut au moins ${2 * n + 2} joueurs`, `Needs at least ${2 * n + 2} players`) : undefined}
+                onClick={() => setImposters(n)}>{n}</button>
+            ))}
+          </div>
+          <div className="rl-label">{t("Catégories de mots", "Word categories")}</div>
+          <div className="rl-chips rl-cats" role="group" aria-label={t("Catégories de mots", "Word categories")}>
+            <button type="button" aria-pressed={cats.length === 0} className={cats.length === 0 ? "active" : ""} onClick={() => setCats([])}>{t("🎲 Toutes", "🎲 All")}</button>
+            {STUDENT_CATEGORIES.map((c) => (
+              <button key={c.id} type="button" aria-pressed={cats.includes(c.id)} className={cats.includes(c.id) ? "active" : ""} onClick={() => toggle(c.id)}>{lang === "en" ? c.en : c.fr}</button>
+            ))}
+          </div>
+        </>
+      ),
+    };
+  };
+
   return (
     <RoomList
-      hosting={{ min: 4, max: 8, def: 6 }}
+      hosting={{ min: 4, max: 8, def: 6, extra }}
       slug="imposter"
       title={`🕵️ ${t("L'Imposteur", "The Imposter")}`}
       intro={t(

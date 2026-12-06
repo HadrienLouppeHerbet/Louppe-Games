@@ -279,3 +279,10 @@ test("english-only clues: real words, one typo allowed from 4 letters", async ()
   assert.throws(() => submitClue(r, a, "bonjour", checkEnglish), /anglais/);
   submitClue(r, a, "hello", checkEnglish);
 });
+
+test("student categories: 15 words each, unique words", async () => {
+  const { BUILTIN_WORDS, STUDENT_CATEGORIES } = await import("../lib/imposter/words.ts");
+  for (const c of STUDENT_CATEGORIES) assert.equal(BUILTIN_WORDS.filter((w) => w.category === c.id).length, 15, c.id);
+  const words = BUILTIN_WORDS.map((w) => w.word.toLowerCase());
+  assert.equal(new Set(words).size, words.length);
+});

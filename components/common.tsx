@@ -62,7 +62,7 @@ export function RoomList({ slug, title, rules, tools, solo, hosting, create }: {
   /** onglet « Robots » : partie contre des joueurs virtuels */
   solo?: React.ReactNode;
   /** les élèves peuvent créer leur propre salle (nombre de joueurs : min, max, par défaut) */
-  hosting?: { min: number; max: number; def: number; timed?: boolean; teams?: { min: number; max: number; def: number } };
+  hosting?: { min: number; max: number; def: number; timed?: boolean; teams?: { min: number; max: number; def: number }; extra?: (players: number) => { node: React.ReactNode; body: Record<string, unknown> } };
   /** onglet « Créer » propre au jeu (remplace le formulaire commun) ; `join` : rejoindre la salle créée */
   create?: (join: (room: { id: string }) => Promise<void>) => React.ReactNode;
 }) {
