@@ -84,9 +84,6 @@ export function HostCreate({ slug, session, min, max, def, timed, teams: teamsOp
         )}
         {more?.node}
         {timed && <SpeedSelect value={speed} onChange={setSpeed} />}
-        <p className="small muted" style={{ margin: 0 }}>
-          {t(`Tu deviens l'hôte : c'est toi qui lances la partie. Elle est fermée après ${IDLE_H} h sans activité.`, `You become the host: you start the game. It closes after ${IDLE_H} h without activity.`)}
-        </p>
         {err && <div className="error">{err}</div>}
         <button className="btn" disabled={busy}>{busy ? "…" : t("Créer ma salle", "Create my room")}</button>
       </form>
