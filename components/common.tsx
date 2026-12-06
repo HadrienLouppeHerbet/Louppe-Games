@@ -2,7 +2,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import StudentBar from "@/components/StudentBar";
-import { api, loadCreds, POLL, roomPollMs, saveCreds, usePoll, useSession } from "@/lib/client";
+import { api, loadCreds, POLL, roomPollMs, saveCreds, useAdminAway, usePoll, useSession } from "@/lib/client";
 import { useLang } from "@/lib/i18n";
 import AvatarView from "@/components/AvatarView";
 import type { AvatarConfig } from "@/lib/avatar/avatar";
@@ -68,6 +68,7 @@ export function RoomList({ slug, title, rules, tools, solo, hosting, create }: {
 }) {
   const router = useRouter();
   const { session, reload } = useSession();
+  useAdminAway(session, `/admin/${slug}`);
   const { t } = useLang();
   const { data, error } = usePoll(() => api<{ rooms: Summary[] }>(`/api/${slug}/rooms`), POLL.list);
   const [busy, setBusy] = useState<string | null>(null);

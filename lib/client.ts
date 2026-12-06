@@ -123,6 +123,13 @@ export function useSession() {
   return { session, error, reload };
 }
 
+/** Le compte admin ne joue pas : sur une page joueur, il est renvoyé vers l'espace admin. */
+export function useAdminAway(session: Session | null, to = "/admin") {
+  useEffect(() => {
+    if (session?.admin) window.location.replace(to);
+  }, [session, to]);
+}
+
 export async function logout(kind: "eleve" | "formateur") {
   await api(kind === "eleve" ? "/api/session/eleve" : "/api/admin/session", { method: "DELETE" });
   window.location.href = kind === "eleve" ? "/" : "/?formateur=1";

@@ -9,7 +9,7 @@ import { downloadAvatar } from "@/lib/avatar/render";
 import { GAMES } from "@/lib/games";
 import type { HistoryEntry } from "@/lib/history";
 import type { LeaderRow } from "@/lib/points";
-import { api, useSession, type Session } from "@/lib/client";
+import { api, useAdminAway, useSession, type Session } from "@/lib/client";
 import { ALL, placeOf, studentRanking } from "@/lib/leaderView";
 import { useLang } from "@/lib/i18n";
 
@@ -25,6 +25,7 @@ type Student = NonNullable<NonNullable<Session>["student"]>;
 
 export default function Profil() {
   const { session } = useSession();
+  useAdminAway(session);
   const { t } = useLang();
   const student = session?.student;
 

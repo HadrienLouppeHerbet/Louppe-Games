@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import AvatarView from "@/components/AvatarView";
 import StudentBar from "@/components/StudentBar";
-import { api, useSession } from "@/lib/client";
+import { api, useAdminAway, useSession } from "@/lib/client";
 import { GAMES } from "@/lib/games";
 import { useLang } from "@/lib/i18n";
 import type { LeaderRow } from "@/lib/points";
@@ -13,6 +13,7 @@ const LAST_KEY = "jeux-carrousel";
 
 export default function Games() {
   const { session } = useSession();
+  useAdminAway(session);
   const { t } = useLang();
   const student = session?.student;
   const pts = useMyPoints(student?.id);
