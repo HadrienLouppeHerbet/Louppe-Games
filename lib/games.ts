@@ -94,5 +94,28 @@ export const GAMES: GameInfo[] = [
       short: "Make your rural village thrive in 10 years!",
     },
   },
+];
 
+/** Jeux annoncés : seulement sur l'accueil (tampon « Bientôt », bouton Jouer grisé), ni classement ni admin. */
+export const SOON_GAMES: GameInfo[] = [
+  {
+    slug: "dog-shepper",
+    name: "Dog Shepper",
+    subject: "Bientôt",
+    description: "Le berger et son border collie rassemblent le troupeau.",
+    short: "Le berger et son chien rassemblent le troupeau.",
+    emoji: "🐕",
+    image: "/games/dogshepper.webp",
+    en: { name: "Dog Shepper", subject: "Coming soon", description: "The shepherd and their border collie round up the flock.", short: "The shepherd and their dog round up the flock." },
+  },
+  {
+    slug: "tag-tag",
+    name: "Tag-Tag",
+    subject: "Bientôt",
+    description: "Le jeu du chat : attrape les fuyards… ou échappe au chat !",
+    short: "Le jeu du chat : attrape les fuyards… ou échappe au chat !",
+    emoji: "🐈",
+    image: "/games/tagtag.webp",
+    en: { name: "Tag-Tag", subject: "Coming soon", description: "The tag game: catch the runners… or escape the cat!", short: "The tag game: catch the runners… or escape the cat!" },
+  },
 ];

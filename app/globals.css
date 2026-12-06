@@ -421,8 +421,8 @@ table.tally td { padding: 4px 6px; border-bottom: 1px solid var(--glass-line); }
   .jx-card h2 { margin: 0; font: 700 clamp(1.8rem, 8vw, 2.2rem) var(--type); line-height: 1; text-align: center; }
   .jx-card p { margin: 0; font-size: .85rem; color: #d6defa; text-align: center; line-height: 1.35; }
   .jx-play { width: 100%; justify-content: center; margin-top: 4px; }
-  .jx-dots { display: flex; justify-content: center; gap: 10px; padding: 4px 0 6px; }
-  .jx-dots button { width: 48px; height: 48px; padding: 2px; border-radius: 50%; border: 1px solid var(--glass-line); background: rgba(9, 24, 58, .7); cursor: pointer; font-size: 1.4rem; }
+  .jx-dots { display: flex; justify-content: center; gap: 6px; padding: 4px 0 6px; }
+  .jx-dots button { width: 42px; height: 42px; padding: 2px; border-radius: 50%; border: 1px solid var(--glass-line); background: rgba(9, 24, 58, .7); cursor: pointer; font-size: 1.4rem; }
   .jx-dots button img { width: 100%; height: 100%; object-fit: contain; }
   .jx-dots button.active { border-color: transparent; outline: 3px solid var(--glow); }
 }
@@ -595,3 +595,12 @@ table.tally td { padding: 4px 6px; border-bottom: 1px solid var(--glass-line); }
 .lbx-pick-stats b { font-size: 1.35rem; color: var(--glow); line-height: 1.1; }
 .lbx-pick-stats sup { font-size: .7rem; }
 .lbx-pick-stats span { font-size: .72rem; color: var(--muted); line-height: 1.2; }
+/* jeux annoncés sur l'accueil : tampon « Bientôt », bouton Jouer grisé (lib/games.ts SOON_GAMES) */
+.game-hero.soon, .jx-card.soon { position: relative; }
+.game-hero.soon .art, .jx-art { position: relative; }
+.game-hero.soon .art img, .jx-card.soon .jx-art img { filter: grayscale(.35) brightness(.85); }
+.game-hero.soon:hover .art { transform: none; }
+.game-hero.soon:hover .name { color: inherit; }
+.soon-stamp { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) rotate(-14deg); padding: 4px 16px; border: 4px solid #e0262f; border-radius: 10px; color: #e0262f; background: rgba(255, 245, 235, .82); font: 900 clamp(1.4rem, 5vw, 2.1rem) var(--text, system-ui), sans-serif; letter-spacing: .08em; text-transform: uppercase; line-height: 1.1; box-shadow: 0 0 0 2px rgba(255, 245, 235, .6); pointer-events: none; white-space: nowrap; }
+.btn:disabled { cursor: not-allowed; }
+.game-hero.soon .btn:disabled, .jx-card.soon .jx-play:disabled { background: #6b7280; color: #e5e7eb; box-shadow: none; opacity: .8; }

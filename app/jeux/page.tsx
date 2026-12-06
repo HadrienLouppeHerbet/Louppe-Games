@@ -5,7 +5,11 @@ import { useEffect, useRef, useState } from "react";
 import AvatarView from "@/components/AvatarView";
 import StudentBar from "@/components/StudentBar";
 import { api, useAdminAway, useSession } from "@/lib/client";
-import { GAMES } from "@/lib/games";
+import { GAMES, SOON_GAMES } from "@/lib/games";
+
+/** jeux de l'accueil : les jouables, puis les annoncés (« Bientôt ») */
+const HOME = [...GAMES, ...SOON_GAMES];
+const isSoon = (slug: string) => SOON_GAMES.some((g) => g.slug === slug);
 import { useLang } from "@/lib/i18n";
 import type { LeaderRow } from "@/lib/points";
 
@@ -35,6 +39,9 @@ export default function Games() {
         <div className="heroes desk-only">
           {GAMES.map((g, i) => (
             <GameHero key={g.slug} game={g} index={i} />
+          ))}
+          {SOON_GAMES.map((g, i) => (
+            <GameHero key={g.slug} game={g} index={GAMES.length + i} soon />
           ))}
         </div>
 
@@ -79,7 +86,7 @@ function Carousel() {
   useEffect(() => {
     let i = 0;
     try {
-      i = Math.max(0, GAMES.findIndex((g) => g.slug === localStorage.getItem(LAST_KEY)));
+      i = Math.max(0, HOME.findIndex((g) => g.slug === localStorage.getItem(LAST_KEY)));
     } catch {}
     if (i > 0) goTo(i, "instant");
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -106,7 +113,7 @@ function Carousel() {
     if (best !== active) {
       setActive(best);
       try {
-        localStorage.setItem(LAST_KEY, GAMES[best].slug);
+        localStorage.setItem(LAST_KEY, HOME[best].slug);
       } catch {}
     }
   }
@@ -114,24 +121,30 @@ function Carousel() {
   return (
     <>
       <div className="jx-track" ref={track} onScroll={onScroll}>
-        {GAMES.map((g, i) => {
+        {HOME.map((g, i) => {
           const txt = lang === "fr" ? g : g.en;
+          const soon = isSoon(g.slug);
           return (
-            <article key={g.slug} className={`jx-card ${i === active ? "active" : ""}`} onClick={() => i !== active && goTo(i)}>
+            <article key={g.slug} className={`jx-card ${i === active ? "active" : ""} ${soon ? "soon" : ""}`} onClick={() => i !== active && goTo(i)}>
               <div className="jx-art" aria-hidden="true">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 {g.image ? <img src={g.image} alt="" /> : <span>{g.emoji}</span>}
+                {soon && <span className="soon-stamp">{t("Bientôt", "Soon")}</span>}
               </div>
               <h2>{txt.name}</h2>
               <span className="badge gold">{txt.subject}</span>
               <p>{txt.short}</p>
-              <Link href={`/${g.slug}`} className="btn jx-play" tabIndex={i === active ? 0 : -1}>{t("Jouer", "Play")}</Link>
+              {soon ? (
+                <button type="button" className="btn jx-play" disabled>{t("Jouer", "Play")}</button>
+              ) : (
+                <Link href={`/${g.slug}`} className="btn jx-play" tabIndex={i === active ? 0 : -1}>{t("Jouer", "Play")}</Link>
+              )}
             </article>
           );
         })}
       </div>
       <div className="jx-dots" role="tablist" aria-label={t("Jeux", "Games")}>
-        {GAMES.map((g, i) => (
+        {HOME.map((g, i) => (
           <button key={g.slug} role="tab" aria-selected={i === active} aria-label={lang === "fr" ? g.name : g.en.name} className={i === active ? "active" : ""} onClick={() => goTo(i)}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             {g.image ? <img src={g.image} alt="" /> : g.emoji}
