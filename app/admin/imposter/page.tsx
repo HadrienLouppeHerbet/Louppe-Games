@@ -178,12 +178,13 @@ type Settings = {
   maxPlayers: number;
   autoStart: boolean;
   clueMode: "written" | "oral";
+  englishOnly: boolean;
   imposterMode: "nothing" | "category" | "decoy";
   imposterCount: number;
   words: string;
 };
 
-const DEFAULTS: Settings = { maxPlayers: 6, autoStart: true, clueMode: "written", imposterMode: "nothing", imposterCount: 1, words: "" };
+const DEFAULTS: Settings = { maxPlayers: 6, autoStart: true, clueMode: "written", englishOnly: false, imposterMode: "nothing", imposterCount: 1, words: "" };
 
 const countWords = (w: string) => w.split("\n").filter((l) => l.trim()).length;
 
@@ -206,6 +207,7 @@ function CreateRoom({ onCreated }: { onCreated: () => void }) {
     (preset.maxPlayers !== s.maxPlayers ||
       preset.autoStart !== s.autoStart ||
       preset.clueMode !== s.clueMode ||
+      !!preset.englishOnly !== s.englishOnly ||
       preset.imposterMode !== s.imposterMode ||
       (preset.imposterCount ?? 1) !== s.imposterCount ||
       preset.words.trim() !== s.words.trim());
@@ -219,7 +221,7 @@ function CreateRoom({ onCreated }: { onCreated: () => void }) {
     setConfirmDel(false);
     setSaveAs(null);
     const p = presets.data?.find((x) => x.id === id);
-    setS(p ? { maxPlayers: p.maxPlayers, autoStart: p.autoStart, clueMode: p.clueMode, imposterMode: p.imposterMode, imposterCount: p.imposterCount ?? 1, words: p.words } : DEFAULTS);
+    setS(p ? { maxPlayers: p.maxPlayers, autoStart: p.autoStart, clueMode: p.clueMode, englishOnly: !!p.englishOnly, imposterMode: p.imposterMode, imposterCount: p.imposterCount ?? 1, words: p.words } : DEFAULTS);
   }
 
   async function run(fn: () => Promise<void>) {
@@ -322,6 +324,12 @@ function CreateRoom({ onCreated }: { onCreated: () => void }) {
           <option value="written">Écrits dans l'appli</option>
           <option value="oral">À l'oral (l'élève valide son tour)</option>
         </select>
+        {s.clueMode === "written" && (
+          <label className="check" style={{ marginTop: 6 }}>
+            <input type="checkbox" checked={s.englishOnly} onChange={(e) => set("englishOnly", e.target.checked)} />
+            Indices en anglais uniquement (mots vérifiés, 1 faute de frappe tolérée)
+          </label>
+        )}
       </div>
       <div className="field">
         <label>Ce que reçoit l'imposteur</label>

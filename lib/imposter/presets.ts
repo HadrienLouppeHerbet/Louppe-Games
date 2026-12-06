@@ -12,6 +12,8 @@ export type Preset = {
   maxPlayers: number;
   autoStart: boolean;
   clueMode: ClueMode;
+  /** indices en anglais uniquement (absent : non) */
+  englishOnly?: boolean;
   imposterMode: ImposterMode;
   /** nombre d'imposteurs par partie (1 si absent : anciennes configurations) */
   imposterCount?: number;
@@ -105,6 +107,7 @@ export function cleanPreset(input: Partial<Preset>): Omit<Preset, "id" | "update
     maxPlayers,
     autoStart: maxPlayers !== NO_LIMIT && input.autoStart !== false,
     clueMode: input.clueMode === "oral" ? "oral" : "written",
+    englishOnly: input.englishOnly === true,
     imposterMode: input.imposterMode === "category" || input.imposterMode === "decoy" ? input.imposterMode : "nothing",
     imposterCount,
     // normalise la liste (une entrée valide par ligne)

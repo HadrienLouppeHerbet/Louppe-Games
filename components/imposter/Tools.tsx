@@ -93,7 +93,7 @@ function RulesFr() {
       <p className="small muted">Tu ne peux être que dans <b>une seule salle à la fois</b> : en rejoignant une salle, tu quittes celle où tu attendais.</p>
       <h3>🔁 Une manche</h3>
       <ol>
-        <li><b>Indices</b> : chacun son tour, dans l'ordre affiché, donne un mot ou une courte expression <b>en anglais</b> en rapport avec le mot secret. Interdit de dire le mot lui-même !</li>
+        <li><b>Indices</b> : chacun son tour, dans l'ordre affiché, donne 1 ou 2 mots <b>en anglais</b> en rapport avec le mot secret. Interdit de dire le mot lui-même ou de redonner un indice déjà dit dans la partie !</li>
         <li><b>Vote</b> : quand tout le monde a parlé, chaque joueur vote pour celui qu'il soupçonne. On peut changer son vote tant que tout le monde n'a pas voté.</li>
         <li><b>Résultat</b> : le joueur qui a le plus de voix est éliminé. En cas d'égalité, personne n'est éliminé.</li>
       </ol>
@@ -132,7 +132,7 @@ function RulesEn() {
       <p className="small muted">You can only be in <b>one room at a time</b>: joining a room makes you leave the one you were waiting in.</p>
       <h3>🔁 A round</h3>
       <ol>
-        <li><b>Clues</b>: one at a time, in the order shown, each player gives a word or a short phrase <b>in English</b> related to the secret word. Saying the word itself is not allowed!</li>
+        <li><b>Clues</b>: one at a time, in the order shown, each player gives 1 or 2 words <b>in English</b> related to the secret word. Saying the word itself, or repeating a clue already given in the game, is not allowed!</li>
         <li><b>Vote</b>: once everyone has spoken, each player votes for the person they suspect. You can change your vote until everyone has voted.</li>
         <li><b>Result</b>: the player with the most votes is eliminated. If there is a tie, nobody is eliminated.</li>
       </ol>

@@ -36,6 +36,7 @@ export async function POST(req: Request) {
       maxPlayers?: number;
       autoStart?: boolean;
       clueMode?: ClueMode;
+      englishOnly?: boolean;
       imposterMode?: ImposterMode;
       imposterCount?: number;
       words?: string;
@@ -47,13 +48,14 @@ export async function POST(req: Request) {
       clueMode: b.clueMode === "oral" ? ("oral" as const) : ("written" as const),
       imposterMode: b.imposterMode === "category" || b.imposterMode === "decoy" ? b.imposterMode : ("nothing" as const),
       imposterCount: Math.floor(Number(b.imposterCount) || 1),
+      englishOnly: b.englishOnly === true,
       customWords: parseWordList(String(b.words ?? "")),
       presetName: b.presetName ? String(b.presetName) : null,
     };
     if (student) {
       // un élève crée une salle temporaire dont il est l'hôte (lancée par lui, mots du jeu)
       const room = await createHosted("imposter", student.name, async () => {
-        const r = createRoom({ ...options, name: hostedName(b.name, student.name), autoStart: false, customWords: [], presetName: null });
+        const r = createRoom({ ...options, name: hostedName(b.name, student.name), autoStart: false, customWords: [], presetName: null, englishOnly: false });
         r.host = student.name;
         await saveRoom(r);
         return r;

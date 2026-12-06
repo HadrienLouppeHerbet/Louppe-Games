@@ -200,7 +200,7 @@ function InGame({ room, act, tv }: { room: RoomView; act: (b: Record<string, unk
           <div className="row between">
             <h2 style={{ margin: 0 }}>{t("Indices", "Clues")}</h2>
             <span className="muted small">
-              {room.clueMode === "oral" ? t("Dis un mot ou une courte phrase en anglais, à voix haute", "Say one word or a short phrase in English, out loud") : t("Un mot ou une courte expression en anglais", "One word or a short phrase in English")}
+              {room.clueMode === "oral" ? t("Dis un mot ou une courte phrase en anglais, à voix haute", "Say one word or a short phrase in English, out loud") : room.englishOnly ? t("1 ou 2 mots en anglais (vérifiés), jamais un indice déjà donné", "1 or 2 English words (checked), never a clue already given") : t("1 ou 2 mots en anglais, jamais un indice déjà donné", "1 or 2 words in English, never a clue already given")}
             </span>
           </div>
           {myTurn ? (

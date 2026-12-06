@@ -65,6 +65,8 @@ export type Room = {
   maxPlayers: number;
   autoStart: boolean;
   clueMode: ClueMode;
+  /** salle admin : indices refusés s'ils ne sont pas en anglais (lib/imposter/english.ts) */
+  englishOnly?: boolean;
   imposterMode: ImposterMode;
   /** nombre d'imposteurs voulu par le formateur (réduit au lancement s'il manque des joueurs) */
   imposterCount: number;
@@ -141,6 +143,7 @@ export function createRoom(opts: {
   maxPlayers: number;
   autoStart?: boolean;
   clueMode?: ClueMode;
+  englishOnly?: boolean;
   imposterMode?: ImposterMode;
   imposterCount?: number;
   customWords?: WordEntry[];
@@ -163,6 +166,7 @@ export function createRoom(opts: {
     maxPlayers,
     autoStart: unlimited(maxPlayers) ? false : opts.autoStart ?? true,
     clueMode: opts.clueMode ?? "written",
+    englishOnly: !!opts.englishOnly,
     imposterMode: opts.imposterMode ?? "nothing",
     imposterCount,
     customWords: opts.customWords ?? [],
@@ -315,13 +319,25 @@ function nextTurn(r: Room) {
   }
 }
 
-export function submitClue(r: Room, playerId: string, rawText: string | null) {
+/** Indice comparable : minuscules, sans accents ni ponctuation, sans « s » final (cats = cat). */
+function clueKey(text: string) {
+  return text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9 ]/g, "")
+    .split(" ").filter(Boolean).map((w) => w.replace(/(es|s)$/, "")).join(" ");
+}
+
+/** `check` : contrôle en plus de l'indice écrit (anglais uniquement), lève une GameError s'il est refusé */
+export function submitClue(r: Room, playerId: string, rawText: string | null, check?: (text: string) => void) {
   if (r.phase !== "clues") throw new GameError("Ce n'est pas le moment de donner un indice.");
   if (currentSpeaker(r) !== playerId) throw new GameError("Ce n'est pas ton tour.");
   let text: string | null = null;
   if (r.clueMode === "written") {
     text = (rawText ?? "").replace(/\s+/g, " ").trim().slice(0, 40);
     if (!text) throw new GameError("Écris d'abord ton indice.");
+    if (text.split(" ").length > 2) throw new GameError("Ton indice doit faire 2 mots maximum.");
+    const key = clueKey(text);
+    if (r.clues.some((c) => c.text && c.text !== "—" && clueKey(c.text) === key))
+      throw new GameError("Cet indice a déjà été donné dans cette partie.");
+    check?.(text);
     // Only forbid the word this player can see (never leak the other one).
     const own =
       !isImposter(r, playerId) ? r.word : r.gameImposterMode === "decoy" ? r.decoy : null;
@@ -505,6 +521,7 @@ export function viewFor(r: Room, playerId: string | null, admin: boolean) {
     phase: r.phase,
     maxPlayers: r.maxPlayers,
     clueMode: r.clueMode,
+    englishOnly: !!r.englishOnly,
     imposterMode: r.imposterMode,
     /** imposteurs de la partie en cours (ou prévus, avant le lancement) */
     imposters: r.imposterIds.length || Math.min(r.imposterCount ?? 1, maxImpostersFor(Math.max(r.players.length, r.maxPlayers))),

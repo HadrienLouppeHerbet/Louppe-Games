@@ -66,8 +66,8 @@ test("cannot write the secret word", () => {
   const crew = roundOrder(r).find((id) => id !== r.imposterIds[0])!;
   // make crew member speak first
   r.seating = [crew, ...r.seating.filter((id) => id !== crew)];
-  assert.throws(() => submitClue(r, crew, "Cats are cute"));
-  submitClue(r, crew, "category of pets"); // "cat" inside a word is fine
+  assert.throws(() => submitClue(r, crew, "cute cats"));
+  submitClue(r, crew, "pet category"); // "cat" inside a word is fine
 });
 
 test("crew wins when the imposter is voted out", () => {
@@ -256,4 +256,26 @@ test("up to 7 imposters in a room without seat limit, fewer if players are missi
   for (let i = 0; i < 11; i++) joinRoom(s, `Eleve${i}`);
   startGame(s);
   assert.equal(s.imposterIds.length, 4);
+});
+
+test("clues: 2 words max, never the same clue twice in a game", () => {
+  const r = fullRoom(4);
+  const [a, b] = roundOrder(r);
+  assert.throws(() => submitClue(r, a, "a big dog"), /2 mots/);
+  submitClue(r, a, "Big dog");
+  assert.throws(() => submitClue(r, b, "big  DOGS!"), /déjà/);
+  submitClue(r, b, "small dog");
+});
+
+test("english-only clues: real words, one typo allowed from 4 letters", async () => {
+  const { checkEnglish, isEnglish } = await import("../lib/imposter/english.ts");
+  for (const w of ["house", "Houses", "running", "hous", "hosue", "hause", "elephant", "table", "orange", "chat"]) assert.ok(isEnglish(w), w);
+  for (const w of ["voiture", "bonjour", "maison", "chien", "merci", "rouge", "éléphant", "xo"]) assert.ok(!isEnglish(w), w);
+  checkEnglish("big house!");
+  checkEnglish("don't 4");
+  assert.throws(() => checkEnglish("big voiture"), /voiture/);
+  const r = fullRoom(4, { englishOnly: true });
+  const [a] = roundOrder(r);
+  assert.throws(() => submitClue(r, a, "bonjour", checkEnglish), /anglais/);
+  submitClue(r, a, "hello", checkEnglish);
 });

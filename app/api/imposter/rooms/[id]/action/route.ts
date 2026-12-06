@@ -18,6 +18,7 @@ import {
   viewFor,
   type Player,
 } from "@/lib/imposter/logic";
+import { checkEnglish } from "@/lib/imposter/english";
 import { leaveOtherRooms, mutateRoom } from "@/lib/imposter/repo";
 
 export const dynamic = "force-dynamic";
@@ -65,7 +66,7 @@ export async function POST(req: Request, { params }: Ctx) {
         const me = r.players.find((p) => p.id === pid && p.token === b.token);
         if (!me) throw new GameError("Tu ne fais pas partie de cette salle.");
         if (action === "leave") leaveRoom(r, pid);
-        else if (action === "clue") submitClue(r, pid, b.text ?? null);
+        else if (action === "clue") submitClue(r, pid, b.text ?? null, r.englishOnly ? checkEnglish : undefined);
         else if (action === "vote") castVote(r, pid, String(b.target ?? ""));
         else if (action === "chat") addChat(r, me, b.text);
       });
