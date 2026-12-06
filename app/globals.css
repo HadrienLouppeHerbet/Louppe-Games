@@ -173,6 +173,9 @@ label { display: block; font-weight: 700; margin-bottom: 6px; }
 .big-result { font-size: clamp(1.5rem, 6vw, 2.4rem); font-weight: 800; }
 .split { display: grid; gap: 16px; grid-template-columns: 1fr; }
 @media (min-width: 820px) { .split { grid-template-columns: 340px 1fr; } }
+.class-grid { display: grid; gap: 16px; grid-template-columns: 1fr; align-items: start; }
+.class-grid > .card { margin: 0; }
+@media (min-width: 700px) { .class-grid { grid-template-columns: 1fr 1fr; } .class-grid > .class-open { grid-column: 1 / -1; } }
 .split > * { min-width: 0; }
 table.tally { width: 100%; border-collapse: collapse; }
 table.tally td { padding: 4px 6px; border-bottom: 1px solid var(--glass-line); }

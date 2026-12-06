@@ -90,12 +90,13 @@ function Classes() {
 
       {data.classes.length === 0 && <p className="muted center">Aucune classe pour l'instant : crée la première ci-dessus.</p>}
 
+      <div className="class-grid">
       {[...data.classes, ...(orphans.length ? [{ id: "", name: "Sans classe" }] : [])].map((c) => {
         const list = c.id ? data.students.filter((s) => s.classId === c.id) : orphans;
         const key = c.id || "orphans";
         const isOpen = open.has(key);
         return (
-          <div key={key} className="card stack">
+          <div key={key} className={`card stack${isOpen ? " class-open" : ""}`}>
             <div className="row between">
               <h2 style={{ margin: 0 }}>
                 <button
@@ -167,6 +168,7 @@ function Classes() {
           </div>
         );
       })}
+      </div>
     </div>
   );
 }
