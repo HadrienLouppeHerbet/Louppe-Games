@@ -15,7 +15,8 @@ export type Phase = "lobby" | "clues" | "voting" | "reveal" | "end";
 export type ImposterMode = "nothing" | "category" | "decoy";
 export type ClueMode = "written" | "oral";
 
-export const MIN_PLAYERS = 4;
+/** À 3 joueurs (1 imposteur contre 2), la partie se joue en une seule manche (voir checkEnd). */
+export const MIN_PLAYERS = 3;
 export const MAX_PLAYERS = 8;
 export const REVEAL_MS = 8000;
 export const MAX_IMPOSTERS = 7;
@@ -24,8 +25,8 @@ export const NO_LIMIT = 99;
 export const unlimited = (maxPlayers: number) => maxPlayers >= NO_LIMIT;
 /** « 5/8 » ou « 5 » (salle sans limite). */
 export const seats = (players: number, maxPlayers: number) => (unlimited(maxPlayers) ? `${players}` : `${players}/${maxPlayers}`);
-/** Nombre de places minimum pour k imposteurs (il faut plus de k + 1 joueurs de l'équipe au départ). */
-export const minPlayersFor = (k: number) => 2 * k + 2;
+/** Nombre de places minimum pour k imposteurs (plus de k + 1 joueurs de l'équipe au départ ; 1 imposteur : 3, partie en une manche). */
+export const minPlayersFor = (k: number) => (k === 1 ? 3 : 2 * k + 2);
 /** Nombre d'imposteurs possible avec n joueurs. */
 export const maxImpostersFor = (n: number) => Math.max(1, Math.min(MAX_IMPOSTERS, Math.floor((n - 2) / 2)));
 
@@ -415,7 +416,9 @@ function checkEnd(r: Room, now: number) {
     r.winner = "imposter";
     r.endReason = several
       ? `Il ne reste que ${crew} joueur${crew > 1 ? "s" : ""} de l'équipe : les imposteurs ont gagné !`
-      : "Il ne reste que 3 joueurs : l'imposteur a survécu !";
+      : r.seating.length === 3
+        ? "Partie à 3, une seule manche : l'imposteur n'a pas été démasqué !"
+        : "Il ne reste que 3 joueurs : l'imposteur a survécu !";
     r.phase = "end";
   } else {
     r.phase = "reveal";

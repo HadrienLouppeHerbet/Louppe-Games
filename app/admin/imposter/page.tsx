@@ -140,7 +140,7 @@ function OverviewCard({ room, onOpen }: { room: RoomView; onOpen: () => void }) 
   const voted = room.players.filter((p) => p.voted).length;
   const imposters = room.reveal?.imposterIds ?? [];
   let status: React.ReactNode = null;
-  if (room.phase === "lobby") status = <>{seats(room.players.length, room.maxPlayers)} joueurs{room.players.length < MIN_PLAYERS ? " (min. 4)" : ""}</>;
+  if (room.phase === "lobby") status = <>{seats(room.players.length, room.maxPlayers)} joueurs{room.players.length < MIN_PLAYERS ? ` (min. ${MIN_PLAYERS})` : ""}</>;
   else if (room.phase === "clues") status = <>Au tour de <b>{nameOf(room, room.currentSpeaker)}</b></>;
   else if (room.phase === "voting") status = <>Votes : {voted}/{alive.length}</>;
   else if (room.phase === "reveal") status = <>Résultat du vote affiché</>;

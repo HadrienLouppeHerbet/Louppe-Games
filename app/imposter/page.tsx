@@ -4,7 +4,7 @@ import { RoomList } from "@/components/common";
 import ImposterTools from "@/components/imposter/Tools";
 import { useSession } from "@/lib/client";
 import { useLang } from "@/lib/i18n";
-import { maxImpostersFor } from "@/lib/imposter/logic";
+import { maxImpostersFor, minPlayersFor } from "@/lib/imposter/logic";
 import { STUDENT_CATEGORIES } from "@/lib/imposter/words";
 
 export default function ImposterRooms() {
@@ -26,10 +26,11 @@ export default function ImposterRooms() {
           <div className="rl-chips" role="radiogroup" aria-label={t("Nombre d'imposteurs", "Number of imposters")}>
             {Array.from({ length: 3 }, (_, i) => i + 1).map((n) => (
               <button key={n} type="button" role="radio" aria-checked={k === n} className={k === n ? "active" : ""} disabled={n > max}
-                title={n > max ? t(`Il faut au moins ${2 * n + 2} joueurs`, `Needs at least ${2 * n + 2} players`) : undefined}
+                title={n > max ? t(`Il faut au moins ${minPlayersFor(n)} joueurs`, `Needs at least ${minPlayersFor(n)} players`) : undefined}
                 onClick={() => setImposters(n)}>{n}</button>
             ))}
           </div>
+          {players === 3 && <p className="small muted" style={{ margin: 0 }}>{t("À 3 joueurs : une seule manche, l'imposteur gagne s'il n'est pas éliminé au vote.", "With 3 players: only one round, the imposter wins if not voted out.")}</p>}
           <div className="rl-label">{t("Catégories de mots", "Word categories")}</div>
           <div className="rl-chips rl-cats" role="group" aria-label={t("Catégories de mots", "Word categories")}>
             <button type="button" aria-pressed={cats.length === 0} className={cats.length === 0 ? "active" : ""} onClick={() => setCats([])}>{t("🎲 Toutes", "🎲 All")}</button>
@@ -44,7 +45,7 @@ export default function ImposterRooms() {
 
   return (
     <RoomList
-      hosting={{ min: 4, max: 8, def: 6, extra }}
+      hosting={{ min: 3, max: 8, def: 6, extra }}
       slug="imposter"
       title={`🕵️ ${t("L'Imposteur", "The Imposter")}`}
       intro={t(

@@ -102,6 +102,7 @@ function RulesFr() {
         <li>Si l'imposteur est éliminé (ou <b>tous</b> les imposteurs, s'il y en a plusieurs), <b>les joueurs gagnent</b>.</li>
         <li>S'il ne reste que <b>3 joueurs</b> et que l'imposteur est toujours là, <b>l'imposteur gagne</b>. Avec plusieurs imposteurs : ils gagnent quand il ne reste pas plus d'un joueur de l'équipe de plus qu'eux (par exemple 2 imposteurs contre 3).</li>
         <li>Sinon, une nouvelle manche commence.</li>
+        <li><b>À 3 joueurs</b> (1 imposteur contre 2), il n'y a <b>qu'une seule manche</b> : si le vote n'élimine pas l'imposteur, il gagne.</li>
       </ul>
       <h3>⭐ Les points</h3>
       <table className="tally">
@@ -141,6 +142,7 @@ function RulesEn() {
         <li>If the imposter is eliminated (or <b>all</b> the imposters, if there are several), <b>the players win</b>.</li>
         <li>If only <b>3 players</b> are left and the imposter is still there, <b>the imposter wins</b>. With several imposters: they win when the crew outnumbers them by one player at most (for example 2 imposters against 3).</li>
         <li>Otherwise, a new round starts.</li>
+        <li><b>With 3 players</b> (1 imposter against 2), there is <b>only one round</b>: if the vote doesn't eliminate the imposter, the imposter wins.</li>
       </ul>
       <h3>⭐ Points</h3>
       <table className="tally">

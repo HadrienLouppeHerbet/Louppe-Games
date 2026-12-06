@@ -286,3 +286,16 @@ test("student categories: 15 words each, unique words", async () => {
   const words = BUILTIN_WORDS.map((w) => w.word.toLowerCase());
   assert.equal(new Set(words).size, words.length);
 });
+
+test("3 players: one single round, then the game ends", () => {
+  for (const catchHim of [true, false]) {
+    const r = fullRoom(3);
+    assert.equal(r.phase, "clues");
+    playClues(r);
+    const imp = r.imposterIds[0];
+    const crew = r.players.find((p) => p.id !== imp)!.id;
+    voteAllFor(r, catchHim ? imp : crew);
+    assert.equal(r.phase, "end");
+    assert.equal(r.winner, catchHim ? "crew" : "imposter");
+  }
+});

@@ -470,8 +470,8 @@ table.tally td { padding: 4px 6px; border-bottom: 1px solid var(--glass-line); }
 .rl-chips button { appearance: none; cursor: pointer; padding: 10px 0; border-radius: 10px; border: 1px solid var(--glass-line); background: transparent; color: var(--snow); font: 800 .95rem var(--text); }
 .rl-chips button.active { background: var(--glow); border-color: var(--glow); color: #2a1a05; }
 .rl-chips button:disabled { opacity: .35; cursor: not-allowed; }
-.rl-cats { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
-.rl-cats button { padding: 8px 6px; font-size: .85rem; }
+.rl-cats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.rl-cats button { padding: 7px 6px; font-size: .82rem; line-height: 1.15; }
 .rl-duo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .rl-duo .btn { flex-direction: column; justify-content: center; gap: 2px; }
 .rl-duo .btn small { font-size: .72rem; font-weight: 700; opacity: .8; }
