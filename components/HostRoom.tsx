@@ -37,7 +37,6 @@ export function HostCreate({ slug, session, min, max, def, timed, teams: teamsOp
 }) {
   const { t } = useLang();
   const [open, setOpen] = useState(false);
-  const [name, setName] = useState("");
   const [players, setPlayers] = useState(def);
   const [teams, setTeams] = useState(teamsOpt?.def ?? 0);
   const teamsMax = teamsOpt ? Math.max(teamsOpt.min, Math.min(teamsOpt.max, players)) : 0;
@@ -53,7 +52,7 @@ export function HostCreate({ slug, session, min, max, def, timed, teams: teamsOp
     setErr(null);
     setBusy(true);
     try {
-      const res = await api<{ rooms: HostedSummary[] }>(`/api/${slug}/rooms`, { body: { ...more?.body, name, maxPlayers: players, asPlayer: true, ...(timed ? { speed } : {}), ...(teamsOpt ? { teams: teamCount } : {}) } });
+      const res = await api<{ rooms: HostedSummary[] }>(`/api/${slug}/rooms`, { body: { ...more?.body, maxPlayers: players, asPlayer: true, ...(timed ? { speed } : {}), ...(teamsOpt ? { teams: teamCount } : {}) } });
       await onCreated(res.rooms[0]);
     } catch (e) {
       setErr((e as Error).message);
@@ -64,8 +63,6 @@ export function HostCreate({ slug, session, min, max, def, timed, teams: teamsOp
   if (inline)
     return (
       <form className="stack rl-create" onSubmit={create}>
-        <label className="rl-label" htmlFor="rl-name">{t("Nom de ta salle", "Your room's name")}</label>
-        <input id="rl-name" value={name} maxLength={30} onChange={(e) => setName(e.target.value)} placeholder={t(`Salle de ${session.student.prenom}`, `${session.student.prenom}'s room`)} />
         <div className="rl-label">{t("Nombre de joueurs", "Number of players")}{max - min > 7 && <> : <b>{players}</b></>}</div>
         {max - min <= 7 ? (
           <div className="rl-chips" role="radiogroup" aria-label={t("Nombre de joueurs", "Number of players")}>
@@ -103,7 +100,6 @@ export function HostCreate({ slug, session, min, max, def, timed, teams: teamsOp
       </p>
       {open && (
         <form className="stack" onSubmit={create}>
-          <input value={name} maxLength={30} onChange={(e) => setName(e.target.value)} placeholder={t(`Salle de ${session.student.prenom}`, `${session.student.prenom}'s room`)} />
           <label className="small">
             {t("Joueurs", "Players")} : <b>{players}</b>
             <input type="range" min={min} max={max} value={players} onChange={(e) => setPlayers(Number(e.target.value))} style={{ width: "100%" }} />
