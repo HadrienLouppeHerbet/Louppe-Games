@@ -361,3 +361,15 @@ test("solo : l'élève contre des robots, partie jusqu'au bout puis rejouer", ()
   assert.equal(phase(), "planning");
   assert.equal(r.players.length, 4);
 });
+
+test("each revealed card notes its step in the log (round timeline on phones)", () => {
+  const r = room(3);
+  r.order.forEach((id) => program(r, id, ["turn", "floor", "move"], 0));
+  assert.equal(r.phase, "resolving");
+  reveal(r, r.steps[0].playerId, 0);
+  reveal(r, r.steps[1].playerId, 0);
+  const tagged = r.log.filter((l) => l.round === r.round && l.step != null);
+  assert.deepEqual(tagged.map((l) => l.step), [0, 1]);
+  assert.equal(r.curStep, null);
+  assert.equal(viewFor(r, null, false).steps.length, 9);
+});

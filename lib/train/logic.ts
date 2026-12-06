@@ -68,7 +68,8 @@ export type Player = {
 };
 
 export type Step = { playerId: string; pass: number };
-export type LogEntry = { round: number; text: string; textEn: string; playerId?: string; card?: Card };
+/** `step` : index de la carte révélée qui a produit la ligne (déroulé de la manche sur téléphone) */
+export type LogEntry = { round: number; text: string; textEn: string; playerId?: string; card?: Card; step?: number };
 
 export type Room = {
   id: string;
@@ -105,6 +106,8 @@ export type Room = {
   winners: string[];
   draw: boolean;
   gamesPlayed: number;
+  /** carte en cours de résolution (pour noter `step` dans le journal) */
+  curStep?: number | null;
   /** partie solo : l'élève contre des joueurs virtuels (hors de la liste des salles, sans chrono, sans points) */
   solo?: boolean;
   createdAt: number;
@@ -165,7 +168,7 @@ const inGame = (r: Room) => r.players.filter((p) => p.status !== "eliminated");
 
 /** Ajoute une ligne au journal, en français et en anglais. */
 function say(r: Room, [text, textEn]: [string, string], extra: Partial<LogEntry> = {}) {
-  r.log.push({ round: r.round, text, textEn, ...extra });
+  r.log.push({ round: r.round, text, textEn, ...(r.curStep != null ? { step: r.curStep } : {}), ...extra });
   if (r.log.length > 200) r.log.splice(0, r.log.length - 200);
 }
 
@@ -582,11 +585,17 @@ function finish(r: Room, winners: string[]) {
 }
 
 export function doStep(r: Room) {
-  const step = r.steps[r.stepIndex++];
+  const idx = r.stepIndex++;
+  const step = r.steps[idx];
   if (!step) return;
   const p = find(r, step.playerId);
   if (!p || p.status === "eliminated" || !p.plan) return;
-  applyCard(r, p, p.plan[step.pass]);
+  r.curStep = idx;
+  try {
+    applyCard(r, p, p.plan[step.pass]);
+  } finally {
+    r.curStep = null;
+  }
 }
 
 function endRound(r: Room, now: number) {
@@ -804,6 +813,8 @@ export function viewFor(r: Room, viewerId: string | null, admin: boolean) {
     /** la prochaine carte à révéler (et qui doit la révéler) */
     turn: r.phase === "resolving" ? r.steps[r.stepIndex] ?? null : null,
     lastPhrase: r.phase === "resolving" ? r.lastPhrase ?? null : null,
+    /** ordre des cartes de la manche (qui révèle quelle carte, dans l'ordre) */
+    steps: r.phase === "resolving" ? r.steps : [],
     stepIndex: r.stepIndex,
     stepCount: r.steps.length,
     nextAt: r.nextAt,

@@ -2,10 +2,11 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { Countdown, Lobby, RulesButton, useGameRoom } from "@/components/common";
+import { Countdown, Lobby, Modal, RulesButton, useGameRoom } from "@/components/common";
 import StudentBar from "@/components/StudentBar";
 import { amHost, HostBar } from "@/components/HostRoom";
 import RoomChat from "@/components/RoomChat";
+import { RoundFeed } from "@/components/train/RoundFeed";
 import { StepTimer } from "@/components/StepTimer";
 import { Avatar, CARD_IMG, CardChip, cardName, cardText, LootTokens, nameOf, PlayOrder, TrainBoard, TrainRules, WaitingWagon } from "@/components/train/Train";
 import { CHARACTERS, cardUrl, frameUrl } from "@/lib/train/sprites";
@@ -79,12 +80,14 @@ export default function TrainGame() {
 }
 
 function Playing({ room, act }: { room: RoomView; act: (b: Record<string, unknown>) => Promise<void> }) {
-  const { t, lang } = useLang();
+  const { t } = useLang();
   const me = room.me;
   const myPlayer = room.players.find((p) => p.id === me?.id);
   // révélation : si l'écran de classe est projeté, un bandit encore en jeu ne voit que ses cartes à révéler ;
   // sinon (pas d'écran, plusieurs salles en parallèle…) il suit tout le déroulé sur son téléphone
   if (room.phase === "resolving" && room.screenOn && me?.plan && myPlayer && myPlayer.status !== "eliminated") return <Reveal room={room} act={act} mineOnly />;
+  // pas d'écran de classe : le déroulé de la manche sur le téléphone (bandits et journal dans des fenêtres)
+  const feed = !room.screenOn && (room.phase === "planning" || room.phase === "resolving");
   return (
     <>
       {room.phase === "end" && (
@@ -103,10 +106,11 @@ function Playing({ room, act }: { room: RoomView; act: (b: Record<string, unknow
       {me && myPlayer?.status === "eliminated" && room.phase !== "end" && <div className="notice center">☠️ {t("Tu es éliminé·e. Regarde la fin de la course !", "You are eliminated. Watch the end of the ride!")}</div>}
       <TrainBoard room={room} meId={me?.id} />
 
-      {room.phase === "planning" && <PlayOrder room={room} meId={me?.id} />}
-      {room.phase === "planning" && me && myPlayer?.status !== "eliminated" && <Planner room={room} act={act} />}
+      {feed && <RoundFeed room={room} act={act} reveal={room.turn?.playerId === me?.id ? <MyReveal key={room.stepIndex} room={room} act={act} /> : null} />}
+      {!feed && room.phase === "planning" && <PlayOrder room={room} meId={me?.id} />}
+      {!feed && room.phase === "planning" && me && myPlayer?.status !== "eliminated" && <Planner room={room} act={act} />}
 
-      {room.phase === "resolving" && <Reveal room={room} act={act} />}
+      {!feed && room.phase === "resolving" && <Reveal room={room} act={act} />}
       {room.phase === "roundEnd" && room.detached && room.detached.loot > 0 && (
         <div className="notice center">
           🪝 {t(`Le wagon ${room.detached.car} contenait ${room.detached.loot} $`, `Car ${room.detached.car} held $${room.detached.loot}`)}
@@ -117,8 +121,37 @@ function Playing({ room, act }: { room: RoomView; act: (b: Record<string, unknow
         <div className="notice center">{t("Prochaine manche dans", "Next round in")} <Countdown endsAt={room.phaseEndsAt} serverNow={room.serverNow} /> — {t(`programme tes ${room.planSize} cartes dès qu'elle commence.`, `program your ${room.planSize} cards as soon as it starts.`)}</div>
       )}
 
-      <div className="split-even">
-        <div className="card">
+      {feed ? <FeedExtras room={room} /> : <Extras room={room} />}
+    </>
+  );
+}
+
+/** Pas d'écran de classe : bandits et journal dans des fenêtres, pour garder le déroulé sur un écran. */
+function FeedExtras({ room }: { room: RoomView }) {
+  const { t } = useLang();
+  const [open, setOpen] = useState<"bandits" | "log" | null>(null);
+  return (
+    <>
+      <div className="feed-extras">
+        <button className="btn secondary" onClick={() => setOpen("bandits")}>{t("Bandits · butin", "Bandits · loot")}</button>
+        <button className="btn secondary" onClick={() => setOpen("log")}>{t("Journal", "Log")}</button>
+      </div>
+      {open && (
+        <Modal title={open === "bandits" ? "Bandits" : t("Journal", "Log")} onClose={() => setOpen(null)}>
+          <Extras room={room} only={open} />
+        </Modal>
+      )}
+    </>
+  );
+}
+
+/** Liste des bandits (butin, victoires) et journal de la partie. */
+function Extras({ room, only }: { room: RoomView; only?: "bandits" | "log" }) {
+  const { t, lang } = useLang();
+  return (
+    <>
+      <div className={only ? "" : "split-even"}>
+        {only !== "log" && <div className="card">
           <h3>Bandits</h3>
           {room.order.map((id) => {
             const p = room.players.find((x) => x.id === id)!;
@@ -133,15 +166,15 @@ function Playing({ room, act }: { room: RoomView; act: (b: Record<string, unknow
               </div>
             );
           })}
-        </div>
-        <div className="card">
+        </div>}
+        {only !== "bandits" && <div className="card">
           <h3>{t("Journal", "Log")}</h3>
           <ol className="log">
             {[...room.log].reverse().map((l, i) => (
               <li key={room.log.length - i}>{lang === "fr" ? l.text : l.textEn ?? l.text}</li>
             ))}
           </ol>
-        </div>
+        </div>}
       </div>
     </>
   );
