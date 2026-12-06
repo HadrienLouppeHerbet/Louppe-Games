@@ -24,6 +24,7 @@ function Classes() {
   const [newName, setNewName] = useState("");
   const [reset, setReset] = useState<{ name: string; password: string } | null>(null);
   const [confirm, setConfirm] = useState<string | null>(null);
+  const [open, setOpen] = useState<Set<string>>(new Set()); // classes dépliées ; toutes pliées au départ
 
   const load = () => api<Data>("/api/admin/school").then(setData).catch((e) => setErr((e as Error).message));
   useEffect(() => {
@@ -91,11 +92,20 @@ function Classes() {
 
       {[...data.classes, ...(orphans.length ? [{ id: "", name: "Sans classe" }] : [])].map((c) => {
         const list = c.id ? data.students.filter((s) => s.classId === c.id) : orphans;
+        const key = c.id || "orphans";
+        const isOpen = open.has(key);
         return (
-          <div key={c.id || "orphans"} className="card stack">
+          <div key={key} className="card stack">
             <div className="row between">
               <h2 style={{ margin: 0 }}>
-                {c.name} <span className="badge">{list.length} élève{list.length > 1 ? "s" : ""}</span>
+                <button
+                  type="button"
+                  aria-expanded={isOpen}
+                  onClick={() => setOpen((o) => { const n = new Set(o); if (isOpen) n.delete(key); else n.add(key); return n; })}
+                  style={{ all: "unset", cursor: "pointer" }}
+                >
+                  {isOpen ? "▾" : "▸"} {c.name} <span className="badge">{list.length} élève{list.length > 1 ? "s" : ""}</span>
+                </button>
               </h2>
               {c.id && (
                 <div className="row">
@@ -121,8 +131,8 @@ function Classes() {
                 </div>
               )}
             </div>
-            {list.length === 0 && <p className="small muted" style={{ margin: 0 }}>Aucun élève inscrit dans cette classe.</p>}
-            {list.map((s) => (
+            {isOpen && list.length === 0 && <p className="small muted" style={{ margin: 0 }}>Aucun élève inscrit dans cette classe.</p>}
+            {isOpen && list.map((s) => (
               <div key={s.id} className="row between student-row">
                 <span className="row" style={{ gap: 10 }}>
                   {s.avatar ? <AvatarView avatar={s.avatar} size={40} crop="tete" /> : <span className="avatar-empty">🎨</span>}
