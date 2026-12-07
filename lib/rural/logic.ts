@@ -23,12 +23,12 @@ import { GameError, randomId, shuffle } from "../imposter/logic.ts";
 import type { AvatarConfig } from "../avatar/avatar.ts";
 import { addTime, retryLater, speedOf, stepMs, tickTimer, timerView, type Speed, type StepTimer } from "../timer.ts";
 import {
-  BUILDINGS, buildingsFor, COMMUNES, DEFAULT_ROUNDS, EVENTS, EVENT_IDS, INDICATORS, MAP_VARIANTS, MAX_PLAYERS, MAX_TEAMS, MIN_PLAYERS, MIN_TEAMS,
+  BOT, BUILDINGS, buildingsFor, COMMUNES, DEFAULT_ROUNDS, EVENTS, EVENT_IDS, INDICATORS, MAP_VARIANTS, MAX_PLAYERS, MAX_TEAMS, MIN_PLAYERS, MIN_TEAMS,
   PHASE_INFO, PHASE_SECONDS, PROFILE_IDS, PROFILES, PROFILES_PER_YEAR, RULES, grantFor, TERRITORIES, TERRITORY_IDS, YEAR_PHASES,
   type BuildingId, type EventId, type Ind, type Phase, type ProfileId, type Territory,
 } from "./config.ts";
 import {
-  activeRules, around, bestSpot, cellsFor, landOf, checkProfile, computeStats, fitsAll, indSum, placeError, profileGap, scoreOf,
+  activeRules, around, bestSpot, cellsFor, landOf, checkProfile, computeStats, fitsAll, indSum, placeError, preview, profileGap, scoreOf, spots,
   type ActiveRule, type Dir, type Placed, type ProfileCheck, type Stats,
 } from "./board.ts";
 
@@ -1073,12 +1073,29 @@ export function buildingValue(r: Room, t: Team, b: BuildingId, others: Placed[] 
   return v - priceOf(r, b) / 10000;
 }
 
+/**
+ * Place choisie par une IA : tirée au hasard parmi la meilleure part (`BOT.spotPool`) des emplacements possibles,
+ * pour qu'elle ne joue pas toujours parfaitement. null s'il n'y a pas de place.
+ */
+function botSpot(t: Team, b: BuildingId, others: Placed[], rng: Rng) {
+  const ranked = spots(t, b, others)
+    .map((s) => {
+      const p = preview(t, b, s.cells, others);
+      return { ...s, v: indSum(p.delta) + p.money / 2000 - (p.risk ? 1.5 : 0) };
+    })
+    .sort((a, c) => c.v - a.v);
+  if (!ranked.length) return null;
+  const pool = Math.max(1, Math.ceil(ranked.length * BOT.spotPool));
+  return ranked[Math.floor(rng() * pool) % pool];
+}
+
 function botPlan(r: Room, t: Team, rng: Rng): BuildingId[] | null {
   const chosen: BuildingId[] = [];
   let placed = [...t.buildings];
   for (let n = 0; n < r.settings.maxPurchases; n++) {
+    if (n > 0 && rng() < BOT.skipSecond) break;
     const ranked = available(t.territory, r.round)
-      .map((b) => ({ b, v: buildingValue(r, t, b, placed) + (rng() - 0.5) * 1.5 }))
+      .map((b) => ({ b, v: buildingValue(r, t, b, placed) + (rng() - 0.5) * BOT.noise }))
       .filter((x) => x.v > 0 && !planError(r, t, [...chosen, x.b]))
       .sort((a, b) => b.v - a.v);
     if (!ranked.length) break;
@@ -1124,7 +1141,7 @@ function runBots(r: Room): boolean {
     if (r.phase === "placement" && t.reserve.length && placerOf(r, t)?.id === p.id) {
       for (const item of t.reserve)
         if (!t.drafts[item.id]) {
-          const s = bestSpot(t, item.b, [...t.buildings, ...draftsAsPlaced(t, item.id)]);
+          const s = botSpot(t, item.b, [...t.buildings, ...draftsAsPlaced(t, item.id)], Math.random);
           if (s) {
             place(r, p.id, item.id, s.anchor, s.dir);
             changed = true;

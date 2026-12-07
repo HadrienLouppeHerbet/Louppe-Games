@@ -471,6 +471,15 @@ export const grantFor = (round: number) => RULES.grant.first + RULES.grant.step 
 /** Score : la somme des indicateurs + 1 point tous les `perPeople` nouveaux habitants. L'argent ne compte pas. */
 export const SCORE = { perIndicator: 1, perPeople: 2 };
 
+/**
+ * Difficulté des IA (plus c'est haut, plus elles se trompent) :
+ *  - `noise` : hasard ajouté à la valeur de chaque achat (0 = toujours le meilleur choix) ;
+ *  - `spotPool` : part des emplacements possibles, des meilleurs aux moins bons, parmi lesquels l'IA tire
+ *    sa place au hasard (0 = toujours la meilleure place, 1 = n'importe quelle place) ;
+ *  - `skipSecond` : probabilité de n'acheter qu'un bâtiment même quand elle pourrait en acheter plus.
+ */
+export const BOT = { noise: 4, spotPool: 0.5, skipSecond: 0.35 };
+
 export const DEFAULT_ROUNDS = 8;
 export const MIN_TEAMS = 2;
 /** jusqu'à une commune par joueur (partie « chacun sa commune ») */

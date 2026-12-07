@@ -14,7 +14,7 @@ import {
   Board, BuildingIcon, cellCenter, EventCard, forecast, IsoMap, kEuros, MAP_VIEW, nextPhaseName, profileHelp, RuralRules,
 } from "@/components/rural/Rural";
 import { BUILDINGS, EVENTS, IND_INFO, INDICATORS, MAPS, PHASE_INFO, PROFILES, TERRAINS, TERRITORIES, YEAR_PHASES, phasesFor, type BuildingId, type Ind, type ProfileId } from "@/lib/rural/config";
-import { bestSpot, cellsFor, checkProfile, computeStats, preview, type Dir, type Placed } from "@/lib/rural/board";
+import { cellsFor, checkProfile, computeStats, preview, type Dir, type Placed } from "@/lib/rural/board";
 import { available, concerned, eventMoney, exposedBuildings, planCost, priceOf, type ProposalView, type RoomView, type Team, type TeamView } from "@/lib/rural/logic";
 
 type Act = (b: Record<string, unknown>) => Promise<void>;
@@ -967,14 +967,6 @@ function StepPlacement({ room, team, act }: { room: RoomView; team: TeamView; ac
         )}
         {err && <span className="ra-err">{err}</span>}
         <div className="ra-row" style={{ gap: 8 }}>
-          <button type="button" className="ra-btn-outline" onClick={() => {
-            if (!item) return;
-            const s = bestSpot(teamLike, item.b, others);
-            if (!s) return setErr("Plus aucune place possible pour ce bâtiment.");
-            setErr(null);
-            setRot(s.dir === "y" ? 1 : 0);
-            setTimeout(() => setCursor(s.anchor), 0);
-          }}>Meilleure place</button>
           {item && cursor !== null ? (
             <button type="button" className="ra-btn-gold" disabled={busy || !cells || !p?.ok} onClick={async () => {
               if (!(await run({ action: "place", item: item.id, cell: cursor, dir, flip }))) return;
