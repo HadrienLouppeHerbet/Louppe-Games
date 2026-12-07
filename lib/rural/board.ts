@@ -8,7 +8,7 @@
  *    + effets des bâtiments + règles de voisinage actives (chaque règle comptée UNE fois par bâtiment).
  */
 import {
-  BUILDINGS, GRID, IND_INFO, IND_MAX, INDICATORS, mapOf, PROFILES, RISKS, RULES, SCORE, TERRAINS, TERRITORIES,
+  BUILDINGS, GRID, IND_INFO, IND_MAX, INDICATORS, liftOf, mapOf, PROFILES, RISKS, RULES, SCORE, TERRAINS, TERRITORIES,
   type BuildingId, type Ind, type Near, type Neighbor, type ProfileId, type Terrain, type Territory,
 } from "./config.ts";
 
@@ -52,6 +52,8 @@ export const terrainOf = (land: Territory, variant = 0) => {
 };
 /** Terrains de la carte désignée (territoire seul = configuration 0). */
 export const landOf = (w: Where) => (typeof w === "string" ? terrainOf(w) : terrainOf(w.territory, w.variant ?? 0));
+/** Hauteurs d'affichage des parcelles de la carte désignée (px ; 0 = terrain ordinaire). */
+export const liftsOf = (w: Where) => (typeof w === "string" ? liftOf(w) : liftOf(w.territory, w.variant ?? 0));
 
 /** Parcelle → bâtiment posé (bâtiments construits et brouillons de placement mélangés). */
 export function occupancy(placed: Placed[]) {
@@ -159,6 +161,8 @@ export function placeError(where: Where, b: BuildingId, cells: number[] | null, 
     if (occ.has(c)) return `Parcelle déjà prise par : ${BUILDINGS[occ.get(c)!.b].name}.`;
     if (!B.on.includes(land[c])) return `Impossible sur ${TERRAINS[land[c]].name.toLowerCase()}.`;
   }
+  const lifts = liftsOf(where);
+  if (cells.some((c) => lifts[c] !== lifts[cells[0]])) return "Le bâtiment serait à cheval sur deux niveaux.";
   if (B.touch && !around(cells).some((n) => B.touch!.includes(land[n])))
     return `Doit toucher : ${B.touch.map((x) => TERRAINS[x].name.toLowerCase()).join(" ou ")}.`;
   return null;

@@ -8,7 +8,7 @@ import {
   BUILDINGS, EVENTS, GRID, IND_INFO, IND_MAX, INDICATORS, MAPS, PHASE_INFO, PROFILES, RISKS, SCORE, TERRAINS, TERRITORIES, TERRITORY_IDS, YEAR_PHASES, phasesFor,
   type BuildingId, type EventId, type Ind, type ProfileId, type Terrain, type Territory,
 } from "@/lib/rural/config";
-import { cellsFor, checkProfile, computeStats, indSum, preview, profileGap, terrainOf, xy, type Dir, type Placed, type ProfileCheck, type Stats, type Tone } from "@/lib/rural/board";
+import { cellsFor, checkProfile, computeStats, indSum, liftsOf, preview, profileGap, terrainOf, xy, type Dir, type Placed, type ProfileCheck, type Stats, type Tone } from "@/lib/rural/board";
 import { concerned, PHASE_NAMES, type RoomView, type Team, type TeamView } from "@/lib/rural/logic";
 
 /** Illustrations de /public/games/rural (false : tout en emoji). */
@@ -132,9 +132,10 @@ const ART_V2 = new Set<BuildingId>([
 ]);
 /** V1 : sens dans lequel chaque bâtiment de 2 parcelles est dessiné (« x » : ↘, « y » : ↙) ; l'autre sens = image retournée */
 const ART_DIR: Partial<Record<BuildingId, Dir>> = { gare: "y", ski: "y", exploitation: "y", amphi: "x", port: "x", equestre: "x" };
-const pos = (i: number) => {
+/** Centre affiché d'une parcelle ; `lift` : hauteur de la parcelle dans l'image (px, vers le haut). */
+const pos = (i: number, lift = 0) => {
   const { x, y } = xy(i);
-  return { sx: OX + ((x - y) * W) / 2, sy: OY + ((x + y + 1) * H) / 2 };
+  return { sx: OX + ((x - y) * W) / 2, sy: OY + ((x + y + 1) * H) / 2 - lift };
 };
 /** Centre d'une parcelle dans les coordonnées de la carte (image 2048 × 1280). */
 export const cellCenter = pos;
@@ -146,9 +147,9 @@ const TONE_FILL: Record<Tone, string> = { good: "#3fbf4a", neutral: "#f4f1e6", b
 export const mapImage = (territory: Territory, variant = 0) => `/games/rural/cartes/${(MAPS[territory][variant] ?? MAPS[territory][0]).file}.webp`;
 
 /** Un bâtiment posé (illustration provisoire de la V1, ou emoji), ancré au bas de sa (ses) parcelle(s). */
-function MapBuilding({ p, ghost, label, fresh }: { p: Placed; ghost?: boolean; label?: string; fresh?: boolean }) {
+function MapBuilding({ p, ghost, label, fresh, lifts }: { p: Placed; ghost?: boolean; label?: string; fresh?: boolean; lifts: number[] }) {
   const B = BUILDINGS[p.b];
-  const ps = p.cells.map(pos);
+  const ps = p.cells.map((c) => pos(c, lifts[c]));
   const mid = ps.reduce((s, q) => s + q.sx, 0) / ps.length;
   const bottom = Math.max(...ps.map((q) => q.sy)) + H / 2;
   const centerY = ps.reduce((s, q) => s + q.sy, 0) / ps.length;
@@ -165,7 +166,7 @@ function MapBuilding({ p, ghost, label, fresh }: { p: Placed; ghost?: boolean; l
       <title>{`${B.name}${label ? ` (${label})` : ""}`}</title>
       {/* les illustrations V2 n'ont pas de socle : l'emprise n'est surlignée que pendant le placement */}
       {(ghost || !v2) && p.cells.map((c) => {
-        const q = pos(c);
+        const q = pos(c, lifts[c]);
         return <polygon key={c} points={diamond(q.sx, q.sy)} className="re-foot" />;
       })}
       {v2 ? (
@@ -202,6 +203,9 @@ export function IsoMap({ territory, variant = 0, buildings, drafts = [], placing
   style?: React.CSSProperties;
 }) {
   const land = terrainOf(territory, variant);
+  const lifts = liftsOf({ territory, variant });
+  // zones de toucher : les parcelles surélevées en dernier, pour qu'elles passent devant en cas de recouvrement
+  const hitOrder = land.map((_, i) => i).sort((a, b) => lifts[a] - lifts[b]);
   const tones = placing
     ? land.map((_, i) => preview({ territory, variant, buildings: placing.others, population: placing.population }, placing.b, cellsFor(placing.b, i, placing.dir), placing.others).tone)
     : null;
@@ -217,18 +221,18 @@ export function IsoMap({ territory, variant = 0, buildings, drafts = [], placing
       {/* eslint-disable-next-line jsx-a11y/alt-text */}
       <image href={mapImage(territory, variant)} x={0} y={0} width={2048} height={1280} />
       {tones && land.map((_, i) => {
-        const { sx, sy } = pos(i);
+        const { sx, sy } = pos(i, lifts[i]);
         return <polygon key={`t${i}`} points={diamond(sx, sy)} fill={TONE_FILL[tones[i]]} className={`re-tone ${tones[i]}`} />;
       })}
-      {all.map(({ p, ghost, label }) => <MapBuilding key={p.id} p={p} ghost={ghost} label={label} fresh={fresh.includes(p.id)} />)}
+      {all.map(({ p, ghost, label }) => <MapBuilding key={p.id} p={p} ghost={ghost} label={label} fresh={fresh.includes(p.id)} lifts={lifts} />)}
       {/* parcelle choisie : contour bien visible */}
       {cursor?.map((c) => {
-        const { sx, sy } = pos(c);
+        const { sx, sy } = pos(c, lifts[c]);
         return <polygon key={`sel${c}`} points={diamond(sx, sy)} className="re-selected" />;
       })}
       {/* zones de toucher : exactement le losange de chaque parcelle, au-dessus de tout */}
-      {land.map((_, i) => {
-        const { sx, sy } = pos(i);
+      {hitOrder.map((i) => {
+        const { sx, sy } = pos(i, lifts[i]);
         return (
           <polygon key={`hit${i}`} points={diamond(sx, sy)} className={onCell ? "re-hit" : "re-area"} onClick={onCell ? () => onCell(i) : undefined}>
             <title>{cellTitle(i)}</title>

@@ -71,7 +71,11 @@ export const GRID = 7;
  * Les neuf cartes illustrées de la V2 (3 par territoire), une image par carte : public/games/rural/cartes/<file>.webp.
  * Lettres : c prairie (à bâtir), a champ, m neige, p sable ; f forêt, o relief, r lac, e mer (on n'y construit pas).
  */
-export const MAPS: Record<Territory, { name: string; file: string; rows: string[] }[]> = {
+/**
+ * `lift` : parcelles surélevées dans l'image (index de parcelle → hauteur en px, vers le haut). Elles comptent
+ * comme les autres pour le voisinage ; seul l'affichage monte, et un bâtiment de 2 parcelles ne peut pas être à cheval sur deux hauteurs.
+ */
+export const MAPS: Record<Territory, { name: string; file: string; rows: string[]; lift?: Record<number, number> }[]> = {
   campagne: [
     { name: "Les Deux Bosquets", file: "campagne-01", rows: ["f f c c c c c", "f c c c a a c", "c c c a a a c", "c c c c a a c", "c a a c c c c", "c a a c c c f", "c c c c c f f"] },
     { name: "L’Îlot boisé", file: "campagne-02", rows: ["c c c c c c c", "c a a f c c c", "c a f f f c c", "c c f f f c c", "c c f f f c c", "c c c c a a c", "c c c c a a c"] },
@@ -83,7 +87,8 @@ export const MAPS: Record<Territory, { name: string; file: string; rows: string[
     { name: "La Vallée des Mélèzes", file: "montagne-03", rows: ["m c c o o o c", "m f c c c c c", "f f c c c c c", "f c c c c r m", "f c c c c r r", "c c c c m m c", "c c c c c c c"] },
   ],
   littoral: [
-    { name: "La Pointe sableuse", file: "littoral-01", rows: ["c c c c c c c", "c c c c c c c", "c c c c c c c", "c c c c c p p", "c c c c p p e", "c p p p p p e", "e e e p p e e"] },
+    // sommet (0,0) à 32 px, palier en L (1,0), (0,1), (1,1) à 20 px
+    { name: "La Pointe sableuse", file: "littoral-01", rows: ["c c c c c c c", "c c c c c c c", "c c c c c c c", "c c c c c p p", "c c c c p p e", "c p p p p p e", "e e e e e e e"], lift: { 0: 32, 1: 20, 7: 20, 8: 20 } },
     { name: "L’Anse du Cap", file: "littoral-02", rows: ["c e e e e p c", "c p e p p o c", "c c p p p o c", "c c p p c c c", "c c c c c c c", "c c c c c c c", "c c c c c c c"] },
     { name: "La Lagune des Dunes", file: "littoral-03", rows: ["c c c c c c c", "c c p p c c c", "p p e p p c c", "e e e p c c c", "p e e p p c c", "p p p p c c c", "c c c c c c c"] },
   ],
@@ -96,6 +101,11 @@ const LETTERS: Record<string, Terrain> = {
 /** Carte d'un territoire : GRID × GRID terrains (index = y * GRID + x). */
 export const mapOf = (land: Territory, variant = 0): Terrain[] =>
   MAPS[land][((variant % MAP_VARIANTS) + MAP_VARIANTS) % MAP_VARIANTS].rows.flatMap((row) => row.replace(/\s/g, "").toLowerCase().slice(0, GRID).split("").map((ch) => LETTERS[ch] ?? "constructible"));
+/** Hauteurs d'affichage d'une carte (px, une valeur par parcelle, 0 pour le terrain ordinaire). */
+export const liftOf = (land: Territory, variant = 0): number[] => {
+  const lift = MAPS[land][((variant % MAP_VARIANTS) + MAP_VARIANTS) % MAP_VARIANTS].lift ?? {};
+  return Array.from({ length: GRID * GRID }, (_, i) => lift[i] ?? 0);
+};
 export const mapName = (land: Territory, variant = 0) => MAPS[land][((variant % MAP_VARIANTS) + MAP_VARIANTS) % MAP_VARIANTS].name;
 
 export const TERRITORIES: Record<Territory, {

@@ -384,6 +384,17 @@ test("cartes : tous les bâtiments plaçables sur chaque carte", () => {
     }
 });
 
+test("cartes : un bâtiment de 2 parcelles ne peut pas être à cheval sur deux niveaux (Pointe sableuse)", () => {
+  const where = { territory: "littoral" as const, variant: 0 };
+  const two = BUILDING_IDS.find((b) => BUILDINGS[b].size === 2 && BUILDINGS[b].on.includes("constructible") && !BUILDINGS[b].touch && (!BUILDINGS[b].land || BUILDINGS[b].land!.includes("littoral")))!;
+  const one = BUILDING_IDS.find((b) => BUILDINGS[b].size === 1 && BUILDINGS[b].on.includes("constructible") && !BUILDINGS[b].touch && !BUILDINGS[b].land)!;
+  assert.equal(placeError(where, one, [at(0, 0)], []), null, "1 parcelle sur le sommet");
+  assert.equal(placeError(where, two, [at(1, 0), at(1, 1)], []), null, "palier (1,0)+(1,1)");
+  assert.equal(placeError(where, two, [at(0, 1), at(1, 1)], []), null, "palier (0,1)+(1,1)");
+  assert.match(placeError(where, two, [at(0, 0), at(1, 0)], []) ?? "", /deux niveaux/);
+  assert.match(placeError(where, two, [at(1, 1), at(2, 1)], []) ?? "", /deux niveaux/);
+});
+
 test("cartes : chaque commune a sa configuration, l'enseignant peut la changer", () => {
   const r = createRoom({ name: "R", maxPlayers: 30, teams: 6 });
   assert.deepEqual(r.teams.map((t) => t.variant), [0, 0, 0, 1, 1, 1]);
