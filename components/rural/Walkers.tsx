@@ -27,7 +27,7 @@ export const WALKERS = {
   /** pause à chaque étape (secondes, au hasard entre les deux) */
   pause: [1.5, 7] as [number, number],
   /** illustrations livrées : public/games/rural/habitants/perso-01.webp … perso-NN.webp (sinon : silhouettes dessinées) */
-  art: false,
+  art: true,
   skins: 12,
 };
 
