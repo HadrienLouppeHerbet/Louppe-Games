@@ -126,7 +126,7 @@ function Slide({ room, team }: { room: RoomView; team: TeamView }) {
         {!players.length && <span className="muted">Aucun élève</span>}
       </div>
       <div className="re-slide-map">
-        <IsoMap territory={team.territory} variant={team.variant} buildings={team.buildings} fresh={fresh} style={{ width: "100%", height: "100%", maxWidth: "none" }} />
+        <IsoMap territory={team.territory} variant={team.variant} buildings={team.buildings} fresh={fresh} style={{ width: "100%", height: "100%", maxWidth: "none" }} people={room.phase === "placement" ? 0 : team.population} />
       </div>
       <div className="re-slide-foot">
         <TeamStatus room={room} team={team} />
@@ -312,7 +312,7 @@ function Debrief({ room }: { room: RoomView }) {
         {room.teams.map((t) => (
           <div key={t.id} className="re-commune" style={{ ["--team" as string]: t.color }}>
             <div className="re-commune-head"><TeamName team={t} /> <TerritoryBadge land={t.territory} /> <span className="re-score">⭐ {t.score}</span></div>
-            <IsoMap territory={t.territory} variant={t.variant} buildings={t.buildings} />
+            <IsoMap territory={t.territory} variant={t.variant} buildings={t.buildings} people={t.population} />
             <div className="small">{[...new Set(t.buildings.map((b) => b.b))].map((b) => `${BUILDINGS[b].emoji} ${BUILDINGS[b].name}`).join(" · ") || "rien"}</div>
           </div>
         ))}

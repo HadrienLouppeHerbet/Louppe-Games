@@ -24,7 +24,7 @@ import type { AvatarConfig } from "../avatar/avatar.ts";
 import { addTime, retryLater, speedOf, stepMs, tickTimer, timerView, type Speed, type StepTimer } from "../timer.ts";
 import {
   BOT, BUILDINGS, buildingsFor, COMMUNES, DEFAULT_ROUNDS, EVENTS, EVENT_IDS, INDICATORS, MAP_VARIANTS, MAX_PLAYERS, MAX_TEAMS, MIN_PLAYERS, MIN_TEAMS,
-  PHASE_INFO, PHASE_SECONDS, PROFILE_IDS, PROFILES, PROFILES_PER_YEAR, RULES, grantFor, TERRITORIES, TERRITORY_IDS, YEAR_PHASES,
+  PHASE_INFO, PHASE_SECONDS, PROFILE_HELP_UNTIL, PROFILE_IDS, PROFILES, PROFILES_PER_YEAR, RULES, grantFor, tiersFor, TERRITORIES, TERRITORY_IDS, YEAR_PHASES,
   type BuildingId, type EventId, type Ind, type Phase, type ProfileId, type Territory,
 } from "./config.ts";
 import {
@@ -450,9 +450,7 @@ export function startGame(r: Room, rng: Rng = Math.random) {
   const lands = new Set(r.teams.map((t) => t.territory));
   const usable = EVENT_IDS.filter((e) => !EVENTS[e].land || lands.has(EVENTS[e].land!));
   r.deck = shuffle(usable, deckRng).slice(0, MAX_ROUNDS);
-  r.profileDeck = [];
-  while (r.profileDeck.length < MAX_ROUNDS * PROFILES_PER_YEAR) r.profileDeck.push(...shuffle(PROFILE_IDS, deckRng));
-  r.profileDeck.length = MAX_ROUNDS * PROFILES_PER_YEAR;
+  r.profileDeck = buildProfileDeck(deckRng);
   r.rounds = [];
   r.pending = null;
   r.log = [];
@@ -541,6 +539,33 @@ export function backToLobby(r: Room) {
   resetTeams(r);
 }
 
+/** Profils de l'année (niveau d'exigence de cette année, voir `tiersFor`). */
+const profilesForYear = (round: number) => PROFILE_IDS.filter((p) => tiersFor(round).includes(PROFILES[p].tier));
+
+/**
+ * Pioche des habitants : PROFILES_PER_YEAR profils différents par année, pris dans le niveau de l'année,
+ * en faisant tourner chaque niveau pour éviter les répétitions d'une année sur l'autre.
+ */
+function buildProfileDeck(rng: Rng): ProfileId[] {
+  const deck: ProfileId[] = [];
+  const bags = new Map<string, ProfileId[]>();
+  for (let round = 1; round <= MAX_ROUNDS; round++) {
+    const pool = profilesForYear(round);
+    const key = tiersFor(round).join(",");
+    const year: ProfileId[] = [];
+    while (year.length < PROFILES_PER_YEAR) {
+      let bag = bags.get(key) ?? [];
+      if (!bag.length) bag = shuffle(pool, rng);
+      const i = bag.findIndex((p) => !year.includes(p));
+      if (i < 0) { bags.set(key, []); continue; }
+      year.push(bag.splice(i, 1)[0]);
+      bags.set(key, bag);
+    }
+    deck.push(...year);
+  }
+  return deck;
+}
+
 export const currentEvent = (r: Room): EventId | null => (r.round >= 1 ? r.deck[r.round - 1] ?? null : null);
 export const currentProfiles = (r: Room): ProfileId[] =>
   r.round >= 1 ? r.profileDeck.slice((r.round - 1) * PROFILES_PER_YEAR, r.round * PROFILES_PER_YEAR) : [];
@@ -598,7 +623,8 @@ export function reachableProfiles(r: Room, t: Team, among: readonly ProfileId[] 
  * en gardant ceux dont une autre commune a besoin.
  */
 export function ensureReachableProfiles(r: Room) {
-  if (r.round < 1) return;
+  // après les premières années, plus d'aide : c'est aux communes d'avoir préparé l'arrivée des habitants exigeants
+  if (r.round < 1 || r.round > PROFILE_HELP_UNTIL) return;
   const start = (r.round - 1) * PROFILES_PER_YEAR;
   const reach = new Map(r.teams.map((t) => [t.id, reachableProfiles(r, t)]));
   for (let guard = 0; guard < PROFILES_PER_YEAR; guard++) {
@@ -607,7 +633,7 @@ export function ensureReachableProfiles(r: Room) {
     if (!lacking.length) return;
     // profil qui sert au plus grand nombre de communes en manque (puis au plus de communes en tout)
     const score = (p: ProfileId, list: Team[]) => list.filter((t) => reach.get(t.id)!.has(p)).length;
-    const pick = PROFILE_IDS.filter((p) => !year.includes(p) && score(p, lacking) > 0)
+    const pick = profilesForYear(r.round).filter((p) => !year.includes(p) && score(p, lacking) > 0)
       .sort((a, b) => score(b, lacking) - score(a, lacking) || score(b, r.teams) - score(a, r.teams))[0];
     if (!pick) return;
     // place remplacée : le profil dont le moins de communes dépendent (seul profil accessible pour elles)
@@ -730,7 +756,7 @@ type PriceCtx = { round: number; deck?: EventId[]; event?: EventId | null };
 export function priceOf(r: PriceCtx, b: BuildingId) {
   const id = r.event !== undefined ? r.event : r.round >= 1 ? r.deck?.[r.round - 1] : null;
   const ev = id ? EVENTS[id] : null;
-  const f = ev?.discount?.b.includes(b) ? ev.discount.factor : 1;
+  const f = (ev?.discount?.b.includes(b) ? ev.discount.factor : 1) * (ev?.priceAll ?? 1);
   return Math.round(BUILDINGS[b].cost * f);
 }
 export const planCost = (r: PriceCtx, list: BuildingId[]) => list.reduce((s, b) => s + priceOf(r, b), 0);
@@ -982,10 +1008,18 @@ function resolveSummary(r: Room) {
     const tr = pendingOf(r, t.id);
     tr.income = yearIncome(t, ev);
     tr.eventMoney = eventMoney(t, ev);
-    tr.grant = grantFor(r.round);
     const E = EVENTS[ev];
-    if (concerned(t, ev) && E.income) tr.eventNotes.push(`${E.emoji} Revenus réduits : ${E.income.b.filter((b) => t.buildings.some((x) => x.b === b)).map((b) => BUILDINGS[b].name).join(", ")}`);
-    if (tr.eventMoney) tr.eventNotes.push(`${E.emoji} ${tr.eventMoney > 0 ? "+" : "−"}${Math.abs(tr.eventMoney).toLocaleString("fr-FR")} €`);
+    const hit = concerned(t, ev);
+    tr.grant = hit && E.noGrant ? 0 : grantFor(r.round);
+    if (hit && E.noGrant) tr.eventNotes.push(`${E.emoji} Pas de dotation de l'État cette année`);
+    if (hit && E.tax) {
+      // impôt sur le budget de fin d'année (revenus et effets de l'événement compris)
+      const tax = Math.round(E.tax * Math.max(0, t.budget + tr.income + tr.eventMoney));
+      tr.eventMoney -= tax;
+      tr.eventNotes.push(`${E.emoji} Impôt de ${Math.round(E.tax * 100)} % : −${tax.toLocaleString("fr-FR")} €`);
+    }
+    if (hit && E.income) tr.eventNotes.push(`${E.emoji} Revenus réduits : ${E.income.b.filter((b) => t.buildings.some((x) => x.b === b)).map((b) => BUILDINGS[b].name).join(", ")}`);
+    if (tr.eventMoney && !(hit && E.tax)) tr.eventNotes.push(`${E.emoji} ${tr.eventMoney > 0 ? "+" : "−"}${Math.abs(tr.eventMoney).toLocaleString("fr-FR")} €`);
     t.budget = Math.max(0, t.budget + tr.income + tr.grant! + tr.eventMoney);
     t.score = scoreOf(t);
     tr.rules = activeRules(t, t.buildings);
@@ -1067,6 +1101,8 @@ export function buildingValue(r: Room, t: Team, b: BuildingId, others: Placed[] 
   for (const p of PROFILE_IDS) {
     const g0 = profileGap(p, tb, before), g1 = profileGap(p, ta, after);
     if (g1 < g0) v += (chance * (PROFILES[p].people / 2) * (g0 - g1)) / Math.max(1, g0);
+    // bâtiment refusé par ce profil : il ne viendra plus jamais
+    else if (g0 < 100 && g1 >= 100) v -= chance * (PROFILES[p].people / 2);
   }
   if (B.capacity && before.capacity - t.population < 8) v += B.capacity / 8;
   v += ((after.income - before.income) * yearsLeft) / 8000;

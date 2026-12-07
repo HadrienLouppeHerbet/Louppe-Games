@@ -5,7 +5,7 @@ import {
   soloNext, soloReplay, startGame, currentProfiles, ensureReachableProfiles, reachableProfiles, startWithBots, statsOf, unplace, viewFor, vote, winningPlan, yearIncome, type Room,
 } from "../lib/rural/logic.ts";
 import { activeRules, at, bestSpot, cellsFor, CELLS, checkProfile, computeStats, placeError, preview, scoreOf, terrainOf } from "../lib/rural/board.ts";
-import { BUILDINGS, BUILDING_IDS, EVENT_IDS, GRID, grantFor, PROFILE_IDS, PROFILES, TERRITORY_IDS, type Territory } from "../lib/rural/config.ts";
+import { BUILDINGS, BUILDING_IDS, EVENT_IDS, EVENTS, GRID, grantFor, PROFILE_HELP_UNTIL, PROFILE_IDS, PROFILES, TERRITORY_IDS, tiersFor, type Territory } from "../lib/rural/config.ts";
 
 /** Salle de 2 communes × 2 élèves, lancée (année 1, phase « Événement »). */
 function room(lands: Territory[] = ["campagne", "campagne"], players = 4) {
@@ -277,8 +277,44 @@ test("événements : propres à un territoire, réparations des bâtiments expos
   assert.deepEqual(r.teams[0].mods, {});
 });
 
+test("événements : aides de l'État supprimées + impôt de 20 %, inflation, amende de l'usine", () => {
+  const r = room();
+  setEvent(r, "austerite");
+  toPhase(r, "summary");
+  const tr = r.rounds[0].teams[0];
+  assert.equal(tr.grant, 0);
+  const total = 100000 + tr.income;
+  assert.equal(tr.eventMoney, -Math.round(total * 0.2));
+  assert.equal(r.teams[0].budget, total - Math.round(total * 0.2));
+  assert.ok(tr.eventNotes.some((n) => /Impôt de 20 %/.test(n)));
+  setEvent({ ...r, phase: "event" } as Room, "inflation");
+  assert.equal(priceOf({ round: 1, event: "inflation" }, "parc"), BUILDINGS.parc.cost * 1.25);
+  const t = { ...r.teams[0], buildings: [{ id: "u", b: "usine" as const, cells: [cellOf("campagne", "constructible")] }] };
+  assert.equal(eventMoney(t, "pollution"), -5000);
+  assert.equal(eventMoney(r.teams[1], "pollution"), 0);
+  assert.equal(EVENTS.austerite.tax, 0.2);
+});
+
+test("habitants : de plus en plus exigeants selon l'année, et certains refusent l'usine", () => {
+  const r = room();
+  for (let round = 1; round <= 10; round++) {
+    const year = r.profileDeck.slice((round - 1) * 3, round * 3);
+    assert.equal(new Set(year).size, 3, `année ${round} : 3 profils différents`);
+    for (const p of year) assert.ok(tiersFor(round).includes(PROFILES[p].tier), `année ${round} : ${p} (niveau ${PROFILES[p].tier})`);
+  }
+  for (const tier of [1, 2, 3]) assert.ok(PROFILE_IDS.filter((p) => PROFILES[p].tier === tier).length >= 6, `niveau ${tier}`);
+  // la même commune : les retraités viennent sans usine, plus avec
+  const base = { territory: "campagne" as Territory, population: 100, buildings: [] as { id: string; b: "usine"; cells: number[] }[] };
+  assert.ok(checkProfile("retraites", base, computeStats(base)).conditions.some((c) => c.ok && /Pas de .*usine/i.test(c.label)));
+  const withU = { ...base, buildings: [{ id: "u", b: "usine" as const, cells: [cellOf("campagne", "constructible")] }] };
+  assert.ok(checkProfile("retraites", withU, computeStats(withU)).conditions.some((c) => !c.ok && /Pas de .*usine/i.test(c.label)));
+  // deux bâtiments exigés : coworking ET fibre
+  assert.equal(checkProfile("startup", base, computeStats(base)).conditions.filter((c) => /Coworking|Fibre/.test(c.label)).length, 2);
+});
+
 test("bilan : revenus versés, score = indicateurs + habitants, l'argent ne compte pas", () => {
   const r = room();
+  setEvent(r, "fibre");
   toPhase(r, "summary");
   const tr = r.rounds[0].teams[0];
   assert.equal(tr.income, 5000);
@@ -415,21 +451,21 @@ test("début d'année : chaque commune peut accueillir au moins un des habitants
   const out = PROFILE_IDS.filter((p) => !reach.has(p));
   assert.ok(reach.size > 0 && out.length >= 3, "il faut des habitants inaccessibles en année 1 pour ce test");
   r.profileDeck.splice(0, 3, ...out.slice(0, 3));
-  const deck = [...r.profileDeck].sort();
   ensureReachableProfiles(r);
   for (const t of r.teams) assert.ok(currentProfiles(r).some((p) => reachableProfiles(r, t).has(p)), t.territory);
-  // échange dans la pioche : les mêmes habitants au total
-  assert.deepEqual([...r.profileDeck].sort(), deck);
+  // toujours 3 habitants différents dans l'année, et ceux ajoutés sont du niveau de l'année
+  assert.equal(new Set(currentProfiles(r)).size, 3);
+  for (const p of currentProfiles(r).filter((p) => !out.includes(p))) assert.ok(tiersFor(1).includes(PROFILES[p].tier), p);
 });
 
-test("partie complète : chaque année, chaque commune a au moins un habitant accessible", () => {
+test("partie complète : les premières années, chaque commune a au moins un habitant accessible", () => {
   for (const land of ["campagne", "montagne", "littoral"] as const) {
     let seed = land.length * 97;
     const rng = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
     const { room: r, me } = createSolo("Formateur", { teams: 3, rounds: 8, territory: land }, rng);
     let last = 0;
     for (let i = 0; i < 400 && r.phase !== "end"; i++) {
-      if (r.phase === "event" && r.round !== last) {
+      if (r.phase === "event" && r.round !== last && r.round <= PROFILE_HELP_UNTIL) {
         last = r.round;
         for (const t of r.teams) assert.ok(currentProfiles(r).some((p) => reachableProfiles(r, t).has(p)), `${t.territory}, année ${r.round}`);
       }

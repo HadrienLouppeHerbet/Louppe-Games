@@ -1007,7 +1007,7 @@ function StepSettle({ room, team }: { room: RoomView; team: TeamView }) {
       <MapFrame overlay={<span className="ra-map-tag">{came.length || crowd ? "Ils emménagent !" : "Personne n'arrive cette année"}</span>}>
         {(k) => (
           <>
-            <IsoMap territory={team.territory} variant={team.variant} buildings={team.buildings} fresh={fresh} style={isoStyle(k)} />
+            <IsoMap territory={team.territory} variant={team.variant} buildings={team.buildings} fresh={fresh} style={isoStyle(k)} people={team.population} />
             {came.map((a, i) => {
               const c = cellPx(spots[i] ?? 24, k);
               return (
@@ -1108,7 +1108,7 @@ function StepSummary({ room, team }: { room: RoomView; team: TeamView }) {
           </>
         }
       >
-        {(k) => <IsoMap territory={team.territory} variant={team.variant} buildings={team.buildings} fresh={fresh} style={isoStyle(k)} />}
+        {(k) => <IsoMap territory={team.territory} variant={team.variant} buildings={team.buildings} fresh={fresh} style={isoStyle(k)} people={team.population} />}
       </MapFrame>
       <main className="ra-main grow0" style={{ gap: 8 }}>
         <div className="ra-tiles">

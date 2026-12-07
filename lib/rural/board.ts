@@ -237,23 +237,25 @@ export function checkProfile(p: ProfileId, t: TeamLike, stats: Stats): ProfileCh
     const v = stats.ind[k as Ind];
     conditions.push({ label: `${INDICATOR_LABEL(k as Ind)} ${min} ou plus (vous : ${v})`, ok: v >= min! });
   }
-  if (P.needs) {
-    const has = P.needs.some((b) => t.buildings.some((x) => x.b === b));
-    conditions.push({ label: P.needs.map((b) => `${BUILDINGS[b].emoji} ${BUILDINGS[b].name}`).join(" ou "), ok: has });
-  }
+  for (const list of [P.needs, P.alsoNeeds]) if (list) conditions.push({ label: list.map(bName).join(" ou "), ok: hasOne(t, list) });
+  for (const b of P.refuses ?? []) conditions.push({ label: `Pas de ${bName(b)}`, ok: !hasOne(t, [b]) });
   const free = stats.capacity - t.population;
   conditions.push({ label: `🏘️ ${P.people} logement${P.people > 1 ? "s" : ""} libre${P.people > 1 ? "s" : ""} (vous : ${Math.max(0, free)})`, ok: free >= P.people });
   return { ok: conditions.every((c) => c.ok), conditions };
 }
 
 const INDICATOR_LABEL = (k: Ind) => `${IND_INFO[k].emoji} ${IND_INFO[k].name}`;
+const bName = (b: BuildingId) => `${BUILDINGS[b].emoji} ${BUILDINGS[b].name}`;
+const hasOne = (t: TeamLike, list: BuildingId[]) => list.some((b) => t.buildings.some((x) => x.b === b));
 
 /** Écart à combler pour accueillir un profil (0 = il viendrait) : sert aux IA. */
 export function profileGap(p: ProfileId, t: TeamLike, stats: Stats) {
   const P = PROFILES[p];
   let gap = 0;
   for (const [k, min] of Object.entries(P.min)) gap += Math.max(0, min! - stats.ind[k as Ind]);
-  if (P.needs && !P.needs.some((b) => t.buildings.some((x) => x.b === b))) gap += 3;
+  for (const list of [P.needs, P.alsoNeeds]) if (list && !hasOne(t, list)) gap += 3;
+  // un bâtiment refusé : il faudrait le démolir (impossible) → profil hors de portée
+  if (P.refuses && hasOne(t, P.refuses)) gap += 100;
   if (stats.capacity - t.population < P.people) gap += 2;
   return gap;
 }

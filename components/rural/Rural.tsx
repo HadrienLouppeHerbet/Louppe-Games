@@ -10,6 +10,8 @@ import {
 } from "@/lib/rural/config";
 import { cellsFor, checkProfile, computeStats, indSum, liftsOf, preview, profileGap, terrainOf, xy, type Dir, type Placed, type ProfileCheck, type Stats, type Tone } from "@/lib/rural/board";
 import { concerned, PHASE_NAMES, type RoomView, type Team, type TeamView } from "@/lib/rural/logic";
+import { useMemo } from "react";
+import { useWalkers, walkerDepth, walkersFor, WalkerSprite } from "./Walkers";
 
 /** Illustrations de /public/games/rural (false : tout en emoji). */
 export const ART = true;
@@ -187,9 +189,10 @@ function MapBuilding({ p, ghost, label, fresh, lifts }: { p: Placed; ghost?: boo
  * Carte isométrique d'une commune : l'illustration de la carte, puis les bâtiments.
  *  - `drafts` : bâtiments placés mais pas encore validés (en transparence, avec le prénom de qui les a placés) ;
  *  - `placing` : bâtiment en cours de placement → chaque parcelle est colorée selon la prévisualisation ;
- *  - `cursor` : position choisie (bâtiment fantôme) ; `onCell` : parcelle touchée.
+ *  - `cursor` : position choisie (bâtiment fantôme) ; `onCell` : parcelle touchée ;
+ *  - `people` : habitants de la commune → des personnages se promènent sur les parcelles libres (jamais pendant le placement).
  */
-export function IsoMap({ territory, variant = 0, buildings, drafts = [], placing, cursor, onCell, fresh = [], small, style }: {
+export function IsoMap({ territory, variant = 0, buildings, drafts = [], placing, cursor, onCell, fresh = [], small, style, people = 0 }: {
   territory: Territory;
   /** carte (0, 1 ou 2) */
   variant?: number;
@@ -201,9 +204,18 @@ export function IsoMap({ territory, variant = 0, buildings, drafts = [], placing
   fresh?: string[];
   small?: boolean;
   style?: React.CSSProperties;
+  people?: number;
 }) {
   const land = terrainOf(territory, variant);
   const lifts = liftsOf({ territory, variant });
+  // habitants qui se promènent : parcelles occupées (bâtiments et brouillons), recalculées seulement si elles changent
+  const occKey = [...buildings, ...drafts].flatMap((p) => p.cells).sort((a, b) => a - b).join(",");
+  const occupied = useMemo(() => new Set(occKey ? occKey.split(",").map(Number) : []), [occKey]);
+  const walk = useWalkers({
+    count: placing || small ? 0 : walkersFor(people),
+    land, occupied, half: { w: W / 2, h: H / 2 },
+    center: (i) => { const q = pos(i, lifts[i]); return { x: q.sx, y: q.sy }; },
+  });
   // zones de toucher : les parcelles surélevées en dernier, pour qu'elles passent devant en cas de recouvrement
   const hitOrder = land.map((_, i) => i).sort((a, b) => lifts[a] - lifts[b]);
   const tones = placing
@@ -215,6 +227,11 @@ export function IsoMap({ territory, variant = 0, buildings, drafts = [], placing
   if (placing && cursor) all.push({ p: { id: "?cursor", b: placing.b, cells: cursor, flip: placing.flip }, ghost: true, label: "ici ?" });
   const depth = (it: Item) => Math.max(...it.p.cells.map((c) => xy(c).x + xy(c).y));
   all.sort((a, b) => depth(a) - depth(b));
+  // les personnages s'intercalent entre les bâtiments selon leur parcelle (devant ou derrière)
+  const layers: ({ kind: "b"; it: Item; d: number } | { kind: "w"; id: number; skin: number; d: number })[] = [
+    ...all.map((it) => ({ kind: "b" as const, it, d: depth(it) })),
+    ...walk.list.map((w) => ({ kind: "w" as const, id: w.id, skin: w.skin, d: walkerDepth(w.cell) })),
+  ].sort((a, b) => a.d - b.d);
   const cellTitle = (i: number) => `${TERRAINS[land[i]].name}${RISKS[land[i]] ? ` — ${RISKS[land[i]]} à côté` : ""}`;
   return (
     <svg className={`re-iso v2 ${small ? "small" : ""} ${onCell ? "interactive" : ""} ${territory}`} style={style} viewBox={VIEW} role="img" aria-label={`Carte de la commune (${TERRITORIES[territory].name} : ${MAPS[territory][variant]?.name ?? ""})`}>
@@ -224,7 +241,11 @@ export function IsoMap({ territory, variant = 0, buildings, drafts = [], placing
         const { sx, sy } = pos(i, lifts[i]);
         return <polygon key={`t${i}`} points={diamond(sx, sy)} fill={TONE_FILL[tones[i]]} className={`re-tone ${tones[i]}`} />;
       })}
-      {all.map(({ p, ghost, label }) => <MapBuilding key={p.id} p={p} ghost={ghost} label={label} fresh={fresh.includes(p.id)} lifts={lifts} />)}
+      {layers.map((l) =>
+        l.kind === "w"
+          ? <WalkerSprite key={`w${l.id}`} skin={l.skin} gref={walk.ref(l.id)} />
+          : <MapBuilding key={l.it.p.id} p={l.it.p} ghost={l.it.ghost} label={l.it.label} fresh={fresh.includes(l.it.p.id)} lifts={lifts} />,
+      )}
       {/* parcelle choisie : contour bien visible */}
       {cursor?.map((c) => {
         const { sx, sy } = pos(c, lifts[c]);
@@ -369,7 +390,7 @@ export function CommuneCard({ room, team, mine, children, showDrafts }: { room: 
         <TerritoryBadge land={team.territory} />
       </div>
       <Resources team={team} />
-      <IsoMap territory={team.territory} variant={team.variant} buildings={team.buildings} drafts={drafts as never} fresh={fresh} />
+      <IsoMap territory={team.territory} variant={team.variant} buildings={team.buildings} drafts={drafts as never} fresh={fresh} people={room.phase === "placement" ? 0 : team.population} />
       <Indicators ind={team.stats.ind} compact />
       {children}
     </div>

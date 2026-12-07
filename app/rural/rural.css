@@ -158,6 +158,8 @@
 .re-tone.no { opacity: .78; }
 .re-foot { fill: rgba(255, 255, 255, .22); stroke: rgba(255, 255, 255, .5); stroke-width: .8; pointer-events: none; }
 .re-mb { pointer-events: none; }
+/* habitants qui se promènent (components/rural/Walkers.tsx) */
+.re-walker { pointer-events: none; }
 .re-mb.ghost { opacity: .62; }
 .re-mb.ghost .re-foot { fill: rgba(242, 195, 91, .45); stroke: #f2c35b; stroke-width: 1.4; stroke-dasharray: 3 2; }
 .re-mb.fresh { animation: re-pop .7s cubic-bezier(.3, 1.6, .5, 1) both; transform-box: fill-box; transform-origin: center bottom; }

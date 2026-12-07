@@ -386,7 +386,8 @@ export const nearName = (n: Near) => (isBuilding(n) ? BUILDINGS[n].name : TERRAI
 
 export type EventId =
   | "fibre" | "tourisme" | "commerce" | "soins" | "mobilite" | "exode" | "transition" | "producteurs" | "patrimoine"
-  | "secheresse" | "crue" | "neige" | "eboulement" | "tempete" | "saturation";
+  | "secheresse" | "crue" | "neige" | "eboulement" | "tempete" | "saturation"
+  | "austerite" | "inflation" | "panne" | "canicule" | "pollution" | "europe" | "prime_ecole";
 
 /**
  * Effet d'un événement (appliqué à la fin de l'année, à l'installation des habitants).
@@ -413,6 +414,12 @@ export type EventDef = {
   exposed?: { terrain: Terrain; money: number };
   /** prix de ces bâtiments multiplié cette année */
   discount?: { b: BuildingId[]; factor: number };
+  /** prix de TOUS les bâtiments multiplié cette année */
+  priceAll?: number;
+  /** pas de dotation de l'État cette année */
+  noGrant?: boolean;
+  /** impôt : part du budget de la commune prélevée à la fin de l'année (0.2 = 20 %) */
+  tax?: number;
   /** habitants en plus (s'il reste des places) */
   people?: number;
   art?: boolean;
@@ -434,35 +441,72 @@ export const EVENTS: Record<EventId, EventDef> = {
   eboulement: { name: "Éboulement", emoji: "🪨", text: "Montagne : −3 000 € de réparations par bâtiment à côté des rochers.", land: "montagne", exposed: { terrain: "rocher", money: -3 * k }, art: true },
   tempete: { name: "Tempête et submersion", emoji: "🌊", text: "Littoral : −3 000 € de réparations par bâtiment au bord de la mer.", land: "littoral", exposed: { terrain: "mer", money: -3 * k }, art: true },
   saturation: { name: "Plages bondées", emoji: "🏝️", text: "Littoral, sans poste de secours : Santé −2 et Qualité de vie −1 cette année.", land: "littoral", without: ["surveillance"], ind: { san: -2, vie: -1 }, art: true },
+  austerite: { name: "Macron supprime les aides de l'État", emoji: "🇫🇷", text: "Pas de dotation de l'État cette année, et un impôt de 20 % sur le budget de la commune.", noGrant: true, tax: 0.2 },
+  inflation: { name: "Inflation", emoji: "💸", text: "Tous les bâtiments coûtent 25 % plus cher cette année.", priceAll: 1.25 },
+  panne: { name: "Panne d'internet géante", emoji: "🔌", text: "Sans fibre optique : Technologie −3 cette année.", without: ["fibre"], ind: { tec: -3 } },
+  canicule: { name: "Canicule", emoji: "🥵", text: "Sans maison de santé ni pharmacie : Santé −2 et Qualité de vie −1 cette année.", without: ["sante", "pharmacie"], ind: { san: -2, vie: -1 } },
+  pollution: { name: "Scandale de pollution", emoji: "☣️", text: "Avec une usine : Qualité de vie −3 cette année et 5 000 € d'amende.", with: ["usine"], ind: { vie: -3 }, money: -5 * k },
+  europe: { name: "Fonds européens pour le numérique", emoji: "🇪🇺", text: "+4 000 € par fibre optique, coworking ou amphithéâtre.", with: ["fibre", "coworking", "amphi"], moneyPer: 4 * k },
+  prime_ecole: { name: "Le département aide les écoles", emoji: "🏫", text: "Avec une école : +10 000 €.", with: ["ecole"], money: 10 * k },
 };
 export const EVENT_IDS = Object.keys(EVENTS) as EventId[];
 
 /* ------------------------------ habitants ------------------------------ */
 
 export type ProfileId =
-  | "famille" | "teletravail" | "retraites" | "guide" | "agricultrice" | "moniteur"
-  | "pecheur" | "saisonniers" | "etudiants" | "medecin" | "artiste" | "commercant";
+  // niveau 1 : premières années
+  | "teletravail" | "commercant" | "agricultrice" | "pecheur" | "jeunes" | "apprenti" | "randonneurs"
+  // niveau 2 : milieu de partie
+  | "famille" | "retraites" | "guide" | "moniteur" | "saisonniers" | "etudiants" | "medecin" | "artiste" | "infirmiere"
+  // niveau 3 : fin de partie, très exigeants
+  | "startup" | "nombreuse" | "chef" | "seniors" | "ingenieurs" | "ecolos" | "specialiste" | "hoteliers";
 
-/** Conditions : indicateurs minimum et/ou un bâtiment (l'un de la liste). Des logements libres sont toujours nécessaires. */
-export type Profile = { name: string; emoji: string; people: number; min: Partial<Record<Ind, number>>; needs?: BuildingId[]; art?: boolean };
+/**
+ * Conditions : indicateurs minimum, un bâtiment (l'un de la liste `needs`) et un autre (l'un de la liste `alsoNeeds`),
+ * aucun des bâtiments `refuses`. Des logements libres sont toujours nécessaires.
+ * `tier` : niveau d'exigence, qui décide des années où le profil se présente (voir `tiersFor`).
+ */
+export type Profile = {
+  name: string; emoji: string; people: number; tier: 1 | 2 | 3;
+  min: Partial<Record<Ind, number>>; needs?: BuildingId[]; alsoNeeds?: BuildingId[]; refuses?: BuildingId[]; art?: boolean;
+};
 
 export const PROFILES: Record<ProfileId, Profile> = {
-  famille: { name: "Une famille", emoji: "👨‍👩‍👧‍👦", people: 4, min: { mob: 4, san: 4 }, needs: ["ecole"], art: true },
-  teletravail: { name: "Une télétravailleuse", emoji: "🧑‍💻", people: 2, min: { tec: 6 }, art: true },
-  retraites: { name: "Un couple de retraités", emoji: "👵👴", people: 2, min: { san: 6, vie: 7 }, art: true },
-  guide: { name: "Une guide touristique", emoji: "🧭", people: 2, min: { tou: 8, mob: 3 }, art: true },
-  agricultrice: { name: "Une jeune agricultrice", emoji: "👩‍🌾", people: 3, min: { vie: 5 }, needs: ["exploitation", "ferme", "fromagerie", "cooperative"], art: true },
-  moniteur: { name: "Un moniteur de sport", emoji: "⛷️", people: 2, min: { tou: 7 }, needs: ["ski", "sports", "nautique", "voile", "equestre"], art: true },
-  pecheur: { name: "Une famille de pêcheurs", emoji: "🎣", people: 4, min: { vie: 4 }, needs: ["port", "poissons"], art: true },
-  saisonniers: { name: "Des saisonniers", emoji: "🧑‍🍳", people: 3, min: { tou: 9 }, art: true },
-  etudiants: { name: "Des étudiants", emoji: "🎒", people: 2, min: { mob: 6, tec: 5 }, art: true },
-  medecin: { name: "Une médecin et son fils", emoji: "👩‍⚕️", people: 2, min: { vie: 6, mob: 3 }, needs: ["sante"], art: true },
-  artiste: { name: "Un artiste", emoji: "🎨", people: 1, min: { vie: 8, tou: 4 }, art: true },
-  commercant: { name: "Des commerçants", emoji: "🛍️", people: 3, min: { mob: 4, vie: 5 }, art: true },
+  /* niveau 1 */
+  teletravail: { name: "Une télétravailleuse", emoji: "🧑‍💻", people: 2, tier: 1, min: { tec: 5 }, art: true },
+  commercant: { name: "Des commerçants", emoji: "🛍️", people: 3, tier: 1, min: { mob: 4, vie: 5 }, art: true },
+  agricultrice: { name: "Une jeune agricultrice", emoji: "👩‍🌾", people: 3, tier: 1, min: { vie: 5 }, needs: ["exploitation", "ferme", "fromagerie", "cooperative"], art: true },
+  pecheur: { name: "Une famille de pêcheurs", emoji: "🎣", people: 4, tier: 1, min: { vie: 4 }, needs: ["port", "poissons"], art: true },
+  jeunes: { name: "Un jeune couple", emoji: "💑", people: 2, tier: 1, min: { vie: 6 } },
+  apprenti: { name: "Un apprenti boulanger", emoji: "🥐", people: 1, tier: 1, min: {}, needs: ["boulangerie"] },
+  randonneurs: { name: "Un couple de randonneurs", emoji: "🥾", people: 2, tier: 1, min: { tou: 5 }, needs: ["sentier", "refuge"] },
+  /* niveau 2 */
+  famille: { name: "Une famille", emoji: "👨‍👩‍👧‍👦", people: 4, tier: 2, min: { mob: 6, san: 5 }, needs: ["ecole"], art: true },
+  retraites: { name: "Un couple de retraités", emoji: "👵👴", people: 2, tier: 2, min: { san: 7, vie: 8 }, refuses: ["usine"], art: true },
+  guide: { name: "Une guide touristique", emoji: "🧭", people: 2, tier: 2, min: { tou: 9, mob: 4 }, art: true },
+  moniteur: { name: "Un moniteur de sport", emoji: "⛷️", people: 2, tier: 2, min: { tou: 8 }, needs: ["ski", "sports", "nautique", "voile", "equestre"], art: true },
+  saisonniers: { name: "Des saisonniers", emoji: "🧑‍🍳", people: 3, tier: 2, min: { tou: 10 }, art: true },
+  etudiants: { name: "Des étudiants", emoji: "🎒", people: 2, tier: 2, min: { mob: 7, tec: 6 }, art: true },
+  medecin: { name: "Une médecin et son fils", emoji: "👩‍⚕️", people: 2, tier: 2, min: { vie: 7, mob: 4 }, needs: ["sante"], art: true },
+  artiste: { name: "Un artiste", emoji: "🎨", people: 1, tier: 2, min: { vie: 8, tou: 4 }, art: true },
+  infirmiere: { name: "Une infirmière", emoji: "🧑‍⚕️", people: 2, tier: 2, min: { san: 6, vie: 6 }, needs: ["pharmacie", "sante"] },
+  /* niveau 3 */
+  startup: { name: "Une start-up et ses salariés", emoji: "🚀", people: 5, tier: 3, min: { tec: 12, mob: 8 }, needs: ["coworking"], alsoNeeds: ["fibre"] },
+  nombreuse: { name: "Une famille nombreuse", emoji: "👪", people: 6, tier: 3, min: { san: 9, mob: 9, vie: 11 }, needs: ["ecole"], alsoNeeds: ["commerce", "boulangerie"], refuses: ["usine"] },
+  chef: { name: "Un chef cuisinier", emoji: "👨‍🍳", people: 3, tier: 3, min: { tou: 12, vie: 10 }, needs: ["marche", "fromagerie", "poissons", "ferme"] },
+  seniors: { name: "Des retraités exigeants", emoji: "🧓", people: 4, tier: 3, min: { san: 12, vie: 11 }, needs: ["retraite"], refuses: ["usine", "eolienne"] },
+  ingenieurs: { name: "Un couple d'ingénieurs", emoji: "👷", people: 2, tier: 3, min: { tec: 10, mob: 11 }, needs: ["gare"] },
+  ecolos: { name: "Une famille écolo", emoji: "🌱", people: 4, tier: 3, min: { vie: 12, tou: 7 }, needs: ["parc", "sentier"], refuses: ["usine"] },
+  specialiste: { name: "Une médecin spécialiste", emoji: "🩻", people: 3, tier: 3, min: { san: 13, mob: 8 }, needs: ["sante"], alsoNeeds: ["pharmacie"] },
+  hoteliers: { name: "Un couple d'hôteliers", emoji: "🏨", people: 3, tier: 3, min: { tou: 13, mob: 8 }, needs: ["gite", "refuge", "camping"] },
 };
 export const PROFILE_IDS = Object.keys(PROFILES) as ProfileId[];
 /** Nombre de profils présentés chaque année (chaque commune qui remplit les conditions accueille le sien). */
 export const PROFILES_PER_YEAR = 3;
+/** Habitants de plus en plus exigeants : niveaux présentés selon l'année (années 1-2, 3-5, puis 6 et plus). */
+export const tiersFor = (round: number): (1 | 2 | 3)[] => (round <= 2 ? [1] : round <= 5 ? [2] : [3]);
+/** Jusqu'à cette année incluse, chaque commune a au moins un habitant accessible (si l'argent suit) ; ensuite, plus d'aide. */
+export const PROFILE_HELP_UNTIL = 3;
 
 /* ------------------------------ règles et score ------------------------------ */
 
