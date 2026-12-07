@@ -94,6 +94,20 @@ export const GAMES: GameInfo[] = [
       short: "Make your rural village thrive in 10 years!",
     },
   },
+  {
+    slug: "mega-splinter",
+    name: "Mega Splinter",
+    subject: "Course",
+    description: "Une course à élimination sur un circuit à deux étages, avec sauts et grappins.",
+    short: "Reste dans le champ de la caméra !",
+    emoji: "🏁",
+    en: {
+      name: "Mega Splinter",
+      subject: "Racing",
+      description: "An elimination race on a two-level circuit with jumps and grapples.",
+      short: "Stay in camera view!",
+    },
+  },
 ];
 
 /** Jeux annoncés : seulement sur l'accueil (tampon « Bientôt », bouton Jouer grisé), ni classement ni admin. */

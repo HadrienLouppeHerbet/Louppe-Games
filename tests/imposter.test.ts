@@ -312,8 +312,8 @@ test("points cachés aux joueurs pendant la partie, visibles à la fin", () => {
   const crew = ps.filter((p) => p.id !== imp);
   for (const p of ps) voteX(r, p.id, p.id === crew[0].id ? crew[1].id : crew[0].id);
   assert.ok((r.players.find((p) => p.id === imp)!.score ?? 0) > 0);
-  if (r.phase !== "end") {
-    const v = viewX(r, crew[2].id, false);
+  const v = viewX(r, crew[2].id, false);
+  if (v.phase !== "end") {
     assert.equal(v.players.find((p) => p.id === imp)!.score, 0);
     assert.ok(v.history.every((h) => Object.keys(h.gains ?? {}).length === 0));
     assert.equal(boardX([r]).find((x) => x.name === r.players.find((p) => p.id === imp)!.name)!.score, 0);

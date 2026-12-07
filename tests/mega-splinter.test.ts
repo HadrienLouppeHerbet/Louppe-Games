@@ -1,0 +1,73 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { advance, choose, createRoom, input, join, start, view } from "../lib/mega-splinter/logic.ts";
+import { TRACK } from "../lib/mega-splinter/track.ts";
+
+function readyRoom(count = 2) {
+  const room = createRoom("Test", count, true, 0);
+  const players = Array.from({ length: count }, (_, i) => join(room, `Pilote ${i}`));
+  players.forEach((p) => choose(room, p.id, "surge", 0));
+  return { room, players };
+}
+
+test("a full room waits for all character choices before starting", () => {
+  const room = createRoom("Test", 2, true, 0);
+  const a = join(room, "A");
+  const b = join(room, "B");
+  assert.throws(() => start(room, 0), /choisir/);
+  choose(room, a.id, "ember", 0);
+  choose(room, b.id, "constructor", 0);
+  assert.equal(room.phase, "lobby");
+  choose(room, b.id, "nova", 0);
+  assert.equal(room.phase, "countdown");
+  assert.equal(view(room, a.id).me?.id, a.id);
+  assert.ok(!JSON.stringify(view(room, a.id)).includes(a.token));
+});
+
+test("one elimination restarts the round with survivors and the last pilot wins", () => {
+  const { room, players: [leader, other, last] } = readyRoom(3);
+  advance(room, 2500);
+  leader.x = 1000;
+  other.x = 980;
+  advance(room, 4200);
+  assert.equal(last.eliminated, true);
+  assert.equal(room.round, 2);
+  assert.equal(room.phase, "countdown");
+  assert.equal(leader.x, other.x);
+  const startAt = room.phaseEndsAt;
+  advance(room, startAt);
+  leader.x = 1000;
+  advance(room, startAt + 1700);
+  assert.equal(room.phase, "end");
+  assert.equal(room.winner, leader.id);
+});
+
+test("a pilot returns to the upper track after a full loop", () => {
+  const { room, players } = readyRoom();
+  advance(room, 2500);
+  for (const p of players) p.x = TRACK.right;
+  advance(room, 3250);
+  for (const p of players) {
+    assert.equal(p.section, 2);
+    p.x = TRACK.left;
+  }
+  advance(room, 4150);
+  for (const p of players) {
+    assert.equal(p.section, 0);
+    assert.equal(p.laps, 1);
+  }
+});
+
+test("jump and grapple are applied by the server, and stale round inputs are ignored", () => {
+  const { room, players: [p] } = readyRoom();
+  advance(room, 2500);
+  p.x = 435;
+  input(room, p, { match: room.match, round: room.round - 1, jump: true }, 2500);
+  advance(room, 2550);
+  assert.equal(p.y, TRACK.upper);
+  input(room, p, { match: room.match, round: room.round, jumpPressed: true, grapple: true }, 2550);
+  advance(room, 2650);
+  assert.ok(p.y < TRACK.upper);
+  assert.ok(p.x > 435);
+  assert.equal(p.hook, 0);
+});
