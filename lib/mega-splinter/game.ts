@@ -7,7 +7,7 @@ export const megaSplinter: GameDef<Room> = {
   repo: createRepo<Room>(SLUG, advance),
   defaultName: "Mega Splinter",
   create: (b, name) => createRoom(name, b.maxPlayers, b.autoStart !== false),
-  summarize, view, join, leave,
+  summarize, view: (r, id) => view(r, id), join, leave,
   playerActions: {
     replay: (r, id) => replaySolo(r, id),
     character: (r, id, b) => choose(r, id, b.character),

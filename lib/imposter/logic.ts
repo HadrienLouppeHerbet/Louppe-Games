@@ -8,6 +8,7 @@
  *   - Tie                                                      → nobody is eliminated, next round
  * Le formateur choisit le nombre d'imposteurs (1 à 7 ; au-delà de 3, salle sans limite de places) ; ils ne se connaissent pas entre eux.
  */
+import { GameError } from "../gameError.ts";
 import { BUILTIN_WORDS, type WordEntry } from "./words.ts";
 import { restartAt, tryRestart } from "../roomOrder.ts";
 import type { AvatarConfig } from "../avatar/avatar.ts";
@@ -101,7 +102,7 @@ export type Room = {
   updatedAt: number;
 };
 
-export class GameError extends Error {}
+export { GameError } from "../gameError.ts";
 
 /** Barème des points (affiché aussi dans les règles). */
 export const POINTS = {

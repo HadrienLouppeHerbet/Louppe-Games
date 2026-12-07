@@ -154,3 +154,26 @@ export function paintPilot(ctx: CanvasRenderingContext2D, art: RaceArt, player: 
   ctx.drawImage(sheet, frame * 64, clip.row * 64, 64, 64, -32 * scale, -58 * scale, 64 * scale, 64 * scale);
   ctx.restore();
 }
+
+export function prepareTrack(art: RaceArt) {
+  const layer = document.createElement("canvas");
+  layer.width = 2160;
+  layer.height = 780;
+  const surface = layer.getContext("2d");
+  const tiles = [art.platform, art.left, art.right, art.crate, art.ring, art.chevrons, art.up, art.down];
+  let loaded = -1;
+
+  return (ctx: CanvasRenderingContext2D) => {
+    if (!surface) {
+      paintTrack(ctx, art);
+      return;
+    }
+    const available = tiles.filter(ready).length;
+    if (available !== loaded) {
+      loaded = available;
+      surface.clearRect(0, 0, layer.width, layer.height);
+      paintTrack(surface, art);
+    }
+    ctx.drawImage(layer, 0, 0);
+  };
+}

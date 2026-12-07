@@ -1,5 +1,4 @@
-import { randomUUID } from "node:crypto";
-import { GameError } from "../imposter/logic.ts";
+import { GameError } from "../gameError.ts";
 import { ANCHORS, CHARACTERS, MAX_PLAYERS, MIN_PLAYERS, OBSTACLES, TRACK, VIEW, type Character } from "./track.ts";
 
 const STEP = 1000 / 60;
@@ -35,7 +34,7 @@ function spawn(): Pick<Player, "x" | "y" | "vx" | "vy" | "section" | "laps" | "g
 export function createRoom(name: string, capacity: unknown, autoStart: boolean, now = Date.now()): Room {
   const count = Number(capacity);
   return {
-    id: randomUUID(), name, createdAt: now, updatedAt: now,
+    id: crypto.randomUUID(), name, createdAt: now, updatedAt: now,
     maxPlayers: Number.isFinite(count) ? clamp(Math.floor(count), MIN_PLAYERS, MAX_PLAYERS) : 4,
     autoStart, phase: "lobby", phaseEndsAt: 0, tickAt: now, raceAt: 0,
     match: 0, round: 0, players: [], lastOut: null, winner: null, camera: { x: TRACK.left + 80, y: TRACK.upper - 75 }, leader: null,
@@ -48,7 +47,7 @@ export function join(room: Room, name: string) {
   if (existing) return existing;
   if (room.phase !== "lobby") throw new GameError("La course a déjà commencé.");
   if (room.players.length >= room.maxPlayers) throw new GameError("La salle est complète.");
-  const player: Player = { id: randomUUID(), token: randomUUID(), name, character: null, eliminated: false, ...spawn() };
+  const player: Player = { id: crypto.randomUUID(), token: crypto.randomUUID(), name, character: null, eliminated: false, ...spawn() };
   room.players.push(player);
   return player;
 }
@@ -64,7 +63,7 @@ export function createSolo(name: string, bots: unknown, character: unknown, now 
   for (const [index, botSpeed] of BOT_SPEEDS.slice(0, count).entries()) {
     const id = opponents[index];
     room.players.push({
-      id: randomUUID(), token: randomUUID(), name: `${CHARACTERS[id].name} (Bot)`,
+      id: crypto.randomUUID(), token: crypto.randomUUID(), name: `${CHARACTERS[id].name} (Bot)`,
       character: id, botSpeed, eliminated: false, ...spawn(),
     });
   }
@@ -92,7 +91,7 @@ export function lobby(room: Room) {
 
 function nextRound(room: Room, now: number) {
   room.phase = "countdown";
-  room.phaseEndsAt = now + 2500;
+  room.phaseEndsAt = now + 3000;
   room.round++;
   room.leader = null;
   room.camera = { x: TRACK.left + 80, y: TRACK.upper - 75 };
@@ -295,10 +294,10 @@ export function summarize(room: Room) {
   return { id: room.id, name: room.name, phase: room.phase, maxPlayers: room.maxPlayers, players: room.players.length, autoStart: room.autoStart, solo: !!room.solo };
 }
 
-export function view(room: Room, id: string | null) {
+export function view(room: Room, id: string | null, now = Date.now()) {
   const { players, id: roomId, name, phase, phaseEndsAt, match, round, lastOut, winner, camera, leader, maxPlayers, autoStart, host } = room;
   return {
-    id: roomId, name, phase, maxPlayers, autoStart, host, solo: !!room.solo, phaseEndsAt, match, round, lastOut, winner, camera, leader, serverNow: Date.now(),
+    id: roomId, name, phase, maxPlayers, autoStart, host, solo: !!room.solo, phaseEndsAt, match, round, lastOut, winner, camera, leader, serverNow: now,
     me: players.some((p) => p.id === id) ? { id } : null,
     players: players.map(({ id, name, character, eliminated, x, y, vx, vy, grounded, hook, laps, section, botSpeed }) =>
       ({ id, name, character, eliminated, x, y, vx, vy: section === 3 ? -440 : vy, grounded, hook, laps, bot: !!botSpeed, facing: section === 2 ? -1 : 1 })),
