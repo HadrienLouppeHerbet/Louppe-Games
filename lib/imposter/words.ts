@@ -106,6 +106,14 @@ export const BUILTIN_WORDS: WordEntry[] = Object.entries(raw).flatMap(([category
 
 export const CATEGORIES = Object.keys(raw);
 
+/** Garde seulement les catégories proposées (STUDENT_CATEGORIES), sans doublon. */
+export const cleanCategories = (cats: unknown): string[] =>
+  Array.isArray(cats) ? [...new Set(cats.filter((c): c is string => STUDENT_CATEGORIES.some((x) => x.id === c)))] : [];
+
+/** Mots du jeu des catégories choisies (aucune : liste vide = toute la liste intégrée). */
+export const wordsForCategories = (cats: string[]): WordEntry[] =>
+  cats.length ? BUILTIN_WORDS.filter((w) => cats.includes(w.category ?? "")) : [];
+
 /**
  * Parse the teacher's custom list. One entry per line:
  *   word

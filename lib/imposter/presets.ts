@@ -4,7 +4,7 @@
  */
 import { kv, withLock } from "../store.ts";
 import { MAX_IMPOSTERS, MAX_PLAYERS, MIN_PLAYERS, minPlayersFor, NO_LIMIT, randomId, type ClueMode, type ImposterMode } from "./logic.ts";
-import { parseWordList } from "./words.ts";
+import { cleanCategories, parseWordList } from "./words.ts";
 
 export type Preset = {
   id: string;
@@ -19,6 +19,8 @@ export type Preset = {
   imposterCount?: number;
   /** Liste de mots au format texte : « mot ; mot proche ; catégorie » par ligne. */
   words: string;
+  /** catégories de la liste intégrée (utilisées si la liste de mots est vide ; absent ou vide : toutes) */
+  categories?: string[];
   updatedAt: number;
 };
 
@@ -110,6 +112,7 @@ export function cleanPreset(input: Partial<Preset>): Omit<Preset, "id" | "update
     englishOnly: input.englishOnly === true,
     imposterMode: input.imposterMode === "category" || input.imposterMode === "decoy" ? input.imposterMode : "nothing",
     imposterCount,
+    categories: cleanCategories(input.categories),
     // normalise la liste (une entrée valide par ligne)
     words: parseWordList(words)
       .map((w) => {

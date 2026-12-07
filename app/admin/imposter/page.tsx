@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import { ChatLog } from "@/components/RoomChat";
 import AdminGate from "@/components/AdminGate";
 import ImposterTools from "@/components/imposter/Tools";
@@ -8,7 +9,7 @@ import { api, usePoll, POLL } from "@/lib/client";
 import Liveness, { isAsleep } from "@/components/admin/Liveness";
 import { MAX_IMPOSTERS, MAX_PLAYERS, maxImpostersFor, MIN_PLAYERS, minPlayersFor, NO_LIMIT, seats, unlimited, type RoomSummary, type RoomView } from "@/lib/imposter/logic";
 import type { Preset } from "@/lib/imposter/presets";
-import { BUILTIN_WORDS, CATEGORIES } from "@/lib/imposter/words";
+import { BUILTIN_WORDS, CATEGORIES, STUDENT_CATEGORIES } from "@/lib/imposter/words";
 import { Who } from "@/components/AvatarView";
 
 export default function AdminImposter() {
@@ -38,7 +39,7 @@ function Manager() {
   };
 
   return (
-    <>
+    <div className="stack admin-wide">
       <div className="row between">
         <div className="row">
           <h1 style={{ margin: 0 }}>🕵️ L'Imposteur</h1>
@@ -51,7 +52,7 @@ function Manager() {
       </div>
 
       {tab === "overview" ? (
-        <div className="split">
+        <div className="split imp-split">
           <CreateRoom onCreated={() => rooms.refresh()} />
           <Overview rooms={rooms.data} onOpen={open} onChanged={rooms.refresh} />
         </div>
@@ -80,7 +81,7 @@ function Manager() {
           </div>
         </div>
       )}
-    </>
+    </div>
   );
 }
 
@@ -182,9 +183,12 @@ type Settings = {
   imposterMode: "nothing" | "category" | "decoy";
   imposterCount: number;
   words: string;
+  /** catégories de la liste intégrée (vide : toutes) ; ignorées si une liste de mots est saisie */
+  categories: string[];
 };
 
-const DEFAULTS: Settings = { maxPlayers: 6, autoStart: true, clueMode: "written", englishOnly: false, imposterMode: "nothing", imposterCount: 1, words: "" };
+const DEFAULTS: Settings = { maxPlayers: 6, autoStart: true, clueMode: "written", englishOnly: false, imposterMode: "nothing", imposterCount: 1, words: "", categories: [] };
+const sameCats = (a: string[], b: string[]) => a.length === b.length && a.every((c) => b.includes(c));
 
 const countWords = (w: string) => w.split("\n").filter((l) => l.trim()).length;
 
@@ -210,9 +214,12 @@ function CreateRoom({ onCreated }: { onCreated: () => void }) {
       !!preset.englishOnly !== s.englishOnly ||
       preset.imposterMode !== s.imposterMode ||
       (preset.imposterCount ?? 1) !== s.imposterCount ||
-      preset.words.trim() !== s.words.trim());
+      preset.words.trim() !== s.words.trim() ||
+      !sameCats(preset.categories ?? [], s.categories));
 
   const set = <K extends keyof Settings>(k: K, v: Settings[K]) => setS((x) => ({ ...x, [k]: v }));
+  const toggleCat = (id: string) => set("categories", s.categories.includes(id) ? s.categories.filter((c) => c !== id) : [...s.categories, id]);
+  const ownList = countWords(s.words) > 0;
 
   function choose(id: string) {
     setPresetId(id);
@@ -221,7 +228,7 @@ function CreateRoom({ onCreated }: { onCreated: () => void }) {
     setConfirmDel(false);
     setSaveAs(null);
     const p = presets.data?.find((x) => x.id === id);
-    setS(p ? { maxPlayers: p.maxPlayers, autoStart: p.autoStart, clueMode: p.clueMode, englishOnly: !!p.englishOnly, imposterMode: p.imposterMode, imposterCount: p.imposterCount ?? 1, words: p.words } : DEFAULTS);
+    setS(p ? { maxPlayers: p.maxPlayers, autoStart: p.autoStart, clueMode: p.clueMode, englishOnly: !!p.englishOnly, imposterMode: p.imposterMode, imposterCount: p.imposterCount ?? 1, words: p.words, categories: p.categories ?? [] } : DEFAULTS);
   }
 
   async function run(fn: () => Promise<void>) {
@@ -271,11 +278,9 @@ function CreateRoom({ onCreated }: { onCreated: () => void }) {
 
   return (
     <form className="card" onSubmit={create}>
-      <h2>Nouvelles salles</h2>
-
-      <div className="field">
-        <label>Configuration</label>
-        <select value={presetId} onChange={(e) => choose(e.target.value)}>
+      <div className="imp-head">
+        <h2 style={{ margin: 0 }}>Nouvelles salles</h2>
+        <select aria-label="Configuration" value={presetId} onChange={(e) => choose(e.target.value)}>
           <option value="">Réglages manuels</option>
           {presets.data?.map((p) => (
             <option key={p.id} value={p.id}>
@@ -283,91 +288,107 @@ function CreateRoom({ onCreated }: { onCreated: () => void }) {
             </option>
           ))}
         </select>
-        {preset && modified && <p className="small gold" style={{ margin: "4px 0 0" }}>Réglages modifiés par rapport à « {preset.name} ».</p>}
       </div>
+      {preset && modified && <p className="small gold" style={{ margin: "4px 0 0" }}>Réglages modifiés par rapport à « {preset.name} ».</p>}
 
-      <div className="field">
-        <label>Nombre de salles ({count})</label>
-        <input type="range" min={1} max={10} value={count} onChange={(e) => setCount(Number(e.target.value))} style={{ padding: 0 }} />
-      </div>
-      <div className="field">
-        <label>{count > 1 ? "Nom de base" : "Nom de la salle"}</label>
-        <input value={name} maxLength={30} placeholder="Groupe" onChange={(e) => setName(e.target.value)} />
-        {count > 1 && <p className="small muted" style={{ margin: "4px 0 0" }}>Numérotées automatiquement : {name.trim() || "Groupe"} 1, {name.trim() || "Groupe"} 2…</p>}
-      </div>
-      <div className="field">
-        <label>Places par salle ({unlimited(s.maxPlayers) ? "sans limite" : s.maxPlayers})</label>
-        <label className="check">
-          <input type="checkbox" checked={unlimited(s.maxPlayers)} onChange={(e) => setS((x) => ({ ...x, maxPlayers: e.target.checked ? NO_LIMIT : 6, autoStart: !e.target.checked && x.autoStart }))} />
-          Sans limite de places (toute la classe dans la même partie)
-        </label>
-        {!unlimited(s.maxPlayers) && <input type="range" min={MIN_PLAYERS} max={MAX_PLAYERS} value={s.maxPlayers} onChange={(e) => {
-          const n = Number(e.target.value);
-          setS((x) => ({ ...x, maxPlayers: n, imposterCount: Math.min(x.imposterCount, maxImpostersFor(n)) }));
-        }} style={{ padding: 0 }} />}
-        {unlimited(s.maxPlayers) && <p className="small muted" style={{ margin: "4px 0 0" }}>Les élèves rejoignent tant que la salle est en attente ; c'est vous qui lancez la partie. Pensez à mettre plusieurs imposteurs si le groupe est grand.</p>}
-      </div>
-      <div className="field">
-        <label>Nombre d'imposteurs</label>
-        <select value={s.imposterCount} onChange={(e) => set("imposterCount", Number(e.target.value))}>
-          {Array.from({ length: MAX_IMPOSTERS }, (_, i) => i + 1).map((k) => (
-            <option key={k} value={k} disabled={k > maxImpostersFor(s.maxPlayers)}>
-              {k} imposteur{k > 1 ? "s" : ""}{k > maxImpostersFor(s.maxPlayers) ? (minPlayersFor(k) > MAX_PLAYERS ? ` (salle sans limite, ${minPlayersFor(k)} joueurs minimum)` : ` (${minPlayersFor(k)} places minimum)`) : ""}
-            </option>
-          ))}
-        </select>
-        {s.imposterCount > 1 && <p className="small muted" style={{ margin: "4px 0 0" }}>Les imposteurs ne savent pas qui sont les autres. S'il manque des joueurs au lancement, il y en aura moins.</p>}
-      </div>
-      <div className="field">
-        <label>Indices</label>
-        <select value={s.clueMode} onChange={(e) => set("clueMode", e.target.value as Settings["clueMode"])}>
-          <option value="written">Écrits dans l'appli</option>
-          <option value="oral">À l'oral (l'élève valide son tour)</option>
-        </select>
-        {s.clueMode === "written" && (
-          <label className="check" style={{ marginTop: 6 }}>
-            <input type="checkbox" checked={s.englishOnly} onChange={(e) => set("englishOnly", e.target.checked)} />
-            Indices en anglais uniquement (mots vérifiés, 1 faute de frappe tolérée)
+      <div className="imp-grid">
+        <div className="field">
+          <label>Nombre de salles ({count})</label>
+          <input type="range" min={1} max={10} value={count} onChange={(e) => setCount(Number(e.target.value))} style={{ padding: 0 }} />
+        </div>
+        <div className="field">
+          <label>{count > 1 ? "Nom de base" : "Nom de la salle"}</label>
+          <input value={name} maxLength={30} placeholder="Groupe" onChange={(e) => setName(e.target.value)} />
+          {count > 1 && <p className="small muted imp-hint">Numérotées : {name.trim() || "Groupe"} 1, {name.trim() || "Groupe"} 2…</p>}
+        </div>
+        <div className="field">
+          <label>Places par salle ({unlimited(s.maxPlayers) ? "sans limite" : s.maxPlayers})</label>
+          {!unlimited(s.maxPlayers) && <input type="range" min={MIN_PLAYERS} max={MAX_PLAYERS} value={s.maxPlayers} onChange={(e) => {
+            const n = Number(e.target.value);
+            setS((x) => ({ ...x, maxPlayers: n, imposterCount: Math.min(x.imposterCount, maxImpostersFor(n)) }));
+          }} style={{ padding: 0 }} />}
+          <label className="check">
+            <input type="checkbox" checked={unlimited(s.maxPlayers)} onChange={(e) => setS((x) => ({ ...x, maxPlayers: e.target.checked ? NO_LIMIT : 6, autoStart: !e.target.checked && x.autoStart }))} />
+            Sans limite (toute la classe)
           </label>
-        )}
+          <label className="check">
+            <input type="checkbox" checked={s.autoStart && !unlimited(s.maxPlayers)} disabled={unlimited(s.maxPlayers)} onChange={(e) => set("autoStart", e.target.checked)} />
+            Lancer quand la salle est pleine
+          </label>
+          {unlimited(s.maxPlayers) && <p className="small muted imp-hint">Vous lancez la partie vous-même. Pensez à plusieurs imposteurs si le groupe est grand.</p>}
+        </div>
+        <div className="field">
+          <label>Nombre d'imposteurs</label>
+          <select value={s.imposterCount} onChange={(e) => set("imposterCount", Number(e.target.value))}>
+            {Array.from({ length: MAX_IMPOSTERS }, (_, i) => i + 1).map((k) => (
+              <option key={k} value={k} disabled={k > maxImpostersFor(s.maxPlayers)}>
+                {k} imposteur{k > 1 ? "s" : ""}{k > maxImpostersFor(s.maxPlayers) ? (minPlayersFor(k) > MAX_PLAYERS ? ` (salle sans limite, ${minPlayersFor(k)} joueurs minimum)` : ` (${minPlayersFor(k)} places minimum)`) : ""}
+              </option>
+            ))}
+          </select>
+          {s.imposterCount > 1 && <p className="small muted imp-hint">Ils ne savent pas qui sont les autres. S'il manque des joueurs, il y en aura moins.</p>}
+        </div>
+        <div className="field">
+          <label>Indices</label>
+          <select value={s.clueMode} onChange={(e) => set("clueMode", e.target.value as Settings["clueMode"])}>
+            <option value="written">Écrits dans l'appli</option>
+            <option value="oral">À l'oral (l'élève valide son tour)</option>
+          </select>
+          {s.clueMode === "written" && (
+            <label className="check">
+              <input type="checkbox" checked={s.englishOnly} onChange={(e) => set("englishOnly", e.target.checked)} />
+              En anglais uniquement
+            </label>
+          )}
+        </div>
+        <div className="field">
+          <label>Ce que reçoit l'imposteur</label>
+          <select value={s.imposterMode} onChange={(e) => set("imposterMode", e.target.value as Settings["imposterMode"])}>
+            <option value="nothing">Rien (il sait qu'il est l'imposteur)</option>
+            <option value="category">La catégorie du mot (il sait qu'il est l'imposteur)</option>
+            <option value="decoy">Un mot proche (il ne sait pas qu'il est l'imposteur)</option>
+          </select>
+        </div>
       </div>
-      <div className="field">
-        <label>Ce que reçoit l'imposteur</label>
-        <select value={s.imposterMode} onChange={(e) => set("imposterMode", e.target.value as Settings["imposterMode"])}>
-          <option value="nothing">Rien (il sait qu'il est l'imposteur)</option>
-          <option value="category">La catégorie du mot (il sait qu'il est l'imposteur)</option>
-          <option value="decoy">Un mot proche (il ne sait pas qu'il est l'imposteur)</option>
-        </select>
+      <div className="field" style={{ marginTop: 12 }}>
+        <label>Catégories de mots {ownList && <span className="small gold">· remplacées par ta liste de mots</span>}</label>
+        <div className="imp-cats" role="group" aria-label="Catégories de mots">
+          <button type="button" aria-pressed={s.categories.length === 0} className={s.categories.length === 0 ? "active" : ""} disabled={ownList} onClick={() => set("categories", [])}>🎲 Toutes</button>
+          {STUDENT_CATEGORIES.map((c) => (
+            <button key={c.id} type="button" aria-pressed={s.categories.includes(c.id)} className={s.categories.includes(c.id) ? "active" : ""} disabled={ownList} onClick={() => toggleCat(c.id)}>{c.fr}</button>
+          ))}
+          <button type="button" className={`imp-own ${ownList ? "active" : ""}`} onClick={() => setShowWords(true)}>
+            📝 Ma liste {ownList ? `(${countWords(s.words)})` : "…"}
+          </button>
+        </div>
       </div>
-      <div className="field">
-        <label className="check">
-          <input type="checkbox" checked={s.autoStart && !unlimited(s.maxPlayers)} disabled={unlimited(s.maxPlayers)} onChange={(e) => set("autoStart", e.target.checked)} />
-          Lancer automatiquement quand la salle est pleine
-        </label>
-      </div>
-      <div className="field">
-        <button type="button" className="btn ghost small" onClick={() => setShowWords(!showWords)}>
-          {showWords ? "▾" : "▸"} Liste de mots {countWords(s.words) ? `(${countWords(s.words)})` : "(liste intégrée)"}
-        </button>
-        {showWords && (
-          <div style={{ marginTop: 10 }}>
-            <textarea rows={10} value={s.words} onChange={(e) => set("words", e.target.value)} placeholder={"Un mot par ligne :\nmot\nmot ; mot proche ; catégorie\n\nex.\nlibrary ; bookshop ; Places"} />
-            <p className="small muted">
+      {showWords && createPortal(
+        <div className="modal" onClick={() => setShowWords(false)}>
+          <div className="card modal-box stack" style={{ maxWidth: 680 }} onClick={(e) => e.stopPropagation()}>
+            <div className="row between">
+              <h2 style={{ margin: 0 }}>Liste de mots</h2>
+              <button type="button" className="btn ghost small" onClick={() => setShowWords(false)}>Fermer</button>
+            </div>
+            <textarea rows={14} autoFocus value={s.words} onChange={(e) => set("words", e.target.value)} placeholder={"Un mot par ligne :\nmot\nmot ; mot proche ; catégorie\n\nex.\nlibrary ; bookshop ; Places"} />
+            <p className="small muted" style={{ margin: 0 }}>
               Format : <code>mot ; mot proche ; catégorie</code> (le mot proche et la catégorie sont facultatifs).
               Vide = liste intégrée ({BUILTIN_WORDS.length} mots : {CATEGORIES.join(", ")}).
             </p>
+            <button type="button" className="btn" onClick={() => setShowWords(false)}>Valider</button>
           </div>
-        )}
-      </div>
+        </div>,
+        document.body,
+      )}
 
       {err && <div className="error" style={{ marginTop: 12 }}>{err}</div>}
       {done && <div className="notice small" style={{ marginTop: 12 }}>{done}</div>}
-      <button className="btn block" style={{ marginTop: 16 }} disabled={busy}>
+      <div className="imp-foot">
+      <button className="btn block" disabled={busy}>
         {busy ? "…" : count > 1 ? `Créer ${count} salles` : "Créer la salle"}
       </button>
 
       {/* Gestion des configurations */}
-      <div style={{ marginTop: 16, paddingTop: 14, borderTop: "1px solid var(--navy-600)" }} className="stack">
+      <div className="stack">
         {saveAs !== null ? (
           <div className="row">
             <input style={{ flex: 1, minWidth: 160 }} autoFocus value={saveAs} maxLength={50} placeholder="ex. Imposteur 1re Commerce" onChange={(e) => setSaveAs(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (saveAs.trim()) savePreset(true); } }} />
@@ -393,6 +414,7 @@ function CreateRoom({ onCreated }: { onCreated: () => void }) {
               ))}
           </div>
         )}
+      </div>
       </div>
     </form>
   );
