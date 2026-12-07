@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { advance, choose, createRoom, input, join, start, view } from "../lib/mega-splinter/logic.ts";
+import { advance, choose, createRoom, createSolo, input, join, replaySolo, start, view } from "../lib/mega-splinter/logic.ts";
 import { TRACK } from "../lib/mega-splinter/track.ts";
 
 function readyRoom(count = 2) {
@@ -70,4 +70,33 @@ test("jump and grapple are applied by the server, and stale round inputs are ign
   assert.ok(p.y < TRACK.upper);
   assert.ok(p.x > 435);
   assert.equal(p.hook, 0);
+});
+
+test("a bot can clear obstacles and navigate both levels of the circuit", () => {
+  const { room, me } = createSolo("Pilote", 1, "surge", 0);
+  const bot = room.players[1];
+  let jumped = false;
+  for (let now = 2500; now < 22000 && bot.laps === 0; now += 20) {
+    // Keep the human in camera range so the bot can demonstrate a full lap.
+    Object.assign(me, { x: bot.x, y: bot.y, section: bot.section });
+    advance(room, now);
+    jumped ||= bot.vy < 0 && (bot.section === 0 || bot.section === 2);
+  }
+  assert.equal(room.solo, true);
+  assert.equal(jumped, true);
+  assert.ok(bot.laps > 0);
+  assert.equal(view(room, me.id).players[1].bot, true);
+  assert.throws(() => join(room, "Spectateur"), /privée/);
+});
+
+test("a solo pilot can replay with the same bots after an elimination", () => {
+  const { room, me } = createSolo("Pilote", 2, "nova", 0);
+  const opponents = room.players.slice(1).map((p) => p.id);
+  for (let now = 2500; now < 6500 && !me.eliminated; now += 20) advance(room, now);
+  assert.equal(me.eliminated, true);
+  replaySolo(room, me.id, 6500);
+  assert.equal(room.phase, "countdown");
+  assert.equal(room.match, 2);
+  assert.equal(me.eliminated, false);
+  assert.deepEqual(room.players.slice(1).map((p) => p.id), opponents);
 });

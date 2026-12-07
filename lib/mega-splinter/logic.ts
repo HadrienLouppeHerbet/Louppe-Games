@@ -4,12 +4,13 @@ import { ANCHORS, CHARACTERS, MAX_PLAYERS, MIN_PLAYERS, OBSTACLES, TRACK, VIEW, 
 
 const STEP = 1000 / 60;
 const INPUT_TTL = 550;
+export const BOT_SPEEDS = [355, 310, 265, 380, 240];
 const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));
 
 type Controls = { direction: number; jump: boolean; grapple: boolean };
 const neutral: Controls = { direction: 0, jump: false, grapple: false };
 type Player = {
-  id: string; token: string; name: string; character: Character | null;
+  id: string; token: string; name: string; character: Character | null; botSpeed?: number;
   eliminated: boolean; x: number; y: number; vx: number; vy: number;
   section: number; laps: number; grounded: boolean; hook: number | null;
   controls: Controls; inputAt: number; jumpQueued: boolean;
@@ -17,7 +18,7 @@ type Player = {
 
 export type Room = {
   id: string; name: string; createdAt: number; updatedAt: number;
-  maxPlayers: number; autoStart: boolean; host?: string | null;
+  maxPlayers: number; autoStart: boolean; host?: string | null; solo?: boolean;
   phase: "lobby" | "countdown" | "racing" | "end";
   phaseEndsAt: number; tickAt: number; raceAt: number;
   match: number; round: number; players: Player[]; lastOut: string | null; winner: string | null;
@@ -42,6 +43,7 @@ export function createRoom(name: string, capacity: unknown, autoStart: boolean, 
 }
 
 export function join(room: Room, name: string) {
+  if (room.solo) throw new GameError("Cette course solo est privée.");
   const existing = room.players.find((p) => p.name.toLowerCase() === name.toLowerCase());
   if (existing) return existing;
   if (room.phase !== "lobby") throw new GameError("La course a déjà commencé.");
@@ -49,6 +51,34 @@ export function join(room: Room, name: string) {
   const player: Player = { id: randomUUID(), token: randomUUID(), name, character: null, eliminated: false, ...spawn() };
   room.players.push(player);
   return player;
+}
+
+export function createSolo(name: string, bots: unknown, character: unknown, now = Date.now()) {
+  if (typeof character !== "string" || !Object.hasOwn(CHARACTERS, character))
+    throw new GameError("Choisis un personnage.");
+  const count = clamp(Math.floor(Number(bots) || 2), 1, BOT_SPEEDS.length);
+  const room = createRoom(`Solo · ${name}`, count + 1, false, now);
+  const me = join(room, name);
+  me.character = character as Character;
+  const opponents = (Object.keys(CHARACTERS) as Character[]).filter((id) => id !== character);
+  for (const [index, botSpeed] of BOT_SPEEDS.slice(0, count).entries()) {
+    const id = opponents[index];
+    room.players.push({
+      id: randomUUID(), token: randomUUID(), name: `${CHARACTERS[id].name} (Bot)`,
+      character: id, botSpeed, eliminated: false, ...spawn(),
+    });
+  }
+  room.solo = true;
+  start(room, now);
+  return { room, me };
+}
+
+export function replaySolo(room: Room, playerId: string, now = Date.now()) {
+  const pilot = room.players.find((p) => p.id === playerId && !p.botSpeed);
+  if (!room.solo || !pilot || (room.phase !== "end" && !pilot.eliminated))
+    throw new GameError("La course est encore en cours.");
+  lobby(room);
+  start(room, now);
 }
 
 export function lobby(room: Room) {
@@ -117,6 +147,20 @@ export function input(room: Room, player: Player, raw: Record<string, unknown>, 
   player.inputAt = now;
 }
 
+function driveBot(p: Player, now: number) {
+  const direction = p.section === 2 ? -1 : 1;
+  const floor = p.section === 2 ? TRACK.lower : TRACK.upper;
+  const jumpDistance = 32 + Math.abs(p.vx) * 0.095;
+  const needsJump = OBSTACLES.some((obstacle) => {
+    if (obstacle.y !== floor) return false;
+    const distance = direction === 1 ? obstacle.x - p.x : p.x - obstacle.x - obstacle.width;
+    return distance >= 0 && distance < jumpDistance;
+  });
+  p.controls = { direction, jump: false, grapple: false };
+  p.jumpQueued = p.grounded && p.y === floor && needsJump;
+  p.inputAt = now;
+}
+
 function move(p: Player, now: number) {
   const dt = STEP / 1000;
   const active = now - p.inputAt <= INPUT_TTL;
@@ -170,7 +214,8 @@ function move(p: Player, now: number) {
     p.vy = Math.max(-570, p.vy);
   }
 
-  p.vx = clamp(p.vx, p.hook === null ? -390 : -570, p.hook === null ? 390 : 570);
+  const topSpeed = p.hook === null ? p.botSpeed ?? 390 : 570;
+  p.vx = clamp(p.vx, -topSpeed, topSpeed);
   const x = clamp(p.x + p.vx * dt, TRACK.left, TRACK.right);
   let y = Math.max(floor - 235, p.y + p.vy * dt);
   if (y === floor - 235 && p.vy < 0) p.vy = 0;
@@ -222,7 +267,10 @@ export function advance(room: Room, now: number) {
     room.tickAt += STEP;
     changed = true;
     const players = room.players.filter((p) => !p.eliminated);
-    for (const player of players) move(player, room.tickAt);
+    for (const player of players) {
+      if (player.botSpeed) driveBot(player, room.tickAt);
+      move(player, room.tickAt);
+    }
     players.sort((a, b) => progress(b) - progress(a));
     const leader = players[0];
     if (!leader) break;
@@ -244,16 +292,16 @@ export function advance(room: Room, now: number) {
 }
 
 export function summarize(room: Room) {
-  return { id: room.id, name: room.name, phase: room.phase, maxPlayers: room.maxPlayers, players: room.players.length, autoStart: room.autoStart };
+  return { id: room.id, name: room.name, phase: room.phase, maxPlayers: room.maxPlayers, players: room.players.length, autoStart: room.autoStart, solo: !!room.solo };
 }
 
 export function view(room: Room, id: string | null) {
   const { players, id: roomId, name, phase, phaseEndsAt, match, round, lastOut, winner, camera, leader, maxPlayers, autoStart, host } = room;
   return {
-    id: roomId, name, phase, maxPlayers, autoStart, host, phaseEndsAt, match, round, lastOut, winner, camera, leader, serverNow: Date.now(),
+    id: roomId, name, phase, maxPlayers, autoStart, host, solo: !!room.solo, phaseEndsAt, match, round, lastOut, winner, camera, leader, serverNow: Date.now(),
     me: players.some((p) => p.id === id) ? { id } : null,
-    players: players.map(({ id, name, character, eliminated, x, y, vx, vy, grounded, hook, laps, section }) =>
-      ({ id, name, character, eliminated, x, y, vx, vy: section === 3 ? -440 : vy, grounded, hook, laps, facing: section === 2 ? -1 : 1 })),
+    players: players.map(({ id, name, character, eliminated, x, y, vx, vy, grounded, hook, laps, section, botSpeed }) =>
+      ({ id, name, character, eliminated, x, y, vx, vy: section === 3 ? -440 : vy, grounded, hook, laps, bot: !!botSpeed, facing: section === 2 ? -1 : 1 })),
   };
 }
 

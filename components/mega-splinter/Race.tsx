@@ -11,10 +11,11 @@ import { loadRaceArt, paintBackground, paintPilot, paintTrack, poseFor, type Pil
 type Control = "left" | "right" | "jump" | "grapple";
 const keys: Record<string, Control> = { ArrowLeft: "left", ArrowRight: "right", Space: "jump", ArrowUp: "jump", KeyX: "grapple" };
 
-export default function Race({ initial }: { initial: RoomView }) {
+export default function Race({ initial, onReplay }: { initial: RoomView; onReplay?: () => Promise<void> }) {
   const { t } = useLang();
   const [room, setRoom] = useState(initial);
   const [disconnected, setDisconnected] = useState(false);
+  const [replay, setReplay] = useState<{ busy: boolean; error?: string }>({ busy: false });
   const canvas = useRef<HTMLCanvasElement>(null);
   const snapshot = useRef(initial);
   const held = useRef(new Map<string, Control>());
@@ -148,6 +149,16 @@ export default function Race({ initial }: { initial: RoomView }) {
   const winner = room.players.find((p) => p.id === room.winner);
   const controls: [Control, string][] = [["left", "←"], ["right", "→"], ["jump", t("Sauter", "Jump")], ["grapple", t("Grappin", "Grapple")]];
 
+  async function restart() {
+    if (!onReplay) return;
+    setReplay({ busy: true });
+    try {
+      await onReplay();
+    } catch (error) {
+      setReplay({ busy: false, error: (error as Error).message });
+    }
+  }
+
   return (
     <section className="stack">
       <div className="row between">
@@ -162,6 +173,12 @@ export default function Race({ initial }: { initial: RoomView }) {
         {room.phase === "end" && <b>{winner ? `${winner.name} ${t("remporte la course !", "wins the race!")}` : t("Course terminée", "Race finished")}</b>}
         {room.phase === "racing" && me?.eliminated && <b>{t("Tu suis la course en spectateur.", "You're spectating.")}</b>}
       </div>
+      {onReplay && me && (room.phase === "end" || me.eliminated) && (
+        <div className="row">
+          <button type="button" className="btn" disabled={replay.busy} onClick={restart}>{t("Rejouer", "Play again")}</button>
+          {replay.error && <p className="error">{replay.error}</p>}
+        </div>
+      )}
       {disconnected && <p className="notice">{t("Reconnexion à la course…", "Reconnecting to the race…")}</p>}
       {me && !me.eliminated && room.phase !== "end" && (
         <div className="row between">
