@@ -108,14 +108,16 @@ export function Tally({ room, votes }: { room: RoomView; votes: Record<string, s
   );
 }
 
-/** Points gagnés à la dernière manche. */
+/** Points gagnés pendant toute la partie (affichés seulement à la fin : pendant la partie, ils trahiraient l'imposteur). */
 export function Gains({ room }: { room: RoomView }) {
   const { t } = useLang();
-  const last = room.history[room.history.length - 1];
-  const entries = Object.entries(last?.gains ?? {}).sort((a, b) => b[1] - a[1]);
-  if (!entries.length) return <p className="small muted" style={{ margin: 0 }}>{t("Personne ne gagne de point cette manche.", "Nobody scores this round.")}</p>;
+  const total: Record<string, number> = {};
+  for (const h of room.history) for (const [id, n] of Object.entries((h.gains ?? {}) as Record<string, number>)) total[id] = (total[id] ?? 0) + n;
+  const entries = Object.entries(total).sort((a, b) => b[1] - a[1]);
+  if (!entries.length) return <p className="small muted" style={{ margin: 0 }}>{t("Personne ne gagne de point dans cette partie.", "Nobody scored in this game.")}</p>;
   return (
     <div className="players" style={{ justifyContent: "center" }}>
+      <span className="small muted" style={{ width: "100%", textAlign: "center" }}>{t("Points gagnés dans la partie", "Points earned in this game")}</span>
       {entries.map(([id, n]) => (
         <span key={id} className="chip gain">
           {nameOf(room, id)} <b className="gold">+{n}</b>
@@ -164,7 +166,6 @@ export function RevealPanel({ room }: { room: RoomView }) {
         </>
       )}
       <Tally room={room} votes={last.votes} />
-      <Gains room={room} />
       <div className="muted">
         {t("Manche suivante dans", "Next round in")} <Countdown room={room} />
       </div>

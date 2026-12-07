@@ -504,6 +504,9 @@ export const summarize = (r: Room): RoomSummary => ({
 export function viewFor(r: Room, playerId: string | null, admin: boolean) {
   const me = playerId ? findPlayer(r, playerId) ?? null : null;
   const revealAll = admin || r.phase === "end";
+  // points de la partie en cours : cachés aux joueurs jusqu'à la fin (sinon on voit qui en gagne et on devine l'imposteur)
+  const hidePoints = !admin && r.phase !== "lobby" && r.phase !== "end";
+  const earned = (id: string) => r.history.reduce((s, h) => s + (h.gains?.[id] ?? 0), 0);
   const imImposter = !!me && isImposter(r, me.id);
 
   let secret: { word: string | null; isImposter: boolean | null; hint: string | null } | null = null;
@@ -542,10 +545,10 @@ export function viewFor(r: Room, playerId: string | null, admin: boolean) {
       look: p.look ?? null,
       alive: p.alive,
       voted: r.phase === "voting" && !!r.votes[p.id],
-      score: p.score ?? 0,
+      score: (p.score ?? 0) - (hidePoints ? earned(p.id) : 0),
     })),
     clues: r.clues,
-    history: r.history,
+    history: hidePoints ? r.history.map((h) => ({ ...h, gains: {} })) : r.history,
     myVote: me ? r.votes[me.id] ?? null : null,
     winner: r.winner,
     endReason: r.endReason,
@@ -571,6 +574,11 @@ export type RankRow = { name: string; score: number; room: string; roomId: strin
 /** Classement de tous les joueurs des salles données, du meilleur au moins bon. */
 export function leaderboard(rooms: Room[]): RankRow[] {
   return rooms
-    .flatMap((r) => r.players.map((p) => ({ name: p.name, score: p.score ?? 0, room: r.name, roomId: r.id })))
+    .flatMap((r) => {
+      // partie en cours : les points de cette partie ne comptent qu'une fois la partie terminée
+      const playing = r.phase !== "lobby" && r.phase !== "end";
+      const earned = (id: string) => (playing ? r.history.reduce((n, h) => n + (h.gains?.[id] ?? 0), 0) : 0);
+      return r.players.map((p) => ({ name: p.name, score: (p.score ?? 0) - earned(p.id), room: r.name, roomId: r.id }));
+    })
     .sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
 }

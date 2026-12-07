@@ -299,3 +299,27 @@ test("3 players: one single round, then the game ends", () => {
     assert.equal(r.winner, catchHim ? "crew" : "imposter");
   }
 });
+
+import { castVote as voteX, createRoom as makeX, joinRoom as joinX, leaderboard as boardX, startGame as startX, viewFor as viewX } from "../lib/imposter/logic.ts";
+
+test("points cachés aux joueurs pendant la partie, visibles à la fin", () => {
+  const r = makeX({ name: "P", maxPlayers: 6, autoStart: false, clueMode: "oral", imposterMode: "nothing", imposterCount: 1 } as Parameters<typeof makeX>[0]);
+  const ps = ["Ana A", "Bob B", "Cid C", "Dan D", "Eve E"].map((n) => joinX(r, n));
+  startX(r, () => 0.1);
+  // tout le monde vote contre un joueur de l'équipe : l'imposteur survit et gagne 1 point
+  r.phase = "voting";
+  const imp = r.imposterIds[0];
+  const crew = ps.filter((p) => p.id !== imp);
+  for (const p of ps) voteX(r, p.id, p.id === crew[0].id ? crew[1].id : crew[0].id);
+  assert.ok((r.players.find((p) => p.id === imp)!.score ?? 0) > 0);
+  if (r.phase !== "end") {
+    const v = viewX(r, crew[2].id, false);
+    assert.equal(v.players.find((p) => p.id === imp)!.score, 0);
+    assert.ok(v.history.every((h) => Object.keys(h.gains ?? {}).length === 0));
+    assert.equal(boardX([r]).find((x) => x.name === r.players.find((p) => p.id === imp)!.name)!.score, 0);
+    // le formateur voit tout
+    assert.ok(viewX(r, null, true).players.find((p) => p.id === imp)!.score > 0);
+  }
+  r.phase = "end";
+  assert.ok(viewX(r, crew[2].id, false).players.find((p) => p.id === imp)!.score > 0);
+});
