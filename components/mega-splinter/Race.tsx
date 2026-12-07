@@ -4,7 +4,9 @@ import { useEffect, useRef, useState } from "react";
 import { api, loadCreds } from "@/lib/client";
 import { useLang } from "@/lib/i18n";
 import type { RoomView } from "@/lib/mega-splinter/logic";
-import { ANCHORS, CHARACTERS, OBSTACLES, SLUG, TRACK, VIEW } from "@/lib/mega-splinter/track";
+import { ANCHORS, CHARACTERS, SLUG, VIEW } from "@/lib/mega-splinter/track";
+
+import { loadRaceArt, paintBackground, paintPilot, paintTrack, poseFor, type PilotArt } from "./art";
 
 type Control = "left" | "right" | "jump" | "grapple";
 const keys: Record<string, Control> = { ArrowLeft: "left", ArrowRight: "right", Space: "jump", ArrowUp: "jump", KeyX: "grapple" };
@@ -85,6 +87,8 @@ export default function Race({ initial }: { initial: RoomView }) {
     let last = 0;
     let round = -1;
     let camera = snapshot.current.camera;
+    const art = loadRaceArt();
+    const poses = new Map<string, PilotArt>();
     const positions = new Map<string, { x: number; y: number }>();
     function paint(time: number) {
       if (!ctx) return;
@@ -96,51 +100,13 @@ export default function Race({ initial }: { initial: RoomView }) {
         round = state.round;
         camera = state.camera;
         positions.clear();
+        poses.clear();
       }
       camera = { x: ease(camera.x, state.camera.x), y: ease(camera.y, state.camera.y) };
-      ctx.fillStyle = "#10212d";
-      ctx.fillRect(0, 0, VIEW.width, VIEW.height);
+      paintBackground(ctx, art, camera);
       ctx.save();
       ctx.translate(VIEW.width / 2 - camera.x, VIEW.height / 2 - camera.y);
-      ctx.strokeStyle = "#26404d";
-      ctx.lineWidth = 2;
-      for (let x = 0; x <= 2200; x += 80) {
-        ctx.beginPath();
-        ctx.moveTo(x, 0);
-        ctx.lineTo(x, 780);
-        ctx.stroke();
-      }
-      ctx.fillStyle = "#2c5061";
-      ctx.fillRect(TRACK.left, TRACK.upper, TRACK.right - TRACK.left, 22);
-      ctx.fillRect(TRACK.left, TRACK.lower, TRACK.right - TRACK.left, 22);
-      ctx.setLineDash([6, 8]);
-      ctx.strokeStyle = "#64d7d2";
-      ctx.beginPath();
-      ctx.moveTo(TRACK.left, TRACK.upper);
-      ctx.lineTo(TRACK.left, TRACK.lower);
-      ctx.moveTo(TRACK.right, TRACK.upper);
-      ctx.lineTo(TRACK.right, TRACK.lower);
-      ctx.stroke();
-      ctx.setLineDash([]);
-      ctx.font = "bold 22px system-ui";
-      ctx.fillStyle = "#83b4be";
-      for (let x = 300; x < TRACK.right; x += 220) {
-        ctx.fillText("→", x, TRACK.upper + 49);
-        ctx.fillText("←", x, TRACK.lower + 49);
-      }
-      ctx.fillText("↑", TRACK.left - 34, 497);
-      ctx.fillText("↓", TRACK.right + 18, 497);
-      for (const obstacle of OBSTACLES) {
-        ctx.fillStyle = "#e99b5b";
-        ctx.fillRect(obstacle.x, obstacle.y - obstacle.height, obstacle.width, obstacle.height);
-      }
-      for (const a of ANCHORS) {
-        ctx.strokeStyle = "#80ede0";
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.arc(a.x, a.y, 8, 0, 2 * Math.PI);
-        ctx.stroke();
-      }
+      paintTrack(ctx, art);
       const racers = state.players.filter((p) => !p.eliminated);
       for (const [index, player] of racers.entries()) {
         const past = positions.get(player.id) ?? player;
@@ -157,11 +123,18 @@ export default function Race({ initial }: { initial: RoomView }) {
           ctx.lineTo(anchor.x, anchor.y);
           ctx.stroke();
         }
+        const pose = poseFor(player, time, poses.get(player.id));
+        poses.set(player.id, pose);
+        paintPilot(ctx, art, player, pose, time, x + offset, y);
         ctx.fillStyle = color;
-        ctx.fillRect(x - 9 + offset, y - 26, 18, 26);
         ctx.textAlign = "center";
         ctx.font = "bold 13px system-ui";
-        ctx.fillText(player.name.split(" ")[0], x, y - 34 - index * 14, 110);
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = "#10212d";
+        const label = player.name.split(" ")[0];
+        const labelY = y - 50 - index * 14;
+        ctx.strokeText(label, x, labelY, 110);
+        ctx.fillText(label, x, labelY, 110);
       }
       ctx.restore();
       frame = requestAnimationFrame(paint);
@@ -204,7 +177,11 @@ export default function Race({ initial }: { initial: RoomView }) {
               onPointerUp={(e) => held.current.delete(String(e.pointerId))}
               onPointerCancel={(e) => held.current.delete(String(e.pointerId))}
               onLostPointerCapture={(e) => held.current.delete(String(e.pointerId))}
-            >{label}</button>
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={`/games/mega-splinter/ui/${control}.png`} alt="" width={28} height={28} style={{ pointerEvents: "none" }} />
+              {label}
+            </button>
           ))}
         </div>
       )}

@@ -101,6 +101,7 @@ export const GAMES: GameInfo[] = [
     description: "Une course à élimination sur un circuit à deux étages, avec sauts et grappins.",
     short: "Reste dans le champ de la caméra !",
     emoji: "🏁",
+    image: "/games/mega-splinter/ui/catalogue.png",
     en: {
       name: "Mega Splinter",
       subject: "Racing",

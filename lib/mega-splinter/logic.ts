@@ -252,8 +252,8 @@ export function view(room: Room, id: string | null) {
   return {
     id: roomId, name, phase, maxPlayers, autoStart, host, phaseEndsAt, match, round, lastOut, winner, camera, leader, serverNow: Date.now(),
     me: players.some((p) => p.id === id) ? { id } : null,
-    players: players.map(({ id, name, character, eliminated, x, y, vx, grounded, hook, laps }) =>
-      ({ id, name, character, eliminated, x, y, vx, grounded, hook, laps })),
+    players: players.map(({ id, name, character, eliminated, x, y, vx, vy, grounded, hook, laps, section }) =>
+      ({ id, name, character, eliminated, x, y, vx, vy: section === 3 ? -440 : vy, grounded, hook, laps, facing: section === 2 ? -1 : 1 })),
   };
 }
 

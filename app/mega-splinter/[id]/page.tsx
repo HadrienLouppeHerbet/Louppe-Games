@@ -51,7 +51,9 @@ export default function MegaSplinterRoom() {
                 {(Object.keys(CHARACTERS) as Character[]).map((id) => (
                   <button type="button" key={`${id}:${room.match}`} disabled={choosing} className={mine.character === id ? "btn" : "btn secondary"}
                     aria-pressed={mine.character === id} onClick={() => pick(id)}>
-                    <span aria-hidden="true" style={{ color: CHARACTERS[id].color }}>●</span> {CHARACTERS[id].name}
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={`/games/mega-splinter/pilots/${id}-portrait.png`} alt="" width={44} height={44} />
+                    {CHARACTERS[id].name}
                   </button>
                 ))}
               </div>
