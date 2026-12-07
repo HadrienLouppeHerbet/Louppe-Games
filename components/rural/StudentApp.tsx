@@ -746,8 +746,9 @@ const cellPx = (i: number, k: number) => {
   return { x: (c.sx - MAP_VIEW.x) * k, y: (c.sy - MAP_VIEW.y) * k };
 };
 
-/** Carte de la commune dans un cadre : `pan` = zoom au pincement (ou à la molette) et glisser pour déplacer, centrée sur `focus`. */
-function MapFrame({ pan, focus, children, overlay, legend }: {
+/** Carte de la commune dans un cadre, toujours zoomable au pincement (ou à la molette) et déplaçable au doigt.
+ *  `pan` = départ zoomé et centré sur `focus` (placement) ; sinon départ sur la carte entière. */
+function MapFrame({ pan: closeUp, focus, children, overlay, legend }: {
   pan?: boolean; focus?: number | null; children: (k: number) => React.ReactNode; overlay?: React.ReactNode; legend?: boolean;
 }) {
   const box = useRef<HTMLDivElement>(null);
@@ -757,7 +758,8 @@ function MapFrame({ pan, focus, children, overlay, legend }: {
   const clampK = (v: number) => Math.min(kMax, Math.max(fit, v));
   /** échelle choisie au pincement (null : zoom de départ) */
   const [zoom, setZoom] = useState<number | null>(null);
-  const k = pan ? clampK(zoom ?? Math.max(fit * 1.5, 0.3)) : fit;
+  const pan = true;
+  const k = clampK(zoom ?? (closeUp ? Math.max(fit * 1.5, 0.3) : fit));
   const W = MAP_VIEW.w * k, H = MAP_VIEW.h * k;
   const clampAt = (x: number, y: number, kk: number) => {
     const w = MAP_VIEW.w * kk, h = MAP_VIEW.h * kk;
@@ -907,6 +909,7 @@ function StepPlacement({ room, team, act }: { room: RoomView; team: TeamView; ac
           cursor={isPlacer ? cells : null}
           onCell={isPlacer && item ? (i) => { setErr(null); setCursor(i); } : undefined}
           style={isoStyle(k)}
+          people={team.population}
         />
       )}
     </MapFrame>

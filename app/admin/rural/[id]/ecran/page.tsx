@@ -126,7 +126,7 @@ function Slide({ room, team }: { room: RoomView; team: TeamView }) {
         {!players.length && <span className="muted">Aucun élève</span>}
       </div>
       <div className="re-slide-map">
-        <IsoMap territory={team.territory} variant={team.variant} buildings={team.buildings} fresh={fresh} style={{ width: "100%", height: "100%", maxWidth: "none" }} people={room.phase === "placement" ? 0 : team.population} />
+        <IsoMap territory={team.territory} variant={team.variant} buildings={team.buildings} fresh={fresh} style={{ width: "100%", height: "100%", maxWidth: "none" }} people={team.population} />
       </div>
       <div className="re-slide-foot">
         <TeamStatus room={room} team={team} />

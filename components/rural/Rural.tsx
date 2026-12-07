@@ -212,7 +212,7 @@ export function IsoMap({ territory, variant = 0, buildings, drafts = [], placing
   const occKey = [...buildings, ...drafts].flatMap((p) => p.cells).sort((a, b) => a - b).join(",");
   const occupied = useMemo(() => new Set(occKey ? occKey.split(",").map(Number) : []), [occKey]);
   const walk = useWalkers({
-    count: placing || small ? 0 : walkersFor(people),
+    count: small ? 0 : walkersFor(people),
     land, occupied, half: { w: W / 2, h: H / 2 },
     center: (i) => { const q = pos(i, lifts[i]); return { x: q.sx, y: q.sy }; },
   });
@@ -390,7 +390,7 @@ export function CommuneCard({ room, team, mine, children, showDrafts }: { room: 
         <TerritoryBadge land={team.territory} />
       </div>
       <Resources team={team} />
-      <IsoMap territory={team.territory} variant={team.variant} buildings={team.buildings} drafts={drafts as never} fresh={fresh} people={room.phase === "placement" ? 0 : team.population} />
+      <IsoMap territory={team.territory} variant={team.variant} buildings={team.buildings} drafts={drafts as never} fresh={fresh} people={team.population} />
       <Indicators ind={team.stats.ind} compact />
       {children}
     </div>

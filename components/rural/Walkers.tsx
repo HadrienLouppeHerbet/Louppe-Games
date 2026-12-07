@@ -21,7 +21,7 @@ export const WALKERS = {
   /** nombre maximum de personnages par carte */
   max: 150,
   /** taille d'un personnage, en px de la carte (un arbre du décor fait environ 40 px) */
-  height: 40,
+  height: 48,
   /** vitesse de marche, en px de la carte par seconde */
   speed: 5,
   /** pause à chaque étape (secondes, au hasard entre les deux) */
