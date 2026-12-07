@@ -633,3 +633,7 @@ table.tally td { padding: 4px 6px; border-bottom: 1px solid var(--glass-line); }
 
 /* Liste des salles : boutons d'une salle (quitter, supprimer sa salle, rejoindre) */
 .rl-room-btns { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; flex-shrink: 0; }
+
+/* Fin de partie : compte à rebours de la nouvelle partie automatique */
+.restart-in { margin: 0; font-weight: 700; }
+.rm-plank .restart-in { flex: 1; }

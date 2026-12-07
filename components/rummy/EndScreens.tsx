@@ -10,6 +10,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import AvatarView from "@/components/AvatarView";
 import Confetti from "@/components/Confetti";
+import { RestartIn } from "@/components/common";
 import { rankOf } from "@/components/rummy/Cards";
 import { CLIMB_COLORS, describe, RmCard, TRAY_COLORS, useSize } from "@/components/rummy/TableApp";
 import { card, ROUND_END_MS, roundName, wildRankForRound, type RoomView } from "@/lib/rummy/logic";
@@ -249,6 +250,7 @@ export function RummyGameEnd({ room, act }: { room: RoomView; act: Act }) {
       <footer className="rm-plank">
         {err && <div className="rm-err" onClick={() => setErr(null)}>{err}</div>}
         <Link className="rm-btn light rm-end-link" href="/rummy">{t("Tables", "Tables")}</Link>
+        <RestartIn at={room.restartAt} serverNow={room.serverNow} className="rm-wait" />
         {room.solo && (
           <button className="rm-btn go" disabled={busy} onClick={replay}>{t("Rejouer", "Play again")}</button>
         )}

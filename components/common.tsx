@@ -272,6 +272,17 @@ export function Countdown({ endsAt, serverNow }: { endsAt: number | null; server
   return <>{Math.max(0, Math.ceil((endsAt - (now + offset)) / 1000))} s</>;
 }
 
+/** Fin de partie : « Nouvelle partie dans 20 s » (relance automatique, lib/roomOrder.ts). */
+export function RestartIn({ at, serverNow, className }: { at?: number | null; serverNow?: number; className?: string }) {
+  const { t } = useLang();
+  if (!at) return null;
+  return (
+    <p className={`center restart-in ${className ?? ""}`}>
+      🔁 {t("Nouvelle partie dans", "New game in")} <b><Countdown endsAt={at} serverNow={serverNow ?? Date.now()} /></b>
+    </p>
+  );
+}
+
 /** au-delà de ce nombre de places, on ne dessine que les joueurs présents (plus une place libre) */
 const SEATS_MAX = 10;
 

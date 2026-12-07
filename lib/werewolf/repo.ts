@@ -1,6 +1,7 @@
 import { logIfEnded } from "../history.ts";
 import { kv, withLock } from "../store.ts";
 import { endedLongAgo, markEnded } from "../roomExpiry.ts";
+import { byNum, ensureNum } from "../roomOrder.ts";
 import { NotFound } from "../imposter/repo.ts";
 import { ROLES, type Room } from "./logic.ts";
 
@@ -21,6 +22,7 @@ export async function getRoom(id: string): Promise<Room | null> {
 export async function saveRoom(room: Room) {
   room.updatedAt = Date.now();
   markEnded(room as Room & { endedAt?: number | null });
+  await ensureNum("werewolf", room, INDEX, key);
   await logIfEnded("werewolf", room, (r) =>
     r.players
       .filter((p) => p.role)
@@ -46,7 +48,7 @@ export async function listRooms(): Promise<Room[]> {
     if (r) out.push(r);
     else await kv.srem(INDEX, id);
   }
-  return out.sort((a, b) => a.createdAt - b.createdAt);
+  return out.sort(byNum);
 }
 
 export async function mutateRoom<T>(id: string, fn: (room: Room) => T): Promise<{ room: Room; result: T }> {

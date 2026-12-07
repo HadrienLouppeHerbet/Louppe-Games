@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { Countdown, Lobby, Modal, RulesButton, useGameRoom } from "@/components/common";
+import { Countdown, Lobby, Modal, RestartIn, RulesButton, useGameRoom } from "@/components/common";
 import StudentBar from "@/components/StudentBar";
 import { amHost, HostBar } from "@/components/HostRoom";
 import RoomChat from "@/components/RoomChat";
@@ -92,6 +92,7 @@ function Playing({ room, act }: { room: RoomView; act: (b: Record<string, unknow
     <>
       {room.phase === "end" && (
         <div className="card center stack">
+          <RestartIn at={room.restartAt} serverNow={room.serverNow} />
           <div style={{ fontSize: "3rem" }}>{room.draw ? "🏜️" : "🏆"}</div>
           <div className="big-result">{room.draw
             ? t("Partie nulle : plus personne à bord !", "It's a draw: nobody left on board!")

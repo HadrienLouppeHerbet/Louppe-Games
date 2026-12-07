@@ -9,6 +9,7 @@
  * Victoire : plus de loups → village ; loups ≥ autres vivants → loups.
  */
 import { GameError, randomId, shuffle } from "../imposter/logic.ts";
+import { restartAt } from "../roomOrder.ts";
 import type { AvatarConfig } from "../avatar/avatar.ts";
 
 export type Role = "wolf" | "villager" | "seer" | "witch" | "hunter" | "girl";
@@ -426,6 +427,9 @@ export function viewFor(r: Room, viewerId: string | null, admin: boolean) {
   return {
     id: r.id,
     name: r.name,
+    /** partie terminée : heure de la nouvelle partie automatique */
+    restartAt: restartAt(r as { phase?: unknown; endedAt?: number | null }),
+    serverNow: Date.now(),
     maxPlayers: r.maxPlayers,
     autoStart: r.autoStart,
     config: r.config,

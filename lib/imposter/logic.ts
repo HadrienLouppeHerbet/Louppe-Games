@@ -9,6 +9,7 @@
  * Le formateur choisit le nombre d'imposteurs (1 à 7 ; au-delà de 3, salle sans limite de places) ; ils ne se connaissent pas entre eux.
  */
 import { BUILTIN_WORDS, type WordEntry } from "./words.ts";
+import { restartAt, tryRestart } from "../roomOrder.ts";
 import type { AvatarConfig } from "../avatar/avatar.ts";
 
 export type Phase = "lobby" | "clues" | "voting" | "reveal" | "end";
@@ -432,7 +433,8 @@ export function advanceIfDue(r: Room, now = Date.now()): boolean {
     nextRound(r);
     return true;
   }
-  return false;
+  // partie terminée : nouvelle partie (nouveau mot) 20 s après le bilan, s'il reste assez de joueurs
+  return tryRestart(r as Room & { endedAt?: number | null }, (x) => startGame(x), now);
 }
 
 export function nextRound(r: Room) {
@@ -548,6 +550,8 @@ export function viewFor(r: Room, playerId: string | null, admin: boolean) {
     winner: r.winner,
     endReason: r.endReason,
     phaseEndsAt: r.phaseEndsAt,
+    /** partie terminée : heure de la nouvelle partie automatique */
+    restartAt: restartAt(r as { phase?: unknown; endedAt?: number | null }),
     serverNow: Date.now(),
     me: me ? { id: me.id, name: me.name, alive: me.alive } : null,
     secret,

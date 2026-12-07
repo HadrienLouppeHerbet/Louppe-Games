@@ -1,6 +1,7 @@
 import { logIfEnded } from "../history.ts";
 import { kv, withLock } from "../store.ts";
 import { endedLongAgo, markEnded } from "../roomExpiry.ts";
+import { byNum, ensureNum, restartDue } from "../roomOrder.ts";
 import { advanceIfDue, GameError, isImposter, kickPlayer, migrate, type Room } from "./logic.ts";
 
 const INDEX = "imposter:rooms";
@@ -20,6 +21,7 @@ export async function getRoom(id: string): Promise<Room | null> {
 export async function saveRoom(room: Room) {
   room.updatedAt = Date.now();
   markEnded(room as Room & { endedAt?: number | null });
+  await ensureNum("imposter", room, INDEX, key);
   await logIfEnded("imposter", room, (r) =>
     r.players.map((p) => {
       const imp = isImposter(r, p.id);
@@ -49,7 +51,7 @@ export async function listRooms(): Promise<Room[]> {
     if (r) alive.push(r);
     else await kv.srem(INDEX, id); // expired
   }
-  return alive.sort((a, b) => a.createdAt - b.createdAt);
+  return alive.sort(byNum);
 }
 
 /** Load, mutate and save a room under a lock. */
@@ -63,11 +65,14 @@ export async function mutateRoom<T>(id: string, fn: (room: Room) => T): Promise<
   });
 }
 
-/** Read a room, applying time-based transitions (end of reveal screen) if due. */
+/** Read a room, applying time-based transitions (end of reveal screen, new game 20 s after the end) if due. */
 export async function readRoom(id: string): Promise<Room | null> {
   const room = await getRoom(id);
   if (!room) return null;
-  if (room.phase === "reveal" && room.phaseEndsAt !== null && Date.now() >= room.phaseEndsAt) {
+  const due =
+    (room.phase === "reveal" && room.phaseEndsAt !== null && Date.now() >= room.phaseEndsAt) ||
+    (restartDue(room as Room & { endedAt?: number | null }) && advanceIfDue(structuredClone(room)));
+  if (due) {
     try {
       return (await mutateRoom(id, (r) => advanceIfDue(r))).room;
     } catch {

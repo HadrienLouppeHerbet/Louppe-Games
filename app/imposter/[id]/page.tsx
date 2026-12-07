@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import StudentBar from "@/components/StudentBar";
-import { Lobby } from "@/components/common";
+import { Lobby, RestartIn } from "@/components/common";
 import { HostBar } from "@/components/HostRoom";
 import RoomChat from "@/components/RoomChat";
 import ImposterTools from "@/components/imposter/Tools";
@@ -192,7 +192,7 @@ function InGame({ room, act, tv }: { room: RoomView; act: (b: Record<string, unk
         {me && <SecretCard room={room} />}
         <EndPanel room={room} />
         <History room={room} />
-        {me && <p className="center muted">{t("Attends que ton formateur relance une partie.", "Wait for your teacher to start a new game.")}</p>}
+        {room.restartAt ? <RestartIn at={room.restartAt} serverNow={room.serverNow} /> : me && <p className="center muted">{t("Attends que ton formateur relance une partie.", "Wait for your teacher to start a new game.")}</p>}
       </>
     );
   }

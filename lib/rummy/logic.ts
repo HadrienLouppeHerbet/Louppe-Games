@@ -8,6 +8,7 @@
  * égalité finale → victoire partagée.
  */
 import { GameError, randomId, shuffle } from "../imposter/logic.ts";
+import { restartAt, tryRestart } from "../roomOrder.ts";
 import type { AvatarConfig } from "../avatar/avatar.ts";
 
 export const MIN_PLAYERS = 2;
@@ -398,6 +399,8 @@ function scoreRound(r: Room, now: number) {
 }
 
 export function advance(r: Room, now = Date.now(), rng: Rng = Math.random): boolean {
+  // partie terminée : nouvelle partie 20 s après le bilan, s'il reste assez de joueurs
+  if (tryRestart(r as Room & { endedAt?: number | null }, (x) => startGame(x, rng), now)) return true;
   if (r.phase === "roundEnd" && r.phaseEndsAt !== null && now >= r.phaseEndsAt) {
     r.dealerIdx = (r.dealerIdx + 1) % r.order.length;
     deal(r, rng);
@@ -544,6 +547,8 @@ export function viewFor(r: Room, viewerId: string | null, admin: boolean) {
     })),
     results: showResults ? r.results : [],
     phaseEndsAt: r.phaseEndsAt,
+    /** partie terminée : heure de la nouvelle partie automatique */
+    restartAt: restartAt(r as { phase?: unknown; endedAt?: number | null }),
     serverNow: Date.now(),
     log: r.log.slice(-12),
     winners: r.winners,

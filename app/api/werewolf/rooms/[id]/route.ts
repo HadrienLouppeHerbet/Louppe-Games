@@ -1,8 +1,9 @@
 import { currentStudent, isStaff } from "@/lib/auth";
 import { isHost, unregisterHosted } from "@/lib/hosted";
 import { fail, handle, ok } from "@/lib/http";
-import { viewFor } from "@/lib/werewolf/logic";
-import { deleteRoom, getRoom } from "@/lib/werewolf/repo";
+import { startGame, viewFor, type Room } from "@/lib/werewolf/logic";
+import { deleteRoom, getRoom, mutateRoom } from "@/lib/werewolf/repo";
+import { tryRestart } from "@/lib/roomOrder";
 import { markSeen } from "@/lib/presence";
 
 export const dynamic = "force-dynamic";
@@ -12,8 +13,12 @@ type Ctx = { params: Promise<{ id: string }> };
 export async function GET(req: Request, { params }: Ctx) {
   return handle(async () => {
     const { id } = await params;
-    const room = await getRoom(id);
+    let room = await getRoom(id);
     if (!room) return fail("Salle introuvable.", 404);
+    // partie terminée : nouvelle partie 20 s après le bilan, s'il reste assez de joueurs
+    type R = Room & { endedAt?: number | null };
+    if (tryRestart(structuredClone(room) as R, (x) => startGame(x)))
+      room = (await mutateRoom(id, (r) => { tryRestart(r as R, (x) => startGame(x)); })).room;
     const u = new URL(req.url);
     const pid = u.searchParams.get("pid");
     const token = u.searchParams.get("token");

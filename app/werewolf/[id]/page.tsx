@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import StudentBar from "@/components/StudentBar";
-import { Lobby } from "@/components/common";
+import { Lobby, RestartIn } from "@/components/common";
 import { HostBar } from "@/components/HostRoom";
 import RoomChat from "@/components/RoomChat";
 import GmConsole from "@/components/werewolf/GmConsole";
@@ -131,6 +131,7 @@ function PlayerScreen({ room, act, onLeft }: { room: RoomView; act: (b: Record<s
   return (
     <>
       {room.phase === "end" && <Winner room={room} />}
+      {room.phase === "end" && <RestartIn at={room.restartAt} serverNow={room.serverNow} />}
       {me?.role && <RoleCard role={me.role} dead={!me.alive} />}
       {me && !me.alive && room.phase !== "end" && <div className="notice center">💀 {t("Tu es mort·e. Reste silencieux·se et regarde la suite…", "You are dead. Stay silent and watch what happens…")} 🤫</div>}
       {!me && <div className="notice">{t("Tu regardes ce village en spectateur.", "You are watching this village as a spectator.")}</div>}

@@ -18,6 +18,7 @@ import { GameError, randomId, shuffle } from "../imposter/logic.ts";
 import { addTime, retryLater, speedOf, stepMs, tickTimer, timerView, type Speed, type StepTimer } from "../timer.ts";
 import { CHARACTERS } from "./sprites.ts";
 import { phraseFor } from "./phrases.ts";
+import { restartAt, tryRestart } from "../roomOrder.ts";
 import type { AvatarConfig } from "../avatar/avatar.ts";
 
 export const AVATARS: string[] = CHARACTERS.map((c) => c.id);
@@ -658,6 +659,8 @@ function endRound(r: Room, now: number) {
 
 /** Avance le temps : révèle les cartes dues, passe à la manche suivante. */
 export function advance(r: Room, now = Date.now()): boolean {
+  // partie terminée : nouvelle partie 20 s après le bilan, s'il reste assez de joueurs
+  if (tryRestart(r as Room & { endedAt?: number | null }, (x) => startGame(x), now)) return true;
   let changed = false;
   let guard = 0;
   while (guard++ < 100) {
@@ -822,6 +825,8 @@ export function viewFor(r: Room, viewerId: string | null, admin: boolean) {
     timer: timerView(r),
     timerPaused: !!r.timerPaused,
     speed: speedOf(r.speed),
+    /** partie terminée : heure de la nouvelle partie automatique */
+    restartAt: restartAt(r as { phase?: unknown; endedAt?: number | null }),
     serverNow: Date.now(),
     log: r.log.slice(-40),
     winners: r.winners,
