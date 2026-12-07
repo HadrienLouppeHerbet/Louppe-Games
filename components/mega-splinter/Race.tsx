@@ -9,7 +9,7 @@ import { ANCHORS, CHARACTERS, SLUG, TRACK, VIEW } from "@/lib/mega-splinter/trac
 import { loadRaceArt, paintBackground, paintPilot, prepareTrack, poseFor, type PilotArt } from "./art";
 
 type Control = "left" | "right" | "jump" | "grapple";
-const keys: Record<string, Control> = { ArrowLeft: "left", ArrowRight: "right", Space: "jump", ArrowUp: "jump", KeyX: "grapple" };
+const keys: Record<string, Control> = { ArrowLeft: "left", ArrowRight: "right", Space: "jump", ArrowUp: "jump", KeyC: "grapple" };
 
 export default function Race({ initial, localRoom, onReplay }: { initial: RoomView; localRoom?: Room; onReplay?: () => Promise<void> }) {
   const { t } = useLang();
@@ -263,7 +263,7 @@ export default function Race({ initial, localRoom, onReplay }: { initial: RoomVi
           ))}
         </div>
       )}
-      <small className="muted">{t("Clavier · ← → pour courir, Espace pour sauter, X maintenu pour le grappin.", "Keyboard · ← → to run, Space to jump, hold X to grapple.")}</small>
+      <small className="muted">{t("Clavier · ← → pour courir, Espace pour sauter, C maintenu pour le grappin.", "Keyboard · ← → to run, Space to jump, hold C to grapple.")}</small>
     </section>
   );
 }
