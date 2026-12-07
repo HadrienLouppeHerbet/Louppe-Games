@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Courier_Prime, Mountains_of_Christmas, Nunito, Sancreek, Special_Elite } from "next/font/google";
 import WinterScene from "@/components/WinterScene";
+import { InstallCapture } from "@/components/InstallApp";
 import { LangProvider } from "@/lib/i18n";
 import "./globals.css";
 import "./games.css";
@@ -19,7 +20,9 @@ const fonts = [nunito, christmas, courier, elite, sancreek].map((f) => f.variabl
 export const metadata: Metadata = {
   title: "Louppe Games",
   description: "Jeux de classe en ligne / Class games online",
-  icons: { icon: "/icone.png", apple: "/icone.png" },
+  icons: { icon: "/icone.png", apple: "/apple-touch-icon.png" },
+  // raccourci sur l'écran d'accueil (iPhone / iPad) : nom sous l'icône, ouvert sans la barre de Safari
+  appleWebApp: { capable: true, title: "Louppe Games", statusBarStyle: "black" },
 };
 
 export const viewport: Viewport = {
@@ -33,6 +36,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="fr" className={fonts}>
       <body>
         <WinterScene />
+        <InstallCapture />
         <LangProvider>{children}</LangProvider>
       </body>
     </html>

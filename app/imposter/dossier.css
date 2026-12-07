@@ -170,6 +170,8 @@
 }
 .theme-dossier .secret.imposter .word { color: var(--red); }
 .theme-dossier .secret.hidden .word { background: var(--ink); color: transparent; }
+/* bande noire de longueur fixe, quel que soit le mot */
+.theme-dossier .secret .word.masked { display: block; width: min(100%, 260px); padding: 0; }
 
 .theme-dossier .players { display: flex; flex-wrap: wrap; gap: 8px; }
 .theme-dossier .chip {

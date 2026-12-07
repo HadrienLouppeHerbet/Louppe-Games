@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import AvatarView from "@/components/AvatarView";
+import { InstallButton } from "@/components/InstallApp";
 import { LegalLinks } from "@/components/Legal";
 import StudentBar from "@/components/StudentBar";
 import { Modal } from "@/components/common";
@@ -177,6 +178,7 @@ function Showcase({ student, avatar, msg, onEdit }: { student: Student; avatar: 
       {msg && <div className="notice small">{msg}</div>}
       {err && <div className="error">{err}</div>}
 
+      <InstallButton />
       <PasswordCard />
       <p className="small muted center" style={{ margin: 0 }}>
         {t("Pour consulter, corriger ou supprimer tes données, demande à ton formateur.", "To see, correct or delete your data, ask your teacher.")}

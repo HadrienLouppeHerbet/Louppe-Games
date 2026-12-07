@@ -145,6 +145,16 @@ export function actionRoute<R extends BaseRoom & { name: string; players: P[] }>
           return p;
         });
         await touchHosted(g.repo.prefix, room as R & Hostable);
+        // une seule table à la fois : il quitte les autres tables en attente de ce jeu
+        const same = (n: string) => n.trim().toLowerCase() === student.name.trim().toLowerCase();
+        for (const other of await g.repo.listRooms()) {
+          if (other.id === id || (other as { phase?: unknown }).phase !== "lobby") continue;
+          const p = other.players.find((x) => same(x.name) && !(x as P & { bot?: boolean }).bot);
+          if (p)
+            await g.repo.mutateRoom(other.id, (r) => {
+              if ((r as { phase?: unknown }).phase === "lobby" && r.players.some((x) => x.id === p.id)) g.leave(r, p.id);
+            }).catch(() => {});
+        }
         return ok({ pid: result.id, token: result.token, room: await viewOf(g, room, result.id, false) });
       }
 

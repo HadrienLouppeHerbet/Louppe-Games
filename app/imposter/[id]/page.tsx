@@ -123,8 +123,18 @@ function SecretCard({ room }: { room: RoomView }) {
   const s = room.secret;
   if (!s) return null;
   const isImp = s.isImposter === true;
+  // carte cachée : exactement la même pour tout le monde (même titre, même tampon, bande noire de même longueur),
+  // pour que le voisin ne puisse pas deviner l'imposteur ni la longueur du mot
+  if (hidden)
+    return (
+      <div className="secret hidden" data-stamp={t("CONFIDENTIEL", "TOP SECRET")} onClick={() => setHidden(false)}>
+        <div className="label">{t("Ton mot secret", "Your secret word")}</div>
+        <div className="word masked" aria-label={t("Mot caché", "Hidden word")}>&nbsp;</div>
+        <div className="small muted" style={{ marginTop: 8 }}>{t("Touche pour afficher", "Tap to show")}</div>
+      </div>
+    );
   return (
-    <div className={`secret ${isImp ? "imposter" : ""} ${hidden ? "hidden" : ""}`} data-stamp={isImp ? "SUSPECT" : t("CONFIDENTIEL", "TOP SECRET")} onClick={() => setHidden(!hidden)}>
+    <div className={`secret ${isImp ? "imposter" : ""}`} data-stamp={isImp ? "SUSPECT" : t("CONFIDENTIEL", "TOP SECRET")} onClick={() => setHidden(true)}>
       {isImp ? (
         <>
           <div className="label">{t("Ton rôle", "Your role")}</div>
@@ -150,7 +160,7 @@ function SecretCard({ room }: { room: RoomView }) {
           </div>
         </>
       )}
-      <div className="small muted" style={{ marginTop: 8 }}>{hidden ? t("Touche pour afficher", "Tap to show") : t("Touche pour cacher", "Tap to hide")}</div>
+      <div className="small muted" style={{ marginTop: 8 }}>{t("Touche pour cacher", "Tap to hide")}</div>
     </div>
   );
 }

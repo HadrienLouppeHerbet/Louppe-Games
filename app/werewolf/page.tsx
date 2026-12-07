@@ -15,10 +15,44 @@ export default function WerewolfRooms() {
   const { session, reload } = useSession();
   useAdminAway(session, "/admin/werewolf");
   const { t } = useLang();
-  const { data, error } = usePoll(() => api<{ rooms: RoomSummary[] }>("/api/werewolf/rooms"), POLL.list);
+  const { data, error, refresh } = usePoll(() => api<{ rooms: RoomSummary[] }>("/api/werewolf/rooms"), POLL.list);
   const [busy, setBusy] = useState<string | null>(null);
   const [ask, setAsk] = useState<RoomSummary | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  /** salle de l'élève hôte dont la suppression attend confirmation */
+  const [confirmDel, setConfirmDel] = useState<string | null>(null);
+  const myName = session?.student?.name;
+  const isMyRoom = (r: RoomSummary) => !!r.host && !!myName && r.host.trim().toLowerCase() === myName.trim().toLowerCase();
+
+  /** quitter un village en attente depuis la liste (pour en rejoindre un autre) */
+  async function leave(room: RoomSummary) {
+    const c = loadCreds("werewolf", room.id);
+    setErr(null);
+    setBusy(room.id);
+    try {
+      if (c) await api(`/api/werewolf/rooms/${room.id}/action`, { body: { action: "leave", pid: c.pid, token: c.token } }).catch(() => {});
+      saveCreds("werewolf", room.id, null);
+      await refresh();
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  /** l'élève hôte supprime sa propre salle */
+  async function remove(room: RoomSummary) {
+    setErr(null);
+    setBusy(room.id);
+    try {
+      await api(`/api/werewolf/rooms/${room.id}`, { method: "DELETE" });
+      saveCreds("werewolf", room.id, null);
+      setConfirmDel(null);
+      await refresh();
+    } catch (e) {
+      setErr((e as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  }
 
   async function join(room: RoomSummary, wantGm?: boolean) {
     setErr(null);
@@ -75,13 +109,26 @@ export default function WerewolfRooms() {
                     {r.phase === "lobby" ? (full ? t("complète", "full") : t("en attente", "waiting")) : r.phase === "end" ? t("terminée", "finished") : t("en cours", "in progress")}
                   </div>
                 </div>
-                {mine ? (
-                  <button className="btn small" onClick={() => router.push(`/werewolf/${r.id}`)}>{t("Revenir", "Go back")}</button>
-                ) : (
-                  <button className="btn small" disabled={!open || busy !== null} onClick={() => join(r)}>
-                    {busy === r.id ? "…" : open ? t("Rejoindre", "Join") : full && r.phase === "lobby" ? t("Complète", "Full") : t("En cours", "Started")}
-                  </button>
-                )}
+                <div className="rl-room-btns">
+                  {isMyRoom(r) && (confirmDel === r.id ? (
+                    <>
+                      <button className="btn danger small" disabled={busy !== null} onClick={() => remove(r)}>{t("Supprimer ?", "Delete?")}</button>
+                      <button className="btn ghost small" disabled={busy !== null} onClick={() => setConfirmDel(null)}>{t("Non", "No")}</button>
+                    </>
+                  ) : (
+                    <button className="btn ghost small" disabled={busy !== null} onClick={() => setConfirmDel(r.id)}>🗑 {t("Supprimer", "Delete")}</button>
+                  ))}
+                  {mine && r.phase === "lobby" && !isMyRoom(r) && (
+                    <button className="btn ghost small" disabled={busy !== null} onClick={() => leave(r)}>{busy === r.id ? "…" : t("Quitter", "Leave")}</button>
+                  )}
+                  {mine ? (
+                    <button className="btn small" onClick={() => router.push(`/werewolf/${r.id}`)}>{t("Revenir", "Go back")}</button>
+                  ) : (
+                    <button className="btn small" disabled={!open || busy !== null} onClick={() => join(r)}>
+                      {busy === r.id ? "…" : open ? t("Rejoindre", "Join") : full && r.phase === "lobby" ? t("Complète", "Full") : t("En cours", "Started")}
+                    </button>
+                  )}
+                </div>
               </div>
             );
           })}

@@ -626,3 +626,10 @@ table.tally td { padding: 4px 6px; border-bottom: 1px solid var(--glass-line); }
 .imp-cats .imp-own { margin-left: auto; border-style: dashed; }
 .imp-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 14px; }
 .imp-foot > .btn.block { flex: 1 1 220px; width: auto; }
+
+/* Profil : étapes pour ajouter le site à l'écran d'accueil */
+.install-steps { margin: 0; padding-left: 22px; display: grid; gap: 8px; line-height: 1.4; }
+.install-share { width: 20px; height: 20px; vertical-align: -4px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Liste des salles : boutons d'une salle (quitter, supprimer sa salle, rejoindre) */
+.rl-room-btns { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; flex-shrink: 0; }

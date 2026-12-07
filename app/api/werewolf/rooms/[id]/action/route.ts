@@ -7,7 +7,7 @@ import {
   backToLobby, dawn, hunterShoot, join, kick, leave, lynch, seerLook, skipStep, startGame, viewFor, vote, witchAct, wolvesKill,
   type Room,
 } from "@/lib/werewolf/logic";
-import { mutateRoom } from "@/lib/werewolf/repo";
+import { listRooms, mutateRoom } from "@/lib/werewolf/repo";
 
 export const dynamic = "force-dynamic";
 
@@ -52,6 +52,17 @@ export async function POST(req: Request, { params }: Ctx) {
       });
       if (result.kind === "ask") return ok({ askGm: true });
       await touchHosted("werewolf", room);
+      // une seule table à la fois : il quitte les autres tables en attente
+      const same = (n: string) => n.trim().toLowerCase() === student.name.trim().toLowerCase();
+      for (const other of await listRooms()) {
+        if (other.id === id || other.phase !== "lobby") continue;
+        // joueur ou maître du jeu de l'autre table
+        const p = other.players.find((x) => same(x.name)) ?? (other.gm && same(other.gm.name) ? other.gm : null);
+        if (p)
+          await mutateRoom(other.id, (r) => {
+            if (r.phase === "lobby" && (r.players.some((x) => x.id === p.id) || r.gm?.id === p.id)) leave(r, p.id);
+          }).catch(() => {});
+      }
       return ok({ pid: result.id, token: result.token, room: { ...viewFor(room, result.id, false), host: room.host ?? null } });
     }
 
