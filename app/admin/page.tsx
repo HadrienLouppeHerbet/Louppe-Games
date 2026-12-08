@@ -1,27 +1,170 @@
 "use client";
+/**
+ * Accueil de l'espace formateur, format paysage (PC) : le jeu choisi en grand au centre d'un carrousel
+ * (les voisins dépassent sur les côtés), et tous les jeux en petit dans une bande en bas.
+ * Flèches du clavier, molette, boutons ‹ › ou clic sur un jeu pour changer ; le dernier jeu choisi est retenu.
+ */
 import Link from "next/link";
+import { useCallback, useEffect, useState } from "react";
 import AdminGate from "@/components/AdminGate";
-import GameHero from "@/components/GameHero";
 import SiteQr from "@/components/SiteQr";
 import { GAMES } from "@/lib/games";
-import { useSession } from "@/lib/client";
+import { api, useSession } from "@/lib/client";
+
+const LAST_KEY = "admin-carrousel";
+
+type Stat = { rooms: number; players: number; playing: number };
+
+/** Salles ouvertes de chaque jeu (rafraîchi toutes les 15 s). */
+function useStats() {
+  const [stats, setStats] = useState<Record<string, Stat>>({});
+  useEffect(() => {
+    let alive = true;
+    const load = () =>
+      Promise.all(
+        GAMES.map((g) =>
+          api<{ rooms: { players: number; phase: string; solo?: boolean }[] }>(`/api/${g.slug}/rooms`)
+            .then((d) => {
+              const rooms = d.rooms.filter((r) => !r.solo);
+              return [g.slug, { rooms: rooms.length, players: rooms.reduce((n, r) => n + r.players, 0), playing: rooms.filter((r) => r.phase !== "lobby" && r.phase !== "end").length }] as const;
+            })
+            .catch(() => [g.slug, { rooms: 0, players: 0, playing: 0 }] as const),
+        ),
+      ).then((rows) => alive && setStats(Object.fromEntries(rows)));
+    load();
+    const t = setInterval(load, 15000);
+    return () => {
+      alive = false;
+      clearInterval(t);
+    };
+  }, []);
+  return stats;
+}
+
+const plural = (n: number, word: string) => `${n} ${word}${n > 1 ? "s" : ""}`;
 
 export default function AdminHome() {
   const { session } = useSession();
+  const stats = useStats();
+  const [active, setActive] = useState(0);
+  const n = GAMES.length;
+
+  useEffect(() => {
+    try {
+      const i = GAMES.findIndex((g) => g.slug === localStorage.getItem(LAST_KEY));
+      if (i > 0) setActive(i);
+    } catch {}
+  }, []);
+
+  const go = useCallback(
+    (i: number) => {
+      const k = ((i % n) + n) % n;
+      setActive(k);
+      try {
+        localStorage.setItem(LAST_KEY, GAMES[k].slug);
+      } catch {}
+    },
+    [n],
+  );
+
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement)?.closest("input, textarea, select")) return;
+      if (e.key === "ArrowRight") go(active + 1);
+      if (e.key === "ArrowLeft") go(active - 1);
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [active, go]);
+
+  // molette : un jeu par cran (au plus un tous les 350 ms)
+  const [wheelAt, setWheelAt] = useState(0);
+  const onWheel = (e: React.WheelEvent) => {
+    const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+    if (Math.abs(d) < 12 || Date.now() - wheelAt < 350) return;
+    setWheelAt(Date.now());
+    go(active + (d > 0 ? 1 : -1));
+  };
+
+  /** position d'un jeu par rapport au jeu au centre (−2 … 2), en tournant */
+  const offset = (i: number) => {
+    let d = i - active;
+    if (d > n / 2) d -= n;
+    if (d < -n / 2) d += n;
+    return d;
+  };
+
   return (
     <AdminGate>
-      <section className="center" style={{ margin: "4px 0 8px" }}>
-        <h1>Mes jeux</h1>
-        <p className="muted" style={{ margin: 0, fontSize: "1.05rem" }}>Choisis un jeu pour créer et piloter ses salles.</p>
-        <div className="row" style={{ justifyContent: "center", marginTop: 12 }}>
-          {session?.admin && <Link className="btn secondary small" href="/admin/classes">👥 Classes & élèves inscrits</Link>}
-          <SiteQr />
-        </div>
-      </section>
-      <div className="heroes" style={{ paddingBottom: "16vh" }}>
-        {GAMES.map((g, i) => (
-          <GameHero key={g.slug} game={g} index={i} href={`/admin/${g.slug}`} action="Gérer les salles →" />
-        ))}
+      <div className="ad-home">
+        <header className="ad-head">
+          <div>
+            <h1>Mes jeux</h1>
+            <p className="muted">Choisis un jeu pour créer et piloter ses salles.</p>
+          </div>
+          <div className="row">
+            {session?.admin && <Link className="btn secondary small" href="/admin/classes">👥 Classes & élèves inscrits</Link>}
+            <SiteQr />
+          </div>
+        </header>
+
+        <section className="ad-stage" onWheel={onWheel} aria-roledescription="carrousel" aria-label="Jeux">
+          <button className="ad-arrow left" aria-label="Jeu précédent" onClick={() => go(active - 1)}>‹</button>
+          {GAMES.map((g, i) => {
+            const d = offset(i);
+            const s = stats[g.slug];
+            const center = d === 0;
+            return (
+              <article
+                key={g.slug}
+                className={`ad-card ${center ? "active" : ""}`}
+                style={{ "--d": d, zIndex: 10 - Math.abs(d), visibility: Math.abs(d) > 2 ? "hidden" : undefined } as React.CSSProperties}
+                aria-hidden={!center}
+                onClick={() => !center && go(i)}
+              >
+                <div className="ad-art">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  {g.image ? <img src={g.image} alt="" /> : <span>{g.emoji}</span>}
+                </div>
+                <div className="ad-info">
+                  <span className="badge gold">{g.subject}</span>
+                  <h2>{g.name}</h2>
+                  <p className="ad-short">{g.short}</p>
+                  <p className="ad-desc">{g.description}</p>
+                  <div className="ad-stats">
+                    {!s ? (
+                      <span className="muted">…</span>
+                    ) : s.rooms === 0 ? (
+                      <span className="muted">Aucune salle ouverte</span>
+                    ) : (
+                      <>
+                        <span><b>{plural(s.rooms, "salle")}</b> ouverte{s.rooms > 1 ? "s" : ""}</span>
+                        <span><b>{plural(s.players, "joueur")}</b></span>
+                        {s.playing > 0 && <span className="live">● {plural(s.playing, "partie")} en cours</span>}
+                      </>
+                    )}
+                  </div>
+                  <Link className="btn ad-go" href={`/admin/${g.slug}`} tabIndex={center ? 0 : -1}>Gérer les salles →</Link>
+                </div>
+              </article>
+            );
+          })}
+          <button className="ad-arrow right" aria-label="Jeu suivant" onClick={() => go(active + 1)}>›</button>
+        </section>
+
+        <nav className="ad-strip" aria-label="Tous les jeux">
+          {GAMES.map((g, i) => {
+            const s = stats[g.slug];
+            return (
+              <button key={g.slug} className={`ad-mini ${i === active ? "active" : ""}`} aria-current={i === active} onClick={() => go(i)}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                {g.image ? <img src={g.image} alt="" /> : <span className="ad-mini-emoji">{g.emoji}</span>}
+                <span className="ad-mini-name">{g.name}</span>
+                {!!s?.rooms && <span className="ad-mini-count" title={`${plural(s.rooms, "salle")} ouverte(s)`}>{s.rooms}</span>}
+              </button>
+            );
+          })}
+        </nav>
       </div>
     </AdminGate>
   );
