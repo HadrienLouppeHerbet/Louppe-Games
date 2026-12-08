@@ -228,7 +228,13 @@ body:has(.rm-app) .card-flyer { background: #7c1a28 url(/rummy/dos-carte.webp) c
 .rm-diag-slider { position: absolute; right: 6px; top: 6px; z-index: 50; display: flex; flex-direction: column; gap: 2px; padding: 4px 8px; border-radius: 10px; background: rgba(255, 255, 255, .92); font-size: .7rem; font-weight: 800; }
 .rm-diag-slider input { width: 130px; }
 .rm-climber .rm-head { margin-bottom: 0; }
-/* dernier tour de la manche : bandeau en très grand sous la jauge */
-.rm-lastturn { flex: none; display: flex; flex-direction: column; align-items: center; background: #e03131; color: #fff; border-radius: 16px; padding: 6px 12px; text-align: center; font-size: clamp(1.6rem, 5.5dvh, 2.6rem); font-weight: 900; line-height: 1.05; letter-spacing: .02em; text-shadow: 0 2px 0 rgba(0, 0, 0, .25); box-shadow: 0 3px 0 rgba(0, 0, 0, .18); animation: rm-lastturn 1.2s ease-in-out infinite; }
+/* dernier tour de la manche : bandeau en très grand tout en bas du pré, juste au-dessus du menu.
+   Il est posé par-dessus le pré (hors du flux) : la main garde la même place et la même taille de cartes.
+   La jauge remonte de la hauteur du bandeau et les cartes se rangent en haut pour laisser le bas libre. */
+.rm-meadow { --lt-h: clamp(56px, 9dvh, 84px); }
+.rm-meadow.last .rm-hand { justify-content: flex-start; }
+.rm-meadow.last .rm-gauge { position: relative; z-index: 3; transform: translateY(calc(-1 * (var(--lt-h) + 6px))); }
+.rm-lastturn { position: absolute; left: 8px; right: 8px; bottom: 8px; z-index: 3; height: var(--lt-h); box-sizing: border-box; pointer-events: none; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #e03131; color: #fff; border-radius: 16px; padding: 4px 12px; text-align: center; font-size: clamp(1.5rem, 4.6dvh, 2.4rem); font-weight: 900; line-height: 1.05; letter-spacing: .02em; text-shadow: 0 2px 0 rgba(0, 0, 0, .25); box-shadow: 0 3px 0 rgba(0, 0, 0, .18); animation: rm-lastturn 1.2s ease-in-out infinite; }
 .rm-lastturn small { font-size: .42em; font-weight: 800; letter-spacing: 0; opacity: .95; }
 @keyframes rm-lastturn { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.03); } }
+@media (prefers-reduced-motion: reduce) { .rm-lastturn { animation: none; } }

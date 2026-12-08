@@ -487,7 +487,7 @@ export function RummyTableApp({ room, act }: { room: RoomView; act: Act }) {
         </div>
       </Mountain>
 
-      <main className="rm-meadow">
+      <main className={`rm-meadow ${room.outPlayer ? "last" : ""}`}>
         {err && <div className="rm-err rm-err-float" onClick={() => setErr(null)}>{err}</div>}
         <div className="rm-play">
           <div className="rm-piles">
@@ -571,9 +571,9 @@ export function RummyTableApp({ room, act }: { room: RoomView; act: Act }) {
             {after !== null && <span className="rm-mark after" style={{ left: pct(after) }}>{after}</span>}
           </div>
         </div>
-        {/* dernier tour de la manche : écrit en très grand sous la jauge */}
+        {/* dernier tour de la manche : écrit en très grand tout en bas, sous la jauge, posé par-dessus le pré (la main garde sa taille) */}
         {room.outPlayer && (
-          <div className="rm-lastturn" role="status">
+          <div className="rm-lastturn" role="status" aria-live="polite">
             {t("⏳ Dernier tour !", "⏳ Last turn!")}
             <small>{t(`${nameOf(room, room.outPlayer).split(" ")[0]} est sorti·e`, `${nameOf(room, room.outPlayer).split(" ")[0]} went out`)}</small>
           </div>
