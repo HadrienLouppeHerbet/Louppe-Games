@@ -96,8 +96,8 @@ export default function AdminHome() {
 
   return (
     <AdminGate>
-      <div className="ad-home">
-        <header className="ad-head">
+      <div className="fm-home">
+        <header className="fm-head">
           <div>
             <h1>Mes jeux</h1>
             <p className="muted">Choisis un jeu pour créer et piloter ses salles.</p>
@@ -108,8 +108,8 @@ export default function AdminHome() {
           </div>
         </header>
 
-        <section className="ad-stage" onWheel={onWheel} aria-roledescription="carrousel" aria-label="Jeux">
-          <button className="ad-arrow left" aria-label="Jeu précédent" onClick={() => go(active - 1)}>‹</button>
+        <section className="fm-stage" onWheel={onWheel} aria-roledescription="carrousel" aria-label="Jeux">
+          <button className="fm-arrow left" aria-label="Jeu précédent" onClick={() => go(active - 1)}>‹</button>
           {GAMES.map((g, i) => {
             const d = offset(i);
             const s = stats[g.slug];
@@ -117,21 +117,21 @@ export default function AdminHome() {
             return (
               <article
                 key={g.slug}
-                className={`ad-card ${center ? "active" : ""}`}
+                className={`fm-card ${center ? "active" : ""}`}
                 style={{ "--d": d, zIndex: 10 - Math.abs(d), visibility: Math.abs(d) > 2 ? "hidden" : undefined } as React.CSSProperties}
                 aria-hidden={!center}
                 onClick={() => !center && go(i)}
               >
-                <div className="ad-art">
+                <div className="fm-art">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   {g.image ? <img src={g.image} alt="" /> : <span>{g.emoji}</span>}
                 </div>
-                <div className="ad-info">
+                <div className="fm-info">
                   <span className="badge gold">{g.subject}</span>
                   <h2>{g.name}</h2>
-                  <p className="ad-short">{g.short}</p>
-                  <p className="ad-desc">{g.description}</p>
-                  <div className="ad-stats">
+                  <p className="fm-short">{g.short}</p>
+                  <p className="fm-desc">{g.description}</p>
+                  <div className="fm-stats">
                     {!s ? (
                       <span className="muted">…</span>
                     ) : s.rooms === 0 ? (
@@ -144,23 +144,23 @@ export default function AdminHome() {
                       </>
                     )}
                   </div>
-                  <Link className="btn ad-go" href={`/admin/${g.slug}`} tabIndex={center ? 0 : -1}>Gérer les salles →</Link>
+                  <Link className="btn fm-go" href={`/admin/${g.slug}`} tabIndex={center ? 0 : -1}>Gérer les salles →</Link>
                 </div>
               </article>
             );
           })}
-          <button className="ad-arrow right" aria-label="Jeu suivant" onClick={() => go(active + 1)}>›</button>
+          <button className="fm-arrow right" aria-label="Jeu suivant" onClick={() => go(active + 1)}>›</button>
         </section>
 
-        <nav className="ad-strip" aria-label="Tous les jeux">
+        <nav className="fm-strip" aria-label="Tous les jeux">
           {GAMES.map((g, i) => {
             const s = stats[g.slug];
             return (
-              <button key={g.slug} className={`ad-mini ${i === active ? "active" : ""}`} aria-current={i === active} onClick={() => go(i)}>
+              <button key={g.slug} className={`fm-mini ${i === active ? "active" : ""}`} aria-current={i === active} onClick={() => go(i)}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                {g.image ? <img src={g.image} alt="" /> : <span className="ad-mini-emoji">{g.emoji}</span>}
-                <span className="ad-mini-name">{g.name}</span>
-                {!!s?.rooms && <span className="ad-mini-count" title={`${plural(s.rooms, "salle")} ouverte(s)`}>{s.rooms}</span>}
+                {g.image ? <img src={g.image} alt="" /> : <span className="fm-mini-emoji">{g.emoji}</span>}
+                <span className="fm-mini-name">{g.name}</span>
+                {!!s?.rooms && <span className="fm-mini-count" title={`${plural(s.rooms, "salle")} ouverte(s)`}>{s.rooms}</span>}
               </button>
             );
           })}
