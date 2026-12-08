@@ -4,10 +4,10 @@
  * Chaque partie terminée à plusieurs rapporte des points à chaque élève inscrit qui y a joué, dans les salles
  * du formateur comme dans celles créées par les élèves : victoire 10, égalité 6, défaite 3.
  * Les parties seul contre les robots ne rapportent rien et ne comptent pas au classement.
- * Les invités ne gagnent pas de points et n'apparaissent pas au classement, pas plus que la classe Formateur.
+ * Les invités ne gagnent pas de points et n'apparaissent pas au classement. La classe Formateur y figure comme les autres.
  */
 import type { GameResult } from "./history.ts";
-import { getSchool, isStaffClass } from "./school.ts";
+import { getSchool } from "./school.ts";
 import { kv, withLock } from "./store.ts";
 import type { AvatarConfig } from "./avatar/avatar.ts";
 
@@ -56,12 +56,11 @@ export const deletePoints = (studentId: string) => kv.del(key(studentId));
 
 export type LeaderRow = { id: string; name: string; classe: string; avatar: AvatarConfig | null; total: number; games: Record<string, GameStats> };
 
-/** Tous les élèves inscrits (hors classe Formateur) qui ont au moins une partie. */
+/** Tous les inscrits (classe Formateur comprise) qui ont au moins une partie. */
 export async function leaderboard(): Promise<LeaderRow[]> {
   const school = await getSchool();
   const classes = new Map(school.classes.map((c) => [c.id, c.name]));
-  const students = school.students.filter((s) => !isStaffClass(classes.get(s.classId)));
-  const all = await Promise.all(students.map(async (s) => [s, await kv.get<Points>(key(s.id))] as const));
+  const all = await Promise.all(school.students.map(async (s) => [s, await kv.get<Points>(key(s.id))] as const));
   return all
     .filter(([, p]) => p && Object.keys(p.games).length > 0)
     .map(([s, p]) => ({ id: s.id, name: s.name, classe: classes.get(s.classId) ?? "", avatar: s.avatar, total: p!.total, games: p!.games }));

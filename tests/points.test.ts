@@ -17,7 +17,7 @@ test("points : barème des parties à plusieurs, rien contre les robots", () => 
   assert.deepEqual(p.games.rummy, { pts: 13, games: 2, wins: 1 });
 });
 
-test("points : donnés en fin de partie aux seuls inscrits, classement sans la classe Formateur", async () => {
+test("points : donnés en fin de partie aux seuls inscrits, classement avec la classe Formateur", async () => {
   const c = await createClass("4e Agri");
   const f = await createClass("Formateur");
   const ana = await register({ prenom: "Ana", nom: "Point", name: "Ana POINT" }, c.id, "motdepasse1");
@@ -41,7 +41,8 @@ test("points : donnés en fin de partie aux seuls inscrits, classement sans la c
   assert.equal((await getHistory(bob.id))[0].points, 0);
 
   const board = await leaderboard();
-  assert.deepEqual(board.map((r) => r.name).sort(), ["Ana POINT", "Bob POINT"]);
+  assert.deepEqual(board.map((r) => r.name).sort(), ["Ana POINT", "Bob POINT", "Prof POINT"]);
+  assert.equal(board.find((r) => r.name === "Prof POINT")!.classe, "Formateur");
   assert.equal(board.find((r) => r.id === bob.id)!.games.rummy.games, 1);
 });
 
