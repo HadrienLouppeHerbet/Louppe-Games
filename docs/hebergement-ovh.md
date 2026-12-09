@@ -2,6 +2,21 @@
 
 État au 09/12/2026, à reprendre sur un autre PC.
 
+## Reprendre sur un autre PC
+
+1. `git fetch` puis `git checkout hebergement-vps` (ce travail n'est pas encore dans `main`).
+2. La clé SSH `~/.ssh/louppe_games_vps` n'existe que sur le premier PC (elle ne doit **jamais** aller sur git). Deux possibilités :
+   - copier `louppe_games_vps` et `louppe_games_vps.pub` à la main (clé USB) dans `~/.ssh/` du nouveau PC ;
+   - ou créer une nouvelle clé (`ssh-keygen -t ed25519 -f ~/.ssh/louppe_games_vps`) et l'ajouter au VPS depuis le premier PC (à la fin de `~/.ssh/authorized_keys` de l'utilisateur `ubuntu`), ou via la console KVM du manager OVH.
+3. Recréer l'alias dans `~/.ssh/config` :
+   ```
+   Host louppe-vps
+       HostName 148.113.255.197
+       User ubuntu
+       IdentityFile ~/.ssh/louppe_games_vps
+   ```
+4. Tester : `ssh louppe-vps`, puis reprendre aux « Prochaines étapes » ci-dessous.
+
 ## Ce qui est fait
 
 - Nom de domaine **louppe-games.fr** acheté chez OVH.
