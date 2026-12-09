@@ -63,9 +63,10 @@ fi
 as_louppe git -C "$OTHER" fetch -q origin main
 as_louppe git -C "$OTHER" reset -q --hard origin/main
 echo "Construction dans $OTHER de : $(as_louppe git -C "$OTHER" log --oneline -1)"
-as_louppe bash -c "cd '$OTHER' && npm ci --silent && rm -rf .next/server/route-cache && npm run build" > /tmp/louppe-build.log 2>&1 || {
-  echo "ÉCHEC de la construction : le site en ligne n'a pas été touché. Fin du journal :"
-  tail -30 /tmp/louppe-build.log
+LOG=$(mktemp /tmp/louppe-build.XXXXXX.log)
+as_louppe bash -c "cd '$OTHER' && npm ci --silent && rm -rf .next/server/route-cache && npm run build" > "$LOG" 2>&1 || {
+  echo "ÉCHEC de la construction : le site en ligne n'a pas été touché. Fin du journal ($LOG) :"
+  tail -30 "$LOG"
   exit 1
 }
 
