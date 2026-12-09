@@ -133,7 +133,7 @@ function Slideshow({ room }: { room: RoomView }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [go]);
   const team = room.teams[Math.min(idx, n - 1)];
-  const side = <SidePanel room={room} />;
+  const side = <SidePanel room={room} team={team} />;
   return (
     <div className="re-show-main">
       {team && (
@@ -215,7 +215,7 @@ function TeamStatus({ room, team: t }: { room: RoomView; team: TeamView }) {
 }
 
 /** Ce qui reste toujours affiché à côté du diaporama : l'événement de l'année et les infos de l'étape. */
-function SidePanel({ room }: { room: RoomView }) {
+function SidePanel({ room, team }: { room: RoomView; team?: TeamView }) {
   const blocks: React.ReactNode[] = [];
   if (room.event) {
     const hit = room.teams.filter((t) => concerned(t as unknown as Team, room.event!));
@@ -245,6 +245,8 @@ function SidePanel({ room }: { room: RoomView }) {
         })}
       </div>,
     );
+  // étape Placement : à la place des habitants, les bâtiments achetés par la commune affichée dans le diaporama
+  if (room.phase === "placement" && team) blocks.push(<BoughtBlock key="bt" room={room} team={team} />);
   if (room.phase === "settle") {
     const came = room.teams
       .map((t) => ({ t, arr: room.pending?.find((x) => x.teamId === t.id)?.arrivals ?? [] }))
@@ -274,6 +276,34 @@ function SidePanel({ room }: { room: RoomView }) {
     );
   if (!blocks.length) return null;
   return <aside className="re-show-side">{blocks}</aside>;
+}
+
+/** Étape Placement : ce que la commune affichée a acheté cette année, et où en est la construction. */
+function BoughtBlock({ room, team }: { room: RoomView; team: TeamView }) {
+  const bought = room.pending?.find((x) => x.teamId === team.id)?.bought ?? [];
+  const built = Math.max(0, bought.length - team.reserveCount);
+  return (
+    <div className="re-side-block re-bought" style={{ ["--team" as string]: team.color }}>
+      <h3>🏗️ Achetés par <TeamName team={team} /></h3>
+      {bought.length ? (
+        <>
+          <ul className="re-bought-list">
+            {bought.map((b, i) => (
+              <li key={i}>
+                <BuildingIcon b={b} size={96} />
+                <b>{BUILDINGS[b].name}</b>
+              </li>
+            ))}
+          </ul>
+          <div className={`re-counter ${built >= bought.length ? "full" : ""}`}>
+            {built >= bought.length ? "✅ Tout est construit !" : <>📍 {team.placerName ?? "L'architecte"} place… {built} / {bought.length} construit{built > 1 ? "s" : ""}</>}
+          </div>
+        </>
+      ) : (
+        <p className="muted">🚫 Rien acheté cette année : la commune économise.</p>
+      )}
+    </div>
+  );
 }
 
 function WaitingRoom({ room }: { room: RoomView }) {
