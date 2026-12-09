@@ -25,5 +25,5 @@ test("les points cumulent la somme des places", () => {
   applyGame(p, "rummy", "lose", false, 3);
   applyGame(p, "rummy", "lose", false);
   applyGame(p, "rummy", "lose", true, 2); // contre les robots : pas compté
-  assert.deepEqual(p.games.rummy, { pts: 16, games: 3, wins: 1, placeSum: 4, placed: 2 });
+  assert.deepEqual(p.games.rummy, { pts: 128, games: 3, wins: 1, placeSum: 4, placed: 2 }); // (10 + 3 + 3) × 8 (Rami)
 });

@@ -35,10 +35,15 @@ test("ma place et l'écart avec la place au-dessus", () => {
   assert.equal(placeOf(rummy, null), null);
 });
 
-test("classes : somme des élèves qui ont joué", () => {
+test("classes : moyenne par élève qui a joué, une grande classe n'est pas avantagée", () => {
   const cls = classRanking(rows, ALL);
-  assert.deepEqual(cls.map((c) => [c.id, c.pts, c.students, c.rank]), [["C2", 60, 2, 1], ["C1", 60, 2, 2]]);
+  assert.deepEqual(cls.map((c) => [c.id, c.pts, c.total, c.students, c.rank]), [["C2", 30, 60, 2, 1], ["C1", 30, 60, 2, 2]]);
   assert.equal(placeOf(cls, "C3"), null);
+  // C4 : un seul élève à 45 pts, devant C1 et C2 (60 pts à deux)
+  const more: RowLike[] = [...rows, { id: "f", name: "Fay", classe: "C4", games: { imposter: g(45, 5, 1) } }];
+  assert.deepEqual(classRanking(more, ALL).map((c) => [c.id, c.pts]), [["C4", 45], ["C2", 30], ["C1", 30]]);
+  // par jeu : seuls les élèves qui y ont joué comptent
+  assert.deepEqual(classRanking(rows, "rummy").map((c) => [c.id, c.pts, c.students]), [["C1", 25, 2], ["C2", 20, 1]]);
 });
 
 test("classement moyen par partie", async () => {

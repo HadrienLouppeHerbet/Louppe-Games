@@ -8,12 +8,13 @@ import { GAMES } from "@/lib/games";
 import { useLang } from "@/lib/i18n";
 import { Modal } from "@/components/common";
 import { ALL, avgPlace, classRanking, placeOf, studentRanking, type Place, type Stats } from "@/lib/leaderView";
-import type { LeaderRow } from "@/lib/points";
+import { GAME_COEF, type LeaderRow } from "@/lib/points";
 
 type Data = { rows: LeaderRow[]; me: string | null; registered: boolean };
 type View = "eleves" | "classes";
 /** une marche du podium : élève (avatar) ou classe */
-type Step = Stats & { id: string; name: string; rank: number; avatar?: LeaderRow["avatar"]; classe?: string; students?: number };
+/** classes : `pts` est la moyenne par élève, `total` la somme de la classe */
+type Step = Stats & { id: string; name: string; rank: number; avatar?: LeaderRow["avatar"]; classe?: string; students?: number; total?: number };
 
 /**
  * Classement, tout sur un écran : sa place dans le classement regardé (tous les jeux ou le jeu choisi),
@@ -56,6 +57,8 @@ export default function Classement() {
     const g = GAMES.find((x) => x.slug === slug)!;
     return lang === "en" ? g.en.name : g.name;
   };
+  /** unité des points : par élève dans la vue Classes */
+  const unit = view === "classes" ? t("pts / élève", "pts / student") : "pts";
   const ord = (n: number) => (lang === "en" ? (n === 1 ? "st" : n === 2 ? "nd" : n === 3 ? "rd" : "th") : n === 1 ? (view === "eleves" ? "er" : "re") : "e");
 
   return (
@@ -87,6 +90,7 @@ export default function Classement() {
               <MyPlace
                 place={current}
                 view={view}
+                unit={unit}
                 avatar={rows.find((r) => r.id === data.me)?.avatar ?? null}
                 label={(() => {
                   const where = game === ALL ? t("tous les jeux", "all games") : gameName(game);
@@ -119,7 +123,7 @@ export default function Classement() {
                               {view === "eleves" && s.avatar ? <AvatarView avatar={s.avatar} size="100%" crop="tete" /> : <span className="lbx-initial">{(s.name || "?").slice(0, view === "eleves" ? 1 : 4)}</span>}
                             </span>
                             <b className="lbx-name">{s.name || t("(sans classe)", "(no class)")}</b>
-                            <span className="lbx-pts">{s.pts} pts</span>
+                            <span className="lbx-pts">{s.pts} {unit}</span>
                           </button>
                         )}
                         <div className="lbx-block">{s ? s.rank : ""}</div>
@@ -148,7 +152,7 @@ export default function Classement() {
                     >
                       <span className="lbx-tile-name">{best === g.slug && <span className="lbx-star" title={t("Ton meilleur jeu", "Your best game")} aria-label={t("ton meilleur jeu", "your best game")}>★ </span>}{gameName(g.slug)}</span>
                       {place ? (
-                        <span><b>{place.me.rank}<sup>{ord(place.me.rank)}</sup></b> {place.me.pts} pts</span>
+                        <span><b>{place.me.rank}<sup>{ord(place.me.rank)}</sup></b> {place.me.pts} {unit}</span>
                       ) : (
                         <span><b>—</b> {t("pas joué", "not played")}</span>
                       )}
@@ -174,7 +178,8 @@ export default function Classement() {
                       <div><b>{picked.games}</b><span>{t("parties", "games")}</span></div>
                       <div><b>{(() => { const a = avgPlace(picked); return a === null ? "—" : <>{a.toLocaleString(lang === "en" ? "en" : "fr", { maximumFractionDigits: 1 })}<sup>{ord(Math.round(a))}</sup></>; })()}</b><span>{t("classement moyen par partie", "average place per game")}</span></div>
                       <div><b>{picked.wins}</b><span>{t("victoires", "wins")}</span></div>
-                      <div><b>{picked.pts}</b><span>points</span></div>
+                      <div><b>{picked.pts}</b><span>{view === "classes" ? t("points par élève", "points per student") : "points"}</span></div>
+                      {view === "classes" && picked.total !== undefined && <div><b>{picked.total}</b><span>{t("points de la classe", "class points")}</span></div>}
                     </div>
                   </div>
                 </div>
@@ -185,6 +190,11 @@ export default function Classement() {
               <summary>{t("Comment gagner des points ?", "How do I earn points?")}</summary>
               <ul>
                 <li>{t("Partie à plusieurs (salle du formateur ou d'un élève) : victoire 10 pts, égalité 6 pts, défaite 3 pts.", "Multiplayer game (teacher's or student's room): win 10 pts, draw 6 pts, loss 3 pts.")}</li>
+                <li>
+                  {t("Les jeux longs rapportent plus, pour qu'une heure de jeu vaille à peu près autant partout : ", "Longer games are worth more, so an hour of play is worth about the same everywhere: ")}
+                  {GAMES.filter((g) => GAME_COEF[g.slug]).map((g) => `${gameName(g.slug)} ×${GAME_COEF[g.slug]}`).join(", ")}.
+                </li>
+                <li>{t("Classes : rangées à la moyenne des points par élève qui a joué (une grande classe n'est pas avantagée).", "Classes: ranked by average points per student who played (a big class has no advantage).")}</li>
                 <li>{t("Seul contre les robots : pas de points.", "Alone against robots: no points.")}</li>
                 <li>{t("Seuls les élèves inscrits gagnent des points et apparaissent au classement.", "Only registered students earn points and appear on the leaderboard.")}</li>
               </ul>
@@ -197,7 +207,7 @@ export default function Classement() {
 }
 
 /** Grande carte « ta place » (ou celle de ta classe). */
-function MyPlace({ place, view, avatar, label, ord }: { place: Place<Step> | null; view: View; avatar: LeaderRow["avatar"]; label: string; ord: (n: number) => string }) {
+function MyPlace({ place, view, unit, avatar, label, ord }: { place: Place<Step> | null; view: View; unit: string; avatar: LeaderRow["avatar"]; label: string; ord: (n: number) => string }) {
   const { t } = useLang();
   return (
     <section className="lbx-me">
@@ -208,12 +218,12 @@ function MyPlace({ place, view, avatar, label, ord }: { place: Place<Step> | nul
           <>
             <div className="lbx-me-rank"><b>{place.me.rank}<sup>{ord(place.me.rank)}</sup></b><span>{t(`sur ${place.total}`, `of ${place.total}`)}</span></div>
             <div className="lbx-me-stats">
-              {place.me.pts} pts · {place.me.games} {t("parties", "games")} · {place.me.wins} {t("victoires", "wins")}
+              {place.me.pts} {unit} · {place.me.games} {t("parties", "games")} · {place.me.wins} {t("victoires", "wins")}
             </div>
             <div className="lbx-bar"><div style={{ width: `${Math.round(place.progress * 100)}%` }} /></div>
             <div className="lbx-me-next">
               {place.toNext
-                ? t(`Plus que ${place.toNext.pts} pts pour passer ${place.toNext.rank}${ord(place.toNext.rank)}`, `Just ${place.toNext.pts} pts to reach ${place.toNext.rank}${ord(place.toNext.rank)}`)
+                ? t(`Plus que ${place.toNext.pts} ${unit} pour passer ${place.toNext.rank}${ord(place.toNext.rank)}`, `Just ${place.toNext.pts} ${unit} to reach ${place.toNext.rank}${ord(place.toNext.rank)}`)
                 : view === "eleves" ? t("Tu es en tête !", "You're in the lead!") : t("Ta classe est en tête !", "Your class is in the lead!")}
             </div>
           </>

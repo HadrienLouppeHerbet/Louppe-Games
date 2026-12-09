@@ -5,16 +5,18 @@ import { kv } from "../lib/store.ts";
 import { applyGame, getPoints, leaderboard, type Points } from "../lib/points.ts";
 import { createClass, register } from "../lib/school.ts";
 
-test("points : barème des parties à plusieurs, rien contre les robots", () => {
+test("points : barème × coefficient du jeu, rien contre les robots", () => {
   const p: Points = { total: 0, games: {} };
-  assert.equal(applyGame(p, "rummy", "win", false), 10);
-  assert.equal(applyGame(p, "rummy", "lose", false), 3);
-  assert.equal(applyGame(p, "train", "draw", false), 6);
-  assert.deepEqual(p.games.rummy, { pts: 13, games: 2, wins: 1 });
-  assert.equal(p.total, 19);
+  assert.equal(applyGame(p, "imposter", "win", false), 10); // ×1
+  assert.equal(applyGame(p, "rummy", "win", false), 80); // ×8
+  assert.equal(applyGame(p, "rummy", "lose", false), 24);
+  assert.equal(applyGame(p, "train", "draw", false), 12); // ×2
+  assert.equal(applyGame(p, "jeu-inconnu", "lose", false), 3); // ×1 par défaut
+  assert.deepEqual(p.games.rummy, { pts: 104, games: 2, wins: 1 });
+  assert.equal(p.total, 129);
   // contre les robots : 0 point, et la partie ne compte pas
   assert.equal(applyGame(p, "rummy", "win", true), 0);
-  assert.deepEqual(p.games.rummy, { pts: 13, games: 2, wins: 1 });
+  assert.deepEqual(p.games.rummy, { pts: 104, games: 2, wins: 1 });
 });
 
 test("points : donnés en fin de partie aux seuls inscrits, classement avec la classe Formateur", async () => {
@@ -30,14 +32,14 @@ test("points : donnés en fin de partie aux seuls inscrits, classement avec la c
   const outcomes = () => room.players.map((p, i) => ({ name: p.name, result: i === 0 ? "win" as const : "lose" as const }));
   await logIfEnded("rummy", room, outcomes);
   await logIfEnded("rummy", room, outcomes); // une seule fois par partie
-  assert.equal((await getPoints(ana.id)).total, 10);
-  assert.equal((await getPoints(bob.id)).total, 3);
-  assert.equal((await getHistory(ana.id))[0].points, 10);
+  assert.equal((await getPoints(ana.id)).total, 80);
+  assert.equal((await getPoints(bob.id)).total, 24);
+  assert.equal((await getHistory(ana.id))[0].points, 80);
 
   // seul contre les robots
   const solo = { name: "Solo", phase: "end", gamesPlayed: 1, solo: true, players: [{ name: "Bob POINT" }, { name: "Robot", bot: true }] };
   await logIfEnded("rummy", solo, (r) => r.players.map((p) => ({ name: p.name, result: p.name === "Bob POINT" ? "win" as const : "lose" as const })));
-  assert.equal((await getPoints(bob.id)).total, 3); // inchangé
+  assert.equal((await getPoints(bob.id)).total, 24); // inchangé
   assert.equal((await getHistory(bob.id))[0].points, 0);
 
   const board = await leaderboard();
@@ -58,10 +60,11 @@ test("points : classement rétroactif à partir de l'historique", async () => {
   ]);
   await backfillPointsOnce();
   const p = await getPoints(zoe.id);
-  assert.equal(p.total, 9); // 6 (égalité) + 3 (défaite) ; les parties solo ne comptent pas
+  assert.equal(p.total, 15); // 12 (égalité au train, ×2) + 3 (défaite à l'Imposteur) ; les parties solo ne comptent pas
   assert.deepEqual(Object.keys(p.games).sort(), ["imposter", "train"]);
-  assert.deepEqual((await getHistory(zoe.id)).map((e) => e.points), [0, 6, 3, 0]);
-  // relancer ne compte rien en double
+  assert.deepEqual((await getHistory(zoe.id)).map((e) => e.points), [0, 12, 3, 0]);
+  // relancer ne compte rien en double, et une ancienne partie notée avec l'ancien barème est recalculée
+  await kv.set(`history:${zoe.id}`, (await getHistory(zoe.id)).map((e) => (e.game === "train" ? { ...e, points: 6 } : e)));
   await rebuildPoints();
-  assert.equal((await getPoints(zoe.id)).total, 9);
+  assert.equal((await getPoints(zoe.id)).total, 15);
 });

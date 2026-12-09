@@ -43,18 +43,23 @@ export function studentRanking<A>(rows: RowLike<A>[], game: string): (Entry<A> &
   return ranked(players, (a, b) => a.name.localeCompare(b.name, "fr"));
 }
 
-export type ClassRow = Stats & { id: string; name: string; students: number };
+/** `pts` : moyenne par élève qui a joué (arrondie) ; `total` : somme des points de la classe */
+export type ClassRow = Stats & { id: string; name: string; students: number; total: number };
 
-/** classement des classes : somme des points de leurs élèves qui ont joué */
+/**
+ * Classement des classes à la moyenne par élève (élèves de la classe qui ont joué à ce jeu, ou à n'importe quel jeu),
+ * pour qu'une classe nombreuse ne passe pas devant juste parce qu'elle a plus d'élèves.
+ */
 export function classRanking<A>(rows: RowLike<A>[], game: string): Ranked<ClassRow>[] {
-  const by = new Map<string, ClassRow>();
+  const by = new Map<string, Stats & { students: number }>();
   for (const r of rows) {
     const s = statsFor(r, game);
     if (s.games === 0) continue;
-    const c = by.get(r.classe) ?? { id: r.classe, name: r.classe, students: 0, ...zero() };
-    by.set(r.classe, { ...c, ...add(c, s), students: c.students + 1 });
+    const c = by.get(r.classe) ?? { students: 0, ...zero() };
+    by.set(r.classe, { ...add(c, s), students: c.students + 1 });
   }
-  return ranked([...by.values()], (a, b) => a.name.localeCompare(b.name, "fr", { numeric: true }));
+  const list: ClassRow[] = [...by].map(([name, c]) => ({ ...c, id: name, name, total: c.pts, pts: Math.round(c.pts / c.students) }));
+  return ranked(list, (a, b) => b.total - a.total || a.name.localeCompare(b.name, "fr", { numeric: true }));
 }
 
 export type Place<T extends Stats & { rank: number }> = {

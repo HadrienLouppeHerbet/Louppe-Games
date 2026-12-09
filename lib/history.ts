@@ -97,7 +97,8 @@ export async function rebuildPoints() {
 }
 
 // v2 : recalcul avec la place de chaque partie (classement moyen)
-const BACKFILL = "points:backfill:v2";
+// v3 : recalcul avec les coefficients par jeu (GAME_COEF, lib/points.ts)
+const BACKFILL = "points:backfill:v3";
 
 /** Classement rétroactif : fait une seule fois, à la première ouverture du classement. */
 export async function backfillPointsOnce() {
