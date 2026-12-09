@@ -13,7 +13,7 @@ const EMAIL = "herbet.hadrien@gmail.com";
 
 export const LEGAL = {
   /** Date de dernière mise à jour des deux pages. */
-  updated: "30 novembre 2026",
+  updated: "9 décembre 2026",
 
   /** Éditeur du site (LCEN, art. 6 III). */
   editeur: {
@@ -28,19 +28,13 @@ export const LEGAL = {
   /** Directeur (ou directrice) de la publication : la personne responsable du contenu. */
   directeurPublication: NOM,
 
-  /** Hébergeur du site. */
+  /** Hébergeur du site : serveur privé virtuel (VPS) loué chez OVHcloud. La base de données est sur ce même serveur. */
   hebergeur: {
-    nom: "Vercel Inc.",
-    adresse: "440 N Barranca Ave #4133, Covina, CA 91723, États-Unis",
-    site: "https://vercel.com",
-  },
-
-  /** Base de données (stockage des salles et des comptes élèves). */
-  baseDeDonnees: {
-    nom: "Upstash, Inc.",
-    site: "https://upstash.com",
-    /** Région choisie à la création de la base (visible dans le tableau de bord Upstash / Vercel Storage). */
-    region: "Europe (Union européenne)",
+    nom: "OVH SAS (OVHcloud)",
+    adresse: "2 rue Kellermann, 59100 Roubaix, France",
+    site: "https://www.ovhcloud.com",
+    /** Où se trouve physiquement le serveur (centre de données choisi à la commande). */
+    localisation: "Canada (centre de données OVHcloud de Beauharnois, Québec)",
   },
 
   /** RGPD : responsable du traitement (l'éditeur du site). */

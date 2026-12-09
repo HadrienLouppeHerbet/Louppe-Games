@@ -1,7 +1,8 @@
 import { logIfEnded } from "../history.ts";
 import { kv, withLock } from "../store.ts";
 import { endedLongAgo, markEnded } from "../roomExpiry.ts";
-import { byNum, ensureNum } from "../roomOrder.ts";
+import { byNum } from "../roomOrder.ts";
+import { ensureNum } from "../roomNum.ts";
 import { NotFound } from "../imposter/repo.ts";
 import { ROLES, type Room } from "./logic.ts";
 

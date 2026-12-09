@@ -11,3 +11,6 @@ next-env.d.ts
 img/
 regle jeux/
 asets/
+
+# exports de la base (noms des élèves en clair) : jamais sur git
+louppe-games-export*.json

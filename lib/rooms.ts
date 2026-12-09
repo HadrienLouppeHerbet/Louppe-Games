@@ -6,7 +6,8 @@ import { NotFound } from "./imposter/repo.ts";
 import { logIfEnded, type Outcome } from "./history.ts";
 import { kv, withLock } from "./store.ts";
 import { endedLongAgo, markEnded } from "./roomExpiry.ts";
-import { byNum, ensureNum } from "./roomOrder.ts";
+import { byNum } from "./roomOrder.ts";
+import { ensureNum } from "./roomNum.ts";
 
 export type BaseRoom = { id: string; createdAt: number; updatedAt: number };
 

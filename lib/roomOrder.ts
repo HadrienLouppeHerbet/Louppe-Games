@@ -4,8 +4,6 @@
  *    Toutes les listes (formateur et joueurs) sont triées par ce numéro : les salles ne bougent plus.
  *  - Une partie terminée est relancée RESTART_MS après le bilan, s'il reste assez de joueurs (sinon elle reste finie).
  */
-import { kv, withLock } from "./store.ts";
-
 export type Numbered = { id: string; num?: number | null; createdAt?: number };
 
 /** Plus petit numéro libre (1, 2, 3…). */
@@ -19,19 +17,6 @@ export function freeNum(taken: Iterable<number | null | undefined>) {
 /** Tri des salles : numéro, puis date de création, puis identifiant (jamais d'égalité). */
 export const byNum = (a: Numbered, b: Numbered) =>
   (a.num ?? Number.MAX_SAFE_INTEGER) - (b.num ?? Number.MAX_SAFE_INTEGER) || (a.createdAt ?? 0) - (b.createdAt ?? 0) || a.id.localeCompare(b.id);
-
-/**
- * Avant d'enregistrer une salle : lui donne un numéro si elle n'en a pas encore.
- * `index` : clé de l'ensemble des salles du jeu, `key` : clé d'une salle.
- */
-export async function ensureNum(prefix: string, room: Numbered, index: string, key: (id: string) => string) {
-  if (typeof room.num === "number") return;
-  await withLock(`${prefix}:num`, async () => {
-    const ids = (await kv.smembers(index)).filter((id) => id !== room.id);
-    const others = await Promise.all(ids.map((id) => kv.get<Numbered>(key(id))));
-    room.num = freeNum(others.map((r) => r?.num));
-  });
-}
 
 /** Délai entre le bilan de fin de partie et la partie suivante. */
 export const RESTART_MS = 20_000;
