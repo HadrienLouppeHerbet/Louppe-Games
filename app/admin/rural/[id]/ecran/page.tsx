@@ -12,7 +12,7 @@ import {
   BuildingIcon, EventCard, Indicators, IsoMap, PhaseBar, ProfileCard, Ranking, Resources, signed, TeamName, teamById, TerritoryBadge, TerritoryComparison,
 } from "@/components/rural/Rural";
 import { api, usePoll, useSession, POLL } from "@/lib/client";
-import { BUILDINGS, EVENTS, IND_INFO, INDICATORS, PHASE_INFO, PROFILES, TERRITORIES, TERRITORY_IDS } from "@/lib/rural/config";
+import { BUILDINGS, EVENTS, IND_INFO, INDICATORS, PHASE_INFO, PROFILES, TERRITORIES, TERRITORY_IDS, type ProfileId } from "@/lib/rural/config";
 import { concerned, type RoomView, type Team, type TeamView } from "@/lib/rural/logic";
 
 export default function RuralScreen() {
@@ -172,11 +172,34 @@ function Slide({ room, team }: { room: RoomView; team: TeamView }) {
       </div>
       <div className="re-slide-map">
         <IsoMap territory={team.territory} variant={team.variant} buildings={team.buildings} fresh={fresh} style={{ width: "100%", height: "100%", maxWidth: "none" }} people={team.population} />
+        {room.phase === "settle" && <Arrivals arrivals={pend?.arrivals ?? []} />}
       </div>
       <div className="re-slide-foot">
         <TeamStatus room={room} team={team} />
         <Indicators ind={team.stats.ind} compact />
       </div>
+    </div>
+  );
+}
+
+/** Étape Installation : les habitants qui rejoignent la commune, en cercles posés sur la carte. */
+function Arrivals({ arrivals }: { arrivals: { profile: ProfileId | null; people: number }[] }) {
+  if (!arrivals.length) return <div className="re-arrivals"><div className="re-arrivals-none">Personne n'arrive cette année</div></div>;
+  return (
+    <div className="re-arrivals">
+      {arrivals.map((a, i) => {
+        const p = a.profile ? PROFILES[a.profile] : null;
+        return (
+          <div key={i} className="re-arrival" style={{ animationDelay: `${i * 0.25}s` }}>
+            <span className="re-arrival-face">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              {p?.art ? <img src={`/games/rural/profils/${a.profile}.webp`} alt="" /> : <span>{p ? p.emoji : "🚚"}</span>}
+              <b className="re-arrival-count">+{a.people}</b>
+            </span>
+            <span className="re-arrival-name">{p ? p.name : "Des citadins"}</span>
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -216,6 +239,8 @@ function TeamStatus({ room, team: t }: { room: RoomView; team: TeamView }) {
 
 /** Ce qui reste toujours affiché à côté du diaporama : l'événement de l'année et les infos de l'étape. */
 function SidePanel({ room, team }: { room: RoomView; team?: TeamView }) {
+  // étape Installation : pas de panneau (ni événement), la carte prend toute la largeur
+  if (room.phase === "settle") return null;
   const blocks: React.ReactNode[] = [];
   if (room.event) {
     const hit = room.teams.filter((t) => concerned(t as unknown as Team, room.event!));
@@ -247,26 +272,6 @@ function SidePanel({ room, team }: { room: RoomView; team?: TeamView }) {
     );
   // étape Placement : à la place des habitants, les bâtiments achetés par la commune affichée dans le diaporama
   if (room.phase === "placement" && team) blocks.push(<BoughtBlock key="bt" room={room} team={team} />);
-  if (room.phase === "settle") {
-    const came = room.teams
-      .map((t) => ({ t, arr: room.pending?.find((x) => x.teamId === t.id)?.arrivals ?? [] }))
-      .filter((x) => x.arr.length);
-    blocks.push(
-      <div key="st" className="re-side-block">
-        <h3>🏠 Nouveaux arrivants</h3>
-        {came.length ? (
-          <ul className="re-side-list">
-            {came.map(({ t, arr }) => (
-              <li key={t.id}>
-                <TeamName team={t} />{" "}
-                {arr.map((a, i) => <span key={i}>{a.profile ? `${PROFILES[a.profile].emoji} ${PROFILES[a.profile].name}` : "🚚 des citadins"} (+{a.people}){i < arr.length - 1 ? ", " : ""}</span>)}
-              </li>
-            ))}
-          </ul>
-        ) : <p className="muted">Personne n'arrive cette année.</p>}
-      </div>,
-    );
-  }
   if (room.phase === "summary")
     blocks.push(
       <div key="sm" className="re-side-block">
