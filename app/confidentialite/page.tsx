@@ -12,7 +12,7 @@ export const metadata: Metadata = { title: "Données personnelles (RGPD) · Loup
  * À tenir à jour si le site collecte de nouvelles données.
  */
 export default function Confidentialite() {
-  const { responsable: r, hebergeur: h, baseDeDonnees: db } = LEGAL;
+  const { responsable: r, hebergeur: h } = LEGAL;
   const dpo = LEGAL.dpo.trim();
   return (
     <LegalPage title="Données personnelles (RGPD)">
@@ -86,17 +86,18 @@ export default function Confidentialite() {
         <li>Le formateur, depuis l'espace formateur protégé par mot de passe.</li>
         <li>Les autres joueurs d'une même salle, uniquement pour les pseudos et ce qui est affiché pendant la partie.</li>
         <li>
-          Les prestataires techniques, qui agissent comme sous-traitants et n'utilisent pas les données pour eux-mêmes :{" "}
-          <b>{h.nom}</b> (hébergement du site) et <b>{db.nom}</b> (base de données, région : <V v={db.region} />).
+          L'hébergeur, qui agit comme sous-traitant et n'utilise pas les données pour lui-même : <b>{h.nom}</b>, qui loue le serveur
+          sur lequel fonctionnent le site et sa base de données (serveur situé au <V v={h.localisation} />).
         </li>
       </ul>
       <p>Les données ne sont ni vendues, ni louées, ni utilisées à des fins publicitaires.</p>
 
       <h2>5. Transferts hors de l'Union européenne</h2>
       <p>
-        {h.nom} et {db.nom} sont des sociétés établies aux États-Unis : des données peuvent donc être traitées hors de l'Union européenne.
-        Ces transferts sont encadrés par les garanties prévues par le RGPD (décision d'adéquation « Data Privacy Framework » UE–États-Unis
-        et/ou clauses contractuelles types de la Commission européenne prévues dans les conditions de ces prestataires).
+        {h.nom} est une société française, mais le serveur du site est situé au Canada : les données sont donc stockées hors de
+        l'Union européenne. Ce transfert est autorisé par le RGPD (article 45) : la Commission européenne reconnaît que le Canada assure
+        un niveau de protection adéquat des données personnelles (décision d'adéquation 2002/2/CE). Les données sont chiffrées pendant
+        leur transport (HTTPS), et les prénoms et noms des élèves sont en plus chiffrés dans la base de données.
       </p>
 
       <h2>6. Durée de conservation</h2>

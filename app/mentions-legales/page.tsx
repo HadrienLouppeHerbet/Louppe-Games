@@ -6,7 +6,7 @@ import { LEGAL } from "@/lib/legal";
 export const metadata: Metadata = { title: "Mentions légales · Louppe Games" };
 
 export default function MentionsLegales() {
-  const { editeur: e, hebergeur: h, baseDeDonnees: db } = LEGAL;
+  const { editeur: e, hebergeur: h } = LEGAL;
   return (
     <LegalPage title="Mentions légales">
       <p>
@@ -32,7 +32,8 @@ export default function MentionsLegales() {
         Le site est hébergé par <b>{h.nom}</b>, {h.adresse} — <a href={h.site} target="_blank" rel="noreferrer">{h.site.replace("https://", "")}</a>.
       </p>
       <p>
-        Les données des salles de jeu et des comptes élèves sont stockées par <b>{db.nom}</b> — <a href={db.site} target="_blank" rel="noreferrer">{db.site.replace("https://", "")}</a> (région : <V v={db.region} />).
+        Le serveur est situé au <V v={h.localisation} />. Les données des salles de jeu et des comptes élèves sont stockées sur ce même
+        serveur, sans autre prestataire.
       </p>
 
       <h2>Objet du site</h2>
