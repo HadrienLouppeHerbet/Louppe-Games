@@ -61,7 +61,22 @@
 
 ## Mettre le site à jour après une modification
 
+Toujours vérifier d'abord sur le PC : `npm test`, `npx tsc --noEmit`, `npm run build`. Puis :
+
 ```
 git push origin main
-ssh louppe-vps 'cd /tmp && sudo -u louppe git -C /srv/louppe-games/app pull --ff-only && sudo -u louppe bash -c "cd /srv/louppe-games/app && npm ci && npm run build" && sudo systemctl restart louppe-games'
+ssh louppe-vps 'sudo bash -s' < scripts/deploy-vps.sh
 ```
+
+Le script (`scripts/deploy-vps.sh`) construit la nouvelle version **à côté** du site en ligne : deux dossiers qui
+alternent (`/srv/louppe-games/app` et `/srv/louppe-games/build`), et le raccourci `/srv/louppe-games/current` vers
+celui qui est en ligne. Si la construction échoue, le site en ligne n'est pas touché. Sinon, bascule et redémarrage
+(coupure de quelques secondes).
+
+Revenir à la version précédente (instantané) : `ssh louppe-vps 'sudo bash -s -- --retour' < scripts/deploy-vps.sh`
+
+**Ne plus construire directement dans le dossier en ligne** (ancienne commande `git pull && npm ci && npm run build`
+dans `app/`) : le 09/12/2026, ça a mélangé l'ancienne et la nouvelle version, le cache de pages
+(`.next/server/route-cache`) a gardé des pages qui demandaient des fichiers disparus, et le classement et les salles
+ne chargeaient plus. Remède si ça se reproduit : arrêter le service, supprimer `.next/server/route-cache` du dossier
+en ligne, redémarrer.
