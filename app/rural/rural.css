@@ -258,6 +258,15 @@
 .re-side-block h3 { margin: 0; }
 .re-side-teams { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; font-size: .95rem; }
 .re-side-list { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; }
+/* étape Événement : l'événement seul, en très grand, au centre (pas de cartes des communes) */
+.re-show-event { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: clamp(14px, 3vh, 36px); animation: fadein .5s ease-out; }
+.re-show-event .re-event.big { max-width: min(1400px, 92vw); padding: clamp(20px, 3vw, 44px) clamp(24px, 4vw, 60px); gap: clamp(16px, 3vw, 44px); }
+.re-show-event .re-event.big .re-event-icon img, .re-show-event .re-event.big .re-event-emoji { width: clamp(180px, 24vw, 380px); height: clamp(180px, 24vw, 380px); }
+.re-show-event .re-event.big .re-event-emoji { font-size: clamp(6rem, 13vw, 13rem); }
+.re-show-event .re-event.big .re-event-kicker { font-size: clamp(.85rem, 1.2vw, 1.2rem); }
+.re-show-event .re-event.big .re-event-name { font-size: clamp(2rem, 4.2vw, 4rem); }
+.re-show-event .re-event.big .re-event-text { font-size: clamp(1.2rem, 2.2vw, 2.1rem); }
+.re-show-event-teams { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px 18px; padding: 10px 22px; border-radius: 18px; background: rgba(4, 14, 38, .55); border: 1px solid var(--glass-line); font-size: clamp(1.1rem, 1.9vw, 1.8rem); font-weight: 800; }
 @media (max-width: 900px) {
   .re-show { height: auto; overflow: visible; }
   .re-show-main { flex-direction: column; }

@@ -69,6 +69,25 @@ const SLIDE_MS = 12000;
  * à côté, ce qu'il faut toujours voir (événement, habitants présentés, nouveaux arrivants, classement).
  */
 function PhaseScreen({ room }: { room: RoomView }) {
+  // étape Événement : seulement l'événement, en grand, sans les cartes des communes
+  if (room.phase === "event" && room.event) return <EventStage room={room} event={room.event} />;
+  return <Slideshow room={room} />;
+}
+
+/** Étape Événement : l'affiche de l'année au centre de l'écran et les communes concernées. */
+function EventStage({ room, event }: { room: RoomView; event: NonNullable<RoomView["event"]> }) {
+  const hit = room.teams.filter((t) => concerned(t as unknown as Team, event));
+  return (
+    <div className="re-show-event">
+      <EventCard event={event} big />
+      <div className="re-show-event-teams">
+        {hit.length ? <>⚠️ Communes concernées : {hit.map((t) => <TeamName key={t.id} team={t} />)}</> : "✅ Aucune commune concernée pour l'instant"}
+      </div>
+    </div>
+  );
+}
+
+function Slideshow({ room }: { room: RoomView }) {
   const n = room.teams.length;
   const [idx, setIdx] = useState(0);
   const [tick, setTick] = useState(0);
