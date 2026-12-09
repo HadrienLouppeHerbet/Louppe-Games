@@ -228,8 +228,9 @@ function SidePanel({ room }: { room: RoomView }) {
       </div>,
     );
   }
-  // habitants qui voudraient s'installer : étape 2 (Habitants) et encore à l'étape 3 (Mon idée), pour choisir les bâtiments
-  if (room.phase === "profiles" || room.phase === "proposals")
+  // habitants qui voudraient s'installer : étape 2 (Habitants), et encore aux étapes 3 (Mon idée) et 4 (Concertation :
+  // comparez vos idées), pour choisir et comparer les bâtiments
+  if (room.phase === "profiles" || room.phase === "proposals" || room.phase === "discussion")
     blocks.push(
       <div key="pr" className="re-side-block">
         <h3>Ils voudraient s'installer</h3>
