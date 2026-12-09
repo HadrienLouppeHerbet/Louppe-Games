@@ -1,13 +1,15 @@
 /* Rami : écran du joueur pendant une manche (components/rummy/TableApp.tsx). Plein téléphone, sans défilement.
-   Haut : la montagne et les grimpeurs (classement). Bas : le pré, les bacs de combinaisons, la jauge, la planche. */
+   Haut : la montagne et les grimpeurs (classement). Bas : le plateau, les bacs de combinaisons, la jauge, la planche.
+   Thème nuit (09/12/2026) : montagne de nuit, plateau bleu nuit --rm-night (même couleur que le bas du décor et que
+   public/rummy/pre-texture.webp, pour qu'on ne voie pas de raccord). Les classes gardent leur nom d'origine (« pré »). */
 .rm-app {
   --rm-ink: #1d2433;
   --rm-cream: #fffaf0;
-  --rm-grass: #6cc04a;
+  --rm-night: #1e2d55;
   --rm-gold: #ffd43b;
   position: fixed; inset: 0; z-index: 40; margin: 0 auto; max-width: 560px; height: 100dvh;
   display: flex; flex-direction: column; overflow: hidden;
-  background: #6fc3ff; color: var(--rm-ink);
+  background: var(--rm-night); color: var(--rm-ink);
   font-family: var(--font-nunito), system-ui, sans-serif;
   box-shadow: 0 0 0 100vmax rgba(10, 30, 20, .9);
 }
@@ -24,7 +26,7 @@ body:has(.rm-app) .chat-panel { top: calc(60px + env(safe-area-inset-top, 0px));
 .rm-round { flex: none; margin-left: auto; width: 40px; height: 40px; border-radius: 50%; border: 2px solid #8a6a3c; background: #fff4dc; color: var(--rm-ink); font-size: 1.25rem; font-weight: 800; cursor: pointer; }
 
 /* montagne : décor public/rummy/decor-montagne.webp, cadré dans TableApp.tsx (framing) */
-.rm-mountain { flex: none; position: relative; height: clamp(170px, 30dvh, 280px); overflow: hidden; background: #8fd0ff; }
+.rm-mountain { flex: none; position: relative; height: clamp(170px, 30dvh, 280px); overflow: hidden; background: #0f1a3a; }
 .rm-decor { position: absolute; left: 0; max-width: none; height: auto; display: block; pointer-events: none; user-select: none; }
 .rm-flag { position: absolute; z-index: 0; width: 30px; height: auto; transform: translate(-15%, -92%); pointer-events: none; }
 .rm-flowers { position: absolute; left: 0; right: 0; bottom: -2px; height: 26px; z-index: 0; background: url(/rummy/fleurs-bordure.webp) repeat-x center bottom / auto 100%; pointer-events: none; }
@@ -38,9 +40,9 @@ body:has(.rm-app) .chat-panel { top: calc(60px + env(safe-area-inset-top, 0px));
 @keyframes rm-turn { 0%, 100% { box-shadow: 0 0 0 0 rgba(255, 212, 59, .9); } 50% { box-shadow: 0 0 0 7px rgba(255, 212, 59, 0); } }
 
 /* pré */
-.rm-meadow { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 7px; padding: 4px 8px 8px; background: #6cc04a url(/rummy/pre-texture.webp) 0 0 / 384px repeat; }
+.rm-meadow { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 7px; padding: 4px 8px 8px; background: var(--rm-night) url(/rummy/pre-texture.webp) 0 0 / 384px repeat; }
 .rm-deckwrap, .rm-pile { flex: none; }
-.rm-deck { position: relative; width: 54px; height: 76px; border-radius: 6px; border: 0; padding: 0; cursor: pointer; background: #7c1a28 url(/rummy/dos-carte.webp) center / 100% 100% no-repeat; box-shadow: 2px 2px 0 #efe2c6, 4px 4px 0 #d5c39f, 5px 6px 6px rgba(0, 0, 0, .3); }
+.rm-deck { position: relative; width: 54px; height: 76px; border-radius: 6px; border: 0; padding: 0; cursor: pointer; background: var(--rm-night) url(/rummy/dos-carte.webp) center / 100% 100% no-repeat; box-shadow: 2px 2px 0 #efe2c6, 4px 4px 0 #d5c39f, 5px 6px 6px rgba(0, 0, 0, .3); }
 .rm-deck:disabled { cursor: default; opacity: 1; }
 .rm-deck:not(:disabled):hover { transform: translateY(-2px); }
 .rm-count { position: absolute; top: -9px; right: -10px; min-width: 26px; height: 26px; padding: 0 5px; border-radius: 13px; background: #fff; color: var(--rm-ink); font-size: .8rem; font-weight: 800; line-height: 22px; border: 2px solid #d9cfba; }
@@ -83,7 +85,7 @@ body:has(.rm-app) .chat-panel { top: calc(60px + env(safe-area-inset-top, 0px));
 .rm-mark.after.soft { opacity: .65; }
 
 /* bas de l'écran : les boutons du tour, posés sur le pré (plus de planche en bois) */
-.rm-plank { flex: none; position: relative; display: flex; align-items: center; gap: 10px; padding: 6px 12px calc(10px + env(safe-area-inset-bottom, 0px)); background: #6cc04a url(/rummy/pre-texture.webp) 0 0 / 384px repeat; }
+.rm-plank { flex: none; position: relative; display: flex; align-items: center; gap: 10px; padding: 6px 12px calc(10px + env(safe-area-inset-bottom, 0px)); background: var(--rm-night) url(/rummy/pre-texture.webp) 0 0 / 384px repeat; }
 .rm-btn { height: 50px; border-radius: 26px; font-size: 1.1rem; font-weight: 800; cursor: pointer; border: 3px solid; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 12px; }
 .rm-btn.light { flex: .8; background: #fbf3e2; color: #3b2a16; border-color: #d8c29a; }
 .rm-btn.go { flex: 1.4; background: linear-gradient(#4fc153, #2b8a3e); color: #fff; border-color: #1e6b2e; text-shadow: 0 1px 0 rgba(0, 0, 0, .3); }
@@ -99,10 +101,10 @@ body:has(.rm-app) .chat-panel { top: calc(60px + env(safe-area-inset-top, 0px));
 
 @media (prefers-reduced-motion: reduce) { .rm-climber.turn .rm-head, .rm-btn.ready { animation: none; } .rm-climber { transition: none; } }
 /* carte qui vole (pioche d'un adversaire) : le dos des cartes de la montagne */
-body:has(.rm-app) .card-flyer { background: #7c1a28 url(/rummy/dos-carte.webp) center / 100% 100% no-repeat; border-radius: 8px; box-shadow: 0 3px 8px rgba(0, 0, 0, .35); width: 54px; height: 76px; }
+body:has(.rm-app) .card-flyer { background: var(--rm-night, #1e2d55) url(/rummy/dos-carte.webp) center / 100% 100% no-repeat; border-radius: 8px; box-shadow: 0 3px 8px rgba(0, 0, 0, .35); width: 54px; height: 76px; }
 
 /* fin de manche et fin de partie (components/rummy/EndScreens.tsx) */
-.rm-end-sky { flex: none; position: relative; background: #8fd0ff url(/rummy/decor-montagne.webp) 0 0 / 100% auto no-repeat; }
+.rm-end-sky { flex: none; position: relative; background: #0f1a3a url(/rummy/decor-montagne.webp) 0 0 / 100% auto no-repeat; }
 .rm-end-sky.small { height: calc(92px + env(safe-area-inset-top, 0px)); display: flex; align-items: flex-end; padding: 0 12px 10px; background-position: 0 calc(60px - 47vw); }
 .rm-end-sky.big { height: min(42dvh, 360px); display: flex; flex-direction: column; align-items: center; padding-top: calc(12px + env(safe-area-inset-top, 0px)); box-sizing: border-box; background-position: 0 calc(20px - 47vw); }
 /* sommet de la montagne : 47 % de la largeur depuis le haut de l'image (largeur de l'écran limitée à 560 px) */
