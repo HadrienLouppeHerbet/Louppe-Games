@@ -267,6 +267,9 @@
 .re-show-event .re-event.big .re-event-name { font-size: clamp(2rem, 4.2vw, 4rem); }
 .re-show-event .re-event.big .re-event-text { font-size: clamp(1.2rem, 2.2vw, 2.1rem); }
 .re-show-event-teams { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px 18px; padding: 10px 22px; border-radius: 18px; background: rgba(4, 14, 38, .55); border: 1px solid var(--glass-line); font-size: clamp(1.1rem, 1.9vw, 1.8rem); font-weight: 800; }
+.re-show-event-who { display: inline-flex; align-items: center; padding: 4px 14px 4px 4px; border-radius: 999px; background: rgba(255, 255, 255, .1); border: 3px solid var(--team); }
+.re-show-event-who .who-av { display: inline-flex; align-items: center; gap: 8px; }
+.re-show-event-more { font-weight: 700; opacity: .85; }
 @media (max-width: 900px) {
   .re-show { height: auto; overflow: visible; }
   .re-show-main { flex-direction: column; }

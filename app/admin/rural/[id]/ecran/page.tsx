@@ -74,14 +74,36 @@ function PhaseScreen({ room }: { room: RoomView }) {
   return <Slideshow room={room} />;
 }
 
-/** Étape Événement : l'affiche de l'année au centre de l'écran et les communes concernées. */
+/** Nombre d'élèves concernés montrés en exemple à l'étape Événement. */
+const EVENT_EXAMPLES = 4;
+
+/**
+ * Étape Événement : l'affiche de l'année au centre de l'écran et quelques élèves concernés en exemple (4 au plus).
+ * Les vrais élèves passent avant les IA ; le tirage dépend de l'année, il ne change donc pas à chaque rafraîchissement.
+ */
 function EventStage({ room, event }: { room: RoomView; event: NonNullable<RoomView["event"]> }) {
-  const hit = room.teams.filter((t) => concerned(t as unknown as Team, event));
+  const hit = new Map(room.teams.filter((t) => concerned(t as unknown as Team, event)).map((t) => [t.id, t]));
+  const pool = room.players.filter((p) => p.teamId && hit.has(p.teamId));
+  const seed = (id: string) => [...`${room.round}:${id}`].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
+  const examples = [...pool].sort((a, b) => Number(!!a.bot) - Number(!!b.bot) || seed(a.id) - seed(b.id)).slice(0, EVENT_EXAMPLES);
   return (
     <div className="re-show-event">
       <EventCard event={event} big />
       <div className="re-show-event-teams">
-        {hit.length ? <>⚠️ Communes concernées : {hit.map((t) => <TeamName key={t.id} team={t} />)}</> : "✅ Aucune commune concernée pour l'instant"}
+        {examples.length ? (
+          <>
+            ⚠️ Par exemple, concernés :
+            {examples.map((p) => {
+              const t = hit.get(p.teamId!)!;
+              return (
+                <span key={p.id} className="re-show-event-who" style={{ ["--team" as string]: t.color }}>
+                  <Who p={p} size={40} />
+                </span>
+              );
+            })}
+            {pool.length > examples.length && <span className="re-show-event-more">et {pool.length - examples.length} autre{pool.length - examples.length > 1 ? "s" : ""}</span>}
+          </>
+        ) : hit.size ? "⚠️ Des communes sont concernées" : "✅ Personne n'est concerné pour l'instant"}
       </div>
     </div>
   );
