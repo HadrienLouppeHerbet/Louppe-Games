@@ -32,8 +32,12 @@
 ## Prochaines étapes
 
 - [x] Mail d'OVH reçu : VPS `vps-e90da6c8.vps.ovh.ca`, IPv4 **148.113.255.197**, IPv6 `2607:5300:205:200::2fae`, utilisateur `ubuntu`.
-- [ ] Zone DNS OVH (Noms de domaine → louppe-games.fr → Zone DNS) : enregistrement **A** pour `louppe-games.fr` et pour `www.louppe-games.fr` vers l'IP du VPS.
-- [ ] Créer une clé SSH sur le PC et l'ajouter au serveur.
-- [ ] Installer Node.js, Redis, Caddy ; déployer le projet ; vérifier le HTTPS.
-- [ ] Remplacer Upstash par le Redis local ; tester tous les jeux.
+- [ ] Zone DNS OVH (Noms de domaine → louppe-games.fr → Zone DNS) : **modifier** les enregistrements **A** de `louppe-games.fr` et `www.louppe-games.fr` vers l'IP du VPS (pas d'en ajouter à côté de ceux d'OVH par défaut ; supprimer un éventuel CNAME `www`).
+- [x] Clé SSH : `~/.ssh/louppe_games_vps`, alias `ssh louppe-vps` dans `~/.ssh/config`.
+- [x] Ubuntu 26.04, Node 22, Redis (127.0.0.1 seulement, appendonly), Caddy, pare-feu ufw (22, 80, 443).
+- [x] Projet dans `/srv/louppe-games/app` (utilisateur `louppe`), compilé au commit 22b7261. Service `louppe-games.service` créé, **pas encore démarré ni activé**.
+- [x] Caddyfile : `louppe-games.fr, www.louppe-games.fr { reverse_proxy localhost:3000 }` (l'ancien est dans `Caddyfile.orig`).
+- [ ] Secrets dans `/etc/louppe-games/env` (`ssh -t louppe-vps sudo nano /etc/louppe-games/env`) : `ADMIN_PASSWORD`, `SESSION_SECRET` et `STUDENT_DATA_KEY` sont encore vides. Les valeurs Vercel n'ont pas pu être récupérées (09/12). `ADMIN_PASSWORD` doit être identique au mot de passe formateur actuel. `STUDENT_DATA_KEY` est indispensable seulement si elle existe sur Vercel (sinon les noms des élèves sont chiffrés avec le mot de passe formateur). Un `SESSION_SECRET` différent oblige seulement les élèves inscrits à se reconnecter.
+- [ ] Démarrer le service (`sudo systemctl enable --now louppe-games`), vérifier le HTTPS, tester avec des données de test.
+- [ ] Switch des données **à la fin**, quand personne ne joue : vider le Redis du VPS, remplir `KV_REST_API_URL`/`KV_REST_API_TOKEN`, copier Upstash vers le Redis local, effacer ces deux variables, puis donner la nouvelle adresse.
 - [ ] Vérifier que le réseau de l'établissement laisse passer le site (ports 80/443).
