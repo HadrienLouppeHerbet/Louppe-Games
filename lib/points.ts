@@ -11,16 +11,11 @@ import type { GameResult } from "./history.ts";
 import { getSchool } from "./school.ts";
 import { kv, withLock } from "./store.ts";
 import type { AvatarConfig } from "./avatar/avatar.ts";
+import { coefOf } from "./gameCoef.ts";
+
+export { GAME_COEF, coefOf } from "./gameCoef.ts";
 
 export const POINTS: Record<GameResult, number> = { win: 10, draw: 6, lose: 3 };
-
-/**
- * Coefficient de chaque jeu, selon la durée d'une partie (mesurée le 09/12/2026 sur les vraies parties :
- * Imposteur ~4 min, Rural Empire ~8 min, Rami ~35 min ; Dernier Wagon et Loup-Garou estimés).
- * Un jeu absent de la liste compte ×1.
- */
-export const GAME_COEF: Record<string, number> = { imposter: 1, rural: 2, train: 2, werewolf: 3, rummy: 8 };
-export const coefOf = (game: string) => GAME_COEF[game] ?? 1;
 
 /** `placeSum` / `placed` : somme des places et nombre de parties dont la place est connue (classement moyen) */
 export type GameStats = { pts: number; games: number; wins: number; placeSum?: number; placed?: number };

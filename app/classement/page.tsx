@@ -8,7 +8,8 @@ import { GAMES } from "@/lib/games";
 import { useLang } from "@/lib/i18n";
 import { Modal } from "@/components/common";
 import { ALL, avgPlace, classRanking, placeOf, studentRanking, type Place, type Stats } from "@/lib/leaderView";
-import { GAME_COEF, type LeaderRow } from "@/lib/points";
+import { GAME_COEF } from "@/lib/gameCoef";
+import type { LeaderRow } from "@/lib/points";
 
 type Data = { rows: LeaderRow[]; me: string | null; registered: boolean };
 type View = "eleves" | "classes";
