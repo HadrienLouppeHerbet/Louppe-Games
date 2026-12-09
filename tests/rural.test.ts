@@ -657,3 +657,22 @@ test("illustrations V2 : une image par bâtiment, quatre orientations pour ceux 
     for (const f of files) assert.ok(existsSync(`public/games/rural/batiments/${f}.webp`), `${f}.webp manquant`);
   }
 });
+
+test("décor des cartes : une grille par carte, et assez de place pour que les habitants se promènent", async () => {
+  const { DECOR } = await import("../lib/rural/decor.ts");
+  const { DECOR_SUB } = await import("../lib/rural/decorGrid.ts");
+  const { MAPS } = await import("../lib/rural/config.ts");
+  const N = GRID * DECOR_SUB;
+  for (const land of TERRITORY_IDS) MAPS[land].forEach((m, v) => {
+    const rows = DECOR[m.file];
+    assert.ok(rows, `${m.file} : relancer scripts/rural-decor.ts`);
+    assert.equal(rows.length, N);
+    for (const r of rows) assert.match(r, new RegExp(`^[.#]{${N}}$`));
+    // petites cases marchables (terrain praticable) restées libres malgré le décor
+    const walk = terrainOf(land, v).map((t) => ["constructible", "agricole", "plage", "pente", "protege"].includes(t));
+    let ok = 0, all = 0;
+    for (let sy = 0; sy < N; sy++) for (let sx = 0; sx < N; sx++)
+      if (walk[Math.floor(sy / DECOR_SUB) * GRID + Math.floor(sx / DECOR_SUB)]) { all++; if (rows[sy][sx] === ".") ok++; }
+    assert.ok(ok / all > 0.6, `${m.file} : ${Math.round((100 * ok) / all)} % libre`);
+  });
+});

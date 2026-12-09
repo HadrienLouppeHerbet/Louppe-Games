@@ -12,6 +12,7 @@ import { cellsFor, checkProfile, computeStats, indSum, liftsOf, preview, profile
 import { concerned, PHASE_NAMES, type RoomView, type Team, type TeamView } from "@/lib/rural/logic";
 import { useMemo } from "react";
 import { useWalkers, walkerDepth, walkersFor, WalkerSprite } from "./Walkers";
+import { DECOR } from "@/lib/rural/decor";
 
 /** Illustrations de /public/games/rural (false : tout en emoji). */
 export const ART = true;
@@ -213,7 +214,7 @@ export function IsoMap({ territory, variant = 0, buildings, drafts = [], placing
   const occupied = useMemo(() => new Set(occKey ? occKey.split(",").map(Number) : []), [occKey]);
   const walk = useWalkers({
     count: small ? 0 : walkersFor(people),
-    land, occupied, half: { w: W / 2, h: H / 2 },
+    land, occupied, decor: DECOR[(MAPS[territory][variant] ?? MAPS[territory][0]).file], half: { w: W / 2, h: H / 2 },
     center: (i) => { const q = pos(i, lifts[i]); return { x: q.sx, y: q.sy }; },
   });
   // zones de toucher : les parcelles surélevées en dernier, pour qu'elles passent devant en cas de recouvrement

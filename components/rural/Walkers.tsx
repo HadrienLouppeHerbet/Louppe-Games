@@ -3,9 +3,11 @@
  * Rural Empire : les habitants se promènent sur la carte de leur commune.
  *
  *  - `WALKERS.start` personnages au départ, puis un de plus par habitant gagné pendant la partie, au plus `WALKERS.max`.
- *  - Ils ne marchent que sur les parcelles praticables ET libres (pas de bâtiment) : prairie, champ, sable, neige.
- *  - Trajet : un point au hasard dans la parcelle → milieu du côté commun → un point au hasard dans une parcelle voisine
- *    libre. Chaque morceau reste dans un losange (convexe) : un personnage ne traverse jamais un bâtiment ni la forêt.
+ *  - Chaque parcelle est découpée en DECOR_SUB × DECOR_SUB petites cases de marche. Ils ne marchent que sur les petites
+ *    cases libres : parcelle praticable (prairie, champ, sable, neige) sans bâtiment, pas de décor dessiné sur la carte
+ *    (maison, arbre, buisson… : lib/rural/decor.ts) et pas collée à un bâtiment construit.
+ *  - Trajet : de centre en centre de petites cases voisines libres (chaque morceau reste dans deux losanges voisins), puis
+ *    un point au hasard dans la dernière : un personnage ne traverse jamais un bâtiment, un objet du décor ni la forêt.
  *  - Ils marchent très lentement (`WALKERS.speed` px de carte par seconde) et s'arrêtent un moment à chaque étape.
  *  - Les positions sont mises à jour directement dans le DOM (pas de rendu React à chaque image) ; React ne redessine
  *    que lorsqu'un personnage change de parcelle, pour qu'il passe devant ou derrière les bâtiments au bon moment.
@@ -13,7 +15,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { GRID, RULES, type Terrain } from "@/lib/rural/config";
-import { neighborsOf, xy } from "@/lib/rural/board";
+import { DECOR_SUB } from "@/lib/rural/decorGrid";
 
 export const WALKERS = {
   /** personnages au début de la partie (pour les habitants de départ), puis un de plus par nouvel habitant */
@@ -42,9 +44,12 @@ type P = { x: number; y: number };
 type Walker = {
   id: number;
   skin: number;
+  /** parcelle (pour passer devant ou derrière les bâtiments) */
   cell: number;
-  /** points restants du trajet, avec la parcelle où se trouve chaque point */
-  path: { p: P; cell: number }[];
+  /** petite case de marche */
+  sub: number;
+  /** points restants du trajet, avec la petite case où se trouve chaque point */
+  path: { p: P; sub: number }[];
   at: P;
   wait: number;
   left: boolean;
@@ -53,17 +58,40 @@ type Walker = {
 
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
 
-export function useWalkers({ count, land, occupied, center, half }: {
+const S = DECOR_SUB;
+const N = GRID * S;
+/** parcelle d'une petite case */
+const parentOf = (sub: number) => Math.floor(Math.floor(sub / N) / S) * GRID + Math.floor((sub % N) / S);
+/** petites cases voisines (4 directions) */
+const subNeighbors = (sub: number) => {
+  const x = sub % N, y = Math.floor(sub / N);
+  return [x > 0 ? sub - 1 : -1, x < N - 1 ? sub + 1 : -1, y > 0 ? sub - N : -1, y < N - 1 ? sub + N : -1].filter((n) => n >= 0);
+};
+
+export function useWalkers({ count, land, occupied, decor, center, half }: {
   count: number;
   land: Terrain[];
   /** parcelles occupées par un bâtiment */
   occupied: Set<number>;
+  /** décor dessiné sur la carte : GRID × DECOR_SUB lignes, « # » = petite case bloquée (absent : aucun décor) */
+  decor?: string[];
   /** centre affiché d'une parcelle (hauteur comprise) */
   center: (i: number) => P;
   /** demi-largeur et demi-hauteur d'une parcelle */
   half: { w: number; h: number };
 }) {
-  const free = useMemo(() => land.map((t, i) => WALKABLE.has(t) && !occupied.has(i)), [land, occupied]);
+  const free = useMemo(() => {
+    const blocked = (x: number, y: number) => x >= 0 && y >= 0 && x < GRID && y < GRID && occupied.has(y * GRID + x);
+    return Array.from({ length: N * N }, (_, sub) => {
+      const sx = sub % N, sy = Math.floor(sub / N);
+      const x = Math.floor(sx / S), y = Math.floor(sy / S), lx = sx % S, ly = sy % S;
+      const i = y * GRID + x;
+      if (!WALKABLE.has(land[i]) || occupied.has(i) || decor?.[sy]?.[sx] === "#") return false;
+      // pas collé à un bâtiment : une petite case de marge le long de ses parcelles (coins compris)
+      const dx = lx === 0 ? -1 : lx === S - 1 ? 1 : 0, dy = ly === 0 ? -1 : ly === S - 1 ? 1 : 0;
+      return !((dx && blocked(x + dx, y)) || (dy && blocked(x, y + dy)) || (dx && dy && blocked(x + dx, y + dy)));
+    });
+  }, [land, occupied, decor]);
   const walkers = useRef<Walker[]>([]);
   const nodes = useRef(new Map<number, SVGGElement>());
   const [, redraw] = useState(0);
@@ -71,36 +99,28 @@ export function useWalkers({ count, land, occupied, center, half }: {
   const centerRef = useRef(center);
   centerRef.current = center;
 
-  /** point au hasard dans le losange de la parcelle (pas trop près des bords) */
-  const inside = (i: number): P => {
-    const c = centerRef.current(i);
-    const a = rand(-0.38, 0.38), b = rand(-0.38, 0.38);
-    return { x: c.x + (a - b) * half.w, y: c.y + (a + b) * half.h };
-  };
-  /** milieu (un peu décalé) du côté commun de deux parcelles voisines */
-  const edge = (i: number, j: number): P => {
-    const ci = centerRef.current(i), cj = centerRef.current(j);
-    const m = { x: (ci.x + cj.x) / 2, y: (ci.y + cj.y) / 2 };
-    const t = rand(-0.2, 0.2);
-    const alongX = Math.abs(xy(i).x - xy(j).x) === 1; // côté entre (x, y) et (x ± 1, y)
-    return { x: m.x + t * (alongX ? -half.w : half.w), y: m.y + t * half.h };
+  /** point d'une petite case : son centre, ou (`spread`) un point au hasard dedans */
+  const pointOf = (sub: number, spread = 0): P => {
+    const c = centerRef.current(parentOf(sub));
+    const u = ((sub % N) % S + 0.5 + rand(-spread, spread)) / S - 0.5, v = (Math.floor(sub / N) % S + 0.5 + rand(-spread, spread)) / S - 0.5;
+    return { x: c.x + (u - v) * half.w, y: c.y + (u + v) * half.h };
   };
 
-  // nombre de personnages et parcelles libres : on ajoute, on retire, et on déplace ceux qu'un bâtiment recouvre
+  // nombre de personnages et petites cases libres : on ajoute, on retire, et on déplace ceux qu'un bâtiment recouvre
   useEffect(() => {
-    const cells = free.map((f, i) => (f ? i : -1)).filter((i) => i >= 0);
+    const subs = free.map((f, i) => (f ? i : -1)).filter((i) => i >= 0);
     const list = walkers.current;
-    if (!cells.length) {
+    if (!subs.length) {
       walkers.current = [];
       redraw((n) => n + 1);
       return;
     }
     const spawn = (): Walker => {
-      const cell = cells[Math.floor(Math.random() * cells.length)];
-      return { id: nextId.current++, skin: Math.floor(Math.random() * WALKERS.skins), cell, path: [], at: inside(cell), wait: rand(0, WALKERS.pause[1]), left: Math.random() < 0.5, phase: Math.random() * 6 };
+      const sub = subs[Math.floor(Math.random() * subs.length)];
+      return { id: nextId.current++, skin: Math.floor(Math.random() * WALKERS.skins), cell: parentOf(sub), sub, path: [], at: pointOf(sub, 0.3), wait: rand(0, WALKERS.pause[1]), left: Math.random() < 0.5, phase: Math.random() * 6 };
     };
     for (const w of list)
-      if (!free[w.cell] || w.path.some((s) => !free[s.cell])) Object.assign(w, { ...spawn(), id: w.id, skin: w.skin });
+      if (!free[w.sub] || w.path.some((s) => !free[s.sub])) Object.assign(w, { ...spawn(), id: w.id, skin: w.skin });
     while (list.length < count) list.push(spawn());
     list.length = Math.min(list.length, count);
     redraw((n) => n + 1);
@@ -129,12 +149,19 @@ export function useWalkers({ count, land, occupied, center, half }: {
           if (still) { place(w); continue; }
           if (w.wait > 0) { w.wait -= step; place(w); continue; }
           if (!w.path.length) {
-            const next = neighborsOf(w.cell).filter((n) => free[n]);
-            // parfois on flâne dans sa parcelle, sinon on passe chez le voisin
-            if (!next.length || Math.random() < 0.35) w.path = [{ p: inside(w.cell), cell: w.cell }];
+            // parfois on flâne sur place, sinon on fait quelques pas de petite case en petite case (sans revenir en arrière)
+            if (Math.random() < 0.3) w.path = [{ p: pointOf(w.sub, 0.3), sub: w.sub }];
             else {
-              const to = next[Math.floor(Math.random() * next.length)];
-              w.path = [{ p: edge(w.cell, to), cell: w.cell }, { p: inside(to), cell: to }];
+              w.path = [{ p: pointOf(w.sub), sub: w.sub }];
+              let at = w.sub, prev = -1;
+              for (let k = 2 + Math.floor(Math.random() * 4); k > 0; k--) {
+                const next = subNeighbors(at).filter((n) => free[n] && n !== prev);
+                if (!next.length) break;
+                prev = at;
+                at = next[Math.floor(Math.random() * next.length)];
+                w.path.push({ p: pointOf(at), sub: at });
+              }
+              w.path.push({ p: pointOf(at, 0.3), sub: at });
             }
           }
           const target = w.path[0];
@@ -145,9 +172,8 @@ export function useWalkers({ count, land, occupied, center, half }: {
           if (dist <= d) {
             w.at = target.p;
             w.path.shift();
-            if (target.cell !== w.cell) { w.cell = target.cell; moved = true; }
-            // au milieu du côté commun, on entre dans la parcelle suivante
-            if (w.path.length && w.path[0].cell !== w.cell) { w.cell = w.path[0].cell; moved = true; }
+            w.sub = target.sub;
+            if (parentOf(target.sub) !== w.cell) { w.cell = parentOf(target.sub); moved = true; }
             if (!w.path.length) w.wait = rand(...WALKERS.pause);
           } else w.at = { x: w.at.x + (dx / dist) * d, y: w.at.y + (dy / dist) * d };
           w.phase += step * 7;
