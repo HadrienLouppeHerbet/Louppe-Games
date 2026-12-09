@@ -1,13 +1,22 @@
 import { NextResponse, type NextRequest } from "next/server";
 
+const PROTECTED = ["/jeux", "/imposter", "/werewolf", "/train", "/rummy", "/profil", "/admin"];
+
 /**
- * Pages réservées aux personnes connectées : sinon, retour à la page de connexion.
- * (La vérification réelle des droits se fait dans les API.)
+ * - Ancien site (Vercel) : toutes les pages affichent « Louppe Games a déménagé », sauf pour le formateur
+ *   (connecté, ou sur la page de connexion formateur) qui doit encore pouvoir exporter les données.
+ * - Pages réservées aux personnes connectées : sinon, retour à la page de connexion.
+ *   (La vérification réelle des droits se fait dans les API.)
  */
 export function middleware(req: NextRequest) {
-  const { pathname } = req.nextUrl;
+  const { pathname, searchParams } = req.nextUrl;
   const student = req.cookies.has("lg_eleve");
   const admin = req.cookies.has("lg_admin");
+
+  if (process.env.OLD_SITE && !admin && pathname !== "/demenagement" && !(pathname === "/" && searchParams.has("formateur"))) {
+    return NextResponse.rewrite(new URL("/demenagement", req.url));
+  }
+  if (!PROTECTED.some((p) => pathname === p || pathname.startsWith(p + "/"))) return NextResponse.next();
 
   if (pathname.startsWith("/admin") && !admin) {
     return NextResponse.redirect(new URL("/?formateur=1", req.url));
@@ -19,5 +28,6 @@ export function middleware(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/jeux/:path*", "/imposter/:path*", "/werewolf/:path*", "/train/:path*", "/rummy/:path*", "/profil/:path*", "/admin/:path*"],
+  // toutes les pages, mais ni les API, ni les fichiers (images, sons, scripts…)
+  matcher: ["/((?!api/|_next/|.*\\..*).*)"],
 };
