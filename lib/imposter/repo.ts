@@ -1,7 +1,8 @@
 import { logIfEnded } from "../history.ts";
 import { kv, withLock } from "../store.ts";
 import { endedLongAgo, markEnded } from "../roomExpiry.ts";
-import { byNum, ensureNum, restartDue } from "../roomOrder.ts";
+import { byNum, restartDue } from "../roomOrder.ts";
+import { ensureNum } from "../roomNum.ts";
 import { advanceIfDue, GameError, isImposter, kickPlayer, migrate, type Room } from "./logic.ts";
 
 const INDEX = "imposter:rooms";
