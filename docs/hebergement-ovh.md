@@ -31,7 +31,7 @@
 
 ## Prochaines étapes
 
-- [ ] Recevoir le mail d'OVH : noter l'**adresse IP (IPv4)** et le **nom d'utilisateur** (souvent `ubuntu`).
+- [x] Mail d'OVH reçu : VPS `vps-e90da6c8.vps.ovh.ca`, IPv4 **148.113.255.197**, IPv6 `2607:5300:205:200::2fae`, utilisateur `ubuntu`.
 - [ ] Zone DNS OVH (Noms de domaine → louppe-games.fr → Zone DNS) : enregistrement **A** pour `louppe-games.fr` et pour `www.louppe-games.fr` vers l'IP du VPS.
 - [ ] Créer une clé SSH sur le PC et l'ajouter au serveur.
 - [ ] Installer Node.js, Redis, Caddy ; déployer le projet ; vérifier le HTTPS.

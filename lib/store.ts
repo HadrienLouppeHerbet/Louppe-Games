@@ -1,8 +1,10 @@
 import { Redis } from "@upstash/redis";
+import { createClient } from "redis";
 
 /**
  * Small key/value abstraction.
- * - In production (Vercel) : Upstash Redis (env vars added automatically by the
+ * - On the VPS : local Redis (REDIS_URL, e.g. redis://127.0.0.1:6379).
+ * - On Vercel : Upstash Redis (env vars added automatically by the
  *   Vercel "Upstash for Redis" integration).
  * - In local dev without env vars : in-memory store (single process only).
  */
@@ -22,7 +24,65 @@ interface KV {
 const url = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
 const token = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
 
-export const usingMemoryStore = !(url && token);
+const redisUrl = process.env.REDIS_URL;
+
+export const usingMemoryStore = !redisUrl && !(url && token);
+
+/** Same encoding as @upstash/redis, so data copied from Upstash reads back identically. */
+const encode = (v: unknown) => (typeof v === "string" ? v : JSON.stringify(v));
+function decode<T>(raw: string | null): T | null {
+  if (raw === null) return null;
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    return raw as T;
+  }
+}
+
+type NodeRedis = ReturnType<typeof createClient>;
+const gr = globalThis as unknown as { __redis?: Promise<NodeRedis> };
+
+function localRedisKV(): KV {
+  const client = () =>
+    (gr.__redis ??= (async () => {
+      const c = createClient({ url: redisUrl });
+      c.on("error", (e) => console.error("Redis :", e));
+      await c.connect();
+      return c;
+    })());
+  return {
+    async get<T>(key: string) {
+      return decode<T>(await (await client()).get(key));
+    },
+    async set(key, value, ttlSeconds) {
+      const c = await client();
+      if (ttlSeconds) await c.set(key, encode(value), { EX: ttlSeconds });
+      else await c.set(key, encode(value));
+    },
+    async del(key) {
+      await (await client()).del(key);
+    },
+    async sadd(key, member) {
+      await (await client()).sAdd(key, encode(member));
+    },
+    async srem(key, member) {
+      await (await client()).sRem(key, encode(member));
+    },
+    async smembers(key) {
+      return (await (await client()).sMembers(key)).map((m) => decode<string>(m) as string);
+    },
+    async setnx(key, value, ttlMs) {
+      const res = await (await client()).set(key, encode(value), { NX: true, PX: ttlMs });
+      return res === "OK";
+    },
+    async incr(key, ttlSeconds) {
+      const c = await client();
+      const n = await c.incr(key);
+      if (n === 1) await c.expire(key, ttlSeconds);
+      return n;
+    },
+  };
+}
 
 function redisKV(): KV {
   const r = new Redis({ url: url!, token: token! });
@@ -115,7 +175,7 @@ function memoryKV(): KV {
   };
 }
 
-export const kv: KV = usingMemoryStore ? memoryKV() : redisKV();
+export const kv: KV = redisUrl ? localRedisKV() : usingMemoryStore ? memoryKV() : redisKV();
 
 /**
  * Run `fn` while holding a short lock on `name`, so that concurrent requests
