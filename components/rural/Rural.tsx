@@ -130,7 +130,7 @@ const CY = 788 / 1024;
 const ART_V2 = new Set<BuildingId>([
   "logements", "ecole", "boulangerie", "sante", "pharmacie", "retraite", "commerce", "transport", "gare", "fibre", "coworking", "amphi", "parc", "sentier", "usine",
   "eolienne", "exploitation", "ferme", "cooperative", "marche", "equestre", "gite", "ski", "remontee", "refuge", "fromagerie", "sports",
-  "port", "voile", "camping", "poissons", "nautique", "surveillance",
+  "port", "voile", "camping", "poissons", "nautique", "surveillance", "mfr", "toilettage", "animalerie", "elevage",
 ]);
 /** V1 : sens dans lequel chaque bâtiment de 2 parcelles est dessiné (« x » : ↘, « y » : ↙) ; l'autre sens = image retournée */
 const ART_DIR: Partial<Record<BuildingId, Dir>> = { gare: "y", ski: "y", exploitation: "y", amphi: "x", port: "x", equestre: "x" };
