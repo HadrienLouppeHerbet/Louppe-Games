@@ -236,3 +236,17 @@ body:has(.rm-app) .card-flyer { background: #7c1a28 url(/rummy/dos-carte.webp) c
 .rm-lastturn small { font-size: .42em; font-weight: 800; letter-spacing: 0; opacity: .95; }
 @keyframes rm-lastturn { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.03); } }
 @media (prefers-reduced-motion: reduce) { .rm-lastturn { animation: none; } }
+
+/* fenêtres (règles, scores) ouvertes depuis la table : la table impose un texte foncé, on leur donne donc un fond crème
+   au lieu du verre bleu nuit du site, sinon le texte se confond avec le fond */
+.rm-app .modal-box { background: var(--rm-cream); color: var(--rm-ink); border: 2px solid #d8c29a; box-shadow: 0 6px 0 rgba(0, 0, 0, .15), 0 14px 40px rgba(0, 0, 0, .35); backdrop-filter: none; -webkit-backdrop-filter: none; }
+.rm-app .modal-box .muted { color: #5c5345; }
+.rm-app .modal-box .btn.ghost { color: var(--rm-ink); border-color: #d8c29a; background: #fbf3e2; }
+.rm-app .modal-box table.tally td { border-bottom-color: #e6d8bb; }
+.rm-app .modal-box b { color: #3b2a16; }
+.rm-scores { list-style: none; margin: 0; padding: 0; }
+.rm-scores li { display: flex; align-items: baseline; gap: 10px; padding: 8px 6px; border-bottom: 1px solid #e6d8bb; }
+.rm-scores li > span:first-child { font-weight: 800; min-width: 0; overflow-wrap: anywhere; }
+.rm-scores li > span:nth-child(2) { flex: 1; font-size: .8rem; color: #5c5345; text-align: right; }
+.rm-scores li > b { flex: none; white-space: nowrap; }
+.rm-scores li.me { background: #fff1c2; border-radius: 10px; }
