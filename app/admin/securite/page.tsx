@@ -115,6 +115,8 @@ function TotpSetup() {
         )}
       </div>
 
+      <Transfer />
+
       <div className="card">
         <h2>Mot de passe</h2>
         <p className="muted" style={{ margin: 0 }}>
@@ -122,6 +124,77 @@ function TotpSetup() {
           mot de passe déconnecte toutes les sessions formateur.
         </p>
       </div>
+    </div>
+  );
+}
+
+/** Déménagement vers un autre serveur : export de toute la base, puis import sur le nouveau site. */
+function Transfer() {
+  const [data, setData] = useState<unknown>(null);
+  const [fileName, setFileName] = useState("");
+  const [confirm, setConfirm] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+
+  async function pick(f: File | undefined) {
+    setErr(null);
+    setMsg(null);
+    setConfirm(false);
+    setData(null);
+    setFileName("");
+    if (!f) return;
+    try {
+      setData(JSON.parse(await f.text()));
+      setFileName(f.name);
+    } catch {
+      setErr("Ce fichier n'est pas un export Louppe Games.");
+    }
+  }
+
+  async function run() {
+    setBusy(true);
+    setErr(null);
+    try {
+      const r = await api<{ keys: number; students: number; unreadable: number }>("/api/admin/transfer", { body: data });
+      setMsg(
+        `Import terminé : ${r.keys} données, ${r.students} élèves inscrits.` +
+          (r.unreadable ? ` ${r.unreadable} nom(s) illisible(s).` : "") +
+          " Pense à supprimer le fichier d'export de ton ordinateur.",
+      );
+      setData(null);
+      setFileName("");
+      setConfirm(false);
+    } catch (e) {
+      setErr((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="card stack">
+      <h2 style={{ margin: 0 }}>Changer de serveur</h2>
+      <p className="muted" style={{ margin: 0 }}>
+        Exporte toutes les données (classes, élèves, points, salles) dans un fichier, puis importe-le sur le nouveau site.
+        ⚠️ Le fichier contient les noms des élèves en clair : supprime-le une fois l'import fait.
+      </p>
+      <a className="btn" href="/api/admin/transfer" download>Exporter les données</a>
+      {msg && <div className="notice">{msg}</div>}
+      {err && <div className="error">{err}</div>}
+      <label htmlFor="import-file">Importer un export (sur le nouveau site seulement)</label>
+      <input id="import-file" type="file" accept="application/json,.json" onChange={(e) => pick(e.target.files?.[0])} />
+      {data !== null &&
+        (confirm ? (
+          <div className="row">
+            <button className="btn danger" disabled={busy} onClick={run}>
+              {busy ? "Import en cours…" : "Oui, remplacer toutes les données"}
+            </button>
+            <button className="btn ghost" disabled={busy} onClick={() => setConfirm(false)}>Annuler</button>
+          </div>
+        ) : (
+          <button className="btn" onClick={() => setConfirm(true)}>Importer « {fileName} »</button>
+        ))}
     </div>
   );
 }

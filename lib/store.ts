@@ -19,7 +19,17 @@ interface KV {
   setnx(key: string, value: string, ttlMs: number): Promise<boolean>;
   /** Increment a counter; the TTL is set when the counter is created. */
   incr(key: string, ttlSeconds: number): Promise<number>;
+  /** Every stored entry, with its remaining lifetime (export to another server). */
+  dump(): Promise<Entry[]>;
+  /** Erase everything (before an import). */
+  flush(): Promise<void>;
 }
+
+/** One stored key, as written in an export file. `ttl` : seconds left, null = permanent. */
+export type Entry = { key: string; ttl: number | null } & ({ type: "string"; value: unknown } | { type: "set"; members: string[] });
+
+/** Set members come back JSON-decoded from some clients : always give them back as the stored text. */
+const memberText = (m: unknown) => (typeof m === "string" ? m : JSON.stringify(m));
 
 const url = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
 const token = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
@@ -115,10 +125,46 @@ function redisKV(): KV {
       if (n === 1) await r.expire(key, ttlSeconds);
       return n;
     },
+    async dump() {
+      const found: { key: string; type: string }[] = [];
+      let cursor = "0";
+      do {
+        const [next, keys] = await r.scan(cursor, { count: 1000, withType: true });
+        found.push(...keys);
+        cursor = String(next);
+      } while (cursor !== "0");
+      const wanted = found.filter((k) => k.type === "string" || k.type === "set");
+      const out: Entry[] = [];
+      for (let i = 0; i < wanted.length; i += 200) {
+        const chunk = wanted.slice(i, i + 200);
+        const p = r.pipeline();
+        for (const k of chunk) {
+          if (k.type === "set") p.smembers(k.key);
+          else p.get(k.key);
+          p.ttl(k.key);
+        }
+        const res = await p.exec();
+        chunk.forEach((k, j) => {
+          const v = res[2 * j];
+          const t = res[2 * j + 1] as number;
+          if (v === null || t === -2) return; // deleted in between
+          const ttl = t > 0 ? t : null;
+          out.push(
+            k.type === "set"
+              ? { key: k.key, type: "set", members: (v as unknown[]).map(memberText), ttl }
+              : { key: k.key, type: "string", value: v, ttl },
+          );
+        });
+      }
+      return out;
+    },
+    async flush() {
+      await r.flushdb();
+    },
   };
 }
 
-type MemEntry = { value: unknown; expiresAt: number | null };
+type MemEntry = { value: unknown; expiresAt: number | null; set?: true };
 const g = globalThis as unknown as { __memkv?: Map<string, MemEntry> };
 
 function memoryKV(): KV {
@@ -150,13 +196,13 @@ function memoryKV(): KV {
       const e = read(key);
       const s = new Set<string>((e?.value as string[]) ?? []);
       s.add(member);
-      m.set(key, { value: [...s], expiresAt: null });
+      m.set(key, { value: [...s], expiresAt: null, set: true });
     },
     async srem(key, member) {
       const e = read(key);
       const s = new Set<string>((e?.value as string[]) ?? []);
       s.delete(member);
-      m.set(key, { value: [...s], expiresAt: null });
+      m.set(key, { value: [...s], expiresAt: null, set: true });
     },
     async smembers(key) {
       return [...((read(key)?.value as string[]) ?? [])];
@@ -171,6 +217,19 @@ function memoryKV(): KV {
       const n = ((e?.value as number) ?? 0) + 1;
       m.set(key, { value: n, expiresAt: e?.expiresAt ?? Date.now() + ttlSeconds * 1000 });
       return n;
+    },
+    async dump() {
+      const out: Entry[] = [];
+      for (const key of [...m.keys()]) {
+        const e = read(key);
+        if (!e) continue;
+        const ttl = e.expiresAt ? Math.max(1, Math.ceil((e.expiresAt - Date.now()) / 1000)) : null;
+        out.push(e.set ? { key, type: "set", members: [...(e.value as string[])], ttl } : { key, type: "string", value: structuredClone(e.value), ttl });
+      }
+      return out;
+    },
+    async flush() {
+      m.clear();
     },
   };
 }
