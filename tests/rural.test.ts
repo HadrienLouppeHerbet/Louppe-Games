@@ -372,6 +372,24 @@ test("données : chaque bâtiment a 1 ou 2 effets et au plus 3 voisinages, et un
   assert.ok(EVENT_IDS.length >= 12);
 });
 
+test("1re année : toujours l'un des 4 événements formation et animaux, et son bâtiment s'achète dès l'année 1", async () => {
+  const { FIRST_YEAR_EVENTS } = await import("../lib/rural/config.ts");
+  const seen = new Set<string>();
+  for (let i = 0; i < 40; i++) {
+    const r = createRoom({ name: "R", maxPlayers: 30, teams: 2, rounds: 8 });
+    for (let j = 0; j < 4; j++) join(r, `Élève ${j}`);
+    r.teams.forEach((t) => chooseTerritory(r, null, t.id, "campagne"));
+    startGame(r, Math.random);
+    toPhase(r, "event");
+    const ev = r.deck[0];
+    assert.ok(FIRST_YEAR_EVENTS.includes(ev), ev);
+    assert.equal(new Set(r.deck).size, r.deck.length); // pas deux fois le même événement
+    seen.add(ev);
+    for (const b of EVENTS[ev].with ?? []) assert.equal(BUILDINGS[b].from, 1, b);
+  }
+  assert.equal(seen.size, 4); // les 4 sortent selon les parties
+});
+
 test("exclusion d'un joueur : ses idées et votes disparaissent", () => {
   const r = room();
   toPhase(r, "proposals");
@@ -633,7 +651,8 @@ test("chrono : chaque étape a son temps, puis phase suivante ; pause et temps a
 
 test("illustrations V2 : une image par bâtiment, quatre orientations pour ceux de 2 parcelles", async () => {
   const { existsSync } = await import("node:fs");
-  for (const b of BUILDING_IDS) {
+  // bâtiments marqués `art` : leurs illustrations doivent être là (les autres s'affichent en emoji en attendant)
+  for (const b of BUILDING_IDS.filter((x) => BUILDINGS[x].art)) {
     const files = BUILDINGS[b].size === 2 ? ["_x", "_y", "_x_inverse", "_y_inverse"].map((s) => `${b}${s}`) : [b];
     for (const f of files) assert.ok(existsSync(`public/games/rural/batiments/${f}.webp`), `${f}.webp manquant`);
   }

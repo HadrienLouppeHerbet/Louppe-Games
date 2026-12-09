@@ -152,7 +152,9 @@ export type BuildingId =
   // montagne
   | "ski" | "remontee" | "refuge" | "fromagerie" | "sports"
   // littoral
-  | "port" | "voile" | "camping" | "poissons" | "nautique" | "surveillance";
+  | "port" | "voile" | "camping" | "poissons" | "nautique" | "surveillance"
+  // formation et animaux (partout, 2 parcelles ; l'un de leurs événements tombe toujours la 1re année)
+  | "mfr" | "toilettage" | "animalerie" | "elevage";
 
 /** Ce qu'une règle de voisinage cherche sur les parcelles voisines : un bâtiment ou un terrain. */
 export type Near = BuildingId | Terrain;
@@ -375,6 +377,30 @@ export const BUILDINGS: Record<BuildingId, Building> = {
     neighbors: [{ near: ["camping", "nautique"], ind: { tou: 1 }, text: "Près des activités de plage" }],
     hint: "Des sauveteurs pour surveiller la baignade et donner l'alerte.",
   },
+
+  /* ---------- formation et animaux : partout, 2 parcelles, achetables dès la 1re année ----------
+     Prix et revenus pensés pour la 1re année (100 k€, 2 achats) : l'événement de l'année (FIRST_YEAR_EVENTS)
+     récompense la commune qui en construit un, et la Qualité de vie qu'ils donnent aide à accueillir les premiers habitants. */
+  mfr: {
+    name: "Maison familiale rurale (MFR)", emoji: "🎓", cost: 25 * k, income: 2 * k, size: 2, on: C, effects: { vie: 1, tec: 1 }, unique: true, from: 1,
+    neighbors: [{ near: ["exploitation", "ferme", "elevage"], ind: { tec: 1 }, text: "Stages chez les agriculteurs et éleveurs" }, { near: ["logements"], ind: { vie: 1 }, text: "Les apprentis logent au village" }],
+    hint: "Des jeunes formés en alternance, qui restent vivre au village.",
+  },
+  toilettage: {
+    name: "Salon de toilettage", emoji: "✂️", cost: 15 * k, income: 3 * k, size: 2, on: C, effects: { vie: 1 }, from: 1,
+    neighbors: [{ near: ["logements"], money: 1 * k, text: "Près des logements : plus de clients" }, { near: ["animalerie"], money: 1 * k, text: "À côté de l'animalerie : clients en commun" }],
+    hint: "Bain, coupe et brushing pour les chiens et les chats du village.",
+  },
+  animalerie: {
+    name: "Animalerie", emoji: "🐠", cost: 15 * k, income: 3 * k, size: 2, on: C, effects: { vie: 1 }, from: 1,
+    neighbors: [{ near: ["elevage"], money: 2 * k, text: "Près de l'élevage : chiots vendus sur place" }, { near: ["logements"], ind: { vie: 1 }, text: "Près des familles" }],
+    hint: "Nourriture, accessoires et conseils pour les animaux de compagnie.",
+  },
+  elevage: {
+    name: "Élevage canin", emoji: "🐕", cost: 20 * k, income: 4 * k, size: 2, on: CA, effects: { san: 1 }, from: 1,
+    neighbors: [{ near: ["logements"], ind: { vie: -1 }, text: "Près des logements (aboiements)" }, { near: ["foret", "parc"], ind: { san: 1 }, text: "Grandes promenades pour les chiens" }],
+    hint: "Des chiots bien élevés, et des chiens d'assistance pour les personnes handicapées.",
+  },
 };
 export const BUILDING_IDS = Object.keys(BUILDINGS) as BuildingId[];
 /** Bâtiments qu'une commune de ce territoire peut construire (toutes années confondues). */
@@ -387,7 +413,8 @@ export const nearName = (n: Near) => (isBuilding(n) ? BUILDINGS[n].name : TERRAI
 export type EventId =
   | "fibre" | "tourisme" | "commerce" | "soins" | "mobilite" | "exode" | "transition" | "producteurs" | "patrimoine"
   | "secheresse" | "crue" | "neige" | "eboulement" | "tempete" | "saturation"
-  | "austerite" | "inflation" | "panne" | "canicule" | "pollution" | "europe" | "prime_ecole";
+  | "austerite" | "inflation" | "panne" | "canicule" | "pollution" | "europe" | "prime_ecole"
+  | "portes_ouvertes" | "toilettage" | "adoption" | "chiens_guides";
 
 /**
  * Effet d'un événement (appliqué à la fin de l'année, à l'installation des habitants).
@@ -448,8 +475,14 @@ export const EVENTS: Record<EventId, EventDef> = {
   pollution: { name: "Scandale de pollution", emoji: "☣️", text: "Avec une usine : Qualité de vie −3 cette année et 5 000 € d'amende.", with: ["usine"], ind: { vie: -3 }, money: -5 * k, art: true },
   europe: { name: "Fonds européens pour le numérique", emoji: "🇪🇺", text: "+4 000 € par fibre optique, coworking ou amphithéâtre.", with: ["fibre", "coworking", "amphi"], moneyPer: 4 * k, art: true },
   prime_ecole: { name: "Le département aide les écoles", emoji: "🏫", text: "Avec une école : +10 000 €.", with: ["ecole"], money: 10 * k, art: true },
+  portes_ouvertes: { name: "Portes ouvertes de la MFR", emoji: "🎓", text: "Avec une MFR : Qualité de vie +2 cette année.", with: ["mfr"], ind: { vie: 2 } },
+  toilettage: { name: "Concours de toilettage", emoji: "🐩", text: "Avec un salon de toilettage : +10 000 €.", with: ["toilettage"], money: 10 * k },
+  adoption: { name: "Journée de l'adoption", emoji: "🐶", text: "Avec une animalerie : Qualité de vie +1 cette année et +5 000 €.", with: ["animalerie"], ind: { vie: 1 }, money: 5 * k },
+  chiens_guides: { name: "Formation de chiens guides d'aveugle", emoji: "🦮", text: "Avec un élevage canin : +10 000 €.", with: ["elevage"], money: 10 * k },
 };
 export const EVENT_IDS = Object.keys(EVENTS) as EventId[];
+/** L'un de ces événements tombe toujours la 1re année (il récompense un bâtiment qu'on peut acheter dès cette année-là). */
+export const FIRST_YEAR_EVENTS: EventId[] = ["portes_ouvertes", "toilettage", "adoption", "chiens_guides"];
 
 /* ------------------------------ habitants ------------------------------ */
 

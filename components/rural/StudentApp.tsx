@@ -402,7 +402,7 @@ const CATS = [
 type Cat = (typeof CATS)[number]["id"];
 const IND_CAT: Record<Ind, Cat> = { vie: "vivre", san: "sante", mob: "transport", tec: "travail", tou: "loisirs" };
 /** bâtiments surtout utiles pour l'emploi et les revenus (équilibre aussi les onglets : 7 bâtiments au plus par onglet) */
-const CAT_FORCE: Partial<Record<BuildingId, Cat>> = { fromagerie: "travail", ferme: "travail", port: "travail" };
+const CAT_FORCE: Partial<Record<BuildingId, Cat>> = { fromagerie: "travail", ferme: "travail", port: "travail", mfr: "travail", animalerie: "loisirs" };
 function catOf(b: BuildingId): Cat {
   if (CAT_FORCE[b]) return CAT_FORCE[b]!;
   const B = BUILDINGS[b];

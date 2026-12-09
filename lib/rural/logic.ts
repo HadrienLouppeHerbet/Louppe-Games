@@ -23,7 +23,7 @@ import { GameError, randomId, shuffle } from "../imposter/logic.ts";
 import type { AvatarConfig } from "../avatar/avatar.ts";
 import { addTime, retryLater, speedOf, stepMs, tickTimer, timerView, type Speed, type StepTimer } from "../timer.ts";
 import {
-  BOT, BUILDINGS, buildingsFor, COMMUNES, DEFAULT_ROUNDS, EVENTS, EVENT_IDS, INDICATORS, MAP_VARIANTS, MAX_PLAYERS, MAX_TEAMS, MIN_PLAYERS, MIN_TEAMS,
+  BOT, BUILDINGS, buildingsFor, COMMUNES, DEFAULT_ROUNDS, EVENTS, EVENT_IDS, FIRST_YEAR_EVENTS, INDICATORS, MAP_VARIANTS, MAX_PLAYERS, MAX_TEAMS, MIN_PLAYERS, MIN_TEAMS,
   PHASE_INFO, PHASE_SECONDS, PROFILE_HELP_UNTIL, PROFILE_IDS, PROFILES, PROFILES_PER_YEAR, RULES, grantFor, tiersFor, TERRITORIES, TERRITORY_IDS, YEAR_PHASES,
   type BuildingId, type EventId, type Ind, type Phase, type ProfileId, type Territory,
 } from "./config.ts";
@@ -449,7 +449,9 @@ export function startGame(r: Room, rng: Rng = Math.random) {
   // événements : en priorité ceux qui concernent les territoires en jeu
   const lands = new Set(r.teams.map((t) => t.territory));
   const usable = EVENT_IDS.filter((e) => !EVENTS[e].land || lands.has(EVENTS[e].land!));
-  r.deck = shuffle(usable, deckRng).slice(0, MAX_ROUNDS);
+  // 1re année : toujours l'un des événements « formation et animaux » (FIRST_YEAR_EVENTS) ; les autres peuvent revenir plus tard
+  const first = FIRST_YEAR_EVENTS[Math.floor(deckRng() * FIRST_YEAR_EVENTS.length)];
+  r.deck = [first, ...shuffle(usable.filter((e) => e !== first), deckRng)].slice(0, MAX_ROUNDS);
   r.profileDeck = buildProfileDeck(deckRng);
   r.rounds = [];
   r.pending = null;
