@@ -7,7 +7,7 @@ import QRCode from "qrcode";
 import { StepTimer } from "@/components/StepTimer";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import { Who } from "@/components/AvatarView";
+import AvatarView, { Who } from "@/components/AvatarView";
 import {
   BuildingIcon, EventCard, Indicators, IsoMap, PhaseBar, ProfileCard, Ranking, Resources, signed, TeamName, teamById, TerritoryBadge, TerritoryComparison,
 } from "@/components/rural/Rural";
@@ -71,6 +71,8 @@ const SLIDE_MS = 12000;
 function PhaseScreen({ room }: { room: RoomView }) {
   // étape Événement : seulement l'événement, en grand, sans les cartes des communes
   if (room.phase === "event" && room.event) return <EventStage room={room} event={room.event} />;
+  // étape Bilan : trois sections (podium, plus belle progression, commune la plus riche) au lieu du diaporama
+  if (room.phase === "summary") return <SummaryStage room={room} />;
   return <Slideshow room={room} />;
 }
 
@@ -109,6 +111,119 @@ function EventStage({ room, event }: { room: RoomView; event: NonNullable<RoomVi
     <div className="re-show-event">
       <EventCard event={event} big />
       <div className="re-show-event-teams">{hit.length ? ex : "✅ Personne n'est concerné pour l'instant"}</div>
+    </div>
+  );
+}
+
+/* ------------------------------ Bilan de l'année ------------------------------ */
+
+type Rep = RoomView["players"][number];
+
+/**
+ * L'élève qui représente la commune : l'architecte de l'année (en solo, c'est l'élève de la commune),
+ * sinon un membre tiré au hasard (le tirage dépend de l'année : il ne change pas à chaque rafraîchissement).
+ */
+function repOf(room: RoomView, team: TeamView): Rep | null {
+  const ms = room.players.filter((p) => p.teamId === team.id);
+  const placer = ms.find((p) => p.id === team.placer);
+  if (placer) return placer;
+  if (!ms.length) return null;
+  const seed = [...`${room.round}:${team.id}`].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
+  const humans = ms.filter((p) => !p.bot);
+  const pool = humans.length ? humans : ms;
+  return pool[seed % pool.length];
+}
+
+/** Visage de l'élève qui représente la commune (initiale dans la couleur de la commune s'il n'a pas d'avatar). */
+function RepFace({ rep, team, size }: { rep: Rep | null; team: TeamView; size: number }) {
+  return (
+    <span className="re-sum-face" style={{ width: size, height: size, ["--team" as string]: team.color }}>
+      {rep?.look ? <AvatarView avatar={rep.look} size="100%" crop="tete" /> : <span className="re-sum-initial" style={{ fontSize: size * 0.42 }}>{(rep?.name ?? team.name).slice(0, 1)}</span>}
+    </span>
+  );
+}
+
+/** Nom de l'élève et de sa commune, sous le visage. */
+function RepName({ rep, team }: { rep: Rep | null; team: TeamView }) {
+  return (
+    <span className="re-sum-who">
+      <b>{rep?.name ?? "—"}</b>
+      <TeamName team={team} />
+    </span>
+  );
+}
+
+function SummaryStage({ room }: { room: RoomView }) {
+  const order = [...room.teams].sort((a, b) => b.score - a.score);
+  const last = room.rounds.at(-1);
+  const gainOf = (t: TeamView) => {
+    const x = last?.teams.find((y) => y.teamId === t.id);
+    return x?.after ? x.after.score - x.before.score : 0;
+  };
+  const best = [...room.teams].sort((a, b) => gainOf(b) - gainOf(a) || b.score - a.score)[0];
+  const rich = [...room.teams].sort((a, b) => b.budget - a.budget || b.score - a.score)[0];
+  const podium = order.slice(0, 3);
+  const rest = order.slice(3);
+  return (
+    <div className="re-sum">
+      {/* 1. podium : scène, projecteurs et confettis */}
+      <section className="re-sum-card podium">
+        <div className="re-sum-decor" aria-hidden="true">
+          <span className="spot l" /><span className="spot r" />
+          {["🎉", "✨", "🎊", "✨", "🎉", "🎊"].map((e, i) => <i key={i} style={{ left: `${8 + i * 16}%`, animationDelay: `${i * 0.4}s` }}>{e}</i>)}
+        </div>
+        <h2>🏆 Le classement</h2>
+        <div className="re-sum-podium">
+          {[1, 0, 2].map((i) => {
+            const t = podium[i];
+            if (!t) return <div key={i} className="re-sum-step empty" />;
+            const rep = repOf(room, t);
+            return (
+              <div key={t.id} className={`re-sum-step s${i + 1}`} style={{ ["--team" as string]: t.color }}>
+                {i === 0 && <span className="re-sum-crown" aria-hidden="true">👑</span>}
+                <RepFace rep={rep} team={t} size={i === 0 ? 130 : 100} />
+                <RepName rep={rep} team={t} />
+                <div className="re-sum-block"><span>{i + 1}</span><small>{t.score} pts</small></div>
+              </div>
+            );
+          })}
+        </div>
+        {rest.length > 0 && (
+          <ol className="re-sum-rest" start={4}>
+            {rest.map((t) => <li key={t.id}><TeamName team={t} /> <b>{t.score} pts</b></li>)}
+          </ol>
+        )}
+      </section>
+
+      {/* 2. plus belle progression de l'année : ciel étoilé et flèches qui montent */}
+      {best && (
+        <section className="re-sum-card rise" style={{ ["--team" as string]: best.color }}>
+          <div className="re-sum-decor" aria-hidden="true">
+            {["⭐", "📈", "🚀", "⭐", "📈", "✨"].map((e, i) => <i key={i} style={{ left: `${6 + i * 16}%`, animationDelay: `${i * 0.5}s` }}>{e}</i>)}
+          </div>
+          <h2>🚀 La plus belle progression</h2>
+          <div className="re-sum-hero">
+            <RepFace rep={repOf(room, best)} team={best} size={210} />
+            <RepName rep={repOf(room, best)} team={best} />
+            <div className="re-sum-big">{gainOf(best) >= 0 ? "+" : ""}{gainOf(best)} <small>points cette année</small></div>
+          </div>
+        </section>
+      )}
+
+      {/* 3. commune la plus riche : coffre et pièces d'or */}
+      {rich && (
+        <section className="re-sum-card gold" style={{ ["--team" as string]: rich.color }}>
+          <div className="re-sum-decor" aria-hidden="true">
+            {["🪙", "💰", "🪙", "💶", "🪙", "💰"].map((e, i) => <i key={i} style={{ left: `${6 + i * 16}%`, animationDelay: `${i * 0.45}s` }}>{e}</i>)}
+          </div>
+          <h2>💰 La commune la plus riche</h2>
+          <div className="re-sum-hero">
+            <RepFace rep={repOf(room, rich)} team={rich} size={210} />
+            <RepName rep={repOf(room, rich)} team={rich} />
+            <div className="re-sum-big">{Math.round(rich.budget / 1000)} k€ <small>dans les caisses</small></div>
+          </div>
+        </section>
+      )}
     </div>
   );
 }

@@ -281,6 +281,47 @@
 .re-show-event-who { display: inline-flex; align-items: center; padding: 4px 14px 4px 4px; border-radius: 999px; background: rgba(255, 255, 255, .1); border: 3px solid var(--team); }
 .re-show-event-who .who-av { display: inline-flex; align-items: center; gap: 8px; }
 .re-show-event-more { font-weight: 700; opacity: .85; }
+/* étape Bilan : trois sections (podium, plus belle progression, commune la plus riche), chacune avec son décor */
+.re-sum { flex: 1; min-height: 0; display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 16px; }
+.re-sum-card { position: relative; overflow: hidden; min-height: 0; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 16px; border-radius: 22px; border: 3px solid rgba(255, 255, 255, .25); box-shadow: 0 8px 24px rgba(0, 0, 0, .35); animation: fadein .6s ease-out both; }
+.re-sum-card:nth-child(2) { animation-delay: .3s; } .re-sum-card:nth-child(3) { animation-delay: .6s; }
+.re-sum-card h2 { position: relative; z-index: 1; margin: 0; font-size: clamp(1.3rem, 2.2vw, 2.1rem); text-align: center; text-shadow: 0 2px 6px rgba(0, 0, 0, .5); }
+.re-sum-card.podium { background: radial-gradient(ellipse at 50% 0%, rgba(255, 230, 150, .35), transparent 60%), linear-gradient(#3b1f5c, #1c1033); border-color: #ffd43b; }
+.re-sum-card.rise { background: radial-gradient(circle at 30% 20%, rgba(255, 255, 255, .15) 0 2px, transparent 3px) 0 0 / 60px 60px, radial-gradient(circle at 70% 60%, rgba(255, 255, 255, .12) 0 1.5px, transparent 2.5px) 0 0 / 45px 45px, linear-gradient(#0c2a5c, #123f7a 60%, #1d6b8a); border-color: #74c0fc; }
+.re-sum-card.gold { background: radial-gradient(ellipse at 50% 100%, rgba(255, 212, 59, .45), transparent 65%), linear-gradient(#5c3d0c, #2e1e06); border-color: #fab005; }
+/* décor : emoji qui flottent doucement */
+.re-sum-decor { position: absolute; inset: 0; pointer-events: none; }
+.re-sum-decor i { position: absolute; bottom: -10%; font-style: normal; font-size: clamp(1.4rem, 2.4vw, 2.4rem); opacity: .55; animation: re-sum-float 7s linear infinite; }
+.re-sum-card.podium .re-sum-decor i { bottom: auto; top: -10%; animation-name: re-sum-fall; }
+@keyframes re-sum-float { from { transform: translateY(0) rotate(0); } to { transform: translateY(-120vh) rotate(25deg); } }
+@keyframes re-sum-fall { from { transform: translateY(0) rotate(0); } to { transform: translateY(120vh) rotate(-30deg); } }
+.re-sum-decor .spot { position: absolute; top: -20px; width: 46%; height: 120%; background: linear-gradient(rgba(255, 244, 200, .28), transparent 70%); clip-path: polygon(45% 0, 55% 0, 100% 100%, 0 100%); }
+.re-sum-decor .spot.l { left: -6%; transform: rotate(-14deg); } .re-sum-decor .spot.r { right: -6%; transform: rotate(14deg); }
+/* visage et nom de l'élève qui représente la commune */
+.re-sum-face { flex: none; position: relative; z-index: 1; display: grid; place-items: center; border-radius: 50%; overflow: hidden; background: var(--team); border: 5px solid #fff; box-shadow: 0 0 0 4px var(--team), 0 6px 16px rgba(0, 0, 0, .45); }
+.re-sum-face > span { width: 100%; height: 100%; }
+.re-sum-initial { display: grid !important; place-items: center; color: #fff; font-weight: 900; }
+.re-sum-who { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; font-size: clamp(.95rem, 1.4vw, 1.3rem); }
+.re-sum-who b { font-size: 1.15em; text-shadow: 0 2px 4px rgba(0, 0, 0, .5); }
+/* podium */
+.re-sum-podium { position: relative; z-index: 1; flex: 1; min-height: 0; width: 100%; display: flex; align-items: flex-end; justify-content: center; gap: 10px; }
+.re-sum-step { flex: 1; max-width: 33%; display: flex; flex-direction: column; align-items: center; gap: 6px; position: relative; }
+.re-sum-crown { font-size: clamp(2rem, 3vw, 2.8rem); line-height: 1; margin-bottom: -10px; z-index: 2; filter: drop-shadow(0 2px 4px rgba(0, 0, 0, .5)); }
+.re-sum-block { width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding-top: 6px; border-radius: 14px 14px 0 0; color: #3b2a16; font-weight: 900; box-shadow: inset 0 -10px 0 rgba(0, 0, 0, .1); }
+.re-sum-block span { font-size: clamp(1.8rem, 3vw, 2.8rem); line-height: 1; } .re-sum-block small { font-size: clamp(.85rem, 1.2vw, 1.1rem); }
+.re-sum-step.s1 .re-sum-block { height: clamp(110px, 18vh, 170px); background: linear-gradient(#ffe066, #fab005); }
+.re-sum-step.s2 .re-sum-block { height: clamp(80px, 13vh, 125px); background: linear-gradient(#f1f3f5, #adb5bd); }
+.re-sum-step.s3 .re-sum-block { height: clamp(60px, 9vh, 90px); background: linear-gradient(#f2cfa0, #d9915b); }
+.re-sum-rest { position: relative; z-index: 1; width: 100%; margin: 0; padding: 6px 10px 0 28px; display: flex; flex-direction: column; gap: 4px; border-top: 1px solid rgba(255, 255, 255, .2); font-size: clamp(.9rem, 1.2vw, 1.1rem); }
+.re-sum-rest li b { float: right; }
+/* progression et richesse : un seul élève en grand */
+.re-sum-hero { position: relative; z-index: 1; flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; }
+.re-sum-big { display: flex; flex-direction: column; align-items: center; font-size: clamp(2.2rem, 4vw, 3.8rem); font-weight: 900; line-height: 1; color: #fff; text-shadow: 0 3px 10px rgba(0, 0, 0, .5); }
+.re-sum-big small { font-size: clamp(.9rem, 1.3vw, 1.2rem); font-weight: 800; opacity: .9; margin-top: 4px; }
+.re-sum-card.gold .re-sum-big { color: #ffe066; }
+.re-sum-card.rise .re-sum-big { color: #8ce99a; }
+@media (max-width: 900px) { .re-sum { grid-template-columns: 1fr; } .re-sum-card { min-height: 360px; } }
+@media (prefers-reduced-motion: reduce) { .re-sum-decor i { animation: none; } .re-sum-card { animation: none; } }
 /* étape Placement : bâtiments achetés par la commune affichée dans le diaporama */
 .re-bought { border: 3px solid var(--team); }
 .re-bought h3 { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
