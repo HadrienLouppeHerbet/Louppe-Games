@@ -91,6 +91,27 @@ function localRedisKV(): KV {
       if (n === 1) await c.expire(key, ttlSeconds);
       return n;
     },
+    async dump() {
+      const c = await client();
+      const out: Entry[] = [];
+      for await (const batch of c.scanIterator({ COUNT: 1000 })) {
+        for (const key of Array.isArray(batch) ? batch : [batch]) {
+          const type = await c.type(key);
+          const t = await c.ttl(key);
+          if (t === -2) continue; // deleted in between
+          const ttl = t > 0 ? t : null;
+          if (type === "set") out.push({ key, type: "set", members: await c.sMembers(key), ttl });
+          else if (type === "string") {
+            const raw = await c.get(key);
+            if (raw !== null) out.push({ key, type: "string", value: decode(raw), ttl });
+          }
+        }
+      }
+      return out;
+    },
+    async flush() {
+      await (await client()).flushDb();
+    },
   };
 }
 
