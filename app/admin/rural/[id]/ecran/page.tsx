@@ -74,37 +74,41 @@ function PhaseScreen({ room }: { room: RoomView }) {
   return <Slideshow room={room} />;
 }
 
-/** Nombre d'élèves concernés montrés en exemple à l'étape Événement. */
-const EVENT_EXAMPLES = 4;
+/** Nombre d'élèves montrés en exemple (événement, habitants) au lieu de la liste des communes. */
+const EXAMPLES = 4;
 
 /**
- * Étape Événement : l'affiche de l'année au centre de l'écran et quelques élèves concernés en exemple (4 au plus).
- * Les vrais élèves passent avant les IA ; le tirage dépend de l'année, il ne change donc pas à chaque rafraîchissement.
+ * Quelques élèves en exemple (4 au plus) parmi ceux des communes données : les vrais élèves passent avant les IA,
+ * le tirage dépend de l'année et de `salt`, il ne change donc pas à chaque rafraîchissement.
  */
+function Examples({ room, teamIds, label, salt = "", size = 40 }: { room: RoomView; teamIds: string[]; label: React.ReactNode; salt?: string; size?: number }) {
+  const teams = new Map(room.teams.filter((t) => teamIds.includes(t.id)).map((t) => [t.id, t]));
+  const pool = room.players.filter((p) => p.teamId && teams.has(p.teamId));
+  const seed = (id: string) => [...`${room.round}:${salt}:${id}`].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
+  const shown = [...pool].sort((a, b) => Number(!!a.bot) - Number(!!b.bot) || seed(a.id) - seed(b.id)).slice(0, EXAMPLES);
+  const more = pool.length - shown.length;
+  if (!shown.length) return null;
+  return (
+    <>
+      {label}
+      {shown.map((p) => (
+        <span key={p.id} className="re-show-event-who" style={{ ["--team" as string]: teams.get(p.teamId!)!.color }}>
+          <Who p={p} size={size} />
+        </span>
+      ))}
+      {more > 0 && <span className="re-show-event-more">et {more} autre{more > 1 ? "s" : ""}</span>}
+    </>
+  );
+}
+
+/** Étape Événement : l'affiche de l'année au centre de l'écran et quelques élèves concernés en exemple. */
 function EventStage({ room, event }: { room: RoomView; event: NonNullable<RoomView["event"]> }) {
-  const hit = new Map(room.teams.filter((t) => concerned(t as unknown as Team, event)).map((t) => [t.id, t]));
-  const pool = room.players.filter((p) => p.teamId && hit.has(p.teamId));
-  const seed = (id: string) => [...`${room.round}:${id}`].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
-  const examples = [...pool].sort((a, b) => Number(!!a.bot) - Number(!!b.bot) || seed(a.id) - seed(b.id)).slice(0, EVENT_EXAMPLES);
+  const hit = room.teams.filter((t) => concerned(t as unknown as Team, event)).map((t) => t.id);
+  const ex = <Examples room={room} teamIds={hit} label="⚠️ Par exemple, concernés :" />;
   return (
     <div className="re-show-event">
       <EventCard event={event} big />
-      <div className="re-show-event-teams">
-        {examples.length ? (
-          <>
-            ⚠️ Par exemple, concernés :
-            {examples.map((p) => {
-              const t = hit.get(p.teamId!)!;
-              return (
-                <span key={p.id} className="re-show-event-who" style={{ ["--team" as string]: t.color }}>
-                  <Who p={p} size={40} />
-                </span>
-              );
-            })}
-            {pool.length > examples.length && <span className="re-show-event-more">et {pool.length - examples.length} autre{pool.length - examples.length > 1 ? "s" : ""}</span>}
-          </>
-        ) : hit.size ? "⚠️ Des communes sont concernées" : "✅ Personne n'est concerné pour l'instant"}
-      </div>
+      <div className="re-show-event-teams">{hit.length ? ex : "✅ Personne n'est concerné pour l'instant"}</div>
     </div>
   );
 }
@@ -219,7 +223,7 @@ function SidePanel({ room }: { room: RoomView }) {
       <div key="ev" className="re-side-block">
         <EventCard event={room.event} big={room.phase === "event"} />
         <div className="re-side-teams">
-          {hit.length ? <>⚠️ Concernées : {hit.map((t) => <TeamName key={t.id} team={t} />)}</> : "✅ Aucune commune concernée"}
+          {hit.length ? <Examples room={room} teamIds={hit.map((t) => t.id)} label="⚠️ Par exemple :" size={26} /> : "✅ Personne n'est concerné"}
         </div>
       </div>,
     );
@@ -233,7 +237,7 @@ function SidePanel({ room }: { room: RoomView }) {
           return (
             <div key={p} className="stack" style={{ gap: 4 }}>
               <ProfileCard profile={p} />
-              <div className="re-side-teams">{ok.length ? <>✅ {ok.map((t) => <TeamName key={t.id} team={t} />)}</> : "❌ Aucune commune ne l'accueille pour l'instant"}</div>
+              <div className="re-side-teams">{ok.length ? <Examples room={room} teamIds={ok.map((t) => t.id)} label="✅ Par exemple, chez :" salt={p} size={26} /> : "❌ Aucune commune ne l'accueille pour l'instant"}</div>
             </div>
           );
         })}

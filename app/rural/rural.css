@@ -270,6 +270,8 @@
 .re-show-event-who { display: inline-flex; align-items: center; padding: 4px 14px 4px 4px; border-radius: 999px; background: rgba(255, 255, 255, .1); border: 3px solid var(--team); }
 .re-show-event-who .who-av { display: inline-flex; align-items: center; gap: 8px; }
 .re-show-event-more { font-weight: 700; opacity: .85; }
+/* exemples d'élèves dans le panneau de côté : plus petits */
+.re-side-teams .re-show-event-who { padding: 2px 10px 2px 2px; border-width: 2px; font-weight: 700; }
 @media (max-width: 900px) {
   .re-show { height: auto; overflow: visible; }
   .re-show-main { flex-direction: column; }
