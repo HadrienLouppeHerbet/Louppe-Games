@@ -31,7 +31,7 @@ export default function ImposterRooms() {
             ))}
           </div>
           {players === 3 && <p className="small muted" style={{ margin: 0 }}>{t("À 3 joueurs : une seule manche, l'imposteur gagne s'il n'est pas éliminé au vote.", "With 3 players: only one round, the imposter wins if not voted out.")}</p>}
-          <div className="rl-label">{t("Catégories de mots", "Word categories")}</div>
+          <div className="rl-label">{t("Catégories de mots (en français)", "Word categories (in French)")}</div>
           <div className="rl-chips rl-cats" role="group" aria-label={t("Catégories de mots", "Word categories")}>
             <button type="button" aria-pressed={cats.length === 0} className={cats.length === 0 ? "active" : ""} onClick={() => setCats([])}>{t("🎲 Toutes", "🎲 All")}</button>
             {STUDENT_CATEGORIES.map((c) => (

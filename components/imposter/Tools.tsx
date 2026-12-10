@@ -31,6 +31,9 @@ export default function ImposterTools({ room, myName }: { room?: RoomView | null
               <button className="btn ghost small" onClick={() => setOpen(null)} aria-label={t("Fermer", "Close")}>✕</button>
             </div>
             {open === "rank" ? <Ranking room={room} myName={myName} /> : <Rules />}
+            {open === "rules" && room?.french && (
+              <p className="notice small">{t("Dans cette salle créée par un élève, le mot secret et les indices sont en français.", "In this room created by a student, the secret word and the clues are in French.")}</p>
+            )}
           </div>
         </div>
       )}

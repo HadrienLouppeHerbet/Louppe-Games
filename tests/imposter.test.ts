@@ -287,6 +287,17 @@ test("student categories: 15 words each, unique words", async () => {
   assert.equal(new Set(words).size, words.length);
 });
 
+test("student rooms: French words, 15 per category, unique", async () => {
+  const { STUDENT_CATEGORIES, STUDENT_WORDS_FR, frenchWordsForCategories } = await import("../lib/imposter/words.ts");
+  for (const c of STUDENT_CATEGORIES) assert.equal(STUDENT_WORDS_FR.filter((w) => w.id === c.id).length, 15, c.id);
+  const words = STUDENT_WORDS_FR.map((w) => w.word.toLowerCase());
+  assert.equal(new Set(words).size, words.length);
+  assert.equal(frenchWordsForCategories([]).length, STUDENT_WORDS_FR.length);
+  const school = frenchWordsForCategories(["School"]);
+  assert.equal(school.length, 15);
+  assert.ok(school.some((w) => w.word === "crayon" && w.category === "École"));
+});
+
 test("3 players: one single round, then the game ends", () => {
   for (const catchHim of [true, false]) {
     const r = fullRoom(3);

@@ -530,6 +530,8 @@ export function viewFor(r: Room, playerId: string | null, admin: boolean) {
     maxPlayers: r.maxPlayers,
     clueMode: r.clueMode,
     englishOnly: !!r.englishOnly,
+    /** salle créée par un élève : mots et indices en français (l'anglais est réservé aux salles du formateur) */
+    french: !!r.host,
     imposterMode: r.imposterMode,
     /** imposteurs de la partie en cours (ou prévus, avant le lancement) */
     imposters: r.imposterIds.length || Math.min(r.imposterCount ?? 1, maxImpostersFor(Math.max(r.players.length, r.maxPlayers))),

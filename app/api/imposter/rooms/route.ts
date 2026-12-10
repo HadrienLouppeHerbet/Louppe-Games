@@ -3,7 +3,7 @@ import { createHosted, hostedName, purgeHosted } from "@/lib/hosted";
 import { body, fail, handle, ok } from "@/lib/http";
 import { createRoom, summarize, viewFor, type ClueMode, type ImposterMode, type Room } from "@/lib/imposter/logic";
 import { listRooms, readRoom, saveRoom } from "@/lib/imposter/repo";
-import { cleanCategories, parseWordList, wordsForCategories } from "@/lib/imposter/words";
+import { cleanCategories, frenchWordsForCategories, parseWordList, wordsForCategories } from "@/lib/imposter/words";
 import { withIdle } from "@/lib/presence";
 
 export const dynamic = "force-dynamic";
@@ -58,8 +58,9 @@ export async function POST(req: Request) {
     const catWords = wordsForCategories(cleanCategories(b.categories));
     if (!options.customWords.length) options.customWords = catWords;
     if (student) {
-      // un élève crée une salle temporaire dont il est l'hôte (lancée par lui, mots du jeu des catégories choisies)
-      const customWords = catWords;
+      // un élève crée une salle temporaire dont il est l'hôte (lancée par lui) : mots EN FRANÇAIS des catégories
+      // choisies ; les mots anglais et la vérification « anglais uniquement » sont réservés aux salles du formateur
+      const customWords = frenchWordsForCategories(cleanCategories(b.categories));
       const room = await createHosted("imposter", student.name, async () => {
         const r = createRoom({ ...options, name: hostedName(b.name, student.name), autoStart: false, customWords, presetName: null, englishOnly: false });
         r.host = student.name;

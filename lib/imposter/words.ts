@@ -106,6 +106,60 @@ export const BUILTIN_WORDS: WordEntry[] = Object.entries(raw).flatMap(([category
 
 export const CATEGORIES = Object.keys(raw);
 
+/**
+ * Mots en français des salles créées par les élèves (ils jouent entre eux, sans le formateur) :
+ * les mots anglais sont réservés aux salles du formateur. Clé : id de STUDENT_CATEGORIES.
+ */
+const rawFr: Record<string, [string, string][]> = {
+  Movies: [
+    ["Titanic", "Avatar"], ["Harry Potter", "Le Hobbit"], ["La Reine des neiges", "Vaiana"], ["Spider-Man", "Batman"],
+    ["Shrek", "Kung Fu Panda"], ["Star Wars", "Dune"], ["Le Roi lion", "Le Livre de la jungle"], ["Toy Story", "Cars"],
+    ["Jurassic Park", "King Kong"], ["Fast and Furious", "Mission impossible"], ["Les Minions", "L'Âge de glace"], ["Astérix et Obélix", "Les Visiteurs"],
+    ["Le Monde de Nemo", "La Petite Sirène"], ["Iron Man", "Captain America"], ["James Bond", "Indiana Jones"],
+  ],
+  School: [
+    ["formateur", "directeur"], ["crayon", "stylo"], ["devoirs", "contrôle"], ["salle informatique", "salle de classe"],
+    ["sac à dos", "trousse"], ["règle", "gomme"], ["tableau", "écran"], ["cour de récré", "cantine"],
+    ["emploi du temps", "calendrier"], ["cahier", "manuel"], ["calculatrice", "compas"], ["bus scolaire", "taxi"],
+    ["bulletin", "diplôme"], ["colle", "ciseaux"], ["camarade", "meilleur ami"],
+  ],
+  TikTok: [
+    ["like", "partage"], ["abonné", "fan"], ["influenceur", "youtubeur"], ["filtre", "emoji"],
+    ["live", "story"], ["hashtag", "pseudo"], ["tendance", "mème"], ["challenge danse", "blague"],
+    ["commentaire", "message"], ["selfie", "photo"], ["ring light", "caméra"], ["son", "chanson"],
+    ["notification", "alarme"], ["scroller", "swiper"], ["viral", "célèbre"],
+  ],
+  "Car brands": [
+    ["Renault", "Peugeot"], ["Citroën", "Dacia"], ["Ferrari", "Lamborghini"], ["Porsche", "Audi"],
+    ["BMW", "Mercedes"], ["Volkswagen", "Opel"], ["Toyota", "Honda"], ["Fiat", "Alfa Romeo"],
+    ["Ford", "Chevrolet"], ["Jeep", "Land Rover"], ["Mini", "Smart"], ["Kia", "Hyundai"],
+    ["Tesla", "BYD"], ["Bugatti", "McLaren"], ["Suzuki", "Mazda"],
+  ],
+  Sports: [
+    ["football", "rugby"], ["tennis", "badminton"], ["natation", "plongée"], ["basket", "volley"],
+    ["ski", "snowboard"], ["boxe", "karaté"], ["vélo", "course à pied"], ["golf", "bowling"],
+    ["handball", "balle aux prisonniers"], ["judo", "lutte"], ["équitation", "rodéo"], ["surf", "voile"],
+    ["escalade", "randonnée"], ["ping-pong", "squash"], ["hockey sur glace", "patinage artistique"],
+  ],
+  "Clothing brands": [
+    ["Nike", "Adidas"], ["Puma", "Reebok"], ["Lacoste", "Ralph Lauren"], ["Zara", "H&M"],
+    ["Gucci", "Louis Vuitton"], ["Levi's", "Diesel"], ["The North Face", "Columbia"], ["Vans", "Converse"],
+    ["Supreme", "Stussy"], ["Shein", "Primark"], ["Uniqlo", "Gap"], ["Jordan", "Under Armour"],
+    ["Kappa", "Fila"], ["Dior", "Chanel"], ["Timberland", "Dr. Martens"],
+  ],
+  Dishes: [
+    ["lasagnes", "spaghettis bolognaise"], ["sushis", "ramen"], ["tacos", "burrito"], ["couscous", "tajine"],
+    ["paella", "risotto"], ["fish and chips", "poulet frit"], ["kebab", "wrap"], ["quiche", "omelette"],
+    ["raclette", "fondue"], ["curry", "chili con carne"], ["steak frites", "poulet rôti"], ["ratatouille", "soupe de légumes"],
+    ["purée", "frites"], ["crêpes", "gaufres"], ["nuggets", "poisson pané"],
+  ],
+};
+
+/** Mots français des salles d'élèves ; la catégorie (montrée à l'imposteur) est le libellé français sans l'emoji. */
+export const STUDENT_WORDS_FR: (WordEntry & { id: string })[] = STUDENT_CATEGORIES.flatMap((c) =>
+  (rawFr[c.id] ?? []).map(([word, decoy]) => ({ word, decoy, category: c.fr.replace(/^\S+\s+/, ""), id: c.id })),
+);
+
 /** Garde seulement les catégories proposées (STUDENT_CATEGORIES), sans doublon. */
 export const cleanCategories = (cats: unknown): string[] =>
   Array.isArray(cats) ? [...new Set(cats.filter((c): c is string => STUDENT_CATEGORIES.some((x) => x.id === c)))] : [];
@@ -113,6 +167,10 @@ export const cleanCategories = (cats: unknown): string[] =>
 /** Mots du jeu des catégories choisies (aucune : liste vide = toute la liste intégrée). */
 export const wordsForCategories = (cats: string[]): WordEntry[] =>
   cats.length ? BUILTIN_WORDS.filter((w) => cats.includes(w.category ?? "")) : [];
+
+/** Salle d'élève : mots français des catégories choisies (aucune : toutes). */
+export const frenchWordsForCategories = (cats: string[]): WordEntry[] =>
+  STUDENT_WORDS_FR.filter((w) => !cats.length || cats.includes(w.id)).map(({ word, decoy, category }) => ({ word, decoy, category }));
 
 /**
  * Parse the teacher's custom list. One entry per line:
