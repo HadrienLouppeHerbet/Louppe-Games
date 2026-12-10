@@ -18,7 +18,11 @@
 .ds-maps { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
 .ds-map { padding: 6px; }
 .ds-map img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 9px; display: block; }
+.ds-map { position: relative; }
 .ds-map span { font-weight: 700; font-size: .9rem; }
+.ds-map .ds-done { position: absolute; top: 10px; right: 10px; padding: 2px 7px; border-radius: 999px; background: var(--green); color: #052a18; font-size: .75rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.ds-progress { font-size: .78rem; font-weight: 800; color: var(--muted); }
+.ds-progress.full { color: var(--green); }
 
 .ds-result.win { border-color: var(--glow); box-shadow: 0 0 30px rgba(255, 213, 107, 0.35); }
 .ds-result-stats { display: flex; gap: 22px; justify-content: center; font-size: 1.3rem; flex-wrap: wrap; }
@@ -32,7 +36,12 @@
 .ds-rank .pts { width: 70px; text-align: right; color: var(--glow); font-weight: 800; font-size: .9rem; }
 .ds-rank .ds-gap { justify-content: center; color: var(--muted); border: 0; }
 .ds-noav { width: 30px; text-align: center; }
-.ds-page .rank-tabs { grid-template-columns: repeat(3, 1fr); }
+.ds-page .rank-tabs, .ds-tabs3 { grid-template-columns: repeat(3, 1fr); }
+.ds-mine { background: rgba(4, 14, 38, 0.45); border: 1px solid var(--glass-line); border-radius: 12px; padding: 10px 12px; }
+.ds-mine-maps { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.ds-mine-maps span { font-size: .78rem; padding: 3px 8px; border-radius: 999px; background: rgba(156, 195, 255, 0.12); color: var(--muted); font-variant-numeric: tabular-nums; }
+.ds-mine-maps span.ok { background: rgba(79, 214, 154, 0.18); color: var(--snow); }
+.ds-mine-maps b { font-weight: 700; }
 .ds-rules ul { margin: 0; padding-left: 20px; }
 .ds-rules li + li { margin-top: 6px; }
 

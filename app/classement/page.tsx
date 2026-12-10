@@ -7,6 +7,7 @@ import { api, useSession } from "@/lib/client";
 import { GAMES } from "@/lib/games";
 import { useLang } from "@/lib/i18n";
 import { Modal } from "@/components/common";
+import DogTimes from "@/components/dogshepherd/Times";
 import { ALL, avgPlace, classRanking, placeOf, studentRanking, type Place, type Stats } from "@/lib/leaderView";
 import { GAME_COEF } from "@/lib/gameCoef";
 import type { LeaderRow } from "@/lib/points";
@@ -134,6 +135,9 @@ export default function Classement() {
                 </div>
               )}
             </section>
+
+            {/* Dog Shepherd : ses classements par temps (un par mode) */}
+            {game === "dog-shepherd" && view === "eleves" && <DogTimes />}
 
             {/* sa place dans chaque jeu */}
             {data.registered && (

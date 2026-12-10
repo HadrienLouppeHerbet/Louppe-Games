@@ -25,8 +25,9 @@ export async function POST(req: Request) {
       const where = `${mode.fr} · ${map?.name.fr ?? res.map}`;
       const whereEn = `${mode.en} · ${map?.name.en ?? res.map}`;
       const time = formatTime(res.ticks);
-      const rank = res.rank ? ` · ${res.rank}${res.rank === 1 ? "er" : "e"} du classement` : "";
-      const rankEn = res.rank ? ` · #${res.rank} on the leaderboard` : "";
+      // classé : sa place (moyenne des 7 cartes) ; sinon sa progression dans le mode
+      const rank = res.rank ? ` · ${res.rank}${res.rank === 1 ? "er" : "e"} du classement` : ` · ${res.done}/${res.maps} cartes réussies`;
+      const rankEn = res.rank ? ` · #${res.rank} on the leaderboard` : ` · ${res.done}/${res.maps} maps done`;
       await addHistory(me.id, {
         game: GAME,
         room: where,

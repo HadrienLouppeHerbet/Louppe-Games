@@ -156,7 +156,7 @@ test("Dog Shepherd : temps affiché", () => {
 });
 
 test("Dog Shepherd serveur : rejeu, refus des parties trafiquées, classement et points", async () => {
-  const { startRun, finishRun, ranking, dogStats } = await import("../lib/dogshepherd/records.ts");
+  const { startRun, finishRun, ranking, dogStats, progress, removeBest } = await import("../lib/dogshepherd/records.ts");
   const { kv } = await import("../lib/store.ts");
   // partie lancée « il y a 10 minutes » (le temps rejoué ne peut pas dépasser le temps écoulé)
   const play = async (sid: string, ago = 600_000) => {
@@ -183,14 +183,37 @@ test("Dog Shepherd serveur : rejeu, refus des parties trafiquées, classement et
   assert.equal(res.ticks, c.g.over!.tick, "temps du rejeu = temps joué");
   assert.equal(res.perfect, c.g.over!.perfect);
   assert.ok(res.perfect, JSON.stringify(res));
-  {
-    assert.equal(res.rank, 1);
-    assert.equal(res.points, 250); // 1er en facile
-    assert.equal((await ranking("facile"))[0].id, "eleve-b");
-    const st = (await dogStats()).get("eleve-b")!;
-    assert.equal(st.pts, 250);
-    assert.ok(st.games >= 1 && st.wins >= 1);
-  }
+  // une seule carte réussie : pas encore classé
+  assert.equal(res.done, 1);
+  assert.equal(res.mapBest, res.ticks);
+  assert.equal(res.rank, null);
+  assert.equal((await ranking("facile")).length, 0);
+  assert.equal((await progress("eleve-b")).facile["07-lande"], res.ticks);
+
+  // les 6 autres cartes déjà réussies (posées à la main), puis la lande rejouée : classé sur la moyenne des 7
+  const t = (await kv.get<Record<string, Record<string, unknown>>>("ds:times:facile"))!;
+  for (const m of MAPS) if (m.id !== "07-lande") t["eleve-b"][m.id] = { ticks: 900, dog: "labrador_noir", at: Date.now() };
+  await kv.set("ds:times:facile", t);
+  const e = await play("eleve-b");
+  const res2 = await finishRun(e.r.runId, e.log, { id: "eleve-b" });
+  assert.equal(res2.done, 7);
+  assert.equal(res2.newBest, false, "même partie, même temps : pas un nouveau record");
+  assert.equal(res2.rank, 1);
+  assert.equal(res2.points, 250); // 1er en facile
+  assert.ok(Math.abs(res2.avg! - (900 * 6 + res.ticks) / 7) < 1e-9);
+  const rows = await ranking("facile");
+  assert.equal(rows[0].id, "eleve-b");
+  const st = (await dogStats()).get("eleve-b")!;
+  assert.equal(st.pts, 250);
+  assert.ok(st.games >= 2 && st.wins >= 2);
+  // formateur : retirer un temps → plus classé
+  await removeBest("facile", "eleve-b", "02-alpage");
+  assert.equal((await ranking("facile")).length, 0);
+
+  // anciens temps (un seul par mode) : repris comme meilleur temps de leur carte
+  await kv.set("ds:best:normal", { "eleve-z": { ticks: 1234, map: "03-berge", dog: "border_collie", at: 1 } });
+  assert.equal((await progress("eleve-z")).normal["03-berge"], 1234);
+  assert.equal(await kv.get("ds:best:normal"), null);
   // partie trop rapide par rapport au temps réellement écoulé : refusée
   const d = await play("eleve-c", 1000);
   await assert.rejects(() => finishRun(d.r.runId, d.log, { id: "eleve-c" }), /invalide/);
