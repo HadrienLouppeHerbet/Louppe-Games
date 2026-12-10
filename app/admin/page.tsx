@@ -8,10 +8,14 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import AdminGate from "@/components/AdminGate";
 import SiteQr from "@/components/SiteQr";
-import { GAMES } from "@/lib/games";
+import { GAMES, SOON_GAMES } from "@/lib/games";
 import { api, useSession } from "@/lib/client";
 
 const LAST_KEY = "admin-carrousel";
+
+/** Jeux jouables, puis jeux en cours de développement (affichés, mais sans salles à gérer). */
+const ALL = [...GAMES, ...SOON_GAMES];
+const isDev = (slug: string) => SOON_GAMES.some((g) => g.slug === slug);
 
 type Stat = { rooms: number; players: number; playing: number };
 
@@ -47,11 +51,11 @@ export default function AdminHome() {
   const { session } = useSession();
   const stats = useStats();
   const [active, setActive] = useState(0);
-  const n = GAMES.length;
+  const n = ALL.length;
 
   useEffect(() => {
     try {
-      const i = GAMES.findIndex((g) => g.slug === localStorage.getItem(LAST_KEY));
+      const i = ALL.findIndex((g) => g.slug === localStorage.getItem(LAST_KEY));
       if (i > 0) setActive(i);
     } catch {}
   }, []);
@@ -61,7 +65,7 @@ export default function AdminHome() {
       const k = ((i % n) + n) % n;
       setActive(k);
       try {
-        localStorage.setItem(LAST_KEY, GAMES[k].slug);
+        localStorage.setItem(LAST_KEY, ALL[k].slug);
       } catch {}
     },
     [n],
@@ -110,8 +114,9 @@ export default function AdminHome() {
 
         <section className="fm-stage" onWheel={onWheel} aria-roledescription="carrousel" aria-label="Jeux">
           <button className="fm-arrow left" aria-label="Jeu précédent" onClick={() => go(active - 1)}>‹</button>
-          {GAMES.map((g, i) => {
+          {ALL.map((g, i) => {
             const d = offset(i);
+            const dev = isDev(g.slug);
             const s = stats[g.slug];
             const center = d === 0;
             return (
@@ -127,12 +132,14 @@ export default function AdminHome() {
                   {g.image ? <img src={g.image} alt="" /> : <span>{g.emoji}</span>}
                 </div>
                 <div className="fm-info">
-                  <span className="badge gold">{g.subject}</span>
+                  <span className="badge gold">{dev ? "🛠️ En développement" : g.subject}</span>
                   <h2>{g.name}</h2>
                   <p className="fm-short">{g.short}</p>
                   <p className="fm-desc">{g.description}</p>
                   <div className="fm-stats">
-                    {!s ? (
+                    {dev ? (
+                      <span className="muted">Pas encore jouable (« Bientôt » sur l'accueil des élèves).</span>
+                    ) : !s ? (
                       <span className="muted">…</span>
                     ) : s.rooms === 0 ? (
                       <span className="muted">Aucune salle ouverte</span>
@@ -144,7 +151,11 @@ export default function AdminHome() {
                       </>
                     )}
                   </div>
-                  <Link className="btn fm-go" href={`/admin/${g.slug}`} tabIndex={center ? 0 : -1}>Gérer les salles →</Link>
+                  {dev ? (
+                    <button className="btn fm-go" disabled>En cours de développement</button>
+                  ) : (
+                    <Link className="btn fm-go" href={`/admin/${g.slug}`} tabIndex={center ? 0 : -1}>Gérer les salles →</Link>
+                  )}
                 </div>
               </article>
             );
@@ -153,13 +164,13 @@ export default function AdminHome() {
         </section>
 
         <nav className="fm-strip" aria-label="Tous les jeux">
-          {GAMES.map((g, i) => {
+          {ALL.map((g, i) => {
             const s = stats[g.slug];
             return (
               <button key={g.slug} className={`fm-mini ${i === active ? "active" : ""}`} aria-current={i === active} onClick={() => go(i)}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 {g.image ? <img src={g.image} alt="" /> : <span className="fm-mini-emoji">{g.emoji}</span>}
-                <span className="fm-mini-name">{g.name}</span>
+                <span className="fm-mini-name">{g.name}{isDev(g.slug) && " 🛠️"}</span>
                 {!!s?.rooms && <span className="fm-mini-count" title={`${plural(s.rooms, "salle")} ouverte(s)`}>{s.rooms}</span>}
               </button>
             );

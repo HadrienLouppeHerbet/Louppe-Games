@@ -96,7 +96,7 @@ export const GAMES: GameInfo[] = [
   },
 ];
 
-/** Jeux annoncés : seulement sur l'accueil (tampon « Bientôt », bouton Jouer grisé), ni classement ni admin. */
+/** Jeux en cours de développement : « Bientôt » sur l'accueil (bouton Jouer grisé), « En développement » dans l'espace formateur, pas de classement. */
 export const SOON_GAMES: GameInfo[] = [
   {
     slug: "dog-shepper",
