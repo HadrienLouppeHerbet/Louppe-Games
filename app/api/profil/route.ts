@@ -1,7 +1,7 @@
 import { currentStudent } from "@/lib/auth";
 import { body, fail, handle, ok } from "@/lib/http";
 import { getHistory } from "@/lib/history";
-import { changePassword, setAvatar } from "@/lib/school";
+import { changePassword, setAvatar, setNewPassword } from "@/lib/school";
 
 export const dynamic = "force-dynamic";
 
@@ -21,6 +21,11 @@ export async function POST(req: Request) {
     if (!me?.id) return fail("Réservé aux élèves inscrits.", 401);
     const b = await body<{ action?: string; avatar?: unknown; old?: string; new?: string }>(req);
     if (b.action === "avatar") return ok({ avatar: await setAvatar(me.id, b.avatar) });
+    // après une réinitialisation par le formateur (« 1234 ») : nouveau mot de passe obligatoire
+    if (b.action === "newPassword") {
+      await setNewPassword(me.id, String(b.new ?? ""));
+      return ok({ done: true });
+    }
     if (b.action === "password") {
       await changePassword(me.id, String(b.old ?? ""), String(b.new ?? ""));
       return ok({ done: true });

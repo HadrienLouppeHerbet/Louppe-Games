@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Courier_Prime, Mountains_of_Christmas, Nunito, Sancreek, Special_Elite } from "next/font/google";
 import WinterScene from "@/components/WinterScene";
 import { InstallCapture } from "@/components/InstallApp";
+import MustChangePassword from "@/components/MustChangePassword";
 import { LangProvider } from "@/lib/i18n";
 import "./globals.css";
 import "./games.css";
@@ -37,7 +38,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         <WinterScene />
         <InstallCapture />
-        <LangProvider>{children}</LangProvider>
+        <LangProvider>
+          {children}
+          <MustChangePassword />
+        </LangProvider>
       </body>
     </html>
   );

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ANIMALS, cleanAvatar, DEFAULT_AVATAR, fitFor, HATS, isLegacyAvatar, randomAvatar } from "../lib/avatar/avatar.ts";
 import { existsSync } from "node:fs";
-import { changePassword, checkStudentPassword, rawSchool, createClass, deleteClass, findStudent, publicList, register, resetPassword, setAvatar } from "../lib/school.ts";
+import { changePassword, checkStudentPassword, rawSchool, createClass, deleteClass, deleteStudent, findStudent, publicList, register, renameStudent, resetPassword, setAvatar, setNewPassword } from "../lib/school.ts";
 
 test("classes, registration, passwords", async () => {
   const c = await createClass("4e A");
@@ -19,12 +19,29 @@ test("classes, registration, passwords", async () => {
   const list = await publicList();
   assert.deepEqual(list.classes[0].students, [{ id: st.id, name: "Léa MARTIN" }]);
   assert.ok(!JSON.stringify(list).includes(st.hash));
+  await assert.rejects(() => setNewPassword(st.id, "nouveau"), /profil/); // pas de réinitialisation en cours
   const pw = await resetPassword(st.id);
-  assert.match(pw, /^[a-z]+-\d{3}$/);
-  assert.ok(checkStudentPassword((await findStudent(st.id))!, pw));
+  assert.equal(pw, "1234");
+  assert.ok(checkStudentPassword((await findStudent(st.id))!, "1234"));
+  assert.equal((await findStudent(st.id))!.mustChange, true);
   await assert.rejects(() => changePassword(st.id, "soleil", "nouveau"));
-  await changePassword(st.id, pw, "nouveau");
+  await assert.rejects(() => setNewPassword(st.id, "1234"), /1234/);
+  await setNewPassword(st.id, "nouveau");
   assert.ok(checkStudentPassword((await findStudent(st.id))!, "nouveau"));
+  assert.ok(!(await findStudent(st.id))!.mustChange);
+  await assert.rejects(() => setNewPassword(st.id, "encore"), /profil/); // une seule fois
+  // changer son mot de passe depuis le profil efface aussi l'obligation
+  await resetPassword(st.id);
+  await assert.rejects(() => changePassword(st.id, "1234", "1234"), /différent/);
+  await changePassword(st.id, "1234", "nouveau");
+  assert.ok(!(await findStudent(st.id))!.mustChange);
+  // le formateur corrige le nom
+  const other = await register({ prenom: "Tom", nom: "Petit", name: "Tom PETIT" }, c.id, "soleil");
+  await assert.rejects(() => renameStudent(other.id, { prenom: "Léa", nom: "Martin", name: "Léa MARTIN" }), /déjà/);
+  await renameStudent(other.id, { prenom: "Thomas", nom: "Petit", name: "Thomas PETIT" });
+  assert.equal((await findStudent(other.id))!.name, "Thomas PETIT");
+  assert.ok(!JSON.stringify(await rawSchool()).includes("Thomas"));
+  await deleteStudent(other.id);
   // ancien mot de passe : 10 erreurs au plus, puis blocage (même le bon est refusé)
   for (let i = 0; i < 10; i++) await assert.rejects(() => changePassword(st.id, "faux" + i, "autre22"), /incorrect/);
   await assert.rejects(() => changePassword(st.id, "nouveau", "autre22"), /Trop d.essais/);

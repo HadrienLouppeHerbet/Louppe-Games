@@ -91,7 +91,7 @@ export function usePoll<T>(fn: (() => Promise<T>) | null, ms: number) {
 }
 
 export type Session = {
-  student: { prenom: string; nom: string; name: string; id?: string; classe?: string; avatar?: import("@/lib/avatar/avatar").AvatarConfig | null } | null;
+  student: { prenom: string; nom: string; name: string; id?: string; classe?: string; avatar?: import("@/lib/avatar/avatar").AvatarConfig | null; mustChange?: boolean } | null;
   admin: boolean;
   /** compte formateur ou élève de la classe Formateur : crée et pilote les salles */
   staff: boolean;

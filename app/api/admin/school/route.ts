@@ -1,8 +1,8 @@
-import { isAdmin } from "@/lib/auth";
+import { isAdmin, makeStudent } from "@/lib/auth";
 import { deleteHistory } from "@/lib/history";
 import { deletePoints } from "@/lib/points";
 import { body, fail, handle, ok } from "@/lib/http";
-import { adminList, createClass, deleteClass, deleteStudent, moveStudent, renameClass, resetPassword } from "@/lib/school";
+import { adminList, createClass, deleteClass, deleteStudent, moveStudent, renameClass, renameStudent, resetPassword } from "@/lib/school";
 
 export const dynamic = "force-dynamic";
 
@@ -17,7 +17,7 @@ export async function GET() {
 export async function POST(req: Request) {
   return handle(async () => {
     if (!(await isAdmin())) return fail("Accès réservé au formateur.", 401);
-    const b = await body<{ action?: string; id?: string; name?: string; classId?: string }>(req);
+    const b = await body<{ action?: string; id?: string; name?: string; classId?: string; prenom?: string; nom?: string }>(req);
     const id = String(b.id ?? "");
     switch (b.action) {
       case "createClass":
@@ -31,6 +31,12 @@ export async function POST(req: Request) {
         break;
       case "resetPassword":
         return ok({ ...(await adminList()), password: await resetPassword(id) });
+      case "renameStudent": {
+        const s = makeStudent(String(b.prenom ?? ""), String(b.nom ?? ""));
+        if (!s) return fail("Indique le prénom (2 lettres au moins) et le nom.");
+        await renameStudent(id, s);
+        break;
+      }
       case "moveStudent":
         await moveStudent(id, String(b.classId ?? ""));
         break;

@@ -95,6 +95,8 @@ export type Student = {
   id?: string;
   classe?: string;
   avatar?: AvatarConfig | null;
+  /** mot de passe réinitialisé par le formateur : à changer avant de jouer */
+  mustChange?: boolean;
 };
 
 const cleanPart = (s: string) =>
@@ -139,7 +141,7 @@ export async function currentStudent(): Promise<Student | null> {
     const st = school.students.find((x) => x.id === regId);
     if (st) {
       const classe = school.classes.find((c) => c.id === st.classId)?.name;
-      return { prenom: st.prenom, nom: st.nom, name: st.name, id: st.id, classe, avatar: st.avatar };
+      return { prenom: st.prenom, nom: st.nom, name: st.name, id: st.id, classe, avatar: st.avatar, ...(st.mustChange ? { mustChange: true } : {}) };
     }
   }
   const raw = jar.get(STUDENT_COOKIE)?.value;

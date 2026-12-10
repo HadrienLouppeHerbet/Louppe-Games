@@ -6,7 +6,7 @@ import type { AvatarConfig } from "@/lib/avatar/avatar";
 import { api } from "@/lib/client";
 
 type Classe = { id: string; name: string };
-type Eleve = { id: string; prenom: string; nom: string; name: string; classId: string; avatar: AvatarConfig | null; createdAt: number };
+type Eleve = { id: string; prenom: string; nom: string; name: string; classId: string; avatar: AvatarConfig | null; createdAt: number; mustChange?: boolean; locked?: boolean };
 type Data = { classes: Classe[]; students: Eleve[]; password?: string; dedicatedKey?: boolean };
 
 export default function AdminClasses() {
@@ -25,6 +25,7 @@ function Classes() {
   const [reset, setReset] = useState<{ name: string; password: string } | null>(null);
   const [confirm, setConfirm] = useState<string | null>(null);
   const [open, setOpen] = useState<Set<string>>(new Set()); // classes dépliées ; toutes pliées au départ
+  const [edit, setEdit] = useState<{ id: string; prenom: string; nom: string } | null>(null); // élève en cours de renommage
 
   const load = () => api<Data>("/api/admin/school").then(setData).catch((e) => setErr((e as Error).message));
   useEffect(() => {
@@ -82,7 +83,7 @@ function Classes() {
         <div className="card stack center" style={{ borderColor: "var(--glow)" }}>
           <div>Nouveau mot de passe de <b>{reset.name}</b> :</div>
           <div style={{ fontSize: "2rem", fontWeight: 900, letterSpacing: ".05em" }} className="gold">{reset.password}</div>
-          <div className="small muted">Donne-le à l'élève : il ne sera plus affiché ensuite. L'élève pourra le changer dans « Mon avatar ».</div>
+          <div className="small muted">Donne-le à l'élève : à sa prochaine connexion, il devra choisir un nouveau mot de passe avant de jouer.</div>
           <button className="btn ghost small" onClick={() => setReset(null)}>J'ai noté</button>
         </div>
       )}
@@ -133,13 +134,31 @@ function Classes() {
               )}
             </div>
             {isOpen && list.length === 0 && <p className="small muted" style={{ margin: 0 }}>Aucun élève inscrit dans cette classe.</p>}
-            {isOpen && list.map((s) => (
+            {isOpen && list.map((s) => edit?.id === s.id ? (
+              <form
+                key={s.id}
+                className="row student-row"
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  if (await act({ action: "renameStudent", id: s.id, prenom: edit.prenom, nom: edit.nom })) setEdit(null);
+                }}
+              >
+                <input value={edit.prenom} maxLength={25} placeholder="Prénom" aria-label="Prénom" autoFocus onChange={(e) => setEdit({ ...edit, prenom: e.target.value })} style={{ flex: 1, minWidth: 120 }} />
+                <input value={edit.nom} maxLength={25} placeholder="Nom" aria-label="Nom" onChange={(e) => setEdit({ ...edit, nom: e.target.value })} style={{ flex: 1, minWidth: 120 }} />
+                <button className="btn small" disabled={busy || !edit.prenom.trim() || !edit.nom.trim()}>Enregistrer</button>
+                <button type="button" className="btn ghost small" onClick={() => setEdit(null)}>Annuler</button>
+              </form>
+            ) : (
               <div key={s.id} className="row between student-row">
                 <span className="row" style={{ gap: 10 }}>
                   {s.avatar ? <AvatarView avatar={s.avatar} size={40} crop="tete" /> : <span className="avatar-empty">🎨</span>}
                   <b>{s.name}</b>
+                  {s.mustChange && <span className="badge" title="Mot de passe 1234 : l'élève doit en choisir un nouveau à sa prochaine connexion">🔑 1234</span>}
                 </span>
                 <span className="row">
+                  <button className="btn ghost small" disabled={busy} title="Modifier le prénom et le nom" onClick={() => setEdit({ id: s.id, prenom: s.locked ? "" : s.prenom, nom: s.locked ? "" : s.nom })}>
+                    ✏️ Nom
+                  </button>
                   <select style={{ width: "auto" }} value={s.classId} disabled={busy} onChange={(e) => act({ action: "moveStudent", id: s.id, classId: e.target.value })} aria-label="Classe">
                     {!c.id && <option value={s.classId}>—</option>}
                     {data.classes.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
@@ -152,7 +171,7 @@ function Classes() {
                       if (d?.password) setReset({ name: s.name, password: d.password });
                     }}
                   >
-                    🔑 Réinitialiser le mot de passe
+                    🔑 Mot de passe → 1234
                   </button>
                   {confirm === `st:${s.id}` ? (
                     <>

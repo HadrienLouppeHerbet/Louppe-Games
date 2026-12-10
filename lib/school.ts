@@ -20,6 +20,8 @@ export type Registered = {
   hash: string;
   avatar: AvatarConfig | null;
   createdAt: number;
+  /** mot de passe réinitialisé par le formateur (RESET_PASSWORD) : à changer à la prochaine connexion */
+  mustChange?: boolean;
   /** nom chiffré illisible avec les clés actuelles : on le conserve tel quel */
   locked?: string;
 };
@@ -107,12 +109,8 @@ function validPassword(pw: string) {
   if (pw.length < MIN_PASSWORD) throw new GameError(`Le mot de passe doit contenir au moins ${MIN_PASSWORD} caractères.`);
   if (pw.length > 64) throw new GameError("Le mot de passe est trop long.");
 }
-/** Mot de passe facile à lire et à recopier (ex. « loup-482 »). */
-function friendlyPassword() {
-  const words = ["loup", "ours", "lynx", "aigle", "renard", "castor", "hibou", "chamois", "biche", "lapin", "phoque", "pingouin", "tigre", "zebre", "koala", "panda"];
-  const n = randomBytes(2).readUInt16BE(0);
-  return `${words[n % words.length]}-${100 + (n % 900)}`;
-}
+/** Mot de passe donné par le formateur quand il réinitialise : l'élève doit le changer à sa prochaine connexion. */
+export const RESET_PASSWORD = "1234";
 
 /* -------------------------------- vues -------------------------------- */
 
@@ -167,7 +165,7 @@ export async function adminList() {
     dedicatedKey: dedicatedKey(),
     classes: [...s.classes].sort((a, b) => compareClasses(a.name, b.name)),
     students: s.students
-      .map(({ id, prenom, nom, name, classId, avatar, createdAt }) => ({ id, prenom, nom, name, classId, avatar, createdAt }))
+      .map(({ id, prenom, nom, name, classId, avatar, createdAt, mustChange, locked }) => ({ id, prenom, nom, name, classId, avatar, createdAt, mustChange: !!mustChange, locked: !!locked }))
       .sort((a, b) => a.nom.localeCompare(b.nom, "fr") || a.prenom.localeCompare(b.prenom, "fr")),
   };
 }
@@ -214,13 +212,27 @@ export function deleteClass(id: string) {
   });
 }
 
-export function resetPassword(id: string) {
+/** Mot de passe remis à RESET_PASSWORD (« 1234 ») : l'élève devra en choisir un autre à sa prochaine connexion. */
+export async function resetPassword(id: string) {
+  const pw = await mutate((s) => {
+    const st = s.students.find((x) => x.id === id);
+    if (!st) throw new GameError("Élève introuvable.");
+    Object.assign(st, hashPassword(RESET_PASSWORD), { mustChange: true });
+    return RESET_PASSWORD;
+  });
+  await kv.del(`rl:eleve:${id}`); // l'élève bloqué par trop d'essais peut se reconnecter tout de suite
+  return pw;
+}
+
+/** Le formateur corrige le prénom et le nom (déjà nettoyés par makeStudent) d'un élève inscrit. */
+export function renameStudent(id: string, student: { prenom: string; nom: string; name: string }) {
   return mutate((s) => {
     const st = s.students.find((x) => x.id === id);
     if (!st) throw new GameError("Élève introuvable.");
-    const pw = friendlyPassword();
-    Object.assign(st, hashPassword(pw));
-    return pw;
+    if (s.students.some((x) => x.id !== id && x.name.toLowerCase() === student.name.toLowerCase()))
+      throw new GameError("Un autre élève inscrit porte déjà ce nom.");
+    Object.assign(st, student);
+    delete st.locked; // nom illisible remplacé par le nouveau, qui sera chiffré avec la clé actuelle
   });
 }
 
@@ -264,8 +276,22 @@ export async function setAvatar(id: string, avatar: unknown) {
   });
 }
 
+/** Nouveau mot de passe choisi par l'élève juste après une réinitialisation (sans redemander « 1234 »). */
+export async function setNewPassword(id: string, newPw: string) {
+  validPassword(newPw);
+  if (newPw === RESET_PASSWORD) throw new GameError("Choisis un mot de passe différent de 1234.");
+  return mutate((s) => {
+    const st = s.students.find((x) => x.id === id);
+    if (!st) throw new GameError("Élève introuvable.");
+    if (!st.mustChange) throw new GameError("Utilise « Changer mon mot de passe » dans ton profil.");
+    Object.assign(st, hashPassword(newPw));
+    delete st.mustChange;
+  });
+}
+
 export async function changePassword(id: string, oldPw: string, newPw: string) {
   validPassword(newPw);
+  if (newPw === oldPw) throw new GameError("Le nouveau mot de passe doit être différent de l'ancien.");
   // même limite d'essais que la connexion (app/api/session/inscrit) : 10 erreurs, puis 15 minutes d'attente
   const rl = `rl:eleve:${id}`;
   if (((await kv.get<number>(rl)) ?? 0) >= 10) throw new GameError("Trop d'essais. Réessaie dans 15 minutes.");
@@ -275,6 +301,7 @@ export async function changePassword(id: string, oldPw: string, newPw: string) {
     if (!st) throw new GameError("Élève introuvable.");
     if (!checkStudentPassword(st, oldPw)) return (wrong = true);
     Object.assign(st, hashPassword(newPw));
+    delete st.mustChange;
   });
   if (wrong) {
     await kv.incr(rl, 900);
