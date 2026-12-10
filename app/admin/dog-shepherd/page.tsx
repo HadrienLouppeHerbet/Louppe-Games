@@ -70,7 +70,7 @@ function Rankings() {
                   <li key={r.id}>
                     <span className="pos">{r.rank}</span>
                     {r.avatar ? <AvatarView avatar={r.avatar} size={30} crop="tete" /> : <span className="ds-noav">🐑</span>}
-                    <span className="who" title={`${MAPS.find((m) => m.id === r.map)?.name.fr ?? r.map} · ${DOGS.find((d) => d.id === r.dog)?.fr ?? r.dog} · ${new Date(r.at).toLocaleString("fr-FR")}`}>
+                    <span className="who" title={`${MAPS.find((m) => m.id === r.map)?.name.fr ?? r.map} · ${DOGS.find((d) => d.id === r.dog)?.name ?? r.dog} · ${new Date(r.at).toLocaleString("fr-FR")}`}>
                       {r.name}
                       <span className="small muted"> · {r.classe} · {MAPS.find((m) => m.id === r.map)?.name.fr ?? r.map}</span>
                     </span>

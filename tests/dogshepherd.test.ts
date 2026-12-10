@@ -218,3 +218,55 @@ test("Dog Shepherd : une brebis qui fuit rejoint ses congénères ; seule, elle 
   run(b.g, 12);
   assert.ok(260 - b.s.y > 3 * Math.abs(b.s.x - 400), `seule : droit vers le haut : dx=${b.s.x - 400} dy=${260 - b.s.y}`);
 });
+
+test("Dog Shepherd : chien collé, la brebis accélère un moment", () => {
+  // même brebis, chien collé (22 px) ou juste un peu plus loin (32 px) : distance parcourue en 8 pas
+  const push = (gap: number) => {
+    const g = createGame({ mapId: "07-lande", mode: "facile", seed: 3, dogs: ["border_collie"] });
+    const s = g.sheep[0];
+    s.x = 450;
+    s.y = 300;
+    g.dogs[0].x = 450 - gap;
+    g.dogs[0].y = 300;
+    run(g, 8);
+    return { g, s, moved: s.x - 450 };
+  };
+  const close = push(22), near = push(32);
+  assert.ok(close.s.sprint > 0 && near.s.sprint === 0);
+  assert.ok(close.moved > near.moved * 1.25, `collé ${close.moved} / proche ${near.moved}`);
+  // le chien loin : l'accélération s'arrête au bout d'un moment
+  close.g.dogs[0].x = 100;
+  close.g.dogs[0].y = 100;
+  run(close.g, Math.ceil(TUNING.sprintTime * TICK_RATE) + 1);
+  assert.equal(close.s.sprint, 0);
+});
+
+test("Dog Shepherd : énergie illimitée en facile et normal ; en difficile, épuisée = immobile 3 s", () => {
+  const chase = (mode: "normal" | "difficile") => {
+    const g = createGame({ mapId: "07-lande", mode, seed: 3, dogs: ["border_collie"] });
+    g.mines = [];
+    g.nextWolf = Infinity; // pas de loup pour ce test
+    const s = g.sheep[0];
+    let tiredAt = -1;
+    // le chien suit la brebis de près pendant 20 s
+    for (let i = 0; i < 20 * TICK_RATE && tiredAt < 0; i++) {
+      const ax = s.x - g.dogs[0].x, ay = s.y - g.dogs[0].y, l = Math.hypot(ax, ay) || 1;
+      const k = l > 40 ? 8 : 0;
+      if (step(g, [{ x: Math.round((ax / l) * k), y: Math.round((ay / l) * k), bark: false }]).some((e) => e.type === "tired" && e.sheep === s.id)) tiredAt = g.tick;
+    }
+    return { g, s, tiredAt };
+  };
+  const n = chase("normal");
+  assert.equal(n.tiredAt, -1, "normal : jamais épuisée");
+  assert.equal(n.s.energy, 1);
+  const d = chase("difficile");
+  assert.ok(d.tiredAt > 0, "difficile : finit épuisée");
+  const pos = { x: d.s.x, y: d.s.y };
+  d.g.dogs[0].x = d.s.x - 25;
+  d.g.dogs[0].y = d.s.y;
+  run(d.g, TUNING.tiredTime * TICK_RATE - 2);
+  assert.ok(Math.hypot(d.s.x - pos.x, d.s.y - pos.y) < 20, "reste sur place (au plus poussée par le chien)");
+  run(d.g, 3);
+  assert.equal(d.s.tired, 0);
+  assert.ok(d.s.energy > 0, "repart avec un peu d'énergie");
+});

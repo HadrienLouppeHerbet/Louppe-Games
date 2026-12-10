@@ -18,17 +18,19 @@ export const MAX_TICKS = 20 * 60 * TICK_RATE;
 
 export type Mode = "facile" | "normal" | "difficile";
 export const MODES: Mode[] = ["facile", "normal", "difficile"];
-export const MODE_INFO: Record<Mode, { sheep: number; mines: number; wolves: boolean; fr: string; en: string }> = {
-  facile: { sheep: 6, mines: 0, wolves: false, fr: "Facile", en: "Easy" },
-  normal: { sheep: 10, mines: 4, wolves: false, fr: "Normal", en: "Normal" },
-  difficile: { sheep: 12, mines: 6, wolves: true, fr: "Difficile", en: "Hard" },
+/** `energy` : les brebis se fatiguent (barre d'énergie) ; sinon énergie illimitée */
+export const MODE_INFO: Record<Mode, { sheep: number; mines: number; wolves: boolean; energy: boolean; fr: string; en: string }> = {
+  facile: { sheep: 6, mines: 0, wolves: false, energy: false, fr: "Facile", en: "Easy" },
+  normal: { sheep: 10, mines: 4, wolves: false, energy: false, fr: "Normal", en: "Normal" },
+  difficile: { sheep: 12, mines: 6, wolves: true, energy: true, fr: "Difficile", en: "Hard" },
 };
 
 export type DogKind = "border_collie" | "labrador_noir" | "golden_border";
-export const DOGS: { id: DogKind; fr: string; en: string }[] = [
-  { id: "border_collie", fr: "Border collie", en: "Border collie" },
-  { id: "labrador_noir", fr: "Labrador noir", en: "Black labrador" },
-  { id: "golden_border", fr: "Golden × border", en: "Golden × border" },
+/** Les chiens jouables : leur nom, et leur race (l'identifiant reste celui des images). */
+export const DOGS: { id: DogKind; name: string; breed: { fr: string; en: string } }[] = [
+  { id: "border_collie", name: "Ranger", breed: { fr: "Border collie", en: "Border collie" } },
+  { id: "labrador_noir", name: "Athene", breed: { fr: "Labrador noir", en: "Black labrador" } },
+  { id: "golden_border", name: "Ashe", breed: { fr: "Golden × border", en: "Golden × border" } },
 ];
 
 /** Réglages (pixels de carte, secondes). */
@@ -45,6 +47,17 @@ export const TUNING = {
   /** …avec cette part de sa direction (le reste : à l'opposé du chien) */
   flockPull: 0.65,
   barkBoost: 1.5,
+  /** chien collé à la brebis (centres à moins de tant de pixels) : elle accélère un moment */
+  sprintRadius: 30,
+  sprintBoost: 1.4,
+  sprintTime: 0.5,
+  /** mode difficile : énergie perdue par seconde de fuite (×1 à vitesse normale, plus en accélérant) */
+  energyDrain: 0.13,
+  /** énergie regagnée par seconde au calme */
+  energyRegain: 0.17,
+  /** brebis épuisée : immobile tant de secondes, puis repart avec un peu d'énergie */
+  tiredTime: 3,
+  tiredRefill: 0.35,
   barkTime: 1.2,
   barkCooldown: 2,
   mineTrigger: 9,
@@ -334,7 +347,8 @@ export const isInPen = (w: World, p: V) => inPoly(p.x, p.y, w.penPoly) && distTo
 export type Dir = 0 | 1 | 2 | 3;
 type Body = { id: number; x: number; y: number; px: number; py: number; vx: number; vy: number; dir: Dir; moving: boolean };
 export type Dog = Body & { kind: DogKind; stun: number; barkCd: number; barkFx: number };
-export type Sheep = Body & { state: "free" | "penned" | "down" | "dead"; boost: number; downT: number; stuck: number; nudge: number; nx: number; ny: number; wanderT: number; wx: number; wy: number };
+/** `sprint` : accélération (chien collé) ; `energy` 0 à 1 et `tired` (épuisée) : mode difficile */
+export type Sheep = Body & { state: "free" | "penned" | "down" | "dead"; boost: number; sprint: number; energy: number; tired: number; downT: number; stuck: number; nudge: number; nx: number; ny: number; wanderT: number; wx: number; wy: number };
 export type Wolf = Body & { state: "hunt" | "flee" | "leave"; target: number; ex: number; ey: number; t: number };
 export type Mine = { id: number; x: number; y: number; boomTick: number | null };
 export type GameEvent =
@@ -345,6 +359,7 @@ export type GameEvent =
   | { type: "stun"; dog: number }
   | { type: "wolf"; wolf: number }
   | { type: "wolfFled"; wolf: number }
+  | { type: "tired"; sheep: number }
   | { type: "end" };
 
 export type Input = { x: number; y: number; bark: boolean };
@@ -404,7 +419,7 @@ export function createGame(opts: { mapId: string; mode: Mode; seed: number; dogs
     let p = randomFreeCell(g, (x, y) => far(x, y, gate, 150) && !inPoly(x, y, world.penPoly) && g.dogs.every((d) => far(x, y, d, 120)) && g.sheep.every((s) => far(x, y, s, 30)));
     p ??= randomFreeCell(g, (x, y) => !inPoly(x, y, world.penPoly) && g.sheep.every((s) => far(x, y, s, 20)));
     if (!p) break;
-    g.sheep.push({ ...body(g.nextId++, p.x, p.y), state: "free", boost: 0, downT: 0, stuck: 0, nudge: 0, nx: 0, ny: 0, wanderT: 0, wx: 0, wy: 0 });
+    g.sheep.push({ ...body(g.nextId++, p.x, p.y), state: "free", boost: 0, sprint: 0, energy: 1, tired: 0, downT: 0, stuck: 0, nudge: 0, nx: 0, ny: 0, wanderT: 0, wx: 0, wy: 0 });
   }
   // mines visibles : loin de l'entrée, du chien, des brebis et des autres mines
   for (let n = 0; n < info.mines; n++) {
@@ -475,6 +490,15 @@ export function step(g: Game, inputs: Input[]): GameEvent[] {
     }
     if (s.state === "dead") continue;
     s.boost = Math.max(0, s.boost - DT);
+    s.sprint = Math.max(0, s.sprint - DT);
+    // épuisée (mode difficile) : ne bouge plus pendant un moment
+    if (s.tired > 0) {
+      s.tired = Math.max(0, s.tired - DT);
+      if (s.tired === 0) s.energy = T.tiredRefill;
+      s.vx = s.vy = 0;
+      s.moving = false;
+      continue;
+    }
     let dx = 0, dy = 0, fear = 0;
     if (s.state === "free") {
       for (const d of g.dogs) {
@@ -486,6 +510,7 @@ export function step(g: Game, inputs: Input[]): GameEvent[] {
           dist = 1;
         }
         const k = 1 - dist / T.fleeRadius;
+        if (dist < T.sprintRadius) s.sprint = T.sprintTime; // chien collé : elle accélère
         dx += (ax / dist) * k;
         dy += (ay / dist) * k;
         fear = Math.max(fear, k);
@@ -579,7 +604,9 @@ export function step(g: Game, inputs: Input[]): GameEvent[] {
       dy += s.ny * 0.8;
     }
     const m = len(dx, dy);
-    const speed = T.sheepSpeed * (s.boost > 0 ? T.barkBoost : 1);
+    // aboiement et chien collé ne se cumulent pas : la plus forte des deux accélérations
+    const boostK = Math.max(s.boost > 0 ? T.barkBoost : 1, s.sprint > 0 ? T.sprintBoost : 1);
+    const speed = T.sheepSpeed * boostK;
     const want = Math.min(1, m);
     const tx = m > 1e-6 ? (dx / m) * want * speed : 0, ty = m > 1e-6 ? (dy / m) * want * speed : 0;
     // changement de direction lissé
@@ -592,6 +619,18 @@ export function step(g: Game, inputs: Input[]): GameEvent[] {
     const moved = len(s.x - bx, s.y - by);
     s.moving = moved > 0.25;
     s.dir = dirOf(s.vx, s.vy, s.dir);
+    // mode difficile : la fuite fatigue (d'autant plus vite qu'elle court vite), le calme repose
+    if (MODE_INFO[g.mode].energy && s.state === "free") {
+      if (fear > 0.05) s.energy -= T.energyDrain * (len(s.vx, s.vy) / T.sheepSpeed) * DT;
+      else s.energy = Math.min(1, s.energy + T.energyRegain * DT);
+      if (s.energy <= 0) {
+        s.energy = 0;
+        s.tired = T.tiredTime;
+        s.vx = s.vy = 0;
+        s.boost = s.sprint = 0;
+        ev.push({ type: "tired", sheep: s.id });
+      }
+    }
     if (fear > 0.3 && moved < 0.4 && s.nudge <= 0) {
       s.stuck += DT;
       if (s.stuck > 0.7) {

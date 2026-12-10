@@ -7,7 +7,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useLang } from "@/lib/i18n";
 import { mapById } from "@/lib/dogshepherd/maps";
-import { createGame, formatTime, step, TICK_RATE, TUNING, type DogKind, type Game, type Input, type InputLog, type Mode } from "@/lib/dogshepherd/sim";
+import { createGame, formatTime, MODE_INFO, step, TICK_RATE, TUNING, type DogKind, type Game, type Input, type InputLog, type Mode } from "@/lib/dogshepherd/sim";
 
 const BASE = "/dog-shepherd";
 /** taille des sprites (tuiles de 192 px) sur la carte */
@@ -118,6 +118,7 @@ export default function Play({ runId, seed, mapId, mode, dog, onEnd, onQuit }: {
     const cv = canvas.current!;
     const ctx = cv.getContext("2d")!;
     const g = createGame({ mapId, mode, seed, dogs: [dog] });
+    const energy = MODE_INFO[mode].energy;
     const log: InputLog = [];
     let lastKey = "";
     let acc = 0;
@@ -180,7 +181,25 @@ export default function Play({ runId, seed, mapId, mode, dog, onEnd, onQuit }: {
       for (const s of g.sheep) {
         if (s.state === "dead") continue;
         const p = lerp(s);
-        items.push({ y: p.y, draw: () => sprite(s.state === "down" ? sprites["brebis:sol"] : walk("brebis", s, s.boost > 0 ? 15 : 10), p.x, p.y) });
+        items.push({
+          y: p.y,
+          draw: () => {
+            sprite(s.state === "down" ? sprites["brebis:sol"] : walk("brebis", s, s.boost > 0 || s.sprint > 0 ? 15 : 10), p.x, p.y);
+            // mode difficile : barre d'énergie (seulement quand elle n'est pas pleine), et 💤 quand elle souffle
+            if (energy && s.state === "free" && (s.energy < 0.995 || s.tired > 0)) {
+              const w = 20, h = 3, x0 = p.x - w / 2, y0 = p.y - 36;
+              ctx.fillStyle = "rgba(0,0,0,.55)";
+              ctx.fillRect(x0 - 1, y0 - 1, w + 2, h + 2);
+              ctx.fillStyle = s.energy > 0.5 ? "#4fd69a" : s.energy > 0.2 ? "#ffb347" : "#ff5d73";
+              ctx.fillRect(x0, y0, w * s.energy, h);
+              if (s.tired > 0) {
+                ctx.font = "12px sans-serif";
+                ctx.textAlign = "center";
+                ctx.fillText("💤", p.x + 14, p.y - 40 + Math.sin(frame / 8) * 1.5);
+              }
+            }
+          },
+        });
       }
       for (const w of g.wolves) {
         const p = lerp(w);
