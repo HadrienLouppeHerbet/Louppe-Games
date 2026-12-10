@@ -40,6 +40,10 @@ export const TUNING = {
   /** rayon d'influence du chien sur les brebis */
   fleeRadius: 105,
   barkRadius: 150,
+  /** brebis qui fuit : rejoint les congénères à moins de tant de pixels… */
+  flockRadius: 130,
+  /** …avec cette part de sa direction (le reste : à l'opposé du chien) */
+  flockPull: 0.65,
   barkBoost: 1.5,
   barkTime: 1.2,
   barkCooldown: 2,
@@ -495,29 +499,60 @@ export function step(g: Game, inputs: Input[]): GameEvent[] {
         fear = Math.max(fear, k);
       }
     }
-    // le troupeau reste groupé quand il fuit, et les brebis s'écartent un peu les unes des autres
-    let cx = 0, cy = 0, cn = 0;
+    /*
+     * Instinct grégaire : une brebis qui fuit le chien se dirige surtout vers ses congénères proches
+     * (et suit la direction de celles qui courent déjà), au lieu de partir seule à l'opposé du chien.
+     * Sans chien à proximité (elle broute), elle va où elle veut.
+     */
+    let cx = 0, cy = 0, cn = 0, avx = 0, avy = 0, an = 0;
+    const sep = { x: 0, y: 0 };
     for (const o of g.sheep) {
       if (o === s || !alive(o)) continue;
       const ax = s.x - o.x, ay = s.y - o.y, dist = len(ax, ay);
+      // les brebis s'écartent un peu les unes des autres
       if (dist < T.sheepRadius * 2.6 && dist > 1e-3) {
         const k = (1 - dist / (T.sheepRadius * 2.6)) * 0.6;
-        dx += (ax / dist) * k;
-        dy += (ay / dist) * k;
+        sep.x += (ax / dist) * k;
+        sep.y += (ay / dist) * k;
       }
-      if (dist < 70 && o.state === s.state) {
+      if (s.state === "free" && o.state === "free" && dist < T.flockRadius) {
         cx += o.x;
         cy += o.y;
         cn++;
+        if (len(o.vx, o.vy) > 8) {
+          avx += o.vx;
+          avy += o.vy;
+          an++;
+        }
       }
     }
     if (cn && fear > 0.05) {
+      const fl = len(dx, dy);
+      const fx = fl > 1e-6 ? dx / fl : 0, fy = fl > 1e-6 ? dy / fl : 0;
       const ax = cx / cn - s.x, ay = cy / cn - s.y, dist = len(ax, ay);
+      let px = 0, py = 0, w = 0;
       if (dist > 1e-3) {
-        dx += (ax / dist) * 0.25 * fear;
-        dy += (ay / dist) * 0.25 * fear;
+        px = ax / dist;
+        py = ay / dist;
+        // déjà au milieu du groupe : l'attirance s'efface ; groupe du côté du chien : elle ne fonce pas vers lui
+        w = Math.min(1, dist / 22);
+        const toward = px * fx + py * fy;
+        if (toward < -0.2) w *= Math.max(0, 1 + toward);
+      }
+      // direction des brebis qui courent déjà
+      const al = len(avx, avy);
+      const lx = an && al > 1e-6 ? avx / al : 0, ly = an && al > 1e-6 ? avy / al : 0;
+      dx = (fx * (1 - T.flockPull) + px * T.flockPull * w + lx * 0.3) * fear;
+      dy = (fy * (1 - T.flockPull) + py * T.flockPull * w + ly * 0.3) * fear;
+      // garder une vitesse de fuite à peu près égale, quel que soit le mélange
+      const m2 = len(dx, dy);
+      if (m2 > 1e-6 && m2 < fear * 0.8) {
+        dx = (dx / m2) * fear * 0.8;
+        dy = (dy / m2) * fear * 0.8;
       }
     }
+    dx += sep.x;
+    dy += sep.y;
     // broute : petits pas au hasard quand rien ne l'effraie
     s.wanderT -= DT;
     if (s.wanderT <= 0) {

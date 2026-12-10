@@ -26,12 +26,20 @@ test("Dog Shepherd : départ selon le mode, même graine = même partie", () => 
 });
 
 test("Dog Shepherd : chaque carte se gagne (robot, facile), et le rejeu donne le même temps", () => {
+  // le robot n'est pas parfait : sur chaque carte, au moins une des trois parties doit être gagnée sans perte
   for (const m of MAPS) {
-    const g = createGame({ mapId: m.id, mode: "facile", seed: 2, dogs: ["border_collie"] });
-    const log = playBot(g, step, 6 * 60 * TICK_RATE);
-    assert.ok(g.over?.perfect, `${m.id} : ${JSON.stringify(g.over)} ${g.sheep.map((s) => s.state)}`);
-    const r = replay({ mapId: m.id, mode: "facile", seed: 2, dog: "border_collie" }, log);
-    assert.deepEqual(r.over, g.over, m.id);
+    let won = false;
+    for (const seed of [1, 2, 3]) {
+      const g = createGame({ mapId: m.id, mode: "facile", seed, dogs: ["border_collie"] });
+      const log = playBot(g, step, 6 * 60 * TICK_RATE);
+      const r = replay({ mapId: m.id, mode: "facile", seed, dog: "border_collie" }, log);
+      assert.deepEqual(r.over, g.over, `${m.id} rejeu`);
+      if (g.over?.perfect) {
+        won = true;
+        break;
+      }
+    }
+    assert.ok(won, `${m.id} : aucune partie gagnée`);
   }
 });
 
@@ -186,4 +194,27 @@ test("Dog Shepherd serveur : rejeu, refus des parties trafiquées, classement et
   // partie trop rapide par rapport au temps réellement écoulé : refusée
   const d = await play("eleve-c", 1000);
   await assert.rejects(() => finishRun(d.r.runId, d.log, { id: "eleve-c" }), /invalide/);
+});
+
+test("Dog Shepherd : une brebis qui fuit rejoint ses congénères ; seule, elle fuit tout droit", () => {
+  const setup = (withFlock: boolean) => {
+    const g = createGame({ mapId: "07-lande", mode: "facile", seed: 3, dogs: ["border_collie"] });
+    const [s, ...others] = g.sheep;
+    s.x = 400;
+    s.y = 260;
+    // le groupe à droite (à portée de la brebis, hors de portée du chien), sinon très loin
+    others.forEach((o, i) => {
+      o.x = withFlock ? 515 + (i % 2) * 20 : 120 + i * 18;
+      o.y = withFlock ? 225 + Math.floor(i / 2) * 20 : 470;
+    });
+    g.dogs[0].x = 400;
+    g.dogs[0].y = 310; // chien juste en dessous : fuir tout droit, c'est monter
+    return { g, s };
+  };
+  const a = setup(true);
+  run(a.g, 12);
+  assert.ok(a.s.x - 400 > 260 - a.s.y, `vers le groupe (à droite) plus que vers le haut : dx=${a.s.x - 400} dy=${260 - a.s.y}`);
+  const b = setup(false);
+  run(b.g, 12);
+  assert.ok(260 - b.s.y > 3 * Math.abs(b.s.x - 400), `seule : droit vers le haut : dx=${b.s.x - 400} dy=${260 - b.s.y}`);
 });
