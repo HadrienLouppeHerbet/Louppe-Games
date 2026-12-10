@@ -129,7 +129,6 @@ export default function DogShepherd() {
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={`/dog-shepherd/sprites/${d.id}/est_arret.webp`} alt="" className="ds-dog" />
                 <b className="ds-dogname">{d.name}</b>
-                <span className="small muted">{d.breed[lang]}</span>
               </button>
             ))}
           </div>

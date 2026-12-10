@@ -11,7 +11,8 @@
 }
 .ds-choice:hover, .ds-map:hover { border-color: var(--ice); }
 .ds-choice.active, .ds-map.active { border-color: var(--glow); background: rgba(255, 213, 107, 0.14); box-shadow: 0 0 18px rgba(255, 213, 107, 0.35); }
-.ds-dog { width: 130px; height: 84px; object-fit: none; object-position: 50% 84%; }
+/* l'image entière en largeur (tête comprise), rognée seulement en hauteur autour du chien */
+.ds-dog { width: 100%; max-width: 170px; aspect-ratio: 2 / 1; object-fit: cover; object-position: 50% 88%; }
 .ds-mode { padding: 12px 8px; }
 .ds-dogname { font-size: 1.15rem; line-height: 1.1; }
 .ds-maps { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
@@ -76,7 +77,6 @@
 
 @media (max-width: 640px) {
   .ds-choices { grid-template-columns: repeat(3, 1fr); gap: 6px; }
-  .ds-dog { width: 100%; max-width: 130px; height: 72px; }
   .ds-maps { grid-template-columns: repeat(2, 1fr); }
   .ds-rank .pts { width: 56px; }
 }
