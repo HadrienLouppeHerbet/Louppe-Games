@@ -16,6 +16,25 @@ import { pointsFor, RANK_POINTS } from "@/lib/dogshepherd/pointsTable";
 import type { AvatarConfig } from "@/lib/avatar/avatar";
 
 const PREFS = "lg:dog-shepherd";
+
+/**
+ * Téléphone : plein écran bloqué en paysage pendant la partie (Android ; iPhone ne le permet pas,
+ * la partie affiche alors « Tourne ton téléphone » et se met en pause tant qu'il est en portrait).
+ */
+function landscape(on: boolean) {
+  if (typeof window === "undefined" || !window.matchMedia("(pointer: coarse)").matches) return;
+  const orientation = screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void>; unlock?: () => void };
+  try {
+    if (on) {
+      const el = document.documentElement;
+      const fs = el.requestFullscreen ? el.requestFullscreen({ navigationUI: "hide" }) : Promise.reject();
+      fs.then(() => orientation?.lock?.("landscape")).catch(() => {});
+    } else {
+      orientation?.unlock?.();
+      if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    }
+  } catch {}
+}
 type Run = { runId: string; seed: number; map: string; mode: Mode; dog: DogKind };
 type Result = { perfect: boolean; saved: number; lost: number; total: number; ticks: number; rank: number | null; best: number | null; newBest: boolean; points: number; registered: boolean };
 type Row = { id: string; rank: number; ticks: number; map: string; dog: DogKind; points: number; name: string; classe: string; avatar: AvatarConfig | null };
@@ -51,9 +70,11 @@ export default function DogShepherd() {
   async function start() {
     setErr(null);
     setResult(null);
+    landscape(true); // dans le clic, avant toute attente : le navigateur ne l'accepte que pendant un geste du joueur
     try {
       setRun(await api<Run>("/api/dog-shepherd/start", { body: { map, mode, dog } }));
     } catch (e) {
+      landscape(false);
       setErr((e as Error).message);
     }
   }
@@ -69,6 +90,7 @@ export default function DogShepherd() {
     } finally {
       setChecking(false);
       setRun(null);
+      landscape(false);
     }
   }
 
@@ -77,7 +99,10 @@ export default function DogShepherd() {
   if (run && !checking)
     return (
       <main className="ds-page ds-playing">
-        <Play {...run} mapId={run.map} onEnd={finish} onQuit={() => setRun(null)} />
+        <Play {...run} mapId={run.map} onEnd={finish} onQuit={() => {
+            setRun(null);
+            landscape(false);
+          }} />
       </main>
     );
 

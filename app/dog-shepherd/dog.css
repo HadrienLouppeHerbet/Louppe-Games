@@ -48,30 +48,34 @@
 .ds-count { font-size: 5rem; color: var(--glow); }
 .ds-keys { margin: 0; }
 
-/* commandes tactiles */
-.ds-touch { display: flex; justify-content: space-between; align-items: center; padding: 0 8px 6px; touch-action: none; user-select: none; -webkit-user-select: none; }
-.ds-joy { width: 120px; height: 120px; border-radius: 50%; background: rgba(255, 255, 255, 0.12); border: 2px solid var(--glass-line); display: grid; place-items: center; touch-action: none; }
-.ds-knob { width: 52px; height: 52px; border-radius: 50%; background: rgba(255, 213, 107, 0.85); box-shadow: 0 2px 10px rgba(0, 0, 0, .4); pointer-events: none; }
+/* commandes tactiles : joystick flottant (apparaît sous le doigt), bouton Ouaf en bas à droite */
+.ds-touchzone { position: fixed; inset: 0; z-index: 5; touch-action: none; -webkit-user-select: none; user-select: none; }
+.ds-hud { position: relative; z-index: 10; }
+.ds-joy { position: fixed; z-index: 6; border-radius: 50%; background: rgba(255, 255, 255, 0.16); border: 2px solid rgba(255, 255, 255, 0.45); display: grid; place-items: center; pointer-events: none; }
+.ds-knob { width: 50px; height: 50px; border-radius: 50%; background: rgba(255, 213, 107, 0.9); box-shadow: 0 2px 10px rgba(0, 0, 0, .4); }
 .ds-bark {
   --cd: 0;
-  appearance: none; border: 0; font: inherit; font-weight: 900; font-size: 1.1rem; color: #2a1a05;
-  width: 110px; height: 110px; border-radius: 50%; touch-action: none;
+  position: fixed; right: max(16px, env(safe-area-inset-right)); bottom: 16px; z-index: 10;
+  appearance: none; border: 0; font: inherit; font-weight: 900; font-size: 1.05rem; color: #2a1a05;
+  width: 96px; height: 96px; border-radius: 50%; touch-action: none; -webkit-user-select: none; user-select: none;
   background: conic-gradient(rgba(0, 0, 0, .35) calc(var(--cd) * 360deg), var(--glow) 0);
-  box-shadow: 0 4px 0 #b9741c;
+  box-shadow: 0 4px 0 #b9741c; opacity: .92;
 }
 .ds-bark:disabled { opacity: .5; }
+/* téléphone tenu en portrait : la partie attend qu'on le tourne */
+.ds-rotate { position: fixed; inset: 0; z-index: 50; background: var(--night-1); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 24px; text-align: center; }
+.ds-rotate-icon { font-size: 4rem; animation: ds-turn 1.8s ease-in-out infinite; }
+@keyframes ds-turn { 0%, 30% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }
+/* téléphone en paysage : le moins de marges possible autour de la carte */
+@media (pointer: coarse) {
+  .ds-playing { padding: 4px 6px; }
+  .ds-play { gap: 4px; }
+  .ds-chip { padding: 3px 9px; font-size: .9rem; }
+}
 
 @media (max-width: 640px) {
   .ds-choices { grid-template-columns: repeat(3, 1fr); gap: 6px; }
   .ds-dog { width: 100%; max-width: 130px; height: 72px; }
   .ds-maps { grid-template-columns: repeat(2, 1fr); }
   .ds-rank .pts { width: 56px; }
-  .ds-joy { width: 100px; height: 100px; }
-  .ds-bark { width: 92px; height: 92px; }
-}
-/* téléphone couché : commandes de chaque côté de la carte */
-@media (pointer: coarse) and (orientation: landscape) {
-  .ds-play { display: grid; grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
-  .ds-touch { position: fixed; inset: auto 0 10px 0; pointer-events: none; }
-  .ds-touch > * { pointer-events: auto; }
 }

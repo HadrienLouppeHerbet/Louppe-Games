@@ -59,6 +59,20 @@ export default function Play({ runId, seed, mapId, mode, dog, onEnd, onQuit }: {
   const input = useRef({ keys: new Set<string>(), joy: { x: 0, y: 0 }, bark: false, barkTouch: false });
   const def = mapById(mapId)!;
   const touch = typeof window !== "undefined" && window.matchMedia?.("(pointer: coarse)").matches;
+  // téléphone tenu en portrait : la partie se met en pause (iPhone ne permet pas de bloquer l'orientation)
+  const [portrait, setPortrait] = useState(false);
+  const paused = useRef(false);
+  useEffect(() => {
+    if (!touch) return;
+    const mq = window.matchMedia("(orientation: portrait)");
+    const upd = () => {
+      setPortrait(mq.matches);
+      paused.current = mq.matches;
+    };
+    upd();
+    mq.addEventListener("change", upd);
+    return () => mq.removeEventListener("change", upd);
+  }, [touch]);
 
   useEffect(() => {
     loadSprites(mapId, dog, def.trees.map((x) => x.layer)).then(setSprites, (e: Error) => setErr(e.message));
@@ -66,10 +80,10 @@ export default function Play({ runId, seed, mapId, mode, dog, onEnd, onQuit }: {
 
   // 3, 2, 1… puis la partie démarre (le chrono ne tourne qu'à partir de là)
   useEffect(() => {
-    if (!sprites || countdown <= 0) return;
+    if (!sprites || countdown <= 0 || portrait) return;
     const h = setTimeout(() => setCountdown((c) => c - 1), 700);
     return () => clearTimeout(h);
-  }, [sprites, countdown]);
+  }, [sprites, countdown, portrait]);
 
   // clavier
   useEffect(() => {
@@ -215,7 +229,7 @@ export default function Play({ runId, seed, mapId, mode, dog, onEnd, onQuit }: {
     const loop = (ts: number) => {
       raf = requestAnimationFrame(loop);
       // onglet caché ou ralenti : on n'essaie pas de rattraper (la partie fait une pause)
-      acc += Math.min(0.1, (ts - prev) / 1000);
+      acc += paused.current ? 0 : Math.min(0.1, (ts - prev) / 1000);
       prev = ts;
       let n = 0;
       while (acc >= 1 / TICK_RATE && n < 4 && !g.over) {
@@ -251,24 +265,35 @@ export default function Play({ runId, seed, mapId, mode, dog, onEnd, onQuit }: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sprites, countdown]);
 
-  /* joystick tactile */
-  const joyBase = useRef<HTMLDivElement>(null);
-  const [knob, setKnob] = useState({ x: 0, y: 0 });
-  const joyMove = (e: React.PointerEvent) => {
-    const r = joyBase.current!.getBoundingClientRect();
-    const R = r.width / 2;
-    let dx = e.clientX - (r.left + R), dy = e.clientY - (r.top + R);
-    const l = Math.hypot(dx, dy);
-    if (l > R) {
-      dx = (dx / l) * R;
-      dy = (dy / l) * R;
-    }
-    input.current.joy = l < R * 0.15 ? { x: 0, y: 0 } : { x: dx / R, y: dy / R };
-    setKnob({ x: dx, y: dy });
-  };
-  const joyEnd = () => {
+  /*
+   * Joystick flottant : invisible au départ, il apparaît là où le joueur pose le doigt (n'importe où sauf
+   * sur le bouton Ouaf), le chien suit le doigt autour de ce point, et il disparaît quand le doigt se lève.
+   */
+  const JOY_R = 55;
+  const [joy, setJoy] = useState<{ id: number; ox: number; oy: number; dx: number; dy: number } | null>(null);
+  const joyDown = (e: React.PointerEvent) => {
+    if (joy) return; // un seul doigt pour le joystick (l'autre peut aboyer)
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {}
+    setJoy({ id: e.pointerId, ox: e.clientX, oy: e.clientY, dx: 0, dy: 0 });
     input.current.joy = { x: 0, y: 0 };
-    setKnob({ x: 0, y: 0 });
+  };
+  const joyMove = (e: React.PointerEvent) => {
+    if (!joy || e.pointerId !== joy.id) return;
+    let dx = e.clientX - joy.ox, dy = e.clientY - joy.oy;
+    const l = Math.hypot(dx, dy);
+    if (l > JOY_R) {
+      dx = (dx / l) * JOY_R;
+      dy = (dy / l) * JOY_R;
+    }
+    input.current.joy = l < JOY_R * 0.15 ? { x: 0, y: 0 } : { x: dx / JOY_R, y: dy / JOY_R };
+    setJoy({ ...joy, dx, dy });
+  };
+  const joyEnd = (e: React.PointerEvent) => {
+    if (!joy || e.pointerId !== joy.id) return;
+    input.current.joy = { x: 0, y: 0 };
+    setJoy(null);
   };
 
   if (err) return <div className="error">{err}</div>;
@@ -291,10 +316,14 @@ export default function Play({ runId, seed, mapId, mode, dog, onEnd, onQuit }: {
         )}
       </div>
       {touch ? (
-        <div className="ds-touch">
-          <div className="ds-joy" ref={joyBase} onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); joyMove(e); }} onPointerMove={(e) => e.buttons && joyMove(e)} onPointerUp={joyEnd} onPointerCancel={joyEnd}>
-            <div className="ds-knob" style={{ transform: `translate(${knob.x}px, ${knob.y}px)` }} />
-          </div>
+        <>
+          {/* toute la zone de jeu sert à poser le doigt du joystick */}
+          <div className="ds-touchzone" onPointerDown={joyDown} onPointerMove={joyMove} onPointerUp={joyEnd} onPointerCancel={joyEnd} />
+          {joy && (
+            <div className="ds-joy" style={{ left: joy.ox - JOY_R, top: joy.oy - JOY_R, width: JOY_R * 2, height: JOY_R * 2 }}>
+              <div className="ds-knob" style={{ transform: `translate(${joy.dx}px, ${joy.dy}px)` }} />
+            </div>
+          )}
           <button
             className="ds-bark"
             disabled={hud.stun}
@@ -305,7 +334,14 @@ export default function Play({ runId, seed, mapId, mode, dog, onEnd, onQuit }: {
           >
             🐕 {t("Ouaf !", "Woof!")}
           </button>
-        </div>
+          {portrait && (
+            <div className="ds-rotate">
+              <span className="ds-rotate-icon">📱</span>
+              <b>{t("Tourne ton téléphone", "Turn your phone sideways")}</b>
+              <span className="small muted">{t("Dog Shepherd se joue en mode paysage. La partie est en pause.", "Dog Shepherd is played in landscape mode. The game is paused.")}</span>
+            </div>
+          )}
+        </>
       ) : (
         <p className="small muted center ds-keys">
           {t("Flèches ou ZQSD : déplacer le chien · Espace : aboyer", "Arrow keys or WASD: move the dog · Space: bark")}
