@@ -52,7 +52,7 @@ export const TUNING = {
   sprintBoost: 1.4,
   sprintTime: 0.5,
   /** mode difficile : énergie perdue par seconde de fuite (×1 à vitesse normale, plus en accélérant) */
-  energyDrain: 0.13,
+  energyDrain: 0.08,
   /** énergie regagnée par seconde au calme */
   energyRegain: 0.17,
   /** brebis épuisée : immobile tant de secondes, puis repart avec un peu d'énergie */
@@ -121,6 +121,8 @@ export type World = {
   fence: [Pt, Pt][];
   gate: [Pt, Pt];
   penPoly: Pt[];
+  /** places des brebis rentrées, du fond de l'enclos vers l'entrée */
+  penSlots: V[];
   /** point devant l'entrée, à l'extérieur (départ du chien) */
   outside: V;
   /** cases accessibles depuis l'entrée (apparitions) */
@@ -142,6 +144,7 @@ export function buildWorld(def: MapDef): World {
     fence,
     gate,
     penPoly: fencePts,
+    penSlots: [],
     outside: { x: 0, y: 0 },
     grid: { cell: 6, cols: 0, rows: 0, ok: new Uint8Array(0) },
   };
@@ -161,7 +164,29 @@ export function buildWorld(def: MapDef): World {
   }
   world.outside = best;
   world.grid = reachGrid(world);
+  world.penSlots = penSlots(world);
   return world;
+}
+
+/** Places dans l'enclos, écartées les unes des autres, en commençant par le fond (loin de l'entrée). */
+function penSlots(w: World): V[] {
+  const xs = w.penPoly.map((p) => p[0]), ys = w.penPoly.map((p) => p[1]);
+  const gm = { x: (w.gate[0][0] + w.gate[1][0]) / 2, y: (w.gate[0][1] + w.gate[1][1]) / 2 };
+  const cand: V[] = [];
+  for (let y = Math.min(...ys); y <= Math.max(...ys); y += 3)
+    for (let x = Math.min(...xs); x <= Math.max(...xs); x += 3) {
+      const p = { x, y };
+      if (isInPen(w, p) && distToSeg(p, w.gate[0], w.gate[1]) > TUNING.sheepRadius * 4 && freeAt(w, x, y, TUNING.sheepRadius + 4)) cand.push(p);
+    }
+  cand.sort((a, b) => len(b.x - gm.x, b.y - gm.y) - len(a.x - gm.x, a.y - gm.y));
+  let best: V[] = [];
+  for (const sp of [22, 19, 16, 13]) {
+    const slots: V[] = [];
+    for (const c of cand) if (slots.every((o) => len(o.x - c.x, o.y - c.y) >= sp)) slots.push(c);
+    if (slots.length > best.length) best = slots;
+    if (best.length >= 16) break;
+  }
+  return best;
 }
 
 /** Libre pour un animal de rayon r (hors enclos compris : la clôture compte). */
@@ -348,7 +373,7 @@ export type Dir = 0 | 1 | 2 | 3;
 type Body = { id: number; x: number; y: number; px: number; py: number; vx: number; vy: number; dir: Dir; moving: boolean };
 export type Dog = Body & { kind: DogKind; stun: number; barkCd: number; barkFx: number };
 /** `sprint` : accélération (chien collé) ; `energy` 0 à 1 et `tired` (épuisée) : mode difficile */
-export type Sheep = Body & { state: "free" | "penned" | "down" | "dead"; boost: number; sprint: number; energy: number; tired: number; downT: number; stuck: number; nudge: number; nx: number; ny: number; wanderT: number; wx: number; wy: number };
+export type Sheep = Body & { state: "free" | "penned" | "down" | "dead"; boost: number; sprint: number; energy: number; tired: number; downT: number; stuck: number; nudge: number; nx: number; ny: number; wanderT: number; wx: number; wy: number; home: number };
 export type Wolf = Body & { state: "hunt" | "flee" | "leave"; target: number; ex: number; ey: number; t: number };
 export type Mine = { id: number; x: number; y: number; boomTick: number | null };
 export type GameEvent =
@@ -419,7 +444,7 @@ export function createGame(opts: { mapId: string; mode: Mode; seed: number; dogs
     let p = randomFreeCell(g, (x, y) => far(x, y, gate, 150) && !inPoly(x, y, world.penPoly) && g.dogs.every((d) => far(x, y, d, 120)) && g.sheep.every((s) => far(x, y, s, 30)));
     p ??= randomFreeCell(g, (x, y) => !inPoly(x, y, world.penPoly) && g.sheep.every((s) => far(x, y, s, 20)));
     if (!p) break;
-    g.sheep.push({ ...body(g.nextId++, p.x, p.y), state: "free", boost: 0, sprint: 0, energy: 1, tired: 0, downT: 0, stuck: 0, nudge: 0, nx: 0, ny: 0, wanderT: 0, wx: 0, wy: 0 });
+    g.sheep.push({ ...body(g.nextId++, p.x, p.y), state: "free", boost: 0, sprint: 0, energy: 1, tired: 0, downT: 0, stuck: 0, nudge: 0, nx: 0, ny: 0, wanderT: 0, wx: 0, wy: 0, home: -1 });
   }
   // mines visibles : loin de l'entrée, du chien, des brebis et des autres mines
   for (let n = 0; n < info.mines; n++) {
@@ -433,6 +458,46 @@ const dirOf = (vx: number, vy: number, prev: Dir): Dir => {
   if (Math.abs(vx) < 1e-3 && Math.abs(vy) < 1e-3) return prev;
   return Math.abs(vx) > Math.abs(vy) ? (vx < 0 ? 1 : 2) : vy < 0 ? 3 : 0;
 };
+
+/** Première place libre de l'enclos (en partant du fond), -1 s'il n'y en a plus. */
+function freeSlot(g: Game) {
+  const used = new Set(g.sheep.filter((o) => o.state === "penned").map((o) => o.home));
+  for (let i = 0; i < g.world.penSlots.length; i++) if (!used.has(i)) return i;
+  return -1;
+}
+
+/** Brebis rentrée : marche jusqu'à sa place, puis piétine sur place (moins de PEN_WOBBLE pixels). */
+const PEN_WOBBLE = 3;
+function stepPenned(g: Game, s: Sheep) {
+  const T = TUNING, h = g.world.penSlots[s.home];
+  s.wanderT -= DT;
+  if (s.wanderT <= 0) {
+    s.wanderT = 1 + g.rand() * 2.5;
+    const a = g.rand() * Math.PI * 2, r = g.rand() < 0.4 ? 0 : g.rand() * PEN_WOBBLE;
+    s.wx = Math.cos(a) * r;
+    s.wy = Math.sin(a) * r;
+  }
+  const tx = h.x + s.wx - s.x, ty = h.y + s.wy - s.y, d = len(tx, ty);
+  const far = len(h.x - s.x, h.y - s.y) > PEN_WOBBLE + 1;
+  const speed = far ? T.sheepSpeed * 0.7 : 10;
+  const want = d > 0.3 ? Math.min(speed, d / DT) : 0;
+  const vx = d > 1e-6 ? (tx / d) * want : 0, vy = d > 1e-6 ? (ty / d) * want : 0;
+  s.vx += (vx - s.vx) * 0.25;
+  s.vy += (vy - s.vy) * 0.25;
+  const bx = s.x, by = s.y;
+  s.x += s.vx * DT;
+  s.y += s.vy * DT;
+  // arrivée : jamais plus de quelques pixels de sa place
+  const ox = s.x - h.x, oy = s.y - h.y, od = len(ox, oy);
+  if (!far && od > PEN_WOBBLE) {
+    s.x = h.x + (ox / od) * PEN_WOBBLE;
+    s.y = h.y + (oy / od) * PEN_WOBBLE;
+  }
+  if (far) collide(g.world, s, T.sheepRadius, true);
+  s.moving = len(s.x - bx, s.y - by) > 0.25;
+  s.dir = dirOf(s.vx, s.vy, s.dir);
+  s.energy = Math.min(1, s.energy + T.energyRegain * DT);
+}
 
 const alive = (s: Sheep) => s.state === "free" || s.state === "penned";
 
@@ -497,6 +562,11 @@ export function step(g: Game, inputs: Input[]): GameEvent[] {
       if (s.tired === 0) s.energy = T.tiredRefill;
       s.vx = s.vy = 0;
       s.moving = false;
+      continue;
+    }
+    // rentrée : elle gagne sa place et y reste, en bougeant de quelques pixels seulement
+    if (s.state === "penned" && s.home >= 0) {
+      stepPenned(g, s);
       continue;
     }
     let dx = 0, dy = 0, fear = 0;
@@ -644,7 +714,8 @@ export function step(g: Game, inputs: Input[]): GameEvent[] {
     } else s.stuck = 0;
     if (s.state === "free" && isInPen(w, s)) {
       s.state = "penned";
-      s.boost = 0;
+      s.boost = s.sprint = 0;
+      s.home = freeSlot(g);
       ev.push({ type: "penned", sheep: s.id });
     }
   }
@@ -655,19 +726,24 @@ export function step(g: Game, inputs: Input[]): GameEvent[] {
     ...g.sheep.filter(alive).map((b) => ({ b, r: T.sheepRadius })),
     ...g.wolves.map((b) => ({ b, r: T.wolfRadius })),
   ];
+  const fixed = new Set<Body>(g.sheep.filter((s) => s.state === "penned" && s.home >= 0));
   for (let i = 0; i < solids.length; i++)
     for (let j = i + 1; j < solids.length; j++) {
       const A = solids[i], B = solids[j];
       const dx = B.b.x - A.b.x, dy = B.b.y - A.b.y, d = len(dx, dy), min = A.r + B.r;
       if (d >= min) continue;
-      const nx = d > 1e-6 ? dx / d : 1, ny = d > 1e-6 ? dy / d : 0, push = (min - d) / 2;
-      A.b.x -= nx * push;
-      A.b.y -= ny * push;
-      B.b.x += nx * push;
-      B.b.y += ny * push;
+      const nx = d > 1e-6 ? dx / d : 1, ny = d > 1e-6 ? dy / d : 0;
+      // une brebis à sa place dans l'enclos ne se laisse pas pousser
+      const fa = fixed.has(A.b), fb = fixed.has(B.b);
+      if (fa && fb) continue;
+      const pa = fa ? 0 : fb ? 1 : 0.5, pb = 1 - pa;
+      A.b.x -= nx * (min - d) * pa;
+      A.b.y -= ny * (min - d) * pa;
+      B.b.x += nx * (min - d) * pb;
+      B.b.y += ny * (min - d) * pb;
     }
   for (const d of g.dogs) collide(w, d, T.dogRadius, false);
-  for (const s of g.sheep) if (alive(s)) collide(w, s, T.sheepRadius, s.state === "penned");
+  for (const s of g.sheep) if (alive(s) && !fixed.has(s)) collide(w, s, T.sheepRadius, s.state === "penned");
 
   /* loups (mode difficile) */
   if (MODE_INFO[g.mode].wolves && g.tick >= g.nextWolf) {

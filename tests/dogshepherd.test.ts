@@ -85,6 +85,38 @@ test("Dog Shepherd : une brebis rentrée ne ressort plus, la partie se termine",
   assert.ok(isInPen(g2.world, s) || s.y < 0.56 * g2.world.def.h);
 });
 
+test("Dog Shepherd : chaque brebis rentrée a sa place dans l'enclos et n'en bouge que de quelques pixels", () => {
+  for (const m of MAPS) {
+    const g = createGame({ mapId: m.id, mode: "difficile", seed: 1, dogs: ["border_collie"] });
+    assert.ok(g.world.penSlots.length >= MODE_INFO.difficile.sheep, `${m.id} : ${g.world.penSlots.length} places`);
+    for (const p of g.world.penSlots) assert.ok(isInPen(g.world, p), m.id);
+  }
+  const g = createGame({ mapId: "07-lande", mode: "facile", seed: 3, dogs: ["border_collie"] });
+  const [l, t, r, b] = [0.79, 0.31, 0.92, 0.52].map((v, i) => v * (i % 2 ? g.world.def.h : g.world.def.w));
+  const [s1, s2] = g.sheep;
+  s1.x = s2.x = (l + r) / 2;
+  s1.y = s2.y = (t + b) / 2;
+  s2.x += 5;
+  step(g, idle);
+  assert.equal(s1.state, "penned");
+  assert.notEqual(s1.home, s2.home);
+  run(g, 5 * TICK_RATE); // le temps de gagner sa place
+  const h = g.world.penSlots[s1.home];
+  let maxD = 0, moved = false;
+  const x0 = s1.x, y0 = s1.y;
+  // le chien entre dans l'enclos et la pousse : elle reste à sa place
+  g.dogs[0].x = h.x;
+  g.dogs[0].y = h.y - 25;
+  for (let k = 0; k < 20 * TICK_RATE; k++) {
+    step(g, [{ x: 0, y: 1, bark: k % 40 === 0 }]);
+    maxD = Math.max(maxD, Math.hypot(s1.x - h.x, s1.y - h.y));
+    if (Math.hypot(s1.x - x0, s1.y - y0) > 0.5) moved = true;
+  }
+  assert.ok(maxD <= 3.01, String(maxD));
+  assert.ok(moved, "elle piétine un peu");
+  assert.equal(s1.state, "penned");
+});
+
 test("Dog Shepherd : une mine tue les brebis proches et sonne le chien", () => {
   const g = createGame({ mapId: "07-lande", mode: "normal", seed: 5, dogs: ["border_collie"] });
   const mine = g.mines[0];
@@ -271,8 +303,8 @@ test("Dog Shepherd : énergie illimitée en facile et normal ; en difficile, ép
     g.nextWolf = Infinity; // pas de loup pour ce test
     const s = g.sheep[0];
     let tiredAt = -1;
-    // le chien suit la brebis de près pendant 20 s
-    for (let i = 0; i < 20 * TICK_RATE && tiredAt < 0; i++) {
+    // le chien suit la brebis de près pendant 30 s
+    for (let i = 0; i < 30 * TICK_RATE && tiredAt < 0; i++) {
       const ax = s.x - g.dogs[0].x, ay = s.y - g.dogs[0].y, l = Math.hypot(ax, ay) || 1;
       const k = l > 40 ? 8 : 0;
       if (step(g, [{ x: Math.round((ax / l) * k), y: Math.round((ay / l) * k), bark: false }]).some((e) => e.type === "tired" && e.sheep === s.id)) tiredAt = g.tick;
