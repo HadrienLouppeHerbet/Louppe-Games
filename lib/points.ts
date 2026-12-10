@@ -12,6 +12,7 @@ import { getSchool } from "./school.ts";
 import { kv, withLock } from "./store.ts";
 import type { AvatarConfig } from "./avatar/avatar.ts";
 import { coefOf } from "./gameCoef.ts";
+import { dogStats, GAME as DOG_GAME } from "./dogshepherd/records.ts";
 
 export { GAME_COEF, coefOf } from "./gameCoef.ts";
 
@@ -60,12 +61,25 @@ export const deletePoints = (studentId: string) => kv.del(key(studentId));
 
 export type LeaderRow = { id: string; name: string; classe: string; avatar: AvatarConfig | null; total: number; games: Record<string, GameStats> };
 
-/** Tous les inscrits (classe Formateur comprise) qui ont au moins une partie. */
+/**
+ * Tous les inscrits (classe Formateur comprise) qui ont au moins une partie.
+ * Dog Shepherd (classement par temps) : ses points suivent la place de l'élève et sont ajoutés ici, à la lecture.
+ */
 export async function leaderboard(): Promise<LeaderRow[]> {
   const school = await getSchool();
   const classes = new Map(school.classes.map((c) => [c.id, c.name]));
-  const all = await Promise.all(school.students.map(async (s) => [s, await kv.get<Points>(key(s.id))] as const));
+  const [all, dog] = await Promise.all([Promise.all(school.students.map(async (s) => [s, await kv.get<Points>(key(s.id))] as const)), dogStats()]);
   return all
-    .filter(([, p]) => p && Object.keys(p.games).length > 0)
-    .map(([s, p]) => ({ id: s.id, name: s.name, classe: classes.get(s.classId) ?? "", avatar: s.avatar, total: p!.total, games: p!.games }));
+    .map(([s, p]) => {
+      const games = { ...(p?.games ?? {}) };
+      let total = p?.total ?? 0;
+      const d = dog.get(s.id);
+      if (d) {
+        games[DOG_GAME] = d;
+        total += d.pts;
+      }
+      return { s, games, total };
+    })
+    .filter(({ games }) => Object.keys(games).length > 0)
+    .map(({ s, games, total }) => ({ id: s.id, name: s.name, classe: classes.get(s.classId) ?? "", avatar: s.avatar, total, games }));
 }

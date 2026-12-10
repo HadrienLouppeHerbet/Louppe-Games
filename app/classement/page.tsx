@@ -195,6 +195,12 @@ export default function Classement() {
                   {t("Les jeux longs rapportent plus, pour qu'une heure de jeu vaille à peu près autant partout : ", "Longer games are worth more, so an hour of play is worth about the same everywhere: ")}
                   {GAMES.filter((g) => GAME_COEF[g.slug]).map((g) => `${gameName(g.slug)} ×${GAME_COEF[g.slug]}`).join(", ")}.
                 </li>
+                <li>
+                  {t(
+                    "Dog Shepherd (solo) : classement par temps dans chaque mode, seulement les parties sans brebis perdue. Les 10 premiers de chaque mode gagnent des points selon leur place (normal 500 → 50, facile la moitié, difficile × 1,5), et les perdent s'ils sont dépassés.",
+                    "Dog Shepherd (solo): best times in each mode, only games with no sheep lost. The top 10 in each mode earn points by place (normal 500 → 50, easy half, hard × 1.5), and lose them if someone beats them.",
+                  )}
+                </li>
                 <li>{t("Classes : rangées à la moyenne des points par élève qui a joué (une grande classe n'est pas avantagée).", "Classes: ranked by average points per student who played (a big class has no advantage).")}</li>
                 <li>{t("Seul contre les robots : pas de points.", "Alone against robots: no points.")}</li>
                 <li>{t("Seuls les élèves inscrits gagnent des points et apparaissent au classement.", "Only registered students earn points and appear on the leaderboard.")}</li>
@@ -229,7 +235,7 @@ function MyPlace({ place, view, unit, avatar, label, ord }: { place: Place<Step>
             </div>
           </>
         ) : (
-          <div className="lbx-me-next">{t("Joue une partie à plusieurs pour entrer au classement.", "Play a multiplayer game to get on the leaderboard.")}</div>
+          <div className="lbx-me-next">{t("Joue une partie à plusieurs, ou fais un temps à Dog Shepherd, pour entrer au classement.", "Play a multiplayer game, or set a Dog Shepherd time, to get on the leaderboard.")}</div>
         )}
       </div>
     </section>

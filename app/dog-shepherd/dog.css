@@ -1,0 +1,77 @@
+/* Dog Shepherd : écran de choix, partie (canvas), résultat et classement */
+.ds-page { max-width: 1100px; }
+.ds-page > * + * { margin-top: 16px; }
+.ds-step { margin: 0; font-size: 1.15rem; }
+
+.ds-choices { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.ds-choice, .ds-map {
+  appearance: none; font: inherit; color: var(--snow); cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 8px;
+  background: rgba(4, 14, 38, 0.45); border: 2px solid var(--glass-line); border-radius: 14px;
+}
+.ds-choice:hover, .ds-map:hover { border-color: var(--ice); }
+.ds-choice.active, .ds-map.active { border-color: var(--glow); background: rgba(255, 213, 107, 0.14); box-shadow: 0 0 18px rgba(255, 213, 107, 0.35); }
+.ds-dog { width: 130px; height: 84px; object-fit: none; object-position: 50% 84%; }
+.ds-mode { padding: 12px 8px; }
+.ds-maps { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.ds-map { padding: 6px; }
+.ds-map img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 9px; display: block; }
+.ds-map span { font-weight: 700; font-size: .9rem; }
+
+.ds-result.win { border-color: var(--glow); box-shadow: 0 0 30px rgba(255, 213, 107, 0.35); }
+.ds-result-stats { display: flex; gap: 22px; justify-content: center; font-size: 1.3rem; flex-wrap: wrap; }
+
+.ds-rank { list-style: none; margin: 0; padding: 0; }
+.ds-rank li { display: flex; align-items: center; gap: 10px; padding: 7px 6px; border-bottom: 1px solid var(--glass-line); }
+.ds-rank li.me { background: rgba(255, 213, 107, 0.14); border-radius: 10px; }
+.ds-rank .pos { width: 28px; text-align: center; font-weight: 800; }
+.ds-rank .who { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ds-rank .time { font-variant-numeric: tabular-nums; font-weight: 800; }
+.ds-rank .pts { width: 70px; text-align: right; color: var(--glow); font-weight: 800; font-size: .9rem; }
+.ds-rank .ds-gap { justify-content: center; color: var(--muted); border: 0; }
+.ds-noav { width: 30px; text-align: center; }
+.ds-page .rank-tabs { grid-template-columns: repeat(3, 1fr); }
+.ds-rules ul { margin: 0; padding-left: 20px; }
+.ds-rules li + li { margin-top: 6px; }
+
+/* partie */
+.ds-playing { max-width: none; height: 100dvh; padding: 8px 12px; display: flex; flex-direction: column; }
+.ds-play { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
+.ds-hud { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.ds-hud .btn { margin-left: auto; }
+.ds-chip { padding: 6px 12px; border-radius: 999px; background: var(--glass); border: 1px solid var(--glass-line); font-weight: 800; font-size: 1.05rem; }
+.ds-chip.lost { border-color: var(--holly); color: #ffd0d6; }
+.ds-chip.time { font-variant-numeric: tabular-nums; }
+.ds-stage { flex: 1; min-height: 0; position: relative; display: grid; place-items: center; }
+.ds-canvas { display: block; border-radius: 12px; box-shadow: 0 10px 30px rgba(0, 0, 0, .5); touch-action: none; }
+.ds-overlay { position: absolute; inset: 0; display: grid; place-items: center; font-size: 1.4rem; font-weight: 800; text-shadow: 0 2px 8px #000; }
+.ds-count { font-size: 5rem; color: var(--glow); }
+.ds-keys { margin: 0; }
+
+/* commandes tactiles */
+.ds-touch { display: flex; justify-content: space-between; align-items: center; padding: 0 8px 6px; touch-action: none; user-select: none; -webkit-user-select: none; }
+.ds-joy { width: 120px; height: 120px; border-radius: 50%; background: rgba(255, 255, 255, 0.12); border: 2px solid var(--glass-line); display: grid; place-items: center; touch-action: none; }
+.ds-knob { width: 52px; height: 52px; border-radius: 50%; background: rgba(255, 213, 107, 0.85); box-shadow: 0 2px 10px rgba(0, 0, 0, .4); pointer-events: none; }
+.ds-bark {
+  --cd: 0;
+  appearance: none; border: 0; font: inherit; font-weight: 900; font-size: 1.1rem; color: #2a1a05;
+  width: 110px; height: 110px; border-radius: 50%; touch-action: none;
+  background: conic-gradient(rgba(0, 0, 0, .35) calc(var(--cd) * 360deg), var(--glow) 0);
+  box-shadow: 0 4px 0 #b9741c;
+}
+.ds-bark:disabled { opacity: .5; }
+
+@media (max-width: 640px) {
+  .ds-choices { grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .ds-dog { width: 100%; max-width: 130px; height: 72px; }
+  .ds-maps { grid-template-columns: repeat(2, 1fr); }
+  .ds-rank .pts { width: 56px; }
+  .ds-joy { width: 100px; height: 100px; }
+  .ds-bark { width: 92px; height: 92px; }
+}
+/* téléphone couché : commandes de chaque côté de la carte */
+@media (pointer: coarse) and (orientation: landscape) {
+  .ds-play { display: grid; grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+  .ds-touch { position: fixed; inset: auto 0 10px 0; pointer-events: none; }
+  .ds-touch > * { pointer-events: auto; }
+}

@@ -26,7 +26,7 @@ function useStats() {
     let alive = true;
     const load = () =>
       Promise.all(
-        GAMES.map((g) =>
+        GAMES.filter((g) => !g.solo).map((g) =>
           api<{ rooms: { players: number; phase: string; solo?: boolean }[] }>(`/api/${g.slug}/rooms`)
             .then((d) => {
               const rooms = d.rooms.filter((r) => !r.solo);
@@ -139,6 +139,8 @@ export default function AdminHome() {
                   <div className="fm-stats">
                     {dev ? (
                       <span className="muted">Pas encore jouable (« Bientôt » sur l'accueil des élèves).</span>
+                    ) : g.solo ? (
+                      <span className="muted">Jeu solo : chaque élève joue de son côté, classement par temps.</span>
                     ) : !s ? (
                       <span className="muted">…</span>
                     ) : s.rooms === 0 ? (
@@ -154,7 +156,7 @@ export default function AdminHome() {
                   {dev ? (
                     <button className="btn fm-go" disabled>En cours de développement</button>
                   ) : (
-                    <Link className="btn fm-go" href={`/admin/${g.slug}`} tabIndex={center ? 0 : -1}>Gérer les salles →</Link>
+                    <Link className="btn fm-go" href={`/admin/${g.slug}`} tabIndex={center ? 0 : -1}>{g.solo ? "Voir le classement →" : "Gérer les salles →"}</Link>
                   )}
                 </div>
               </article>

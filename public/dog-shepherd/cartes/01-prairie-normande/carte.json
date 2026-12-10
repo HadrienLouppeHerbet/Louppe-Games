@@ -1,0 +1,128 @@
+{
+  "dimensions": [
+    825,
+    460
+  ],
+  "terrain": "terrain.png",
+  "limites": [
+    0.025,
+    0.025,
+    0.975,
+    0.975
+  ],
+  "enclos": {
+    "interieur": [
+      0.782,
+      0.142,
+      0.904,
+      0.32799999999999996
+    ],
+    "entree": [
+      [
+        0.8193,
+        0.35
+      ],
+      [
+        0.8667,
+        0.35
+      ]
+    ],
+    "clotures": [
+      [
+        [
+          0.764,
+          0.12
+        ],
+        [
+          0.922,
+          0.12
+        ]
+      ],
+      [
+        [
+          0.764,
+          0.12
+        ],
+        [
+          0.764,
+          0.35
+        ]
+      ],
+      [
+        [
+          0.922,
+          0.12
+        ],
+        [
+          0.922,
+          0.35
+        ]
+      ],
+      [
+        [
+          0.764,
+          0.35
+        ],
+        [
+          0.8193,
+          0.35
+        ]
+      ],
+      [
+        [
+          0.8667,
+          0.35
+        ],
+        [
+          0.922,
+          0.35
+        ]
+      ]
+    ]
+  },
+  "obstacles_eau_ou_falaise": [],
+  "arbres": [
+    {
+      "sprite": "arbres/chene.png",
+      "pied": [
+        0.3,
+        0.42
+      ],
+      "hauteur": 0.18,
+      "rayon_collision": 0.014,
+      "calque": "arbre-01.png",
+      "position_px": [
+        203,
+        110
+      ]
+    },
+    {
+      "sprite": "arbres/chene.png",
+      "pied": [
+        0.54,
+        0.65
+      ],
+      "hauteur": 0.18,
+      "rayon_collision": 0.014,
+      "calque": "arbre-02.png",
+      "position_px": [
+        401,
+        216
+      ]
+    },
+    {
+      "sprite": "arbres/chene.png",
+      "pied": [
+        0.21,
+        0.76
+      ],
+      "hauteur": 0.18,
+      "rayon_collision": 0.014,
+      "calque": "arbre-03.png",
+      "position_px": [
+        128,
+        267
+      ]
+    }
+  ]
+}

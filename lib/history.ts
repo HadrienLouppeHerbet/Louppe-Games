@@ -35,7 +35,14 @@ export async function getHistory(studentId: string): Promise<HistoryEntry[]> {
   return (await kv.get<HistoryEntry[]>(key(studentId))) ?? [];
 }
 
-type Endable = { name: string; phase: string; gamesPlayed: number; historyLogged?: number; solo?: boolean };
+/** Ajoute une partie à l'historique d'un élève (jeux solo comme Dog Shepherd ; `points: 0` : hors points par partie). */
+export async function addHistory(studentId: string, entry: HistoryEntry) {
+  const h = await getHistory(studentId);
+  h.unshift(entry);
+  await kv.set(key(studentId), h.slice(0, MAX));
+}
+
+type Endable ={ name: string; phase: string; gamesPlayed: number; historyLogged?: number; solo?: boolean };
 
 /** À appeler juste avant d'enregistrer une salle : note la partie terminée dans l'historique des inscrits. */
 export async function logIfEnded<R extends Endable>(game: string, room: R, outcomes: (r: R) => Outcome[]) {

@@ -9,6 +9,8 @@ export type GameInfo = {
   emoji: string;
   /** image PNG facultative (dans /public), affichée à la place de l'emoji */
   image?: string;
+  /** jeu solo sans salles (Dog Shepherd) : l'espace formateur montre son classement au lieu des salles */
+  solo?: boolean;
   /** textes anglais (l'interface élève est en anglais par défaut) */
   en: { name: string; subject: string; description: string; short: string };
 };
@@ -94,20 +96,27 @@ export const GAMES: GameInfo[] = [
       short: "Make your rural village thrive in 10 years!",
     },
   },
+  {
+    slug: "dog-shepherd",
+    name: "Dog Shepherd",
+    subject: "Adresse",
+    description:
+      "Tu es un chien de berger : ramène toutes les brebis dans l'enclos le plus vite possible, en évitant les mines… et les loups en mode difficile !",
+    short: "Rassemble le troupeau le plus vite possible !",
+    emoji: "🐕",
+    image: "/games/dogshepper.webp",
+    solo: true,
+    en: {
+      name: "Dog Shepherd",
+      subject: "Skill",
+      description: "You are a sheepdog: bring every sheep back to the pen as fast as you can, avoiding the mines… and the wolves in hard mode!",
+      short: "Round up the flock as fast as you can!",
+    },
+  },
 ];
 
 /** Jeux en cours de développement : « Bientôt » sur l'accueil (bouton Jouer grisé), « En développement » dans l'espace formateur, pas de classement. */
 export const SOON_GAMES: GameInfo[] = [
-  {
-    slug: "dog-shepper",
-    name: "Dog Shepper",
-    subject: "Bientôt",
-    description: "Le berger et son border collie rassemblent le troupeau.",
-    short: "Le berger et son chien rassemblent le troupeau.",
-    emoji: "🐕",
-    image: "/games/dogshepper.webp",
-    en: { name: "Dog Shepper", subject: "Coming soon", description: "The shepherd and their border collie round up the flock.", short: "The shepherd and their dog round up the flock." },
-  },
   {
     slug: "tag-tag",
     name: "Tag-Tag",

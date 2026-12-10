@@ -1,0 +1,189 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { MAPS } from "../lib/dogshepherd/maps.ts";
+import { createGame, formatTime, isInPen, MODE_INFO, replay, step, TICK_RATE, TUNING, type Game, type Input } from "../lib/dogshepherd/sim.ts";
+import { playBot } from "./dogshepherdBot.ts";
+
+const idle: Input[] = [{ x: 0, y: 0, bark: false }];
+const run = (g: Game, n: number, inp = idle) => {
+  for (let i = 0; i < n; i++) step(g, inp);
+};
+
+test("Dog Shepherd : départ selon le mode, même graine = même partie", () => {
+  for (const m of MAPS)
+    for (const mode of ["facile", "normal", "difficile"] as const) {
+      const g = createGame({ mapId: m.id, mode, seed: 7, dogs: ["border_collie"] });
+      assert.equal(g.sheep.length, MODE_INFO[mode].sheep, `${m.id} ${mode} brebis`);
+      assert.equal(g.mines.length, MODE_INFO[mode].mines, `${m.id} ${mode} mines`);
+      for (const s of g.sheep) assert.ok(!isInPen(g.world, s), "aucune brebis déjà dans l'enclos");
+      const again = createGame({ mapId: m.id, mode, seed: 7, dogs: ["border_collie"] });
+      assert.deepEqual(again.sheep.map((s) => [s.x, s.y]), g.sheep.map((s) => [s.x, s.y]));
+      assert.deepEqual(again.mines.map((s) => [s.x, s.y]), g.mines.map((s) => [s.x, s.y]));
+    }
+  const a = createGame({ mapId: MAPS[0].id, mode: "normal", seed: 1, dogs: ["border_collie"] });
+  const b = createGame({ mapId: MAPS[0].id, mode: "normal", seed: 2, dogs: ["border_collie"] });
+  assert.notDeepEqual(a.sheep.map((s) => [s.x, s.y]), b.sheep.map((s) => [s.x, s.y]));
+});
+
+test("Dog Shepherd : chaque carte se gagne (robot, facile), et le rejeu donne le même temps", () => {
+  for (const m of MAPS) {
+    const g = createGame({ mapId: m.id, mode: "facile", seed: 2, dogs: ["border_collie"] });
+    const log = playBot(g, step, 6 * 60 * TICK_RATE);
+    assert.ok(g.over?.perfect, `${m.id} : ${JSON.stringify(g.over)} ${g.sheep.map((s) => s.state)}`);
+    const r = replay({ mapId: m.id, mode: "facile", seed: 2, dog: "border_collie" }, log);
+    assert.deepEqual(r.over, g.over, m.id);
+  }
+});
+
+test("Dog Shepherd : les brebis fuient le chien, l'aboiement les accélère sans se cumuler", () => {
+  const g = createGame({ mapId: "07-lande", mode: "facile", seed: 3, dogs: ["border_collie"] });
+  const s = g.sheep[0];
+  // chien juste à gauche de la brebis
+  g.dogs[0].x = s.x - 30;
+  g.dogs[0].y = s.y;
+  run(g, 10);
+  assert.ok(s.x > s.px - 0.01 && s.vx > 0, "s'éloigne vers la droite");
+  step(g, [{ x: 0, y: 0, bark: true }]);
+  const boost = s.boost; // la durée décompte dès le pas de l'aboiement
+  assert.ok(Math.abs(boost - (TUNING.barkTime - 1 / TICK_RATE)) < 1e-9, String(boost));
+  const cd = g.dogs[0].barkCd;
+  run(g, 3, [{ x: 0, y: 0, bark: true }]); // aboiement maintenu : rechargement, pas de nouvel effet
+  assert.ok(g.dogs[0].barkCd < cd && s.boost < boost);
+});
+
+test("Dog Shepherd : une brebis rentrée ne ressort plus, la partie se termine", () => {
+  const g = createGame({ mapId: "07-lande", mode: "facile", seed: 3, dogs: ["border_collie"] });
+  // toutes les brebis au centre de l'enclos sauf une, posée juste dedans
+  const [l, t, r, b] = [0.79, 0.31, 0.92, 0.52].map((v, i) => v * (i % 2 ? g.world.def.h : g.world.def.w));
+  g.sheep.forEach((s, i) => {
+    s.x = l + 12 + (i % 3) * 25;
+    s.y = t + 12 + Math.floor(i / 3) * 25;
+  });
+  step(g, idle);
+  assert.ok(g.sheep.every((s) => s.state === "penned"));
+  assert.equal(g.over?.perfect, true);
+  assert.equal(g.over?.saved, 6);
+  // une brebis rentrée poussée vers l'entrée reste dedans
+  const g2 = createGame({ mapId: "07-lande", mode: "facile", seed: 3, dogs: ["border_collie"] });
+  const s = g2.sheep[0];
+  s.x = (l + r) / 2;
+  s.y = (t + b) / 2;
+  step(g2, idle);
+  assert.equal(s.state, "penned");
+  g2.dogs[0].x = s.x;
+  g2.dogs[0].y = s.y - 20; // chien au-dessus : elle fuit vers le bas, vers l'entrée
+  run(g2, 90);
+  assert.equal(s.state, "penned");
+  assert.ok(isInPen(g2.world, s) || s.y < 0.56 * g2.world.def.h);
+});
+
+test("Dog Shepherd : une mine tue les brebis proches et sonne le chien", () => {
+  const g = createGame({ mapId: "07-lande", mode: "normal", seed: 5, dogs: ["border_collie"] });
+  const mine = g.mines[0];
+  const [s1, s2, s3] = g.sheep;
+  s1.x = mine.x;
+  s1.y = mine.y;
+  s2.x = mine.x + 20;
+  s2.y = mine.y;
+  s3.x = mine.x + TUNING.mineBlast + 30;
+  s3.y = mine.y;
+  g.dogs[0].x = mine.x - 25;
+  g.dogs[0].y = mine.y;
+  step(g, idle);
+  assert.notEqual(mine.boomTick, null);
+  assert.equal(s1.state, "down");
+  assert.equal(s2.state, "down");
+  assert.equal(s3.state, "free");
+  assert.ok(g.dogs[0].stun > TUNING.stunTime - 0.1);
+  const before = { x: g.dogs[0].x, y: g.dogs[0].y };
+  run(g, TICK_RATE, [{ x: 8, y: 0, bark: false }]);
+  assert.deepEqual({ x: g.dogs[0].x, y: g.dogs[0].y }, before, "sonné : ne bouge pas");
+  run(g, TICK_RATE);
+  assert.equal(s1.state, "dead");
+  run(g, TICK_RATE * 2, [{ x: 8, y: 0, bark: false }]);
+  assert.ok(g.dogs[0].x > before.x, "reprend ses esprits");
+});
+
+test("Dog Shepherd : le loup (difficile) mange une brebis, mais fuit si le chien s'interpose", () => {
+  const setup = () => {
+    const g = createGame({ mapId: "07-lande", mode: "difficile", seed: 9, dogs: ["border_collie"] });
+    g.mines = [];
+    run(g, TUNING.wolfFirst * TICK_RATE - 1);
+    return g;
+  };
+  // sans le chien
+  const g = setup();
+  g.dogs[0].x = 0.12 * g.world.def.w;
+  g.dogs[0].y = 0.88 * g.world.def.h;
+  step(g, idle);
+  assert.equal(g.wolves.length, 1, "un loup arrive");
+  let killed = false;
+  for (let i = 0; i < 20 * TICK_RATE && !killed; i++) killed = step(g, idle).some((e) => e.type === "killed");
+  assert.ok(killed, "il mange une brebis");
+  for (let i = 0; i < 20 * TICK_RATE && g.wolves.length; i++) step(g, idle);
+  assert.equal(g.wolves.length, 0, "puis il quitte la carte");
+
+  // le chien entre le loup et sa cible
+  const h = setup();
+  step(h, idle);
+  const wolf = h.wolves[0];
+  assert.ok(wolf);
+  let fled = false;
+  for (let i = 0; i < 20 * TICK_RATE && !fled; i++) {
+    const target = h.sheep.find((s) => s.id === wolf.target) ?? h.sheep.find((s) => s.state === "free")!;
+    // le chien se tient au milieu, entre les deux
+    h.dogs[0].x = (wolf.x + target.x) / 2;
+    h.dogs[0].y = (wolf.y + target.y) / 2;
+    const ev = step(h, idle);
+    assert.ok(!ev.some((e) => e.type === "killed"), "aucune brebis mangée");
+    fled = ev.some((e) => e.type === "wolfFled");
+  }
+  assert.ok(fled, "le loup s'enfuit");
+  assert.equal(wolf.state, "flee");
+});
+
+test("Dog Shepherd : temps affiché", () => {
+  assert.equal(formatTime(0), "0:00.0");
+  assert.equal(formatTime(83 * TICK_RATE + 12), "1:23.4");
+});
+
+test("Dog Shepherd serveur : rejeu, refus des parties trafiquées, classement et points", async () => {
+  const { startRun, finishRun, ranking, dogStats } = await import("../lib/dogshepherd/records.ts");
+  const { kv } = await import("../lib/store.ts");
+  // partie lancée « il y a 10 minutes » (le temps rejoué ne peut pas dépasser le temps écoulé)
+  const play = async (sid: string, ago = 600_000) => {
+    const r = await startRun({ map: "07-lande", mode: "facile", dog: "labrador_noir" }, { id: sid, name: sid });
+    const run = (await kv.get<Record<string, unknown>>(`ds:run:${r.runId}`))!;
+    // graine fixée : une partie que le robot gagne (voir le test « chaque carte se gagne »)
+    await kv.set(`ds:run:${r.runId}`, { ...run, seed: 2, at: Date.now() - ago });
+    const g = createGame({ mapId: r.map, mode: r.mode, seed: 2, dogs: [r.dog] });
+    const log = playBot(g, step, 8 * 60 * TICK_RATE);
+    return { r, g, log };
+  };
+  await assert.rejects(() => startRun({ map: "nope", mode: "facile", dog: "labrador_noir" }, null), /Carte/);
+
+  const a = await play("eleve-a");
+  // commandes trafiquées : refusées
+  await assert.rejects(() => finishRun(a.r.runId, [[0, 99, 0, 0]], { id: "eleve-a" }), /invalide/);
+  // la partie refusée ne sert plus
+  await assert.rejects(() => finishRun(a.r.runId, a.log, { id: "eleve-a" }), /introuvable/);
+
+  const b = await play("eleve-b");
+  await assert.rejects(() => finishRun(b.r.runId, b.log, { id: "quelqu-un-d-autre" }), /pas la tienne/);
+  const c = await play("eleve-b");
+  const res = await finishRun(c.r.runId, c.log, { id: "eleve-b" });
+  assert.equal(res.ticks, c.g.over!.tick, "temps du rejeu = temps joué");
+  assert.equal(res.perfect, c.g.over!.perfect);
+  assert.ok(res.perfect, JSON.stringify(res));
+  {
+    assert.equal(res.rank, 1);
+    assert.equal(res.points, 250); // 1er en facile
+    assert.equal((await ranking("facile"))[0].id, "eleve-b");
+    const st = (await dogStats()).get("eleve-b")!;
+    assert.equal(st.pts, 250);
+    assert.ok(st.games >= 1 && st.wins >= 1);
+  }
+  // partie trop rapide par rapport au temps réellement écoulé : refusée
+  const d = await play("eleve-c", 1000);
+  await assert.rejects(() => finishRun(d.r.runId, d.log, { id: "eleve-c" }), /invalide/);
+});
