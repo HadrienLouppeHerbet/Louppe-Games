@@ -42,7 +42,7 @@ function setup(opts: { onOver?: (r: LiveResult) => void } = {}) {
 test("ds-live : salle coop, l'hôte lance, le serveur fait avancer la partie", () => {
   const { hub, player, wait } = setup();
   const a = player("a"), b = player("b");
-  a.send({ t: "create", kind: "coop" });
+  a.send({ t: "create", kind: "coop", size: 2 });
   const id = a.last("room")!.room!.id;
   assert.match(id, /^[A-Z]{4}$/);
   // seul : pas assez de joueurs
@@ -86,7 +86,7 @@ test("ds-live : salle coop, l'hôte lance, le serveur fait avancer la partie", (
 test("ds-live : un joueur qui se déconnecte en partie garde sa place et revient", () => {
   const { hub, player, wait } = setup();
   const a = player("a"), b = player("b");
-  a.send({ t: "create", kind: "coop" });
+  a.send({ t: "create", kind: "coop", size: 2 });
   const id = a.last("room")!.room!.id;
   b.send({ t: "join", room: id });
   a.send({ t: "start" });
@@ -111,7 +111,7 @@ test("ds-live : duel, une équipe chacun, fin de partie et résultat", () => {
   const results: LiveResult[] = [];
   const { hub, player, wait } = setup({ onOver: (r) => results.push(r) });
   const a = player("a"), b = player("b"), c = player("c");
-  a.send({ t: "create", kind: "duel", name: "  La   finale " });
+  a.send({ t: "create", kind: "duel", size: 3, name: "  La   finale " });
   const room = a.last("room")!.room!;
   assert.equal(room.name, "La finale");
   b.send({ t: "join", room: room.id });
@@ -145,7 +145,7 @@ test("ds-live : duel, une équipe chacun, fin de partie et résultat", () => {
 test("ds-live : départs, salles vides fermées, limite des salles d'élèves", () => {
   const { hub, player, wait } = setup();
   const a = player("a"), b = player("b");
-  a.send({ t: "create", kind: "coop" });
+  a.send({ t: "create", kind: "coop", size: 2 });
   const id = a.last("room")!.room!.id;
   b.send({ t: "join", room: id });
   // l'hôte s'en va : b devient l'hôte
@@ -157,14 +157,44 @@ test("ds-live : départs, salles vides fermées, limite des salles d'élèves", 
   wait(31_000);
   assert.equal(hub.rooms.has(id), false);
   // au plus MAX_STUDENT_ROOMS salles d'élèves ; les formateurs ne sont pas limités
-  for (let i = 0; i < MAX_STUDENT_ROOMS; i++) player(`e${i}`).send({ t: "create", kind: "coop" });
+  for (let i = 0; i < MAX_STUDENT_ROOMS; i++) player(`e${i}`).send({ t: "create", kind: "coop", size: 2 });
   const late = player("late");
-  late.send({ t: "create", kind: "duel" });
+  late.send({ t: "create", kind: "duel", size: 2 });
   assert.match(late.last("error")!.message, /déjà 5 salles/);
   const prof = player("prof", true);
-  prof.send({ t: "create", kind: "duel" });
+  prof.send({ t: "create", kind: "duel", size: 4 });
   assert.equal(prof.last("room")!.room!.kind, "duel");
   // la liste des salles est envoyée à ceux qui n'en ont pas
   wait(10);
   assert.equal(late.last("rooms")!.rooms.length, MAX_STUDENT_ROOMS + 1);
+});
+
+test("ds-live : nombre de joueurs choisi à la création, lancement quand la salle est complète", () => {
+  const { player } = setup();
+  const a = player("a"), b = player("b"), c = player("c"), d = player("d");
+  a.send({ t: "create", kind: "coop", size: 5 });
+  assert.match(a.last("error")!.message, /de 2 à 4/);
+  a.send({ t: "create", kind: "coop", size: 3 });
+  const id = a.last("room")!.room!.id;
+  assert.equal(a.last("room")!.room!.size, 3);
+  b.send({ t: "join", room: id });
+  // pas encore complète
+  a.send({ t: "start" });
+  assert.match(a.last("error")!.message, /pas complète \(2\/3\)/);
+  // l'hôte ne peut pas descendre sous le nombre de joueurs présents, mais peut changer
+  a.send({ t: "setup", size: 1 });
+  assert.match(a.last("error")!.message, /de 2 à 4/);
+  c.send({ t: "join", room: id });
+  d.send({ t: "join", room: id });
+  assert.match(d.last("error")!.message, /complète/);
+  a.send({ t: "setup", size: 2 });
+  assert.match(a.last("error")!.message, /plus de joueurs/);
+  a.send({ t: "setup", size: 4 });
+  d.send({ t: "join", room: id });
+  assert.equal(a.last("room")!.room!.players.length, 4);
+  a.send({ t: "start" });
+  assert.equal(d.last("start")!.start.dogs.length, 4);
+  // la liste des salles donne le nombre de places
+  const e = player("e");
+  assert.equal(e.last("rooms")!.rooms.find((r) => r.id === id)?.size, 4);
 });

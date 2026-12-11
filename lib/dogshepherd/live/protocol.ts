@@ -26,6 +26,8 @@ export type LiveRoom = {
   id: string;
   name: string;
   kind: LiveKind;
+  /** nombre de joueurs choisi à la création (2 à 4) : la partie se lance quand la salle est complète */
+  size: number;
   /** coop : difficulté */
   level: ClassicMode;
   map: string;
@@ -59,13 +61,13 @@ export const WOLF_STATES = ["hunt", "flee", "leave"] as const;
 /** Navigateur → serveur. */
 export type ClientMsg =
   | { t: "hello"; ticket: string }
-  | { t: "create"; kind: LiveKind; name?: string }
+  | { t: "create"; kind: LiveKind; size: number; name?: string }
   | { t: "join"; room: string }
   | { t: "leave" }
   /** son chien et (duel) son équipe */
   | { t: "me"; dog?: DogKind; team?: number }
-  /** l'hôte : carte, difficulté (coop) */
-  | { t: "setup"; map?: string; level?: ClassicMode }
+  /** l'hôte : carte, difficulté (coop), nombre de joueurs */
+  | { t: "setup"; map?: string; level?: ClassicMode; size?: number }
   | { t: "start" }
   /** retour à la salle d'attente après une partie (l'hôte) */
   | { t: "again" }

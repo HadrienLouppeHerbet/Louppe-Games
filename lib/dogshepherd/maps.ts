@@ -235,24 +235,100 @@ export const CONTEST_MAPS: MapDef[] = [
   },
 ];
 
+/* ------------------------------- cartes du Duel ------------------------------- */
+
+/** Taille des cartes du Duel dans le jeu (images de 1254 px) : à cette taille, enclos et obstacles ont les mêmes proportions
+ * par rapport aux animaux que sur les cartes actuelles (environ 1,7 fois leur largeur, 5 fois leur surface). */
+export const DUEL_SIZE = 1400;
+type Circle = [number, number, number];
+/** miroir gauche / droite, et haut / bas */
+const mx = (cs: Circle[]): Circle[] => [...cs, ...cs.map(([x, y, r]) => [1 - x, y, r] as Circle)];
+const my = (cs: Circle[]): Circle[] => [...cs, ...cs.map(([x, y, r]) => [x, 1 - y, r] as Circle)];
+const polyX = (p: Pt[]): Pt[] => p.map(([x, y]) => [1 - x, y]);
+const polyY = (p: Pt[]): Pt[] => p.map(([x, y]) => [x, 1 - y]);
+/** Ovale (étang, mare) en polygone de 12 côtés : centre et demi-axes en fractions de la carte. */
+const oval = (cx: number, cy: number, rx: number, ry: number): Pt[] =>
+  Array.from({ length: 12 }, (_, i) => [cx + rx * Math.cos((i * Math.PI) / 6), cy + ry * Math.sin((i * Math.PI) / 6)] as Pt);
+
 /**
- * Cartes du Duel (un enclos par équipe). En attendant les cartes symétriques dessinées pour le duel :
- * la Prairie normande avec un 2e enclos, à gauche, tracé par le jeu (absent de l'image).
+ * Carte du Duel : enclos à gauche (équipe 0, rouges) et son miroir à droite (équipe 1, bleus), entrée face au centre.
+ * `pen` : enclos de gauche [gauche, droite, haut, bas] et entrée [haut, bas] sur son côté droit.
+ */
+function duelMap(o: { id: string; fr: string; en: string; bounds: MapDef["bounds"]; pen: [number, number, number, number]; gate: [number, number]; water: Pt[][]; blocks: Circle[] }): MapDef {
+  const [x0, x1, y0, y1] = o.pen, [g0, g1] = o.gate;
+  const left: Pt[] = [[x1, g0], [x1, y0], [x0, y0], [x0, y1], [x1, y1], [x1, g1]];
+  return {
+    id: o.id, name: { fr: o.fr, en: o.en }, w: DUEL_SIZE, h: DUEL_SIZE, bounds: o.bounds,
+    pens: [{ fence: left, team: 0 }, { fence: polyX(left), team: 1 }],
+    water: o.water, blocks: o.blocks, trees: [],
+  };
+}
+
+/**
+ * Cartes du Duel, une par saison (images faites avec ChatGPT, carrées et symétriques). Collisions tracées à la main
+ * en superposant au visuel : bordure, enclos, eau, et un cercle par arbre, rocher ou obstacle (sur la moitié ou le
+ * quart haut-gauche, le reste par miroir).
  */
 export const DUEL_MAPS: MapDef[] = [
-  {
-    ...MAPS[0],
-    id: "d0-prairie-duel",
-    name: { fr: "Prairie (duel, provisoire)", en: "Meadow (duel, temporary)" },
-    image: MAPS[0].id,
-    pen: undefined,
-    // l'arbre du bas à gauche cacherait le 2e enclos
-    trees: MAPS[0].trees.filter((t) => t.layer !== "arbre-03.webp"),
-    pens: [
-      { fence: MAPS[0].pen!.fence, team: 0 },
-      { fence: [[0.2233, 0.47], [0.27, 0.47], [0.27, 0.7], [0.13, 0.7], [0.13, 0.47], [0.1767, 0.47]], team: 1, drawn: true },
+  duelMap({
+    id: "d1-printemps", fr: "Printemps", en: "Spring",
+    bounds: [0.055, 0.055, 0.945, 0.945],
+    pen: [0.084, 0.1885, 0.437, 0.553], gate: [0.481, 0.513],
+    // ruisseau au milieu, en haut jusqu'au pont et en bas à partir du pont
+    water: [
+      [[0.47, 0], [0.53, 0], [0.555, 0.1], [0.53, 0.16], [0.555, 0.22], [0.545, 0.29], [0.465, 0.29], [0.465, 0.22], [0.425, 0.16], [0.44, 0.1]],
+      [[0.465, 0.71], [0.545, 0.71], [0.57, 0.78], [0.56, 0.86], [0.545, 0.95], [0.53, 1], [0.47, 1], [0.44, 0.9], [0.455, 0.8]],
     ],
-  },
+    blocks: mx([
+      // haut : cerisier blanc, cerisier rose, rochers
+      [0.25, 0.145, 0.045], [0.3, 0.255, 0.045], [0.195, 0.26, 0.03], [0.255, 0.29, 0.022], [0.21, 0.38, 0.03], [0.105, 0.32, 0.025], [0.12, 0.175, 0.014],
+      // bas : rochers, cerisier rose, rochers, cerisier blanc
+      [0.195, 0.62, 0.028], [0.09, 0.69, 0.03], [0.255, 0.71, 0.045], [0.185, 0.755, 0.028], [0.26, 0.845, 0.045],
+    ]),
+  }),
+  duelMap({
+    id: "d2-ete", fr: "Été", en: "Summer",
+    bounds: [0.05, 0.055, 0.95, 0.94],
+    pen: [0.078, 0.186, 0.433, 0.544], gate: [0.479, 0.51],
+    water: [oval(0.29, 0.28, 0.062, 0.035), polyX(oval(0.29, 0.28, 0.062, 0.035)), oval(0.29, 0.705, 0.062, 0.035), polyX(oval(0.29, 0.705, 0.062, 0.035))],
+    blocks: [
+      ...mx([
+        // haut : blé, grand arbre jaune, rochers, foin, rochers
+        [0.327, 0.1, 0.05], [0.18, 0.165, 0.065], [0.385, 0.205, 0.035], [0.15, 0.31, 0.03], [0.25, 0.365, 0.03], [0.11, 0.355, 0.015],
+        // bas : rochers, foin, rochers, grand arbre jaune, blé
+        [0.255, 0.618, 0.03], [0.165, 0.66, 0.03], [0.1, 0.62, 0.015], [0.38, 0.775, 0.035], [0.175, 0.775, 0.065], [0.315, 0.87, 0.05],
+      ]),
+      // rochers au milieu, en haut et en bas
+      [0.5, 0.06, 0.045], [0.5, 0.935, 0.045],
+    ],
+  }),
+  duelMap({
+    id: "d3-automne", fr: "Automne", en: "Autumn",
+    bounds: [0.06, 0.05, 0.94, 0.95],
+    pen: [0.07, 0.179, 0.433, 0.554], gate: [0.474, 0.516],
+    // ruisseau du haut (gué de pierres au milieu, praticable) et son miroir en bas
+    water: (() => {
+      const top: Pt[] = [[0.06, 0.075], [0.2, 0.07], [0.28, 0.11], [0.34, 0.15], [0.41, 0.18], [0.455, 0.195], [0.455, 0.235], [0.4, 0.225], [0.32, 0.2], [0.25, 0.155], [0.19, 0.13], [0.06, 0.135]];
+      return [top, polyX(top), polyY(top), polyX(polyY(top))];
+    })(),
+    blocks: mx(my([
+      // arbre rouge, rochers, arbre jaune et ses rochers, caisses et citrouilles, tronc couché, caillou
+      [0.17, 0.205, 0.045], [0.265, 0.25, 0.035], [0.39, 0.3, 0.045], [0.33, 0.335, 0.022], [0.15, 0.33, 0.03], [0.29, 0.37, 0.03], [0.225, 0.415, 0.012],
+      // entre le ruisseau et la bordure : arbre jaune, arbre rouge, rochers
+      [0.315, 0.085, 0.035], [0.405, 0.05, 0.045], [0.38, 0.125, 0.025],
+    ])),
+  }),
+  duelMap({
+    id: "d4-hiver", fr: "Hiver", en: "Winter",
+    bounds: [0.06, 0.05, 0.94, 0.95],
+    pen: [0.062, 0.187, 0.423, 0.565], gate: [0.477, 0.51],
+    // étangs gelés en haut et en bas, au milieu
+    water: [oval(0.5, 0.115, 0.12, 0.065), oval(0.5, 0.885, 0.12, 0.065)],
+    blocks: mx(my([
+      // sapins et rochers enneigés du haut, sapins du bord, rochers
+      [0.22, 0.165, 0.03], [0.29, 0.145, 0.035], [0.28, 0.205, 0.035], [0.085, 0.255, 0.035], [0.13, 0.25, 0.03], [0.22, 0.355, 0.035],
+    ])),
+  }),
 ];
 
 export const mapById = (id: string) =>

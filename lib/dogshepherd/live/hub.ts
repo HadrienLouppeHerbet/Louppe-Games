@@ -2,8 +2,8 @@
  * Dog Shepherd en direct : salles et parties, côté serveur, sans réseau (testable).
  * server.ts branche chaque WebSocket sur une `Conn` et appelle `tick()` en boucle.
  *
- * - Salle : code de 4 lettres, 2 à 4 joueurs, créée par un élève (l'hôte) qui choisit la carte (et la difficulté en
- *   coop) et lance la partie. En duel, chaque joueur est dans une équipe (0 ou 1), il faut les deux.
+ * - Salle : 2 à 4 joueurs (nombre choisi par l'hôte à la création), créée par un élève (l'hôte) qui choisit la carte
+ *   (et la difficulté en coop) et lance la partie une fois la salle complète. On la rejoint depuis la liste des salles. En duel, chaque joueur est dans une équipe (0 ou 1), il faut les deux.
  * - Partie : le serveur la fait avancer à 30 pas/s avec la dernière commande de chaque joueur et envoie l'état
  *   tous les SNAP_EVERY pas. Un joueur qui se déconnecte en partie garde sa place (son chien s'arrête) et peut revenir.
  * - Ménage : un joueur déconnecté dans la salle d'attente la quitte au bout de 30 s ; une salle sans joueur
@@ -30,6 +30,7 @@ type Room = {
   id: string;
   name: string;
   kind: LiveKind;
+  size: number;
   level: ClassicMode;
   map: string;
   status: LiveRoom["status"];
@@ -108,7 +109,7 @@ export class LiveHub {
     try {
       switch (m.t) {
         case "create":
-          return this.create(c, m.kind, m.name);
+          return this.create(c, m.kind, m.size, m.name);
         case "join":
           return this.join(c, String(m.room ?? "").toUpperCase());
         case "leave":
@@ -116,7 +117,7 @@ export class LiveHub {
         case "me":
           return this.setMe(c, m.dog, m.team);
         case "setup":
-          return this.setup(c, m.map, m.level);
+          return this.setup(c, m.map, m.level, m.size);
         case "start":
           return this.startGame(c);
         case "again":
@@ -147,8 +148,9 @@ export class LiveHub {
     }
   }
 
-  private create(c: Conn, kind: unknown, name: unknown) {
+  private create(c: Conn, kind: unknown, size: unknown, name: unknown) {
     if (kind !== "coop" && kind !== "duel") throw new LiveError("Jeu inconnu.");
+    const n = validSize(size);
     const u = c.user!;
     if (!u.staff && [...this.rooms.values()].filter((r) => !r.seats.find((s) => s.id === r.hostId)?.staff).length >= MAX_STUDENT_ROOMS)
       throw new LiveError(`Il y a déjà ${MAX_STUDENT_ROOMS} salles d'élèves ouvertes. Rejoins l'une d'elles ou attends qu'une se libère.`);
@@ -156,7 +158,7 @@ export class LiveHub {
     const id = this.newId();
     const clean = String(name ?? "").replace(/\s+/g, " ").trim().slice(0, 30);
     const room: Room = {
-      id, name: clean || `Salle de ${u.name.split(" ")[0]}`.slice(0, 30), kind, level: "normal", map: mapsOf(kind)[0].id,
+      id, name: clean || `Salle de ${u.name.split(" ")[0]}`.slice(0, 30), kind, size: n, level: "normal", map: mapsOf(kind)[0].id,
       status: "lobby", hostId: u.id, seats: [], game: null, start: null, last: 0, events: [], emptySince: null,
     };
     this.rooms.set(id, room);
@@ -170,7 +172,7 @@ export class LiveHub {
     let seat = room.seats.find((s) => s.id === u.id);
     if (!seat) {
       if (room.status !== "lobby") throw new LiveError("La partie a déjà commencé.");
-      if (room.seats.length >= MAX_PLAYERS) throw new LiveError("La salle est pleine.");
+      if (room.seats.length >= room.size) throw new LiveError("La salle est complète.");
       if (c.room && c.room !== id) this.leave(c);
       const used = new Set(room.seats.map((s) => s.dog));
       const teams = [0, 1].map((t) => room.seats.filter((s) => s.team === t).length);
@@ -246,7 +248,7 @@ export class LiveHub {
     this.pushRoom(room);
   }
 
-  private setup(c: Conn, map: unknown, level: unknown) {
+  private setup(c: Conn, map: unknown, level: unknown, size?: unknown) {
     const { room, seat } = this.seatOf(c);
     if (seat.id !== room.hostId) throw new LiveError("Seul l'hôte de la salle peut faire ça.");
     if (room.status !== "lobby") throw new LiveError("La partie a déjà commencé.");
@@ -258,6 +260,11 @@ export class LiveHub {
       if (!MODES.includes(level as ClassicMode)) throw new LiveError("Difficulté inconnue.");
       room.level = level as ClassicMode;
     }
+    if (size !== undefined) {
+      const n = validSize(size);
+      if (n < room.seats.length) throw new LiveError("Il y a déjà plus de joueurs dans la salle.");
+      room.size = n;
+    }
     this.pushRoom(room);
   }
 
@@ -267,6 +274,7 @@ export class LiveHub {
     if (room.status !== "lobby") throw new LiveError("La partie a déjà commencé.");
     const min = this.opts.minPlayers ?? MIN_PLAYERS;
     if (room.seats.length < min) throw new LiveError(`Il faut au moins ${min} joueurs.`);
+    if (room.seats.length < room.size) throw new LiveError(`La salle n'est pas complète (${room.seats.length}/${room.size}).`);
     if (room.seats.some((s) => !s.conn)) throw new LiveError("Un joueur n'est plus connecté.");
     if (room.kind === "duel" && [0, 1].some((t) => !room.seats.some((s) => s.team === t))) throw new LiveError("Il faut au moins un joueur dans chaque équipe.");
     const seed = (this.opts.seed?.() ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
@@ -369,7 +377,7 @@ export class LiveHub {
 
   private view(room: Room): LiveRoom {
     return {
-      id: room.id, name: room.name, kind: room.kind, level: room.level, map: room.map, status: room.status,
+      id: room.id, name: room.name, kind: room.kind, size: room.size, level: room.level, map: room.map, status: room.status,
       players: room.seats.map((s) => ({ id: s.id, name: s.name, dog: s.dog, team: s.team, online: !!s.conn, host: s.id === room.hostId })),
     };
   }
@@ -391,3 +399,10 @@ export class LiveHub {
 }
 
 export class LiveError extends Error {}
+
+/** Nombre de joueurs d'une salle : 2 à 4. */
+function validSize(v: unknown) {
+  const n = Number(v);
+  if (!Number.isInteger(n) || n < MIN_PLAYERS || n > MAX_PLAYERS) throw new LiveError(`Choisis de ${MIN_PLAYERS} à ${MAX_PLAYERS} joueurs.`);
+  return n;
+}

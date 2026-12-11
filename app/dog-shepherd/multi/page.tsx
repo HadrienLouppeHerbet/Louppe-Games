@@ -1,6 +1,6 @@
 "use client";
 /**
- * Dog Shepherd à plusieurs (2 à 4, en direct) : créer une salle (Coop ou Duel) ou en rejoindre une (code ou liste),
+ * Dog Shepherd à plusieurs (2 à 4, en direct) : créer une salle (Coop ou Duel, nombre de joueurs) ou en rejoindre une (liste),
  * salle d'attente (chien, équipe ; l'hôte choisit la carte et la difficulté, puis lance), partie (LivePlay).
  * Connexion au serveur en direct : lib/dogshepherd/live/useLive.ts.
  */
@@ -73,13 +73,14 @@ export default function DogShepherdMulti() {
 function Home({ live }: { live: ReturnType<typeof useLive> }) {
   const { t } = useLang();
   const [name, setName] = useState("");
-  const [code, setCode] = useState("");
-  const open = live.rooms.filter((r) => r.status === "lobby" && r.players < MAX_PLAYERS);
-  const create = (kind: LiveKind) => live.send({ t: "create", kind, name });
+  const [size, setSize] = useState(2);
+  const open = live.rooms.filter((r) => r.status === "lobby" && r.players < r.size);
+  const create = (kind: LiveKind) => live.send({ t: "create", kind, size, name });
   return (
     <>
       <section className="card stack">
         <h2 className="ds-step">{t("Créer une salle", "Create a room")}</h2>
+        <SizePicker size={size} onPick={setSize} />
         <div className="ds-choices ds-players">
           <button className="ds-choice ds-mode" onClick={() => create("coop")}>
             <span className="ds-bigicon">🤝</span>
@@ -105,33 +106,38 @@ function Home({ live }: { live: ReturnType<typeof useLive> }) {
 
       <section className="card stack">
         <h2 className="ds-step">{t("Rejoindre une salle", "Join a room")}</h2>
-        <form
-          className="row"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (code.trim()) live.send({ t: "join", room: code.trim().toUpperCase() });
-          }}
-        >
-          <input className="ds-code-input" value={code} maxLength={4} onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z]/g, ""))} placeholder="ABCD" aria-label={t("Code de la salle", "Room code")} />
-          <button className="btn" disabled={code.length !== 4}>{t("Rejoindre", "Join")}</button>
-        </form>
         {open.length ? (
           <ul className="ds-roomlist">
             {open.map((r) => (
               <li key={r.id}>
                 <span>
                   <b>{r.name}</b> <span className="badge">{r.kind === "duel" ? t("Duel", "Duel") : t("Coop", "Co-op")}</span>
-                  <span className="small muted"> · {r.players}/{MAX_PLAYERS} · {r.host}</span>
+                  <span className="small muted"> · 👥 {r.players}/{r.size} · {r.host}</span>
                 </span>
                 <button className="btn small" onClick={() => live.send({ t: "join", room: r.id })}>{t("Rejoindre", "Join")}</button>
               </li>
             ))}
           </ul>
         ) : (
-          <p className="small muted" style={{ margin: 0 }}>{t("Aucune salle ouverte pour l'instant : crée la tienne et donne le code aux autres.", "No open room yet: create yours and share the code.")}</p>
+          <p className="small muted" style={{ margin: 0 }}>{t("Aucune salle à rejoindre pour l'instant : crée la tienne, elle apparaîtra ici pour les autres.", "No room to join yet: create yours, it will show up here for the others.")}</p>
         )}
       </section>
     </>
+  );
+}
+
+/** Nombre de joueurs de la salle (2 à 4) ; `min` : pas moins que les joueurs déjà là. */
+function SizePicker({ size, min = MIN_PLAYERS, onPick }: { size: number; min?: number; onPick: (n: number) => void }) {
+  const { t } = useLang();
+  return (
+    <div className="row ds-size">
+      <span className="small muted">{t("Nombre de joueurs", "Number of players")}</span>
+      {Array.from({ length: MAX_PLAYERS - MIN_PLAYERS + 1 }, (_, i) => MIN_PLAYERS + i).map((n) => (
+        <button key={n} className={`btn small ${size === n ? "" : "ghost"}`} aria-pressed={size === n} disabled={n < min} onClick={() => onPick(n)}>
+          {n}
+        </button>
+      ))}
+    </div>
   );
 }
 
@@ -145,14 +151,14 @@ function Lobby({ live, room, you }: { live: ReturnType<typeof useLive>; room: Li
   const maps = duel ? DUEL_MAPS : MAPS;
   const teams = [0, 1].map((tm) => room.players.filter((p) => p.team === tm).length);
   const why =
-    room.players.length < MIN_PLAYERS
-      ? t(`Il faut au moins ${MIN_PLAYERS} joueurs.`, `At least ${MIN_PLAYERS} players needed.`)
+    room.players.length < room.size
+      ? t(`En attente des joueurs (${room.players.length}/${room.size}).`, `Waiting for players (${room.players.length}/${room.size}).`)
       : room.players.some((p) => !p.online)
         ? t("Un joueur n'est plus connecté.", "A player is offline.")
         : duel && teams.some((n) => n === 0)
           ? t("Il faut au moins un joueur dans chaque équipe.", "Each team needs at least one player.")
           : null;
-  const sheep = duel ? sheepCount("duel", room.players.length) : sheepCount(room.level, room.players.length);
+  const sheep = duel ? sheepCount("duel", room.size) : sheepCount(room.level, room.size);
 
   return (
     <>
@@ -161,8 +167,8 @@ function Lobby({ live, room, you }: { live: ReturnType<typeof useLive>; room: Li
           <h2 className="ds-step" style={{ margin: 0 }}>
             {room.name} <span className="badge">{duel ? t("Duel", "Duel") : t("Coop", "Co-op")}</span>
           </h2>
-          <span className="ds-code" title={t("Donne ce code aux autres joueurs", "Share this code with the other players")}>
-            {t("Code", "Code")} <b>{room.id}</b>
+          <span className="ds-code" title={t("Joueurs dans la salle", "Players in the room")}>
+            👥 <b>{room.players.length}/{room.size}</b>
           </span>
         </div>
         <ul className="ds-roomlist">
@@ -181,9 +187,11 @@ function Lobby({ live, room, you }: { live: ReturnType<typeof useLive>; room: Li
           ))}
         </ul>
         <p className="small muted" style={{ margin: 0 }}>
-          {room.players.length}/{MAX_PLAYERS} {t("joueurs", "players")} · {sheep} {t("brebis", "sheep")}
-          {!duel && room.players.length > 1 && t(" (+ 50 % par chien en plus)", " (+50% per extra dog)")}
+          {sheep} {t("brebis", "sheep")}
+          {!duel && room.size > 1 && t(" (+ 50 % par chien en plus)", " (+50% per extra dog)")}
+          {duel && room.size === 3 && t(" · 2 contre 1", " · 2 against 1")}
         </p>
+        {host && <SizePicker size={room.size} min={room.players.length} onPick={(n) => live.send({ t: "setup", size: n })} />}
       </section>
 
       <section className="card stack">
