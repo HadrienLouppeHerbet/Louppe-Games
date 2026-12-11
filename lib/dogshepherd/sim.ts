@@ -348,6 +348,9 @@ function collide(w: World, p: V, r: number, gateWall: boolean) {
   }
 }
 
+/** Repousse un chien hors des obstacles (multijoueur : position prédite de son propre chien dans le navigateur). */
+export const keepDogOut = (w: World, p: V) => collide(w, p, TUNING.dogRadius, false);
+
 function pushFromSeg(p: V, r: number, a: Pt, b: Pt) {
   const c = closestOnSeg(p, a, b);
   const dx = p.x - c.x, dy = p.y - c.y, d = len(dx, dy);

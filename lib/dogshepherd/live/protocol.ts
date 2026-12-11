@@ -70,7 +70,9 @@ export type ClientMsg =
   /** retour à la salle d'attente après une partie (l'hôte) */
   | { t: "again" }
   /** commande : x, y entre -8 et 8, `b` : aboie (une fois) */
-  | { t: "in"; x: number; y: number; b?: 1 };
+  | { t: "in"; x: number; y: number; b?: 1 }
+  /** mesure du temps de réponse (le serveur renvoie `ts`) */
+  | { t: "ping"; ts: number };
 
 /** Serveur → navigateur. */
 export type ServerMsg =
@@ -80,6 +82,7 @@ export type ServerMsg =
   | { t: "start"; start: LiveStart }
   | { t: "snap"; snap: LiveSnap }
   | { t: "over"; over: NonNullable<Game["over"]> }
+  | { t: "pong"; ts: number }
   | { t: "error"; message: string };
 
 const r1 = (v: number) => Math.round(v * 10) / 10;

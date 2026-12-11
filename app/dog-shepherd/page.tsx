@@ -1,12 +1,13 @@
 "use client";
 /**
- * Dog Shepherd : choix solo ou multijoueur (multi pas encore ouvert), puis du chien, du mode et de la carte (✓ sur les cartes déjà réussies dans ce mode),
+ * Dog Shepherd : choix solo ou multijoueur (page /dog-shepherd/multi), puis du chien, du mode et de la carte (✓ sur les cartes déjà réussies dans ce mode),
  * partie, puis résultat vérifié par le serveur. Les classements sont sur la page Classement.
  */
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import StudentBar from "@/components/StudentBar";
 import Play, { type PlayResult } from "@/components/dogshepherd/Play";
+import { landscape } from "@/components/dogshepherd/landscape";
 import { api, useAdminAway, useSession } from "@/lib/client";
 import { useLang } from "@/lib/i18n";
 import { MAPS } from "@/lib/dogshepherd/maps";
@@ -14,24 +15,6 @@ import { ALL_MODES, CONTEST, DOGS, formatTime, isClassic, MODE_INFO, mapsFor, ty
 
 const PREFS = "lg:dog-shepherd";
 
-/**
- * Téléphone : plein écran bloqué en paysage pendant la partie (Android ; iPhone ne le permet pas,
- * la partie affiche alors « Tourne ton téléphone » et se met en pause tant qu'il est en portrait).
- */
-function landscape(on: boolean) {
-  if (typeof window === "undefined" || !window.matchMedia("(pointer: coarse)").matches) return;
-  const orientation = screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void>; unlock?: () => void };
-  try {
-    if (on) {
-      const el = document.documentElement;
-      const fs = el.requestFullscreen ? el.requestFullscreen({ navigationUI: "hide" }) : Promise.reject();
-      fs.then(() => orientation?.lock?.("landscape")).catch(() => {});
-    } else {
-      orientation?.unlock?.();
-      if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-    }
-  } catch {}
-}
 type Run = { runId: string; seed: number; map: string; mode: Mode; dog: DogKind };
 type Result = {
   perfect: boolean; saved: number; lost: number; total: number; ticks: number; mode: Mode;
@@ -155,15 +138,12 @@ export default function DogShepherd() {
               <b className="ds-dogname">{t("Solo", "Solo")}</b>
               <span className="small muted">{t("Toi et ton chien", "You and your dog")}</span>
             </button>
-            <button className="ds-choice ds-mode ds-soon" disabled aria-disabled="true">
-              <span className="ds-soonart">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src="/dog-shepherd/modes/multi.webp" alt="" className="ds-modeimg" />
-                <span className="soon-stamp">{t("Bientôt", "Soon")}</span>
-              </span>
+            <Link href="/dog-shepherd/multi" className="ds-choice ds-mode">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/dog-shepherd/modes/multi.webp" alt="" className="ds-modeimg" />
               <b className="ds-dogname">{t("Multijoueur", "Multiplayer")}</b>
-              <span className="small muted">{t("Pas encore disponible", "Not available yet")}</span>
-            </button>
+              <span className="small muted">{t("Coop ou duel, de 2 à 4", "Co-op or duel, 2 to 4 players")}</span>
+            </Link>
           </div>
         </section>
         ) : stage === 1 ? (

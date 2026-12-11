@@ -246,6 +246,8 @@ export const DUEL_MAPS: MapDef[] = [
     name: { fr: "Prairie (duel, provisoire)", en: "Meadow (duel, temporary)" },
     image: MAPS[0].id,
     pen: undefined,
+    // l'arbre du bas à gauche cacherait le 2e enclos
+    trees: MAPS[0].trees.filter((t) => t.layer !== "arbre-03.webp"),
     pens: [
       { fence: MAPS[0].pen!.fence, team: 0 },
       { fence: [[0.2233, 0.47], [0.27, 0.47], [0.27, 0.7], [0.13, 0.7], [0.13, 0.47], [0.1767, 0.47]], team: 1, drawn: true },

@@ -94,6 +94,7 @@ export class LiveHub {
   handle(c: Conn, raw: unknown, user?: TicketUser | null) {
     const m = raw as ClientMsg;
     if (!m || typeof m !== "object" || typeof m.t !== "string") return;
+    if (m.t === "ping") return c.send({ t: "pong", ts: Number(m.ts) || 0 });
     if (m.t === "hello") {
       if (!user) return c.send({ t: "error", message: "Connexion refusée : recharge la page." });
       c.user = user;
