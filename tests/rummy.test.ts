@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  advance, BOT_DELAY_MS, isLinedUp, kick, lineBlocks, createSolo, replaySolo, bestArrangement, card, createRoom, currentId, DECK_SIZE, discard, draw, isMeld, join, penalty, startGame, viewFor, type Room,
+  advance, BOT_DELAY_MS, isLinedUp, kick, lineBlocks, createSolo, replaySolo, bestArrangement, card, createRoom, currentId, DECK_SIZE, discard, draw, isMeld, join, penalty, startGame, viewFor, voteSkip, type Room,
 } from "../lib/rummy/logic.ts";
 
 /** id d'une carte : famille s (0..4), valeur v (3..13), exemplaire c (0/1). */
@@ -95,6 +95,23 @@ test("going out requires a fully combined hand, then everyone plays one last tur
   advance(r, Number.MAX_SAFE_INTEGER);
   assert.equal(r.round, 2);
   assert.ok(r.players.every((x) => x.hand.length === 4));
+});
+
+test("round end: the next round starts at once when every human player asks to skip the wait", () => {
+  const r = room(3, 2);
+  r.phase = "roundEnd";
+  r.phaseEndsAt = Date.now() + 60_000;
+  r.skipVotes = [];
+  const [a, b, c] = r.order;
+  r.players.find((x) => x.id === c)!.bot = true; // un robot ne compte pas
+  voteSkip(r, a);
+  voteSkip(r, a); // deux fois : compté une fois
+  assert.equal(r.phase, "roundEnd");
+  assert.deepEqual(viewFor(r, a, false).skipVotes, [a]);
+  voteSkip(r, b);
+  assert.equal(r.phase, "draw");
+  assert.equal(r.round, 2);
+  assert.throws(() => voteSkip(r, a), /attente/);
 });
 
 test("view hides other hands and gives no hint", () => {

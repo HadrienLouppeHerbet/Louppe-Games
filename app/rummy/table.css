@@ -131,6 +131,7 @@ body:has(.rm-app) .card-flyer { background: var(--rm-night, #1e2d55) url(/rummy/
 .rm-end-ring span { width: 40px; height: 40px; border-radius: 50%; background: #fbf3e2; display: grid; place-items: center; font-weight: 900; font-size: 1.05rem; color: #3b2a16; }
 .rm-end-next { display: flex; flex-direction: column; line-height: 1.15; color: var(--rm-cream); text-shadow: 0 1px 2px rgba(0, 0, 0, .45); min-width: 0; } /* posé sur le plateau bleu nuit */
 .rm-end-next b { font-size: 1.05rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rm-skip { margin-left: auto; flex: none; height: 44px; font-size: 1rem; }
 .rm-end-next span { font-size: .82rem; font-weight: 800; color: var(--rm-gold); }
 
 .rm-end-badge { background: var(--rm-cream); border-radius: 999px; padding: 3px 12px; font-size: .8rem; font-weight: 800; color: #8a6a3c; box-shadow: 0 2px 0 rgba(0, 0, 0, .1); }

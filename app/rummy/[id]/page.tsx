@@ -35,7 +35,7 @@ export default function RummyGame() {
     return (
       <>
         <StudentBar session={session} />
-        {room.phase === "roundEnd" ? <RummyRoundEnd room={room} /> : <RummyGameEnd room={room} act={act} />}
+        {room.phase === "roundEnd" ? <RummyRoundEnd room={room} act={act} /> : <RummyGameEnd room={room} act={act} />}
         <RoomChat game="rummy" room={room} act={act} />
       </>
     );

@@ -52,12 +52,21 @@ function useLeft(endsAt: number | null, serverNow: number) {
 
 /* ------------------------------ fin de manche ------------------------------ */
 
-export function RummyRoundEnd({ room }: { room: RoomView }) {
+export function RummyRoundEnd({ room, act }: { room: RoomView; act: Act }) {
   const { t, lang } = useLang();
   const wild = room.wildRank;
   const left = useLeft(room.phaseEndsAt, room.serverNow);
   const secs = Math.ceil(left / 1000);
   const nextWild = wildRankForRound(room.round + 1);
+  // passer l'attente : la manche suivante commence quand tous les joueurs (hors robots) l'ont demandé
+  const humans = room.order.filter((id) => !room.players.find((p) => p.id === id)?.bot);
+  const votes = room.skipVotes.filter((id) => humans.includes(id)).length;
+  const iSkipped = !!room.me && room.skipVotes.includes(room.me.id);
+  const [sending, setSending] = useState(false);
+  const skip = () => {
+    setSending(true);
+    act({ action: "skip" }).catch(() => {}).finally(() => setSending(false));
+  };
 
   // une ligne par joueur, dans l'ordre des points de la manche (le moins en premier)
   const rows = useMemo(() => {
@@ -130,6 +139,11 @@ export function RummyRoundEnd({ room }: { room: RoomView }) {
           <b>{roundName(room.round + 1, lang)} {t("dans", "in")} {secs} s</b>
           <span>{t("Nouveau joker", "New wild")} : {rankOf(nextWild, lang)}</span>
         </div>
+        {room.me && (
+          <button className="rm-btn go rm-skip" disabled={iSkipped || sending} onClick={skip}>
+            {iSkipped ? `⏳ ${votes}/${humans.length}` : `⏩ ${t("Passer", "Skip")}${humans.length > 1 && votes ? ` (${votes}/${humans.length})` : ""}`}
+          </button>
+        )}
       </footer>
     </div>
   );

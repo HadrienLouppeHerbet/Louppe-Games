@@ -185,6 +185,8 @@ export type Room = {
   lastTurns: string[];
   results: RoundResult[];
   phaseEndsAt: number | null;
+  /** fin de manche : joueurs qui veulent passer l'attente (tous les joueurs humains → manche suivante tout de suite) */
+  skipVotes?: string[];
   /** journal [français, anglais] */
   log: [string, string][];
   winners: string[];
@@ -396,6 +398,7 @@ function scoreRound(r: Room, now: number) {
   }
   r.phase = "roundEnd";
   r.phaseEndsAt = now + ROUND_END_MS;
+  r.skipVotes = [];
 }
 
 export function advance(r: Room, now = Date.now(), rng: Rng = Math.random): boolean {
@@ -462,6 +465,19 @@ export function replaySolo(r: Room, playerId: string, rng: Rng = Math.random) {
   if (r.phase !== "end") throw new GameError("La partie n'est pas terminée.");
   if (!find(r, playerId)) throw new GameError("Tu ne fais pas partie de cette salle.");
   startGame(r, rng);
+}
+
+/**
+ * Fin de manche : un joueur demande à passer l'attente. Quand tous les joueurs humains de la table l'ont demandé,
+ * le chrono est coupé et la manche suivante commence tout de suite.
+ */
+export function voteSkip(r: Room, playerId: string, rng: Rng = Math.random) {
+  if (r.phase !== "roundEnd") throw new GameError("Pas d'attente à passer maintenant.");
+  if (!r.order.includes(playerId)) throw new GameError("Tu ne fais pas partie de cette partie.");
+  const votes = (r.skipVotes ??= []);
+  if (!votes.includes(playerId)) votes.push(playerId);
+  const humans = r.order.filter((id) => !find(r, id)?.bot);
+  if (humans.every((id) => votes.includes(id))) nextRound(r, rng);
 }
 
 /** Le formateur passe la manche suivante tout de suite. */
@@ -547,6 +563,8 @@ export function viewFor(r: Room, viewerId: string | null, admin: boolean) {
     })),
     results: showResults ? r.results : [],
     phaseEndsAt: r.phaseEndsAt,
+    /** fin de manche : joueurs qui veulent passer l'attente */
+    skipVotes: r.phase === "roundEnd" ? (r.skipVotes ?? []) : [],
     /** partie terminée : heure de la nouvelle partie automatique */
     restartAt: restartAt(r as { phase?: unknown; endedAt?: number | null }),
     serverNow: Date.now(),
