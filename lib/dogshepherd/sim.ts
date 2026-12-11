@@ -123,7 +123,7 @@ export type World = {
   fence: [Pt, Pt][];
   gate: [Pt, Pt];
   penPoly: Pt[];
-  /** places des brebis rentrées, du fond de l'enclos vers l'entrée */
+  /** places des brebis rentrées, du milieu de l'enclos vers les bords */
   penSlots: V[];
   /** point devant l'entrée, à l'extérieur (départ du chien) */
   outside: V;
@@ -170,19 +170,21 @@ export function buildWorld(def: MapDef): World {
   return world;
 }
 
-/** Places dans l'enclos, écartées les unes des autres, en commençant par le fond (loin de l'entrée). */
+/** Places dans l'enclos : serrées autour du milieu de l'enclos, juste assez écartées pour ne pas se chevaucher. */
 function penSlots(w: World): V[] {
   const xs = w.penPoly.map((p) => p[0]), ys = w.penPoly.map((p) => p[1]);
-  const gm = { x: (w.gate[0][0] + w.gate[1][0]) / 2, y: (w.gate[0][1] + w.gate[1][1]) / 2 };
   const cand: V[] = [];
-  for (let y = Math.min(...ys); y <= Math.max(...ys); y += 3)
-    for (let x = Math.min(...xs); x <= Math.max(...xs); x += 3) {
+  for (let y = Math.min(...ys); y <= Math.max(...ys); y += 2)
+    for (let x = Math.min(...xs); x <= Math.max(...xs); x += 2) {
       const p = { x, y };
-      if (isInPen(w, p) && distToSeg(p, w.gate[0], w.gate[1]) > TUNING.sheepRadius * 4 && freeAt(w, x, y, TUNING.sheepRadius + 4)) cand.push(p);
+      if (isInPen(w, p) && distToSeg(p, w.gate[0], w.gate[1]) > TUNING.sheepRadius * 3 && freeAt(w, x, y, TUNING.sheepRadius + 3)) cand.push(p);
     }
-  cand.sort((a, b) => len(b.x - gm.x, b.y - gm.y) - len(a.x - gm.x, a.y - gm.y));
+  if (!cand.length) return [];
+  // milieu de la surface libre de l'enclos
+  const mx = cand.reduce((t, p) => t + p.x, 0) / cand.length, my = cand.reduce((t, p) => t + p.y, 0) / cand.length;
+  cand.sort((a, b) => len(a.x - mx, a.y - my) - len(b.x - mx, b.y - my) || a.y - b.y || a.x - b.x);
   let best: V[] = [];
-  for (const sp of [22, 19, 16, 13]) {
+  for (const sp of [21, 19, 17, 15]) {
     const slots: V[] = [];
     for (const c of cand) if (slots.every((o) => len(o.x - c.x, o.y - c.y) >= sp)) slots.push(c);
     if (slots.length > best.length) best = slots;
@@ -462,7 +464,7 @@ const dirOf = (vx: number, vy: number, prev: Dir): Dir => {
   return Math.abs(vx) > Math.abs(vy) ? (vx < 0 ? 1 : 2) : vy < 0 ? 3 : 0;
 };
 
-/** Première place libre de l'enclos (en partant du fond), -1 s'il n'y en a plus. */
+/** Première place libre de l'enclos (la plus proche du milieu), -1 s'il n'y en a plus. */
 function freeSlot(g: Game) {
   const used = new Set(g.sheep.filter((o) => o.state === "penned").map((o) => o.home));
   for (let i = 0; i < g.world.penSlots.length; i++) if (!used.has(i)) return i;
