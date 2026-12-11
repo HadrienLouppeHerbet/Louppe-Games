@@ -16,6 +16,11 @@
 .ds-mode { padding: 12px 8px; }
 /* 4 modes (dont Concours) sur une ligne */
 .ds-choices.ds-modes4 { grid-template-columns: repeat(4, 1fr); }
+/* illustration du mode : carrée, coins arrondis */
+.ds-modeimg { width: 100%; max-width: 190px; aspect-ratio: 1; object-fit: cover; border-radius: 10px; display: block; }
+/* étape carte : Retour à gauche, Jouer qui prend le reste */
+.ds-nav { display: flex; gap: 10px; }
+.ds-nav .btn:last-child { flex: 1; }
 .ds-dogname { font-size: 1.15rem; line-height: 1.1; }
 .ds-maps { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
 .ds-map { padding: 6px; }
@@ -90,7 +95,7 @@
 
 @media (max-width: 640px) {
   .ds-choices { grid-template-columns: repeat(3, 1fr); gap: 6px; }
-  .ds-choices.ds-modes4 { grid-template-columns: repeat(4, 1fr); }
+  .ds-choices.ds-modes4 { grid-template-columns: repeat(2, 1fr); }
   .ds-maps { grid-template-columns: repeat(2, 1fr); }
   .ds-rank .pts { width: 56px; }
 }

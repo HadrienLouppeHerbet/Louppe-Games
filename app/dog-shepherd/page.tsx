@@ -54,6 +54,8 @@ export default function DogShepherd() {
   const [checking, setChecking] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [rules, setRules] = useState(false);
+  /** écran de choix en 2 étapes : 1 = chien et mode, 2 = carte (puis Jouer) */
+  const [stage, setStage] = useState<1 | 2>(1);
   const [mine, setMine] = useState<Mine | null>(null);
 
   const loadMine = useCallback(() => {
@@ -146,6 +148,7 @@ export default function DogShepherd() {
         {err && <div className="error">{err}</div>}
         {result && <ResultCard result={result} onAgain={start} />}
 
+        {stage === 1 ? (
         <section className="card stack">
           <h2 className="ds-step">1. {t("Ton chien", "Your dog")}</h2>
           <div className="ds-choices">
@@ -161,25 +164,25 @@ export default function DogShepherd() {
           <h2 className="ds-step">2. {t("Le mode", "The mode")}</h2>
           <div className="ds-choices ds-modes4">
             {ALL_MODES.map((m) => {
-              const i = MODE_INFO[m];
               const n = mine && m !== "concours" ? MAPS.filter((x) => mine[m][x.id] !== undefined).length : null;
               return (
                 <button key={m} className={`ds-choice ds-mode ${mode === m ? "active" : ""}`} aria-pressed={mode === m} onClick={() => pick(m)}>
-                  <b>{i[lang]}</b>
-                  <span className="small">
-                    🐑 {i.sheep}
-                    {i.mines > 0 && <> · 💣 {i.mines}</>}
-                    {i.wolves && <> · 🐺</>}
-                    {i.energy && <> · ⚡</>}
-                    {m === "concours" && <> · 🚩 4 · ⏱ 1 min</>}
-                  </span>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={`/dog-shepherd/modes/${m}.webp`} alt="" className="ds-modeimg" />
+                  <b className="ds-dogname">{MODE_INFO[m][lang]}</b>
                   {n !== null && <span className={`ds-progress ${n === MAPS.length ? "full" : ""}`}>{n === MAPS.length ? "✓ " : ""}{n}/{MAPS.length} {t("cartes", "maps")}</span>}
                 </button>
               );
             })}
           </div>
 
-          <h2 className="ds-step">3. {t("La carte", "The map")}</h2>
+          <button className="btn block" onClick={() => setStage(2)}>{t("Suivant", "Next")} →</button>
+        </section>
+        ) : (
+        <section className="card stack">
+          <div className="row between">
+            <h2 className="ds-step">3. {t("La carte", "The map")} <span className="small muted">· {DOGS.find((d) => d.id === dog)?.name} · {MODE_INFO[mode][lang]}</span></h2>
+          </div>
           {contest && (
             <p className="small muted" style={{ margin: 0 }}>
               {t(
@@ -206,11 +209,15 @@ export default function DogShepherd() {
             ))}
           </div>
 
-          <button className="btn block" onClick={start} disabled={checking}>▶ {t("Jouer", "Play")}</button>
+          <div className="ds-nav">
+            <button className="btn ghost" onClick={() => setStage(1)}>← {t("Retour", "Back")}</button>
+            <button className="btn" onClick={start} disabled={checking}>▶ {t("Jouer", "Play")}</button>
+          </div>
           {session && !session.student?.id && (
             <p className="small muted center" style={{ margin: 0 }}>{t("Invité : tu peux jouer, mais seuls les élèves inscrits entrent au classement.", "Guest: you can play, but only registered students get on the leaderboard.")}</p>
           )}
         </section>
+        )}
       </main>
     </>
   );
