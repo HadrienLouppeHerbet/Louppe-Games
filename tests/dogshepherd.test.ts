@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { MAPS } from "../lib/dogshepherd/maps.ts";
-import { CONTEST, createGame, formatTime, isInPen, MODE_INFO, replay, step, TICK_RATE, TUNING, type Game, type Input } from "../lib/dogshepherd/sim.ts";
+import { CONTEST, createGame, formatTime, isInPen, MODE_INFO, penAt, replay, step, TICK_RATE, TUNING, type Game, type Input } from "../lib/dogshepherd/sim.ts";
+const penIndex = (g: Game, p: { x: number; y: number }) => penAt(g.world, p);
 import { playBot } from "./dogshepherdBot.ts";
 
 const distSeg = (p: { x: number; y: number }, a: [number, number], b: [number, number]) => {
@@ -435,4 +436,119 @@ test("Dog Shepherd Concours : les barrières et le berger arrêtent le chien", (
   d.y = (wall[0][1] + wall[1][1]) / 2;
   run(g, 60, [{ x: -8, y: 0, bark: false }]);
   assert.ok(d.x > wall[0][0], `le chien a traversé la barrière (${d.x.toFixed(1)})`);
+});
+
+/* ------------------------------- multijoueur ------------------------------- */
+
+test("Dog Shepherd multi : en coop, + 50 % de brebis par chien en plus", async () => {
+  const { sheepCount } = await import("../lib/dogshepherd/sim.ts");
+  assert.deepEqual([1, 2, 3, 4].map((n) => sheepCount("normal", n)), [10, 15, 20, 25]);
+  assert.deepEqual([1, 2, 3, 4].map((n) => sheepCount("facile", n)), [6, 9, 12, 15]);
+  assert.deepEqual([1, 2, 3, 4].map((n) => sheepCount("difficile", n)), [12, 18, 24, 30]);
+  for (const m of MAPS) {
+    const g = createGame({ mapId: m.id, mode: "difficile", seed: 3, dogs: ["border_collie", "labrador_noir", "golden_border", "border_collie"] });
+    assert.equal(g.sheep.length, 30, `${m.id} : ${g.sheep.length} brebis`);
+    assert.ok(g.world.penSlots.length >= g.sheep.length, `${m.id} : ${g.world.penSlots.length} places`);
+    // chiens autour de l'entrée, pas les uns sur les autres
+    for (const a of g.dogs)
+      for (const b of g.dogs) if (a !== b) assert.ok(Math.hypot(a.x - b.x, a.y - b.y) >= 16, m.id);
+    for (const d of g.dogs) assert.ok(Math.hypot(d.x - g.world.outside.x, d.y - g.world.outside.y) < 50, m.id);
+    for (const s of g.sheep) assert.ok(!isInPen(g.world, s), m.id);
+  }
+  assert.throws(() => createGame({ mapId: MAPS[0].id, mode: "normal", seed: 1, dogs: ["border_collie", "border_collie", "border_collie", "border_collie", "border_collie"] }));
+});
+
+test("Dog Shepherd multi : coop déterministe, chaque chien suit sa commande", () => {
+  const go = () => {
+    const g = createGame({ mapId: MAPS[1].id, mode: "normal", seed: 11, dogs: ["border_collie", "golden_border"] });
+    for (let i = 0; i < 300; i++) step(g, [{ x: 8, y: 0, bark: i === 50 }, { x: 0, y: -8, bark: false }]);
+    return g;
+  };
+  const a = go(), b = go();
+  assert.deepEqual(a.sheep.map((s) => [s.x, s.y, s.state]), b.sheep.map((s) => [s.x, s.y, s.state]));
+  assert.deepEqual(a.dogs.map((d) => [d.x, d.y]), b.dogs.map((d) => [d.x, d.y]));
+  const g = createGame({ mapId: MAPS[0].id, mode: "facile", seed: 1, dogs: ["border_collie", "golden_border"] });
+  const [x0, x1] = [g.dogs[0].x, g.dogs[1].x];
+  run(g, 10, [{ x: -8, y: 0, bark: false }, { x: 0, y: 0, bark: false }]);
+  assert.ok(g.dogs[0].x < x0 - 30 && Math.abs(g.dogs[1].x - x1) < 1);
+});
+
+test("Dog Shepherd duel : départ équitable, un enclos par équipe", async () => {
+  const { DUEL_MAPS } = await import("../lib/dogshepherd/maps.ts");
+  const { DUEL } = await import("../lib/dogshepherd/sim.ts");
+  for (const m of DUEL_MAPS) {
+    const g = createGame({ mapId: m.id, mode: "duel", seed: 5, dogs: ["border_collie", "labrador_noir"] });
+    assert.equal(g.world.pens.length, 2);
+    assert.equal(g.sheep.length, DUEL.sheep);
+    assert.equal(createGame({ mapId: m.id, mode: "duel", seed: 5, dogs: ["border_collie", "labrador_noir", "golden_border", "border_collie"] }).sheep.length, DUEL.sheep4);
+    assert.equal(g.mines.length, 0);
+    assert.deepEqual(g.score, [0, 0]);
+    for (const p of g.world.pens) assert.ok(p.slots.length >= DUEL.sheep4, `${m.id} : ${p.slots.length} places`);
+    // chaque chien part devant l'enclos de son équipe
+    g.dogs.forEach((d, i) => {
+      assert.equal(d.team, i % 2);
+      const pen = g.world.pens.find((p) => p.team === d.team)!;
+      assert.ok(Math.hypot(d.x - pen.outside.x, d.y - pen.outside.y) < 30, m.id);
+    });
+    // brebis hors des enclos, à peu près à égale distance des deux entrées
+    const mid = g.world.pens.map((p) => ({ x: (p.gate[0][0] + p.gate[1][0]) / 2, y: (p.gate[0][1] + p.gate[1][1]) / 2 }));
+    for (const s of g.sheep) {
+      assert.ok(!isInPen(g.world, s));
+      assert.ok(Math.abs(Math.hypot(s.x - mid[0].x, s.y - mid[0].y) - Math.hypot(s.x - mid[1].x, s.y - mid[1].y)) < 60, m.id);
+    }
+  }
+  // une carte de duel ne se joue qu'en duel, et inversement
+  assert.throws(() => createGame({ mapId: DUEL_MAPS[0].id, mode: "normal", seed: 1, dogs: ["border_collie"] }));
+  assert.throws(() => createGame({ mapId: MAPS[0].id, mode: "duel", seed: 1, dogs: ["border_collie", "golden_border"] }));
+  assert.throws(() => createGame({ mapId: DUEL_MAPS[0].id, mode: "duel", seed: 1, dogs: ["border_collie", "golden_border"], teams: [0, 2] }));
+});
+
+test("Dog Shepherd duel : brebis bloquée dans l'enclos, point pour son équipe, victoire à la majorité", async () => {
+  const { DUEL_MAPS } = await import("../lib/dogshepherd/maps.ts");
+  const { duelTarget } = await import("../lib/dogshepherd/sim.ts");
+  const g = createGame({ mapId: DUEL_MAPS[0].id, mode: "duel", seed: 9, dogs: ["border_collie", "labrador_noir"] });
+  const into = (s: Game["sheep"][number], pen: number) => {
+    const p = g.world.pens[pen].slots[0];
+    s.x = s.px = p.x;
+    s.y = s.py = p.y;
+  };
+  into(g.sheep[0], 1);
+  run(g, 1, [idle[0], idle[0]]);
+  assert.equal(g.sheep[0].state, "penned");
+  assert.equal(g.sheep[0].pen, 1);
+  assert.deepEqual(g.score, [0, 1]);
+  // elle reste dans son enclos, même avec un chien qui la pousse vers l'entrée
+  const pen1 = g.world.pens[1];
+  g.dogs[1].x = pen1.slots[pen1.slots.length - 1].x;
+  g.dogs[1].y = pen1.slots[pen1.slots.length - 1].y;
+  run(g, 600, [idle[0], { x: 0, y: -8, bark: true }]);
+  assert.equal(g.sheep[0].pen, 1);
+  assert.equal(penIndex(g, g.sheep[0]), 1);
+  assert.deepEqual(g.score, [0, 1]);
+  assert.equal(g.over, null);
+  // majorité (6 sur 11) pour l'équipe 0
+  assert.equal(duelTarget(g), 6);
+  for (const s of g.sheep.slice(1, 7)) {
+    into(s, 0);
+    run(g, 1, [idle[0], idle[0]]);
+  }
+  const end = g.over as Game["over"];
+  assert.equal(end?.winner, 0);
+  assert.deepEqual(end?.scores, [6, 1]);
+});
+
+test("Dog Shepherd duel : au bout du temps, la mieux placée gagne, sinon égalité", async () => {
+  const { DUEL_MAPS } = await import("../lib/dogshepherd/maps.ts");
+  const { DUEL } = await import("../lib/dogshepherd/sim.ts");
+  const g = createGame({ mapId: DUEL_MAPS[0].id, mode: "duel", seed: 2, dogs: ["border_collie", "labrador_noir"] });
+  g.tick = DUEL.time * TICK_RATE - 1;
+  run(g, 1, [idle[0], idle[0]]);
+  assert.equal(g.over?.winner, null);
+  const h = createGame({ mapId: DUEL_MAPS[0].id, mode: "duel", seed: 2, dogs: ["border_collie", "labrador_noir"] });
+  const p = h.world.pens[1].slots[0];
+  Object.assign(h.sheep[0], { x: p.x, px: p.x, y: p.y, py: p.y });
+  run(h, 1, [idle[0], idle[0]]);
+  h.tick = DUEL.time * TICK_RATE - 1;
+  run(h, 1, [idle[0], idle[0]]);
+  assert.equal(h.over?.winner, 1);
 });

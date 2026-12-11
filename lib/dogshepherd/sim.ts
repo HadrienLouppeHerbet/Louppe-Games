@@ -7,32 +7,55 @@
  * (exacts partout, contrairement à sin, cos ou atan2), et un générateur pseudo-aléatoire à graine.
  *
  * Unités : pixels de l'image de la carte (≈ 950 × 530), secondes. Les joueurs sont une liste
- * (un seul chien en solo) pour pouvoir passer au multijoueur sans tout réécrire.
+ * (un seul chien en solo) : la même partie sert au multijoueur.
+ *
+ * Multijoueur (2 à 4 chiens) :
+ * - Coop : modes facile, normal, difficile, + 50 % de brebis par chien en plus ;
+ * - Duel : un enclos par équipe ; une brebis rentrée y reste et compte pour l'équipe de l'enclos ;
+ *   la première équipe à la majorité des brebis gagne (ou la mieux placée au bout de DUEL.time).
  */
-import { CONTEST_MAPS, mapById, MAPS, type MapDef, type Pt } from "./maps.ts";
+import { CONTEST_MAPS, DUEL_MAPS, mapById, MAPS, type MapDef, type Pt } from "./maps.ts";
 
 /** Cartes jouables dans un mode. */
-export const mapsFor = (mode: Mode) => (mode === "concours" ? CONTEST_MAPS : MAPS);
+export const mapsFor = (mode: Mode) => (mode === "concours" ? CONTEST_MAPS : mode === "duel" ? DUEL_MAPS : MAPS);
 
 export const TICK_RATE = 30;
 const DT = 1 / TICK_RATE;
 /** partie arrêtée au bout de 20 minutes (et donc rejeu borné côté serveur) */
 export const MAX_TICKS = 20 * 60 * TICK_RATE;
 
-/** `concours` : parcours d'obstacles (cartes CONTEST_MAPS), score en points ; les autres : enclos et temps (cartes MAPS) */
-export type Mode = "facile" | "normal" | "difficile" | "concours";
-export type ClassicMode = Exclude<Mode, "concours">;
+/**
+ * `concours` : parcours d'obstacles (cartes CONTEST_MAPS), score en points ; `duel` : multijoueur, un enclos par équipe
+ * (cartes DUEL_MAPS) ; les autres : enclos et temps (cartes MAPS), en solo ou en coop.
+ */
+export type Mode = "facile" | "normal" | "difficile" | "concours" | "duel";
+export type ClassicMode = Exclude<Mode, "concours" | "duel">;
 /** modes « enclos » (classement : moyenne des 7 cartes) */
 export const MODES: ClassicMode[] = ["facile", "normal", "difficile"];
+/** modes jouables en solo (le Duel se joue à plusieurs) */
 export const ALL_MODES: Mode[] = [...MODES, "concours"];
+export const isClassic = (m: Mode): m is ClassicMode => (MODES as Mode[]).includes(m);
 /** Mode Concours : durée maximale, fenêtre de passage d'un obstacle, et points par brebis et par obstacle. */
 export const CONTEST = { time: 60, window: 5, perGate: 1 };
+/** Duel : durée maximale (secondes), brebis (nombre impair : 11, 13 à 4 chiens). */
+export const DUEL = { time: 5 * 60, sheep: 11, sheep4: 13 };
+/** Nombre de chiens d'une partie à plusieurs. */
+export const MIN_DOGS = 1, MAX_DOGS = 4;
+
+/** Brebis d'une partie : en coop + 50 % du nombre du solo par chien en plus ; en duel DUEL.sheep (ou sheep4). */
+export function sheepCount(mode: Mode, dogs: number) {
+  const n = Math.max(MIN_DOGS, Math.min(MAX_DOGS, dogs));
+  if (mode === "duel") return n >= 4 ? DUEL.sheep4 : DUEL.sheep;
+  if (mode === "concours") return MODE_INFO.concours.sheep;
+  return Math.round(MODE_INFO[mode].sheep * (1 + 0.5 * (n - 1)));
+}
 /** `energy` : les brebis se fatiguent (barre d'énergie) ; sinon énergie illimitée */
 export const MODE_INFO: Record<Mode, { sheep: number; mines: number; wolves: boolean; energy: boolean; fr: string; en: string }> = {
   facile: { sheep: 6, mines: 0, wolves: false, energy: false, fr: "Facile", en: "Easy" },
   normal: { sheep: 10, mines: 3, wolves: false, energy: false, fr: "Normal", en: "Normal" },
   difficile: { sheep: 12, mines: 5, wolves: true, energy: true, fr: "Difficile", en: "Hard" },
   concours: { sheep: 5, mines: 0, wolves: false, energy: false, fr: "Concours", en: "Contest" },
+  duel: { sheep: DUEL.sheep, mines: 0, wolves: false, energy: false, fr: "Duel", en: "Duel" },
 };
 
 export type DogKind = "border_collie" | "labrador_noir" | "golden_border";
@@ -123,19 +146,33 @@ function inPoly(x: number, y: number, poly: Pt[]) {
   return inside;
 }
 
+/** Un enclos : son entrée, son contour, les places des brebis rentrées et le point devant l'entrée. */
+export type Pen = {
+  /** équipe à qui il rapporte (Duel) ; 0 sinon */
+  team: number;
+  gate: [Pt, Pt];
+  poly: Pt[];
+  /** places des brebis rentrées, du milieu de l'enclos vers les bords */
+  slots: V[];
+  /** point devant l'entrée, à l'extérieur (départ des chiens) */
+  outside: V;
+};
+
 /** Carte en pixels, prête pour les collisions. */
 export type World = {
   def: MapDef;
   bounds: [number, number, number, number];
   water: Pt[][];
   circles: [number, number, number][];
-  /** clôture de l'enclos (segments), et l'entrée */
+  /** clôtures des enclos et barrières du Concours (segments) */
   fence: [Pt, Pt][];
+  /** enclos (un en solo et en coop, un par équipe en duel, aucun au Concours) */
+  pens: Pen[];
+  /** premier enclos : entrée, contour, places (raccourcis de pens[0]) */
   gate: [Pt, Pt];
   penPoly: Pt[];
-  /** places des brebis rentrées, du milieu de l'enclos vers les bords */
   penSlots: V[];
-  /** point devant l'entrée, à l'extérieur (départ du chien) */
+  /** devant l'entrée du premier enclos (départ du chien), ou départ du Concours */
   outside: V;
   /** cases accessibles depuis l'entrée (apparitions) */
   grid: { cell: number; cols: number; rows: number; ok: Uint8Array };
@@ -144,20 +181,25 @@ export type World = {
 export function buildWorld(def: MapDef): World {
   const W = def.w, H = def.h;
   const P = ([x, y]: Pt): Pt => [x * W, y * H];
-  const fencePts = (def.pen?.fence ?? []).map(P);
+  const defs = def.pens ?? (def.pen ? [{ fence: def.pen.fence, team: 0 }] : []);
   const fence: [Pt, Pt][] = [];
-  for (let i = 0; i + 1 < fencePts.length; i++) fence.push([fencePts[i], fencePts[i + 1]]);
-  // pas d'enclos (Concours) : entrée fictive loin hors de la carte ; les barrières du parcours sont des clôtures
-  const gate: [Pt, Pt] = fencePts.length ? [fencePts[0], fencePts[fencePts.length - 1]] : [[-1e4, -1e4], [-1e4, -1e4]];
+  const pens: Pen[] = defs.map((pd) => {
+    const pts = pd.fence.map(P);
+    for (let i = 0; i + 1 < pts.length; i++) fence.push([pts[i], pts[i + 1]]);
+    return { team: pd.team, gate: [pts[0], pts[pts.length - 1]], poly: pts, slots: [], outside: { x: 0, y: 0 } };
+  });
   for (const [a, b] of def.course?.walls ?? []) fence.push([P(a), P(b)]);
+  // pas d'enclos (Concours) : entrée fictive loin hors de la carte ; les barrières du parcours sont des clôtures
+  const none: [Pt, Pt] = [[-1e4, -1e4], [-1e4, -1e4]];
   const world: World = {
     def,
     bounds: [def.bounds[0] * W, def.bounds[1] * H, def.bounds[2] * W, def.bounds[3] * H],
     water: def.water.map((poly) => poly.map(P)),
     circles: [...def.blocks.map(([x, y, r]) => [x * W, y * H, r * W] as [number, number, number]), ...def.trees.map((t) => [t.foot[0] * W, t.foot[1] * H, t.r * W] as [number, number, number])],
     fence,
-    gate,
-    penPoly: fencePts,
+    pens,
+    gate: pens[0]?.gate ?? none,
+    penPoly: pens[0]?.poly ?? [],
     penSlots: [],
     outside: { x: 0, y: 0 },
     grid: { cell: 6, cols: 0, rows: 0, ok: new Uint8Array(0) },
@@ -168,45 +210,52 @@ export function buildWorld(def: MapDef): World {
     world.grid = reachGrid(world);
     return world;
   }
-  // devant l'entrée : du centre de l'enclos vers le milieu de l'entrée, puis 34 px plus loin
-  const cx = fencePts.reduce((s, p) => s + p[0], 0) / fencePts.length;
-  const cy = fencePts.reduce((s, p) => s + p[1], 0) / fencePts.length;
-  const gx = (gate[0][0] + gate[1][0]) / 2, gy = (gate[0][1] + gate[1][1]) / 2;
-  const d = len(gx - cx, gy - cy) || 1;
-  // la case libre la plus proche (l'entrée peut donner sur un couloir étroit, comme au verger)
-  let best = { x: gx, y: gy }, bd = Infinity;
-  for (let k = 10; k <= 40; k += 2) {
-    const x = gx + ((gx - cx) / d) * k, y = gy + ((gy - cy) / d) * k;
-    if (freeAt(world, x, y, TUNING.dogRadius + 1) && Math.abs(k - 30) < bd) {
-      bd = Math.abs(k - 30);
-      best = { x, y };
+  for (const pen of pens) {
+    // devant l'entrée : du centre de l'enclos vers le milieu de l'entrée, puis 34 px plus loin
+    const cx = pen.poly.reduce((s, p) => s + p[0], 0) / pen.poly.length;
+    const cy = pen.poly.reduce((s, p) => s + p[1], 0) / pen.poly.length;
+    const gx = (pen.gate[0][0] + pen.gate[1][0]) / 2, gy = (pen.gate[0][1] + pen.gate[1][1]) / 2;
+    const d = len(gx - cx, gy - cy) || 1;
+    // la case libre la plus proche (l'entrée peut donner sur un couloir étroit, comme au verger)
+    let best = { x: gx, y: gy }, bd = Infinity;
+    for (let k = 10; k <= 40; k += 2) {
+      const x = gx + ((gx - cx) / d) * k, y = gy + ((gy - cy) / d) * k;
+      if (freeAt(world, x, y, TUNING.dogRadius + 1) && Math.abs(k - 30) < bd) {
+        bd = Math.abs(k - 30);
+        best = { x, y };
+      }
     }
+    pen.outside = best;
   }
-  world.outside = best;
+  world.outside = pens[0].outside;
   world.grid = reachGrid(world);
-  world.penSlots = penSlots(world);
+  for (const pen of pens) pen.slots = penSlots(world, pen);
+  world.penSlots = pens[0].slots;
   return world;
 }
 
-/** Places dans l'enclos : serrées autour du milieu de l'enclos, juste assez écartées pour ne pas se chevaucher. */
-function penSlots(w: World): V[] {
-  const xs = w.penPoly.map((p) => p[0]), ys = w.penPoly.map((p) => p[1]);
+/**
+ * Places dans l'enclos : serrées autour du milieu de l'enclos, juste assez écartées pour ne pas se chevaucher.
+ * Au-delà de 16 brebis (coop à plusieurs), places plus serrées si besoin pour en avoir `need`.
+ */
+function penSlots(w: World, pen: Pen, need = 16): V[] {
+  const xs = pen.poly.map((p) => p[0]), ys = pen.poly.map((p) => p[1]);
   const cand: V[] = [];
   for (let y = Math.min(...ys); y <= Math.max(...ys); y += 2)
     for (let x = Math.min(...xs); x <= Math.max(...xs); x += 2) {
       const p = { x, y };
-      if (isInPen(w, p) && distToSeg(p, w.gate[0], w.gate[1]) > TUNING.sheepRadius * 3 && freeAt(w, x, y, TUNING.sheepRadius + 3)) cand.push(p);
+      if (inPen(pen, p) && distToSeg(p, pen.gate[0], pen.gate[1]) > TUNING.sheepRadius * 3 && freeAt(w, x, y, TUNING.sheepRadius + 3)) cand.push(p);
     }
   if (!cand.length) return [];
   // milieu de la surface libre de l'enclos
   const mx = cand.reduce((t, p) => t + p.x, 0) / cand.length, my = cand.reduce((t, p) => t + p.y, 0) / cand.length;
   cand.sort((a, b) => len(a.x - mx, a.y - my) - len(b.x - mx, b.y - my) || a.y - b.y || a.x - b.x);
   let best: V[] = [];
-  for (const sp of [21, 19, 17, 15]) {
+  for (const sp of need > 16 ? [21, 19, 17, 15, 14, 13, 12, 11] : [21, 19, 17, 15]) {
     const slots: V[] = [];
     for (const c of cand) if (slots.every((o) => len(o.x - c.x, o.y - c.y) >= sp)) slots.push(c);
     if (slots.length > best.length) best = slots;
-    if (best.length >= 16) break;
+    if (best.length >= need) break;
   }
   return best;
 }
@@ -268,7 +317,7 @@ function collide(w: World, p: V, r: number, gateWall: boolean) {
         } else p.y = cy + min;
       }
     }
-    const segs = gateWall ? [...w.fence, w.gate] : w.fence;
+    const segs = gateWall ? [...w.fence, ...w.pens.map((p) => p.gate)] : w.fence;
     for (const [a, b] of segs) pushFromSeg(p, r, a, b);
     for (const poly of w.water) {
       const inside = inPoly(p.x, p.y, poly);
@@ -386,16 +435,26 @@ const distToSeg = (p: V, a: Pt, b: Pt) => {
 };
 
 /** Brebis rentrée : dans l'enclos et assez loin de l'entrée. */
-export const isInPen = (w: World, p: V) => inPoly(p.x, p.y, w.penPoly) && distToSeg(p, w.gate[0], w.gate[1]) > TUNING.sheepRadius * 2.2;
+const inPen = (pen: Pen, p: V) => inPoly(p.x, p.y, pen.poly) && distToSeg(p, pen.gate[0], pen.gate[1]) > TUNING.sheepRadius * 2.2;
+/** Enclos où la brebis est rentrée (indice dans world.pens), -1 sinon. */
+export const penAt = (w: World, p: V) => w.pens.findIndex((pen) => inPen(pen, p));
+export const isInPen = (w: World, p: V) => penAt(w, p) >= 0;
+/** Dans le contour d'un enclos (entrée comprise). */
+const insideAnyPen = (w: World, x: number, y: number) => w.pens.some((pen) => inPoly(x, y, pen.poly));
+const gateMid = (pen: Pen): V => ({ x: (pen.gate[0][0] + pen.gate[1][0]) / 2, y: (pen.gate[0][1] + pen.gate[1][1]) / 2 });
 
 /* ---------------------------------- état ---------------------------------- */
 
 /** sens d'affichage : 0 sud, 1 ouest, 2 est, 3 nord (ordre des lignes des planches) */
 export type Dir = 0 | 1 | 2 | 3;
 type Body = { id: number; x: number; y: number; px: number; py: number; vx: number; vy: number; dir: Dir; moving: boolean };
-export type Dog = Body & { kind: DogKind; stun: number; barkCd: number; barkFx: number };
-/** `sprint` : accélération (chien collé) ; `energy` 0 à 1 et `tired` (épuisée) : mode difficile */
-export type Sheep = Body & { state: "free" | "penned" | "down" | "dead"; boost: number; sprint: number; energy: number; tired: number; downT: number; stuck: number; nudge: number; nx: number; ny: number; wanderT: number; wx: number; wy: number; home: number };
+/** `team` : équipe du chien (Duel), 0 sinon */
+export type Dog = Body & { kind: DogKind; team: number; stun: number; barkCd: number; barkFx: number };
+/**
+ * `sprint` : accélération (chien collé) ; `energy` 0 à 1 et `tired` (épuisée) : mode difficile ;
+ * `pen` : enclos où elle est rentrée (indice dans world.pens), `home` : sa place dans cet enclos.
+ */
+export type Sheep = Body & { state: "free" | "penned" | "down" | "dead"; boost: number; sprint: number; energy: number; tired: number; downT: number; stuck: number; nudge: number; nx: number; ny: number; wanderT: number; wx: number; wy: number; pen: number; home: number };
 export type Wolf = Body & { state: "hunt" | "flee" | "leave"; target: number; ex: number; ey: number; t: number };
 export type Mine = { id: number; x: number; y: number; boomTick: number | null };
 export type GameEvent =
@@ -403,7 +462,7 @@ export type GameEvent =
   | { type: "gate"; gate: number; sheep: number }
   | { type: "gateDone"; gate: number }
   | { type: "boom"; mine: number }
-  | { type: "penned"; sheep: number }
+  | { type: "penned"; sheep: number; pen: number }
   | { type: "killed"; sheep: number; by: "wolf" | "mine" }
   | { type: "stun"; dog: number }
   | { type: "wolf"; wolf: number }
@@ -429,9 +488,17 @@ export type Game = {
   rand: () => number;
   /** mode Concours : état des obstacles (dans l'ordre) et points ; null dans les autres modes */
   course: null | CourseState;
-  /** `points` : mode Concours seulement */
-  over: null | { tick: number; saved: number; lost: number; total: number; perfect: boolean; points?: number };
+  /** Duel : brebis rentrées par équipe ; null dans les autres modes */
+  score: null | number[];
+  /**
+   * `points` : mode Concours seulement. Duel : `scores` (brebis par équipe) et `winner` (équipe gagnante,
+   * null en cas d'égalité au bout du temps).
+   */
+  over: null | { tick: number; saved: number; lost: number; total: number; perfect: boolean; points?: number; scores?: number[]; winner?: number | null };
 };
+
+/** Duel : brebis qu'il faut pour gagner (la majorité). */
+export const duelTarget = (g: Game) => Math.floor(g.sheep.length / 2) + 1;
 
 /**
  * Obstacle du Concours : `idle` (pas encore commencé), `open` (une brebis l'a passé : les autres ont jusqu'à `until`),
@@ -492,42 +559,68 @@ const randomFreeCell = (g: Game, ok: (x: number, y: number) => boolean, tries = 
 
 const body = (id: number, x: number, y: number): Body => ({ id, x, y, px: x, py: y, vx: 0, vy: 0, dir: 0, moving: false });
 
-export function createGame(opts: { mapId: string; mode: Mode; seed: number; dogs: DogKind[] }): Game {
+const newSheep = (id: number, p: V): Sheep => ({ ...body(id, p.x, p.y), state: "free", boost: 0, sprint: 0, energy: 1, tired: 0, downT: 0, stuck: 0, nudge: 0, nx: 0, ny: 0, wanderT: 0, wx: 0, wy: 0, pen: -1, home: -1 });
+const newDog = (id: number, x: number, y: number, kind: DogKind, team: number): Dog => ({ ...body(id, x, y), kind, team, stun: 0, barkCd: 0, barkFx: 0 });
+
+/**
+ * Nouvelle partie. `dogs` : un chien par joueur (1 en solo, 2 à 4 en multijoueur) ;
+ * `teams` (Duel) : équipe de chaque chien, 0 ou 1 (= l'enclos de cette équipe).
+ */
+export function createGame(opts: { mapId: string; mode: Mode; seed: number; dogs: DogKind[]; teams?: number[] }): Game {
   const def = mapById(opts.mapId);
   if (!def) throw new Error("Carte inconnue.");
   const info = MODE_INFO[opts.mode];
   if (!info) throw new Error("Mode inconnu.");
+  if (opts.dogs.length < MIN_DOGS || opts.dogs.length > MAX_DOGS) throw new Error("Nombre de chiens invalide.");
   const world = buildWorld(def);
+  const duel = opts.mode === "duel";
   const g: Game = {
     mapId: def.id, mode: opts.mode, seed: opts.seed >>> 0, tick: 0, world,
     dogs: [], sheep: [], wolves: [], mines: [], nextId: 1,
     nextWolf: TUNING.wolfFirst * TICK_RATE,
-    rand: rng(opts.seed), over: null, course: null,
+    rand: rng(opts.seed), over: null, course: null, score: null,
   };
   if (def.course) {
     if (opts.mode !== "concours") throw new Error("Carte du mode Concours.");
     return setupCourse(g, def, info.sheep, opts.dogs);
   }
   if (opts.mode === "concours") throw new Error("Carte inconnue en Concours.");
-  const gate = { x: (world.gate[0][0] + world.gate[1][0]) / 2, y: (world.gate[0][1] + world.gate[1][1]) / 2 };
+  if (duel !== !!def.pens) throw new Error(duel ? "Carte inconnue en Duel." : "Carte du Duel.");
+  const teams = duel ? opts.dogs.map((_, i) => opts.teams?.[i] ?? i % 2) : opts.dogs.map(() => 0);
+  if (duel) {
+    if (teams.some((t) => !world.pens.some((p) => p.team === t))) throw new Error("Équipe inconnue.");
+    g.score = world.pens.map(() => 0);
+  }
   const far = (x: number, y: number, p: V, d: number) => len(x - p.x, y - p.y) >= d;
-  // chiens devant l'entrée de l'enclos
+  const gates = world.pens.map(gateMid);
+  // chiens devant l'entrée de l'enclos (de leur équipe en duel) : le premier pile devant, les autres autour,
+  // sur des places libres et pas les uns sur les autres
+  const AROUND: Pt[] = [[0, 0], [22, 0], [-22, 0], [0, 22], [0, -22], [22, 22], [-22, 22], [22, -22], [-22, -22], [44, 0], [-44, 0], [0, 44], [0, -44]];
   opts.dogs.forEach((kind, i) => {
-    const d = { ...body(g.nextId++, world.outside.x + i * 22, world.outside.y), kind, stun: 0, barkCd: 0, barkFx: 0 } as Dog;
+    const pen = world.pens.find((p) => p.team === teams[i]) ?? world.pens[0];
+    const spot = AROUND.map(([ox, oy]) => ({ x: pen.outside.x + ox, y: pen.outside.y + oy }))
+      .find((p) => (i === 0 || freeAt(world, p.x, p.y, TUNING.dogRadius + 1)) && g.dogs.every((o) => far(p.x, p.y, o, 18))) ?? pen.outside;
+    const d = newDog(g.nextId++, spot.x, spot.y, kind, teams[i]);
     collide(world, d, TUNING.dogRadius, false);
     g.dogs.push(d);
   });
-  // brebis : loin de l'enclos et du chien, écartées les unes des autres
-  for (let n = 0; n < info.sheep; n++) {
-    let p = randomFreeCell(g, (x, y) => far(x, y, gate, 150) && !inPoly(x, y, world.penPoly) && g.dogs.every((d) => far(x, y, d, 120)) && g.sheep.every((s) => far(x, y, s, 30)));
-    p ??= randomFreeCell(g, (x, y) => !inPoly(x, y, world.penPoly) && g.sheep.every((s) => far(x, y, s, 20)));
+  // beaucoup de brebis (coop) : places plus serrées dans l'enclos
+  const count = sheepCount(opts.mode, opts.dogs.length);
+  for (const pen of world.pens) if (pen.slots.length < count) pen.slots = penSlots(world, pen, count);
+  world.penSlots = world.pens[0].slots;
+  // duel : brebis à égale distance des enclos (à 60 px près), pour qu'aucune équipe ne soit avantagée
+  const fair = (x: number, y: number) => !duel || Math.abs(len(x - gates[0].x, y - gates[0].y) - len(x - gates[1].x, y - gates[1].y)) < 60;
+  // brebis : loin des enclos et des chiens, écartées les unes des autres
+  for (let n = 0; n < count; n++) {
+    let p = randomFreeCell(g, (x, y) => fair(x, y) && gates.every((gt) => far(x, y, gt, 150)) && !insideAnyPen(world, x, y) && g.dogs.every((d) => far(x, y, d, 120)) && g.sheep.every((s) => far(x, y, s, 30)));
+    p ??= randomFreeCell(g, (x, y) => !insideAnyPen(world, x, y) && g.sheep.every((s) => far(x, y, s, 20)));
     if (!p) break;
-    g.sheep.push({ ...body(g.nextId++, p.x, p.y), state: "free", boost: 0, sprint: 0, energy: 1, tired: 0, downT: 0, stuck: 0, nudge: 0, nx: 0, ny: 0, wanderT: 0, wx: 0, wy: 0, home: -1 });
+    g.sheep.push(newSheep(g.nextId++, p));
   }
-  // mines visibles : loin de l'enclos (clôture et entrée), du chien, des brebis et des autres mines
-  const nearPen = (x: number, y: number) => inPoly(x, y, world.penPoly) || [...world.fence, world.gate].some(([a, b]) => distToSeg({ x, y }, a, b) < TUNING.minePenGap);
+  // mines visibles : loin des enclos (clôture et entrée), des chiens, des brebis et des autres mines
+  const nearPen = (x: number, y: number) => insideAnyPen(world, x, y) || [...world.fence, ...world.pens.map((p) => p.gate)].some(([a, b]) => distToSeg({ x, y }, a, b) < TUNING.minePenGap);
   for (let n = 0; n < info.mines; n++) {
-    const p = randomFreeCell(g, (x, y) => far(x, y, gate, 110) && !nearPen(x, y) && !inPoly(x, y, world.penPoly) && g.dogs.every((d) => far(x, y, d, 90)) && g.sheep.every((s) => far(x, y, s, 45)) && g.mines.every((m) => far(x, y, m, 70)));
+    const p = randomFreeCell(g, (x, y) => gates.every((gt) => far(x, y, gt, 110)) && !nearPen(x, y) && g.dogs.every((d) => far(x, y, d, 90)) && g.sheep.every((s) => far(x, y, s, 45)) && g.mines.every((m) => far(x, y, m, 70)));
     if (p) g.mines.push({ id: g.nextId++, x: p.x, y: p.y, boomTick: null });
   }
   return g;
@@ -537,7 +630,7 @@ export function createGame(opts: { mapId: string; mode: Mode; seed: number; dogs
 function setupCourse(g: Game, def: MapDef, sheep: number, dogs: DogKind[]): Game {
   const W = def.w, H = def.h, course = def.course!;
   dogs.forEach((kind, i) => {
-    const d = { ...body(g.nextId++, g.world.outside.x + i * 22, g.world.outside.y), kind, stun: 0, barkCd: 0, barkFx: 0 } as Dog;
+    const d = newDog(g.nextId++, g.world.outside.x + i * 22, g.world.outside.y, kind, 0);
     collide(g.world, d, TUNING.dogRadius, false);
     g.dogs.push(d);
   });
@@ -547,7 +640,7 @@ function setupCourse(g: Game, def: MapDef, sheep: number, dogs: DogKind[]): Game
       randomFreeCell(g, (x, y) => x >= l * W && x <= r * W && y >= t * H && y <= b * H && g.sheep.every((s) => len(x - s.x, y - s.y) >= 26), 20000) ??
       randomFreeCell(g, (x, y) => x >= l * W && g.sheep.every((s) => len(x - s.x, y - s.y) >= 18), 20000);
     if (!p) break;
-    g.sheep.push({ ...body(g.nextId++, p.x, p.y), state: "free", boost: 0, sprint: 0, energy: 1, tired: 0, downT: 0, stuck: 0, nudge: 0, nx: 0, ny: 0, wanderT: 0, wx: 0, wy: 0, home: -1 });
+    g.sheep.push(newSheep(g.nextId++, p));
   }
   g.course = {
     points: 0,
@@ -561,17 +654,18 @@ const dirOf = (vx: number, vy: number, prev: Dir): Dir => {
   return Math.abs(vx) > Math.abs(vy) ? (vx < 0 ? 1 : 2) : vy < 0 ? 3 : 0;
 };
 
-/** Première place libre de l'enclos (la plus proche du milieu), -1 s'il n'y en a plus. */
-function freeSlot(g: Game) {
-  const used = new Set(g.sheep.filter((o) => o.state === "penned").map((o) => o.home));
-  for (let i = 0; i < g.world.penSlots.length; i++) if (!used.has(i)) return i;
+/** Première place libre de l'enclos `pen` (la plus proche du milieu), -1 s'il n'y en a plus. */
+function freeSlot(g: Game, pen: number) {
+  const used = new Set(g.sheep.filter((o) => o.state === "penned" && o.pen === pen).map((o) => o.home));
+  const slots = g.world.pens[pen].slots;
+  for (let i = 0; i < slots.length; i++) if (!used.has(i)) return i;
   return -1;
 }
 
 /** Brebis rentrée : marche jusqu'à sa place, puis piétine sur place (moins de PEN_WOBBLE pixels). */
 const PEN_WOBBLE = 3;
 function stepPenned(g: Game, s: Sheep) {
-  const T = TUNING, h = g.world.penSlots[s.home];
+  const T = TUNING, h = g.world.pens[s.pen].slots[s.home];
   s.wanderT -= DT;
   if (s.wanderT <= 0) {
     s.wanderT = 1 + g.rand() * 2.5;
@@ -814,11 +908,15 @@ export function step(g: Game, inputs: Input[]): GameEvent[] {
         s.stuck = 0;
       }
     } else s.stuck = 0;
-    if (s.state === "free" && isInPen(w, s)) {
+    const pen = s.state === "free" ? penAt(w, s) : -1;
+    if (pen >= 0) {
       s.state = "penned";
       s.boost = s.sprint = 0;
-      s.home = freeSlot(g);
-      ev.push({ type: "penned", sheep: s.id });
+      s.pen = pen;
+      s.home = freeSlot(g, pen);
+      // duel : la brebis reste dans cet enclos (l'entrée lui est fermée) et compte pour son équipe
+      if (g.score) g.score[w.pens[pen].team]++;
+      ev.push({ type: "penned", sheep: s.id, pen });
     }
   }
 
@@ -887,6 +985,17 @@ export function step(g: Game, inputs: Input[]): GameEvent[] {
     if (g.course.gates.every((x) => x.state === "done") || g.tick >= CONTEST.time * TICK_RATE) {
       const lost = g.sheep.filter((s) => !alive(s)).length;
       g.over = { tick: g.tick, saved: g.sheep.length - lost, lost, total: g.sheep.length, perfect: true, points: g.course.points };
+      ev.push({ type: "end" });
+    }
+    return ev;
+  }
+  if (g.score) {
+    // Duel : une équipe a la majorité des brebis, ou le temps est écoulé (la mieux placée gagne, sinon égalité)
+    const best = Math.max(...g.score);
+    const leaders = g.score.flatMap((v, team) => (v === best ? [team] : []));
+    if (best >= duelTarget(g) || g.tick >= DUEL.time * TICK_RATE) {
+      const saved = g.sheep.filter((s) => s.state === "penned").length;
+      g.over = { tick: g.tick, saved, lost: 0, total: g.sheep.length, perfect: false, scores: [...g.score], winner: leaders.length === 1 ? leaders[0] : null };
       ev.push({ type: "end" });
     }
     return ev;
@@ -975,8 +1084,15 @@ function stepWolf(g: Game, wf: Wolf, ev: GameEvent[]) {
     }
   }
   if (wf.state === "flee") {
-    // fuit en s'écartant du chien
-    const d = g.dogs[0];
+    // fuit en s'écartant du chien le plus proche
+    let d: Dog | undefined, dd = Infinity;
+    for (const o of g.dogs) {
+      const l = len(o.x - wf.x, o.y - wf.y);
+      if (l < dd) {
+        dd = l;
+        d = o;
+      }
+    }
     if (d) {
       const ax = wf.x - d.x, ay = wf.y - d.y, l = len(ax, ay) || 1;
       tx = wf.x + (ax / l) * 60 + (wf.ex - wf.x) * 0.3;

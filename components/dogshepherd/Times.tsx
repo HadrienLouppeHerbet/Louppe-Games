@@ -10,7 +10,7 @@ import type { AvatarConfig } from "@/lib/avatar/avatar";
 import { api } from "@/lib/client";
 import { CONTEST_MAPS, MAPS } from "@/lib/dogshepherd/maps";
 import { pointsFor, RANK_POINTS } from "@/lib/dogshepherd/pointsTable";
-import { ALL_MODES, formatTime, MODE_INFO, type ClassicMode, type Mode } from "@/lib/dogshepherd/sim";
+import { ALL_MODES, formatTime, isClassic, MODE_INFO, type ClassicMode, type Mode } from "@/lib/dogshepherd/sim";
 import { useLang } from "@/lib/i18n";
 import "@/app/dog-shepherd/dog.css";
 
@@ -28,9 +28,9 @@ export default function DogTimes() {
     api<Data>("/api/dog-shepherd/ranking").then(setData, (e: Error) => setErr(e.message));
   }, []);
   const contest = mode === "concours";
-  const rows = (!contest && data?.modes[mode]) || [];
+  const rows = (isClassic(mode) && data?.modes[mode]) || [];
   const me = data?.me ?? null;
-  const mine = (!contest && data?.mine?.[mode]) || null;
+  const mine = (isClassic(mode) && data?.mine?.[mode]) || null;
   const myRow = rows.find((r) => r.id === me);
   const done = mine ? MAPS.filter((m) => mine[m.id] !== undefined).length : 0;
 

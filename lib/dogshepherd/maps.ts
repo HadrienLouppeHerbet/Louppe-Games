@@ -16,11 +16,18 @@ export type MapDef = {
   h: number;
   /** zone jouable [gauche, haut, droite, bas] */
   bounds: [number, number, number, number];
+  /** dossier des images (public/dog-shepherd/cartes/<image>/), si ce n'est pas `id` */
+  image?: string;
   /** enclos (absent sur les cartes du mode Concours) */
   pen?: {
     /** clôture : ligne brisée d'un poteau de l'entrée à l'autre, en faisant le tour de l'enclos */
     fence: Pt[];
   };
+  /**
+   * Cartes du Duel : un enclos par équipe (à la place de `pen`). `drawn` : clôture absente de l'image,
+   * dessinée par le jeu (carte provisoire).
+   */
+  pens?: { fence: Pt[]; team: number; drawn?: boolean }[];
   /** parcours du mode Concours (barrières et berger à contourner dans l'ordre) */
   course?: Course;
   /** eau ou falaise : polygones infranchissables */
@@ -228,4 +235,23 @@ export const CONTEST_MAPS: MapDef[] = [
   },
 ];
 
-export const mapById = (id: string) => MAPS.find((m) => m.id === id) ?? CONTEST_MAPS.find((m) => m.id === id) ?? null;
+/**
+ * Cartes du Duel (un enclos par équipe). En attendant les cartes symétriques dessinées pour le duel :
+ * la Prairie normande avec un 2e enclos, à gauche, tracé par le jeu (absent de l'image).
+ */
+export const DUEL_MAPS: MapDef[] = [
+  {
+    ...MAPS[0],
+    id: "d0-prairie-duel",
+    name: { fr: "Prairie (duel, provisoire)", en: "Meadow (duel, temporary)" },
+    image: MAPS[0].id,
+    pen: undefined,
+    pens: [
+      { fence: MAPS[0].pen!.fence, team: 0 },
+      { fence: [[0.2233, 0.47], [0.27, 0.47], [0.27, 0.7], [0.13, 0.7], [0.13, 0.47], [0.1767, 0.47]], team: 1, drawn: true },
+    ],
+  },
+];
+
+export const mapById = (id: string) =>
+  MAPS.find((m) => m.id === id) ?? CONTEST_MAPS.find((m) => m.id === id) ?? DUEL_MAPS.find((m) => m.id === id) ?? null;

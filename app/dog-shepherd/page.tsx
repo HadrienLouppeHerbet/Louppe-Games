@@ -10,7 +10,7 @@ import Play, { type PlayResult } from "@/components/dogshepherd/Play";
 import { api, useAdminAway, useSession } from "@/lib/client";
 import { useLang } from "@/lib/i18n";
 import { MAPS } from "@/lib/dogshepherd/maps";
-import { ALL_MODES, CONTEST, DOGS, formatTime, MODE_INFO, mapsFor, type ClassicMode, type DogKind, type Mode } from "@/lib/dogshepherd/sim";
+import { ALL_MODES, CONTEST, DOGS, formatTime, isClassic, MODE_INFO, mapsFor, type ClassicMode, type DogKind, type Mode } from "@/lib/dogshepherd/sim";
 
 const PREFS = "lg:dog-shepherd";
 
@@ -119,7 +119,7 @@ export default function DogShepherd() {
     );
 
   const contest = mode === "concours";
-  const done: Record<string, number> = (!contest && mine?.[mode]) || {};
+  const done: Record<string, number> = (isClassic(mode) && mine?.[mode]) || {};
   const doneCount = MAPS.filter((m) => done[m.id] !== undefined).length;
   const maps = mapsFor(mode);
   // carte d'un autre mode encore choisie : la première de ce mode
@@ -182,7 +182,7 @@ export default function DogShepherd() {
           <h2 className="ds-step">3. {t("Le mode", "The mode")}</h2>
           <div className="ds-choices ds-modes4">
             {ALL_MODES.map((m) => {
-              const n = mine && m !== "concours" ? MAPS.filter((x) => mine[m][x.id] !== undefined).length : null;
+              const n = mine && isClassic(m) ? MAPS.filter((x) => mine[m][x.id] !== undefined).length : null;
               return (
                 <button key={m} className={`ds-choice ds-mode ${mode === m ? "active" : ""}`} aria-pressed={mode === m} onClick={() => pick(m)}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}

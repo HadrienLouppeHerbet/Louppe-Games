@@ -12,7 +12,7 @@ import { randomBytes } from "node:crypto";
 import { kv, withLock } from "../store.ts";
 import { CONTEST_MAPS, mapById, MAPS } from "./maps.ts";
 import { pointsFor } from "./pointsTable.ts";
-import { ALL_MODES, DOGS, MAX_TICKS, MODES, replay, TICK_RATE, type ClassicMode, type DogKind, type InputLog, type Mode } from "./sim.ts";
+import { ALL_MODES, DOGS, isClassic, MAX_TICKS, MODES, replay, TICK_RATE, type ClassicMode, type DogKind, type InputLog, type Mode } from "./sim.ts";
 
 export const GAME = "dog-shepherd";
 
@@ -219,6 +219,7 @@ export async function finishRun(runId: string, rawLog: unknown, who: { id?: stri
   const sid = run.sid;
   if (!sid) return res;
   if (run.mode === "concours") return finishContest(run, res, sid);
+  if (!isClassic(run.mode)) return res;
   const mode = run.mode;
   await migrateOld();
   await withLock("ds:records", async () => {
@@ -284,6 +285,7 @@ export async function removeBest(mode: Mode, studentId: string, map?: string) {
     });
     return;
   }
+  if (!isClassic(mode)) return;
   await migrateOld();
   await withLock("ds:records", async () => {
     const t = await getTimes(mode);

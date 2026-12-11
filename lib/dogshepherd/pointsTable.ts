@@ -7,5 +7,6 @@
 import type { Mode } from "./sim.ts";
 
 export const RANK_POINTS = [500, 450, 400, 350, 300, 250, 200, 150, 100, 50];
-export const MODE_FACTOR: Record<Mode, number> = { facile: 0.5, normal: 1, difficile: 1.5, concours: 1 };
+/** le Duel n'a pas de classement (points de partie à plusieurs) */
+export const MODE_FACTOR: Record<Mode, number> = { facile: 0.5, normal: 1, difficile: 1.5, concours: 1, duel: 0 };
 export const pointsFor = (mode: Mode, rank: number) => (rank >= 1 && rank <= RANK_POINTS.length ? Math.round(RANK_POINTS[rank - 1] * MODE_FACTOR[mode]) : 0);
