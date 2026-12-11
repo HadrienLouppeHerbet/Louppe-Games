@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { MAPS } from "../lib/dogshepherd/maps.ts";
-import { createGame, formatTime, isInPen, MODE_INFO, replay, step, TICK_RATE, TUNING, type Game, type Input } from "../lib/dogshepherd/sim.ts";
+import { CONTEST, createGame, formatTime, isInPen, MODE_INFO, replay, step, TICK_RATE, TUNING, type Game, type Input } from "../lib/dogshepherd/sim.ts";
 import { playBot } from "./dogshepherdBot.ts";
 
 const distSeg = (p: { x: number; y: number }, a: [number, number], b: [number, number]) => {
@@ -334,4 +334,102 @@ test("Dog Shepherd : énergie illimitée en facile et normal ; en difficile, ép
   run(d.g, 3);
   assert.equal(d.s.tired, 0);
   assert.ok(d.s.energy > 0, "repart avec un peu d'énergie");
+});
+
+/* ------------------------------- mode Concours ------------------------------- */
+
+/** pousse une brebis à travers la ligne d'un obstacle (de droite à gauche / de haut en bas) pendant un pas */
+const pass = (g: Game, sheep: number, gate: number) => {
+  const c = g.course!.gates[gate];
+  const s = g.sheep[sheep];
+  const mx = (c.a[0] + c.b[0]) / 2, my = (c.a[1] + c.b[1]) / 2;
+  // perpendiculaire à la ligne de l'obstacle
+  const dx = c.b[0] - c.a[0], dy = c.b[1] - c.a[1], l = Math.hypot(dx, dy);
+  const nx = -dy / l, ny = dx / l;
+  s.x = mx + nx * 1.5;
+  s.y = my + ny * 1.5;
+  s.vx = -nx * 70;
+  s.vy = -ny * 70;
+  s.wanderT = 99;
+  s.wx = s.wy = 0;
+  const ev = step(g, idle);
+  // puis on la range au milieu de la carte, loin des obstacles et des autres
+  s.x = g.world.def.w * 0.5;
+  s.y = 140 + sheep * 40;
+  s.vx = s.vy = 0;
+  step(g, idle);
+  return ev;
+};
+
+test("Dog Shepherd Concours : 5 brebis à droite, le chien à gauche, 4 obstacles pas commencés", () => {
+  const g = createGame({ mapId: "c1-parcours-du-berger", mode: "concours", seed: 4, dogs: ["border_collie"] });
+  assert.equal(g.sheep.length, 5);
+  assert.ok(g.sheep.every((s) => s.x > g.world.def.w * 0.78), "brebis à droite");
+  assert.ok(g.dogs[0].x < g.world.def.w * 0.3, "chien à gauche");
+  assert.equal(g.course?.gates.length, 4);
+  assert.ok(g.course!.gates.every((x) => x.state === "idle"));
+  assert.equal(g.mines.length, 0);
+  // une carte du Concours ne se joue qu'en Concours, et inversement
+  assert.throws(() => createGame({ mapId: "c1-parcours-du-berger", mode: "normal", seed: 4, dogs: ["border_collie"] }));
+  assert.throws(() => createGame({ mapId: "07-lande", mode: "concours", seed: 4, dogs: ["border_collie"] }));
+});
+
+test("Dog Shepherd Concours : obstacles dans l'ordre, 1 point par brebis, 5 s puis bleu", () => {
+  const g = createGame({ mapId: "c1-parcours-du-berger", mode: "concours", seed: 4, dogs: ["border_collie"] });
+  const gates = g.course!.gates;
+  // le 2 avant le 1 : rien
+  pass(g, 0, 1);
+  assert.equal(g.course!.points, 0);
+  assert.equal(gates[1].state, "idle");
+  // le 1 : un point, la fenêtre de 5 s s'ouvre
+  const ev = pass(g, 0, 0);
+  assert.ok(ev.some((e) => e.type === "gate" && e.gate === 0));
+  assert.equal(g.course!.points, 1);
+  assert.equal(gates[0].state, "open");
+  // la même brebis ne compte qu'une fois ; une autre compte
+  pass(g, 0, 0);
+  pass(g, 1, 0);
+  assert.equal(g.course!.points, 2);
+  // pendant que le 1 est ouvert, le 2 ne rapporte rien
+  pass(g, 2, 1);
+  assert.equal(g.course!.points, 2);
+  // 5 s après la première brebis : le 1 devient bleu, plus de point
+  run(g, 5 * TICK_RATE);
+  assert.equal(gates[0].state, "done");
+  pass(g, 3, 0);
+  assert.equal(g.course!.points, 2);
+  // le 2 (derrière le berger) compte maintenant
+  pass(g, 3, 1);
+  assert.equal(g.course!.points, 3);
+  assert.equal(gates[1].state, "open");
+});
+
+test("Dog Shepherd Concours : fin quand les 4 obstacles sont bleus, ou au bout d'une minute", () => {
+  const g = createGame({ mapId: "c1-parcours-du-berger", mode: "concours", seed: 4, dogs: ["border_collie"] });
+  for (let k = 0; k < 4; k++) {
+    for (let i = 0; i < 5; i++) pass(g, i, k);
+    run(g, 5 * TICK_RATE);
+  }
+  assert.ok(g.over, "terminée");
+  assert.equal(g.over?.points, 20);
+  assert.ok(g.over!.tick < CONTEST.time * TICK_RATE);
+  // personne ne bouge : fin à 1 minute, 0 point
+  const g2 = createGame({ mapId: "c1-parcours-du-berger", mode: "concours", seed: 4, dogs: ["border_collie"] });
+  run(g2, CONTEST.time * TICK_RATE + 5);
+  assert.equal(g2.over?.tick, CONTEST.time * TICK_RATE);
+  assert.equal(g2.over?.points, 0);
+  // le rejeu donne le même score
+  const again = replay({ mapId: "c1-parcours-du-berger", mode: "concours", seed: 4, dog: "border_collie" }, [[0, -8, 0, 0]]);
+  assert.equal(again.over?.tick, CONTEST.time * TICK_RATE);
+});
+
+test("Dog Shepherd Concours : les barrières et le berger arrêtent le chien", () => {
+  const g = createGame({ mapId: "c1-parcours-du-berger", mode: "concours", seed: 4, dogs: ["border_collie"] });
+  const d = g.dogs[0];
+  // chien juste à droite de la barrière verticale du haut (obstacle 1), qui fonce vers la gauche
+  const wall = g.world.fence[0];
+  d.x = wall[0][0] + 20;
+  d.y = (wall[0][1] + wall[1][1]) / 2;
+  run(g, 60, [{ x: -8, y: 0, bark: false }]);
+  assert.ok(d.x > wall[0][0], `le chien a traversé la barrière (${d.x.toFixed(1)})`);
 });

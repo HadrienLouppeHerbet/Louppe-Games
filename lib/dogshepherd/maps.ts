@@ -16,10 +16,13 @@ export type MapDef = {
   h: number;
   /** zone jouable [gauche, haut, droite, bas] */
   bounds: [number, number, number, number];
-  pen: {
+  /** enclos (absent sur les cartes du mode Concours) */
+  pen?: {
     /** clôture : ligne brisée d'un poteau de l'entrée à l'autre, en faisant le tour de l'enclos */
     fence: Pt[];
   };
+  /** parcours du mode Concours (barrières et berger à contourner dans l'ordre) */
+  course?: Course;
   /** eau ou falaise : polygones infranchissables */
   water: Pt[][];
   /** obstacles peints sur le fond : cercles [x, y, r] */
@@ -144,4 +147,85 @@ export const MAPS: MapDef[] = [
   },
 ];
 
-export const mapById = (id: string) => MAPS.find((m) => m.id === id) ?? null;
+/* ------------------------------- mode Concours ------------------------------- */
+
+/** Sprites du parcours (pack « dog-shepherd-parcours ») : taille et ancrage au sol, en pixels de l'image d'origine. */
+export const COURSE_SPRITES = {
+  "barriere-verticale": { size: [15, 129], anchor: [7, 77] },
+  "barriere-diagonale-descendante": { size: [97, 79], anchor: [48, 51] },
+  "barriere-diagonale-montante": { size: [97, 81], anchor: [49, 53] },
+  berger: { size: [40, 76], anchor: [12, 76] },
+} as const;
+export type CourseSprite = keyof typeof COURSE_SPRITES;
+
+export type Course = {
+  /** largeur du fond d'origine en pixels (les sprites du parcours sont à cette échelle) */
+  srcW: number;
+  /** départ du chien, et zone d'apparition des brebis [gauche, haut, droite, bas] */
+  dog: Pt;
+  sheep: [number, number, number, number];
+  /** éléments dessinés : sprite, position au sol, numéro de l'obstacle (bleu une fois l'obstacle terminé) */
+  items: { sprite: CourseSprite; at: Pt; gate: number }[];
+  /** obstacles dans l'ordre : ligne à franchir (entre deux barrières, ou derrière le berger) */
+  gates: [Pt, Pt][];
+  /** barrières : segments infranchissables (d'un poteau d'extrémité à l'autre) */
+  walls: [Pt, Pt][];
+};
+
+/** Parcours du berger : fond 1672 × 941 px ; positions relevées sur placement.json et les sprites. */
+const SRC_W = 1672, SRC_H = 941;
+const C = (x: number, y: number): Pt => [x / SRC_W, y / SRC_H];
+/** extrémités (poteaux) d'une barrière posée au sol en (x, y) : demi-longueur relevée sur le sprite */
+const HALF: Record<Exclude<CourseSprite, "berger">, [number, number]> = {
+  "barriere-verticale": [0, 48],
+  "barriere-diagonale-descendante": [44, 23.5],
+  "barriere-diagonale-montante": [44, -24.5],
+};
+const ends = (s: Exclude<CourseSprite, "berger">, x: number, y: number): [Pt, Pt] => [C(x - HALF[s][0], y - HALF[s][1]), C(x + HALF[s][0], y + HALF[s][1])];
+const PARCOURS: [Exclude<CourseSprite, "berger">, number, number, number][] = [
+  ["barriere-verticale", 1162, 395, 1],
+  ["barriere-verticale", 1163, 579, 1],
+  ["barriere-diagonale-descendante", 479, 257, 3],
+  ["barriere-diagonale-descendante", 628, 380, 3],
+  ["barriere-diagonale-montante", 473, 810, 4],
+  ["barriere-diagonale-montante", 603, 665, 4],
+];
+const BERGER = [289, 493] as const;
+
+export const CONTEST_MAPS: MapDef[] = [
+  {
+    id: "c1-parcours-du-berger",
+    name: { fr: "Parcours du berger", en: "Shepherd's course" },
+    w: 953,
+    h: 536,
+    bounds: [0.065, 0.105, 0.935, 0.875],
+    water: [],
+    blocks: [
+      // podium (caisses) et cerisier en haut à gauche, arbres des coins et des bords
+      [230 / SRC_W, 155 / SRC_H, 50 / SRC_W], [320 / SRC_W, 150 / SRC_H, 45 / SRC_W], [490 / SRC_W, 150 / SRC_H, 32 / SRC_W],
+      [165 / SRC_W, 785 / SRC_H, 32 / SRC_W], [1585 / SRC_W, 125 / SRC_H, 45 / SRC_W], [1605 / SRC_W, 240 / SRC_H, 45 / SRC_W],
+      [1605 / SRC_W, 620 / SRC_H, 50 / SRC_W], [1290 / SRC_W, 830 / SRC_H, 40 / SRC_W],
+      // le berger
+      [BERGER[0] / SRC_W, (BERGER[1] - 4) / SRC_H, 11 / SRC_W],
+    ],
+    trees: [],
+    course: {
+      srcW: SRC_W,
+      dog: C(380, 560),
+      sheep: [1340 / SRC_W, 380 / SRC_H, 1500 / SRC_W, 570 / SRC_H],
+      items: [...PARCOURS.map(([sprite, x, y, gate]) => ({ sprite, at: C(x, y), gate })), { sprite: "berger" as const, at: C(BERGER[0], BERGER[1]), gate: 2 }],
+      gates: [
+        // 1 : entre les deux barrières verticales, à droite
+        [ends("barriere-verticale", 1162, 395)[1], ends("barriere-verticale", 1163, 579)[0]],
+        // 2 : derrière le berger (entre lui et la haie de gauche)
+        [C(BERGER[0] - 8, BERGER[1]), C(60, BERGER[1])],
+        // 3 : entre les deux barrières du haut ; 4 : entre les deux du bas
+        [ends("barriere-diagonale-descendante", 479, 257)[1], ends("barriere-diagonale-descendante", 628, 380)[0]],
+        [ends("barriere-diagonale-montante", 473, 810)[1], ends("barriere-diagonale-montante", 603, 665)[0]],
+      ],
+      walls: PARCOURS.map(([sprite, x, y]) => ends(sprite, x, y)),
+    },
+  },
+];
+
+export const mapById = (id: string) => MAPS.find((m) => m.id === id) ?? CONTEST_MAPS.find((m) => m.id === id) ?? null;

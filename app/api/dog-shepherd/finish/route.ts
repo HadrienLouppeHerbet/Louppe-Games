@@ -19,7 +19,21 @@ export async function POST(req: Request) {
       if (e instanceof DogError) return fail(e.message);
       throw e;
     }
-    if (me?.id) {
+    if (me?.id && res.mode === "concours") {
+      const map = mapById(res.map);
+      const rank = res.rank ? ` · ${res.rank}${res.rank === 1 ? "er" : "e"} du classement` : "";
+      await addHistory(me.id, {
+        game: GAME,
+        room: `Concours · ${map?.name.fr ?? res.map}`,
+        at: Date.now(),
+        result: (res.score ?? 0) > 0 ? "win" : "lose",
+        players: 1,
+        detail: `⭐ ${res.score ?? 0} points · ${formatTime(res.ticks)}${rank}`,
+        detailEn: `⭐ ${res.score ?? 0} points · ${formatTime(res.ticks)}${res.rank ? ` · #${res.rank} on the leaderboard` : ""}`,
+        points: 0,
+        ...(res.rank ? { place: res.rank } : {}),
+      }).catch((e) => console.error("historique", e));
+    } else if (me?.id) {
       const map = mapById(res.map);
       const mode = MODE_INFO[res.mode];
       const where = `${mode.fr} · ${map?.name.fr ?? res.map}`;

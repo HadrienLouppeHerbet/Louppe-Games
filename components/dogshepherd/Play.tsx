@@ -6,8 +6,8 @@
  */
 import { useEffect, useRef, useState } from "react";
 import { useLang } from "@/lib/i18n";
-import { mapById } from "@/lib/dogshepherd/maps";
-import { createGame, formatTime, MODE_INFO, step, TICK_RATE, TUNING, type DogKind, type Game, type Input, type InputLog, type Mode } from "@/lib/dogshepherd/sim";
+import { COURSE_SPRITES, mapById } from "@/lib/dogshepherd/maps";
+import { CONTEST, createGame, formatTime, MODE_INFO, step, TICK_RATE, TUNING, type DogKind, type Game, type Input, type InputLog, type Mode } from "@/lib/dogshepherd/sim";
 
 const BASE = "/dog-shepherd";
 /** taille des sprites (tuiles de 192 px) sur la carte */
@@ -26,9 +26,10 @@ function load(src: string) {
   });
 }
 
-/** Toutes les images de la partie (chien choisi, brebis, loup, mine, carte). */
-async function loadSprites(mapId: string, dog: DogKind, trees: string[]): Promise<Sprites> {
+/** Toutes les images de la partie (chien choisi, brebis, loup, mine, carte, barrières et berger du Concours). */
+async function loadSprites(mapId: string, dog: DogKind, trees: string[], course: boolean): Promise<Sprites> {
   const list: [string, string][] = [["terrain", `${BASE}/cartes/${mapId}/terrain.webp`]];
+  if (course) for (const k of Object.keys(COURSE_SPRITES)) for (const v of ["normal", "bleu"]) list.push([`course:${k}:${v}`, `${BASE}/parcours/${k}-${v}.webp`]);
   for (const t of trees) list.push([`tree:${t}`, `${BASE}/cartes/${mapId}/${t}`]);
   for (const d of DIRS) {
     for (const who of [dog, "brebis"]) {
@@ -54,7 +55,7 @@ export default function Play({ runId, seed, mapId, mode, dog, onEnd, onQuit }: {
   const wrap = useRef<HTMLDivElement>(null);
   const [sprites, setSprites] = useState<Sprites | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const [hud, setHud] = useState({ saved: 0, lost: 0, total: 0, time: "0:00.0", barkCd: 0, stun: false, wolves: 0 });
+  const [hud, setHud] = useState({ saved: 0, lost: 0, total: 0, time: "0:00.0", barkCd: 0, stun: false, wolves: 0, points: 0, gate: 0, open: 0 });
   const [countdown, setCountdown] = useState(3);
   const input = useRef({ keys: new Set<string>(), joy: { x: 0, y: 0 }, bark: false, barkTouch: false });
   const def = mapById(mapId)!;
@@ -75,7 +76,7 @@ export default function Play({ runId, seed, mapId, mode, dog, onEnd, onQuit }: {
   }, [touch]);
 
   useEffect(() => {
-    loadSprites(mapId, dog, def.trees.map((x) => x.layer)).then(setSprites, (e: Error) => setErr(e.message));
+    loadSprites(mapId, dog, def.trees.map((x) => x.layer), !!def.course).then(setSprites, (e: Error) => setErr(e.message));
   }, [mapId, dog, def]);
 
   // 3, 2, 1… puis la partie démarre (le chrono ne tourne qu'à partir de là)
@@ -126,6 +127,8 @@ export default function Play({ runId, seed, mapId, mode, dog, onEnd, onQuit }: {
     let raf = 0;
     let ended = false;
     let frame = 0;
+    /** Concours : « +1 » qui monte au-dessus de la brebis qui vient de passer un obstacle */
+    const pops: { x: number; y: number; t: number }[] = [];
 
     const readInput = (): Input => {
       const k = input.current.keys;
@@ -170,6 +173,17 @@ export default function Play({ runId, seed, mapId, mode, dog, onEnd, onQuit }: {
       // animaux et arbres, du haut vers le bas
       const now = g.tick + alpha;
       const items: { y: number; draw: () => void }[] = [];
+      // Concours : barrières et berger, bleus une fois leur obstacle terminé
+      if (def.course && g.course) {
+        const k = def.w / def.course.srcW;
+        for (const it of def.course.items) {
+          const blue = g.course.gates[it.gate - 1]?.state === "done";
+          const img = sprites[`course:${it.sprite}:${blue ? "bleu" : "normal"}`];
+          const { size, anchor } = COURSE_SPRITES[it.sprite];
+          const x = it.at[0] * def.w, y = it.at[1] * def.h;
+          items.push({ y, draw: () => ctx.drawImage(img, x - anchor[0] * k, y - anchor[1] * k, size[0] * k, size[1] * k) });
+        }
+      }
       for (const tr of def.trees) {
         const img = sprites[`tree:${tr.layer}`];
         items.push({ y: tr.foot[1] * def.h, draw: () => ctx.drawImage(img, tr.px[0], tr.px[1]) });
@@ -237,6 +251,20 @@ export default function Play({ runId, seed, mapId, mode, dog, onEnd, onQuit }: {
         sprite(walk(dog, d, 12), p.x, p.y);
       }
       ctx.globalAlpha = 1;
+      // « +1 » des brebis qui passent un obstacle
+      for (const p of pops) {
+        const k = (now - p.t) / TICK_RATE;
+        if (k > 1.2) continue;
+        ctx.globalAlpha = Math.max(0, 1 - k / 1.2);
+        ctx.font = "bold 15px sans-serif";
+        ctx.textAlign = "center";
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = "rgba(0,0,0,.6)";
+        ctx.strokeText("+1", p.x, p.y - 30 - k * 22);
+        ctx.fillStyle = "#ffe066";
+        ctx.fillText("+1", p.x, p.y - 30 - k * 22);
+        ctx.globalAlpha = 1;
+      }
       // explosions par-dessus
       for (const m of g.mines) {
         if (m.boomTick === null) continue;
@@ -258,7 +286,11 @@ export default function Play({ runId, seed, mapId, mode, dog, onEnd, onQuit }: {
           log.push([g.tick, inp.x, inp.y, inp.bark ? 1 : 0]);
           lastKey = key;
         }
-        step(g, [inp]);
+        for (const e of step(g, [inp]))
+          if (e.type === "gate") {
+            const s = g.sheep.find((x) => x.id === e.sheep);
+            if (s) pops.push({ x: s.x, y: s.y, t: g.tick });
+          }
         acc -= 1 / TICK_RATE;
         n++;
       }
@@ -266,7 +298,16 @@ export default function Play({ runId, seed, mapId, mode, dog, onEnd, onQuit }: {
       const saved = g.sheep.filter((s) => s.state === "penned").length;
       const lost = g.sheep.filter((s) => s.state === "down" || s.state === "dead").length;
       setHud((h) => {
-        const next = { saved, lost, total: g.sheep.length, time: formatTime(g.tick), barkCd: g.dogs[0].barkCd, stun: g.dogs[0].stun > 0, wolves: g.wolves.length };
+        // Concours : temps restant, obstacle en cours (1 à 4, 0 = tous faits) et secondes restantes pour le passer
+        const c = g.course;
+        const cur = c ? c.gates.findIndex((x) => x.state !== "done") : -1;
+        const open = c && cur >= 0 && c.gates[cur].state === "open" ? Math.max(0, (c.gates[cur].until - g.tick) / TICK_RATE) : 0;
+        const next = {
+          saved, lost, total: g.sheep.length,
+          time: formatTime(c ? Math.max(0, CONTEST.time * TICK_RATE - g.tick) : g.tick),
+          barkCd: g.dogs[0].barkCd, stun: g.dogs[0].stun > 0, wolves: g.wolves.length,
+          points: c?.points ?? 0, gate: cur + 1, open: Math.ceil(open),
+        };
         return JSON.stringify(h) === JSON.stringify(next) ? h : next;
       });
       if (g.over && !ended) {
@@ -320,10 +361,21 @@ export default function Play({ runId, seed, mapId, mode, dog, onEnd, onQuit }: {
   return (
     <div className="ds-play">
       <div className="ds-hud">
-        <span className="ds-chip" title={t("Brebis rentrées", "Sheep in the pen")}>🐑 {hud.saved}/{hud.total}</span>
+        {def.course ? (
+          <>
+            <span className="ds-chip" title={t("Points : 1 par brebis et par obstacle", "Points: 1 per sheep and per obstacle")}>⭐ {hud.points}</span>
+            {hud.gate > 0 && (
+              <span className={`ds-chip ${hud.open > 0 ? "lost" : ""}`} title={t("Obstacle à passer", "Obstacle to clear")}>
+                🚩 {hud.gate}/4{hud.open > 0 && <> · {hud.open} s</>}
+              </span>
+            )}
+          </>
+        ) : (
+          <span className="ds-chip" title={t("Brebis rentrées", "Sheep in the pen")}>🐑 {hud.saved}/{hud.total}</span>
+        )}
         {hud.lost > 0 && <span className="ds-chip lost" title={t("Brebis perdues", "Sheep lost")}>💀 {hud.lost}</span>}
         {hud.wolves > 0 && <span className="ds-chip lost">🐺 {t("Loup !", "Wolf!")}</span>}
-        <span className="ds-chip time">⏱ {hud.time}</span>
+        <span className="ds-chip time" title={def.course ? t("Temps restant", "Time left") : undefined}>⏱ {hud.time}</span>
         <button className="btn ghost small" onClick={onQuit}>{t("Quitter", "Quit")}</button>
       </div>
       <div className="ds-stage" ref={wrap}>

@@ -8,14 +8,16 @@ import { useEffect, useState } from "react";
 import AvatarView from "@/components/AvatarView";
 import type { AvatarConfig } from "@/lib/avatar/avatar";
 import { api } from "@/lib/client";
-import { MAPS } from "@/lib/dogshepherd/maps";
+import { CONTEST_MAPS, MAPS } from "@/lib/dogshepherd/maps";
 import { pointsFor, RANK_POINTS } from "@/lib/dogshepherd/pointsTable";
-import { formatTime, MODE_INFO, MODES, type Mode } from "@/lib/dogshepherd/sim";
+import { ALL_MODES, formatTime, MODE_INFO, type ClassicMode, type Mode } from "@/lib/dogshepherd/sim";
 import { useLang } from "@/lib/i18n";
 import "@/app/dog-shepherd/dog.css";
 
 type Row = { id: string; rank: number; avg: number; points: number; maps: Record<string, number>; name: string; classe: string; avatar: AvatarConfig | null };
-type Data = { modes: Record<Mode, Row[]>; me: string | null; mine: Record<Mode, Record<string, number>> | null };
+/** Concours : `score` points de la meilleure partie, `ticks` son temps */
+type ContestRow = { id: string; rank: number; score: number; ticks: number; points: number; name: string; classe: string; avatar: AvatarConfig | null };
+type Data = { modes: Record<ClassicMode, Row[]>; contest: Record<string, ContestRow[]>; me: string | null; mine: Record<ClassicMode, Record<string, number>> | null };
 
 export default function DogTimes() {
   const { t, lang } = useLang();
@@ -25,9 +27,10 @@ export default function DogTimes() {
   useEffect(() => {
     api<Data>("/api/dog-shepherd/ranking").then(setData, (e: Error) => setErr(e.message));
   }, []);
-  const rows = data?.modes[mode] ?? [];
+  const contest = mode === "concours";
+  const rows = (!contest && data?.modes[mode]) || [];
   const me = data?.me ?? null;
-  const mine = data?.mine?.[mode] ?? null;
+  const mine = (!contest && data?.mine?.[mode]) || null;
   const myRow = rows.find((r) => r.id === me);
   const done = mine ? MAPS.filter((m) => mine[m.id] !== undefined).length : 0;
 
@@ -36,8 +39,8 @@ export default function DogTimes() {
       <div className="lbx-sub">
         <b>🐕 {t("Dog Shepherd : classement des temps", "Dog Shepherd: best times")}</b>
       </div>
-      <div className="rank-tabs ds-tabs3">
-        {MODES.map((m) => (
+      <div className="rank-tabs ds-tabs4">
+        {ALL_MODES.map((m) => (
           <button key={m} className={mode === m ? "active" : ""} onClick={() => setMode(m)}>{MODE_INFO[m][lang]}</button>
         ))}
       </div>
@@ -61,9 +64,11 @@ export default function DogTimes() {
         </div>
       )}
 
-      {data && rows.length === 0 && (
+      {data && contest && CONTEST_MAPS.map((m) => <ContestList key={m.id} name={m.name[lang]} rows={data.contest?.[m.id] ?? []} me={me} />)}
+      {data && !contest && rows.length === 0 && (
         <p className="muted" style={{ margin: 0 }}>{t(`Personne n'a encore réussi les ${MAPS.length} cartes dans ce mode.`, `Nobody has completed all ${MAPS.length} maps in this mode yet.`)}</p>
       )}
+      {!contest && (
       <ol className="ds-rank">
         {rows.slice(0, 10).map((r) => <Line key={r.id} r={r} me={me} />)}
         {myRow && myRow.rank > 10 && (
@@ -73,13 +78,53 @@ export default function DogTimes() {
           </>
         )}
       </ol>
+      )}
       <p className="small muted" style={{ margin: 0 }}>
-        {t(
+        {contest ? t(
+          `Score : ta meilleure partie, le plus de points (1 par brebis et par obstacle, 20 au maximum), puis le plus rapide. Points des 10 premiers : ${RANK_POINTS.map((_, i) => pointsFor(mode, i + 1)).join(", ")}.`,
+          `Score: your best game, most points (1 per sheep and per obstacle, 20 at most), then fastest. Points for the top 10: ${RANK_POINTS.map((_, i) => pointsFor(mode, i + 1)).join(", ")}.`,
+        ) : t(
           `Score : la moyenne de tes meilleurs temps sur les ${MAPS.length} cartes, sans brebis perdue. Points des 10 premiers : ${RANK_POINTS.map((_, i) => pointsFor(mode, i + 1)).join(", ")}.`,
           `Score: the average of your best times on the ${MAPS.length} maps, no sheep lost. Points for the top 10: ${RANK_POINTS.map((_, i) => pointsFor(mode, i + 1)).join(", ")}.`,
         )}
       </p>
     </section>
+  );
+}
+
+function ContestList({ name, rows, me }: { name: string; rows: ContestRow[]; me: string | null }) {
+  const { t } = useLang();
+  const mine = rows.find((r) => r.id === me);
+  return (
+    <div className="stack" style={{ gap: 4 }}>
+      <b className="small">🚩 {name}</b>
+      {rows.length === 0 && <p className="muted" style={{ margin: 0 }}>{t("Personne n'a encore joué ce concours.", "Nobody has played this contest yet.")}</p>}
+      <ol className="ds-rank">
+        {rows.slice(0, 10).map((r) => <ContestLine key={r.id} r={r} me={me} />)}
+        {mine && mine.rank > 10 && (
+          <>
+            <li className="ds-gap">…</li>
+            <ContestLine r={mine} me={me} />
+          </>
+        )}
+      </ol>
+    </div>
+  );
+}
+
+function ContestLine({ r, me }: { r: ContestRow; me: string | null }) {
+  return (
+    <li className={r.id === me ? "me" : ""}>
+      <span className="pos">{r.rank <= 3 ? ["🥇", "🥈", "🥉"][r.rank - 1] : r.rank}</span>
+      {r.avatar ? <AvatarView avatar={r.avatar} size={30} crop="tete" /> : <span className="ds-noav">🐑</span>}
+      <span className="who">
+        {r.name}
+        <span className="small muted"> · {r.classe}</span>
+      </span>
+      <span className="score">⭐ {r.score}</span>
+      <span className="time">{formatTime(r.ticks)}</span>
+      <span className="pts">{r.points > 0 ? `${r.points} pts` : ""}</span>
+    </li>
   );
 }
 

@@ -1,6 +1,7 @@
 import { currentStudent, isAdmin, isStaff } from "@/lib/auth";
-import { inProgress, progress, ranking, removeBest } from "@/lib/dogshepherd/records";
-import { MODES, type Mode } from "@/lib/dogshepherd/sim";
+import { contestRanking, inProgress, progress, ranking, removeBest } from "@/lib/dogshepherd/records";
+import { CONTEST_MAPS } from "@/lib/dogshepherd/maps";
+import { ALL_MODES, MODES, type Mode } from "@/lib/dogshepherd/sim";
 import { body, fail, handle, ok } from "@/lib/http";
 import { getSchool } from "@/lib/school";
 
@@ -26,7 +27,11 @@ export async function GET() {
     const pending = staff
       ? Object.fromEntries(await Promise.all(MODES.map(async (mode) => [mode, (await inProgress(mode)).filter((r) => students.has(r.id)).map((r) => ({ ...r, ...who(r.id) }))])))
       : null;
-    return ok({ modes, me: me?.id ?? null, mine: me?.id ? await progress(me.id) : null, pending });
+    // Concours : un classement par carte (points, puis temps)
+    const contest = Object.fromEntries(
+      await Promise.all(CONTEST_MAPS.map(async (m) => [m.id, (await contestRanking(m.id)).filter((r) => students.has(r.id)).map((r) => ({ ...r, ...who(r.id) }))])),
+    );
+    return ok({ modes, contest, me: me?.id ?? null, mine: me?.id ? await progress(me.id) : null, pending });
   });
 }
 
@@ -35,7 +40,7 @@ export async function POST(req: Request) {
   return handle(async () => {
     if (!(await isAdmin())) return fail("Accès réservé au formateur.", 401);
     const b = await body<{ mode?: string; id?: string; map?: string }>(req);
-    const mode = MODES.find((m) => m === b.mode) as Mode | undefined;
+    const mode = ALL_MODES.find((m) => m === b.mode) as Mode | undefined;
     if (!mode || !b.id) return fail("Temps introuvable.");
     await removeBest(mode, String(b.id), b.map ? String(b.map) : undefined);
     return ok({ done: true });

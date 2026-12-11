@@ -10,7 +10,7 @@ import Play, { type PlayResult } from "@/components/dogshepherd/Play";
 import { api, useAdminAway, useSession } from "@/lib/client";
 import { useLang } from "@/lib/i18n";
 import { MAPS } from "@/lib/dogshepherd/maps";
-import { DOGS, formatTime, MODE_INFO, MODES, type DogKind, type Mode } from "@/lib/dogshepherd/sim";
+import { ALL_MODES, CONTEST, DOGS, formatTime, MODE_INFO, mapsFor, type ClassicMode, type DogKind, type Mode } from "@/lib/dogshepherd/sim";
 
 const PREFS = "lg:dog-shepherd";
 
@@ -36,9 +36,11 @@ type Run = { runId: string; seed: number; map: string; mode: Mode; dog: DogKind 
 type Result = {
   perfect: boolean; saved: number; lost: number; total: number; ticks: number; mode: Mode;
   mapBest: number | null; newBest: boolean; done: number; maps: number; rank: number | null; avg: number | null; points: number; registered: boolean;
+  /** Concours : points de la partie et meilleure partie */
+  score: number | null; best: { points: number; ticks: number } | null;
 };
 /** meilleurs temps de l'élève : mode → carte → temps */
-type Mine = Record<Mode, Record<string, number>>;
+type Mine = Record<ClassicMode, Record<string, number>>;
 
 export default function DogShepherd() {
   const { session } = useSession();
@@ -66,8 +68,9 @@ export default function DogShepherd() {
     try {
       const p = JSON.parse(localStorage.getItem(PREFS) ?? "{}");
       if (DOGS.some((d) => d.id === p.dog)) setDog(p.dog);
-      if (MAPS.some((m) => m.id === p.map)) setMap(p.map);
-      if (MODES.includes(p.mode)) setMode(p.mode);
+      const m: Mode = ALL_MODES.includes(p.mode) ? p.mode : "facile";
+      setMode(m);
+      setMap(mapsFor(m).some((x) => x.id === p.map) ? p.map : mapsFor(m)[0].id);
     } catch {}
   }, []);
   useEffect(() => {
@@ -113,8 +116,15 @@ export default function DogShepherd() {
       </main>
     );
 
-  const done = mine?.[mode] ?? {};
+  const contest = mode === "concours";
+  const done: Record<string, number> = (!contest && mine?.[mode]) || {};
   const doneCount = MAPS.filter((m) => done[m.id] !== undefined).length;
+  const maps = mapsFor(mode);
+  // carte d'un autre mode encore choisie : la première de ce mode
+  const pick = (m: Mode) => {
+    setMode(m);
+    if (!mapsFor(m).some((x) => x.id === map)) setMap(mapsFor(m)[0].id);
+  };
 
   return (
     <>
@@ -149,18 +159,19 @@ export default function DogShepherd() {
           </div>
 
           <h2 className="ds-step">2. {t("Le mode", "The mode")}</h2>
-          <div className="ds-choices">
-            {MODES.map((m) => {
+          <div className="ds-choices ds-modes4">
+            {ALL_MODES.map((m) => {
               const i = MODE_INFO[m];
-              const n = mine ? MAPS.filter((x) => mine[m][x.id] !== undefined).length : null;
+              const n = mine && m !== "concours" ? MAPS.filter((x) => mine[m][x.id] !== undefined).length : null;
               return (
-                <button key={m} className={`ds-choice ds-mode ${mode === m ? "active" : ""}`} aria-pressed={mode === m} onClick={() => setMode(m)}>
+                <button key={m} className={`ds-choice ds-mode ${mode === m ? "active" : ""}`} aria-pressed={mode === m} onClick={() => pick(m)}>
                   <b>{i[lang]}</b>
                   <span className="small">
                     🐑 {i.sheep}
                     {i.mines > 0 && <> · 💣 {i.mines}</>}
                     {i.wolves && <> · 🐺</>}
                     {i.energy && <> · ⚡</>}
+                    {m === "concours" && <> · 🚩 4 · ⏱ 1 min</>}
                   </span>
                   {n !== null && <span className={`ds-progress ${n === MAPS.length ? "full" : ""}`}>{n === MAPS.length ? "✓ " : ""}{n}/{MAPS.length} {t("cartes", "maps")}</span>}
                 </button>
@@ -169,7 +180,15 @@ export default function DogShepherd() {
           </div>
 
           <h2 className="ds-step">3. {t("La carte", "The map")}</h2>
-          {mine && (
+          {contest && (
+            <p className="small muted" style={{ margin: 0 }}>
+              {t(
+                `Fais passer les brebis par les obstacles dans l'ordre (1, 2 derrière le berger, 3, 4) : 1 point par brebis et par obstacle. Dès qu'une brebis passe, il reste ${CONTEST.window} s aux autres, puis l'obstacle devient bleu.`,
+                `Get the sheep through the obstacles in order (1, 2 behind the shepherd, 3, 4): 1 point per sheep and per obstacle. Once a sheep is through, the others have ${CONTEST.window} s, then the obstacle turns blue.`,
+              )}
+            </p>
+          )}
+          {mine && !contest && (
             <p className="small muted" style={{ margin: 0 }}>
               {doneCount === MAPS.length
                 ? t(`Tu as réussi les ${MAPS.length} cartes en ${MODE_INFO[mode].fr.toLowerCase()} : tu es au classement ! Améliore tes temps pour monter.`, `You completed all ${MAPS.length} maps in ${MODE_INFO[mode].en.toLowerCase()} mode: you are on the leaderboard! Improve your times to climb.`)
@@ -177,7 +196,7 @@ export default function DogShepherd() {
             </p>
           )}
           <div className="ds-maps">
-            {MAPS.map((m) => (
+            {maps.map((m) => (
               <button key={m.id} className={`ds-map ${map === m.id ? "active" : ""}`} aria-pressed={map === m.id} onClick={() => setMap(m.id)}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={`/dog-shepherd/cartes/${m.id}/terrain.webp`} alt="" loading="lazy" />
@@ -197,8 +216,34 @@ export default function DogShepherd() {
   );
 }
 
+function ContestResult({ result: r, onAgain }: { result: Result; onAgain: () => void }) {
+  const { t } = useLang();
+  const max = MODE_INFO.concours.sheep * 4;
+  const score = r.score ?? 0;
+  return (
+    <section className={`card stack center ds-result ${score === max ? "win" : ""}`}>
+      <h2 style={{ margin: 0 }}>{score === max ? t("🏆 Parcours parfait !", "🏆 Perfect run!") : t("🚩 Concours terminé", "🚩 Contest over")}</h2>
+      <div className="ds-result-stats">
+        <span>⭐ <b>{score}/{max}</b></span>
+        <span>⏱ <b>{formatTime(r.ticks)}</b></span>
+      </div>
+      {r.registered && r.best && (
+        <p style={{ margin: 0 }}>
+          {r.newBest ? t("Nouveau record ! ", "New record! ") : t(`Ton record reste ${r.best.points} points en ${formatTime(r.best.ticks)}. `, `Your record is still ${r.best.points} points in ${formatTime(r.best.ticks)}. `)}
+          {r.rank && t(`Tu es ${r.rank}${r.rank === 1 ? "er" : "e"} du Concours${r.points > 0 ? ` (${r.points} points)` : ""}.`, `You are #${r.rank} in the contest${r.points > 0 ? ` (${r.points} points)` : ""}.`)}
+        </p>
+      )}
+      {!r.registered && <p className="small muted" style={{ margin: 0 }}>{t("Inscris-toi pour entrer au classement.", "Register to get on the leaderboard.")}</p>}
+      <div className="row" style={{ justifyContent: "center" }}>
+        <button className="btn" onClick={onAgain}>↻ {t("Rejouer", "Play again")}</button>
+      </div>
+    </section>
+  );
+}
+
 function ResultCard({ result: r, onAgain }: { result: Result; onAgain: () => void }) {
   const { t } = useLang();
+  if (r.mode === "concours") return <ContestResult result={r} onAgain={onAgain} />;
   const mode = MODE_INFO[r.mode];
   return (
     <section className={`card stack center ds-result ${r.perfect ? "win" : ""}`}>
@@ -243,6 +288,7 @@ function Rules() {
         <li>{t("Mode normal et difficile : des mines 💣. Une brebis qui marche dessus meurt ; ton chien, lui, est sonné 3 secondes.", "Normal and hard mode: mines 💣. A sheep that steps on one dies; your dog is stunned for 3 seconds.")}</li>
         <li>{t("Mode difficile : les brebis se fatiguent ⚡. Plus elles courent, plus leur barre d'énergie baisse ; à zéro, elles s'arrêtent 3 secondes pour souffler. Au calme, elles récupèrent.", "Hard mode: sheep get tired ⚡. The more they run, the lower their stamina bar; at zero they stop for 3 seconds to catch their breath. They recover when calm.")}</li>
         <li>{t("Mode difficile : un loup 🐺 arrive chaque minute pour manger une brebis. Mets-toi entre le loup et la brebis : il s'enfuit.", "Hard mode: a wolf 🐺 comes every minute to eat a sheep. Stand between the wolf and the sheep: it runs away.")}</li>
+        <li>{t(`Mode Concours : 5 brebis, pas d'enclos. Fais-les passer par les obstacles dans l'ordre : 1 (entre les barrières de droite), 2 (derrière le berger), 3 puis 4. Chaque brebis qui passe l'obstacle en cours rapporte 1 point. Dès que la première est passée, les autres ont ${CONTEST.window} secondes ; ensuite l'obstacle devient bleu et ne rapporte plus rien. La partie s'arrête après le 4 ou au bout d'une minute. Classement : le plus de points, puis le plus rapide.`, `Contest mode: 5 sheep, no pen. Get them through the obstacles in order: 1 (between the right-hand fences), 2 (behind the shepherd), 3 then 4. Each sheep through the current obstacle scores 1 point. Once the first is through, the others have ${CONTEST.window} seconds; then the obstacle turns blue and scores nothing more. The game ends after obstacle 4 or after one minute. Leaderboard: most points, then fastest.`)}</li>
         <li>{t("Classement : dans chaque mode, il faut réussir les 7 cartes sans perdre de brebis. Ton score est la moyenne de tes meilleurs temps sur les 7 cartes ; les 10 premiers de chaque mode gagnent des points.", "Leaderboard: in each mode, complete all 7 maps without losing a sheep. Your score is the average of your best times on the 7 maps; the top 10 in each mode earn points.")}</li>
       </ul>
     </section>

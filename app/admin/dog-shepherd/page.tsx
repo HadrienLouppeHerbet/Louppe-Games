@@ -9,14 +9,15 @@ import AdminGate from "@/components/AdminGate";
 import AvatarView from "@/components/AvatarView";
 import type { AvatarConfig } from "@/lib/avatar/avatar";
 import { api, useSession } from "@/lib/client";
-import { MAPS } from "@/lib/dogshepherd/maps";
-import { formatTime, MODE_INFO, MODES, type Mode } from "@/lib/dogshepherd/sim";
+import { CONTEST_MAPS, MAPS } from "@/lib/dogshepherd/maps";
+import { formatTime, MODE_INFO, MODES, type ClassicMode, type Mode } from "@/lib/dogshepherd/sim";
 import "@/app/dog-shepherd/dog.css";
 
 type Who = { name: string; classe: string; avatar: AvatarConfig | null };
 type Row = Who & { id: string; rank: number; avg: number; points: number; maps: Record<string, number> };
 type Pending = Who & { id: string; done: number };
-type Data = { modes: Record<Mode, Row[]>; pending: Record<Mode, Pending[]> | null };
+type ContestRow = Who & { id: string; rank: number; score: number; ticks: number; points: number };
+type Data = { modes: Record<ClassicMode, Row[]>; contest: Record<string, ContestRow[]>; pending: Record<ClassicMode, Pending[]> | null };
 
 export default function AdminDogShepherd() {
   return (
@@ -58,6 +59,7 @@ function Rankings() {
           <p className="muted" style={{ margin: 0 }}>
             Jeu solo. Un classement par mode : la moyenne des meilleurs temps de l&apos;élève sur les {MAPS.length} cartes (parties sans brebis perdue) ;
             un élève n&apos;est classé qu&apos;une fois les {MAPS.length} cartes réussies. Les 10 premiers de chaque mode gagnent des points (normal 500 → 50, facile la moitié, difficile × 1,5).
+            Concours : un classement par carte, sur la meilleure partie de l&apos;élève (le plus de points, puis le plus rapide), points comme en normal.
           </p>
         </div>
         <Link href="/admin" className="btn ghost small">← Mes jeux</Link>
@@ -122,6 +124,41 @@ function Rankings() {
               )}
             </section>
           ))}
+          {CONTEST_MAPS.map((m) => {
+            const rows = data.contest?.[m.id] ?? [];
+            return (
+              <section key={m.id} className="card stack">
+                <h2 style={{ margin: 0 }}>
+                  Concours · {m.name.fr} <span className="badge">{rows.length} joueur{rows.length > 1 ? "s" : ""}</span>
+                </h2>
+                {rows.length === 0 && <p className="small muted" style={{ margin: 0 }}>Personne n&apos;a encore joué ce concours.</p>}
+                <ol className="ds-rank">
+                  {rows.map((r) => {
+                    const key = `concours:${r.id}:${m.id}`;
+                    return (
+                      <li key={r.id}>
+                        <span className="pos">{r.rank}</span>
+                        {r.avatar ? <AvatarView avatar={r.avatar} size={30} crop="tete" /> : <span className="ds-noav">🐑</span>}
+                        <span className="who">{r.name}<span className="small muted"> · {r.classe}</span></span>
+                        <span className="score">⭐ {r.score}</span>
+                        <span className="time">{formatTime(r.ticks)}</span>
+                        <span className="pts">{r.points > 0 ? `${r.points} pts` : ""}</span>
+                        {session?.admin &&
+                          (confirm === key ? (
+                            <>
+                              <button className="btn danger small" onClick={() => remove("concours", r.id, m.id)}>Retirer</button>
+                              <button className="btn ghost small" onClick={() => setConfirm(null)}>Annuler</button>
+                            </>
+                          ) : (
+                            <button className="btn ghost small" style={{ padding: "0 6px" }} title="Retirer ce score" onClick={() => setConfirm(key)}>🗑</button>
+                          ))}
+                      </li>
+                    );
+                  })}
+                </ol>
+              </section>
+            );
+          })}
         </div>
       )}
     </div>

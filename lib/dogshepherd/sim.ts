@@ -9,20 +9,30 @@
  * Unités : pixels de l'image de la carte (≈ 950 × 530), secondes. Les joueurs sont une liste
  * (un seul chien en solo) pour pouvoir passer au multijoueur sans tout réécrire.
  */
-import { mapById, type MapDef, type Pt } from "./maps.ts";
+import { CONTEST_MAPS, mapById, MAPS, type MapDef, type Pt } from "./maps.ts";
+
+/** Cartes jouables dans un mode. */
+export const mapsFor = (mode: Mode) => (mode === "concours" ? CONTEST_MAPS : MAPS);
 
 export const TICK_RATE = 30;
 const DT = 1 / TICK_RATE;
 /** partie arrêtée au bout de 20 minutes (et donc rejeu borné côté serveur) */
 export const MAX_TICKS = 20 * 60 * TICK_RATE;
 
-export type Mode = "facile" | "normal" | "difficile";
-export const MODES: Mode[] = ["facile", "normal", "difficile"];
+/** `concours` : parcours d'obstacles (cartes CONTEST_MAPS), score en points ; les autres : enclos et temps (cartes MAPS) */
+export type Mode = "facile" | "normal" | "difficile" | "concours";
+export type ClassicMode = Exclude<Mode, "concours">;
+/** modes « enclos » (classement : moyenne des 7 cartes) */
+export const MODES: ClassicMode[] = ["facile", "normal", "difficile"];
+export const ALL_MODES: Mode[] = [...MODES, "concours"];
+/** Mode Concours : durée maximale, fenêtre de passage d'un obstacle, et points par brebis et par obstacle. */
+export const CONTEST = { time: 60, window: 5, perGate: 1 };
 /** `energy` : les brebis se fatiguent (barre d'énergie) ; sinon énergie illimitée */
 export const MODE_INFO: Record<Mode, { sheep: number; mines: number; wolves: boolean; energy: boolean; fr: string; en: string }> = {
   facile: { sheep: 6, mines: 0, wolves: false, energy: false, fr: "Facile", en: "Easy" },
   normal: { sheep: 10, mines: 3, wolves: false, energy: false, fr: "Normal", en: "Normal" },
   difficile: { sheep: 12, mines: 5, wolves: true, energy: true, fr: "Difficile", en: "Hard" },
+  concours: { sheep: 5, mines: 0, wolves: false, energy: false, fr: "Concours", en: "Contest" },
 };
 
 export type DogKind = "border_collie" | "labrador_noir" | "golden_border";
@@ -134,10 +144,12 @@ export type World = {
 export function buildWorld(def: MapDef): World {
   const W = def.w, H = def.h;
   const P = ([x, y]: Pt): Pt => [x * W, y * H];
-  const fencePts = def.pen.fence.map(P);
+  const fencePts = (def.pen?.fence ?? []).map(P);
   const fence: [Pt, Pt][] = [];
   for (let i = 0; i + 1 < fencePts.length; i++) fence.push([fencePts[i], fencePts[i + 1]]);
-  const gate: [Pt, Pt] = [fencePts[0], fencePts[fencePts.length - 1]];
+  // pas d'enclos (Concours) : entrée fictive loin hors de la carte ; les barrières du parcours sont des clôtures
+  const gate: [Pt, Pt] = fencePts.length ? [fencePts[0], fencePts[fencePts.length - 1]] : [[-1e4, -1e4], [-1e4, -1e4]];
+  for (const [a, b] of def.course?.walls ?? []) fence.push([P(a), P(b)]);
   const world: World = {
     def,
     bounds: [def.bounds[0] * W, def.bounds[1] * H, def.bounds[2] * W, def.bounds[3] * H],
@@ -150,6 +162,12 @@ export function buildWorld(def: MapDef): World {
     outside: { x: 0, y: 0 },
     grid: { cell: 6, cols: 0, rows: 0, ok: new Uint8Array(0) },
   };
+  if (def.course) {
+    const [x, y] = P(def.course.dog);
+    world.outside = { x, y };
+    world.grid = reachGrid(world);
+    return world;
+  }
   // devant l'entrée : du centre de l'enclos vers le milieu de l'entrée, puis 34 px plus loin
   const cx = fencePts.reduce((s, p) => s + p[0], 0) / fencePts.length;
   const cy = fencePts.reduce((s, p) => s + p[1], 0) / fencePts.length;
@@ -382,6 +400,8 @@ export type Wolf = Body & { state: "hunt" | "flee" | "leave"; target: number; ex
 export type Mine = { id: number; x: number; y: number; boomTick: number | null };
 export type GameEvent =
   | { type: "bark"; dog: number }
+  | { type: "gate"; gate: number; sheep: number }
+  | { type: "gateDone"; gate: number }
   | { type: "boom"; mine: number }
   | { type: "penned"; sheep: number }
   | { type: "killed"; sheep: number; by: "wolf" | "mine" }
@@ -407,8 +427,51 @@ export type Game = {
   nextId: number;
   nextWolf: number;
   rand: () => number;
-  over: null | { tick: number; saved: number; lost: number; total: number; perfect: boolean };
+  /** mode Concours : état des obstacles (dans l'ordre) et points ; null dans les autres modes */
+  course: null | CourseState;
+  /** `points` : mode Concours seulement */
+  over: null | { tick: number; saved: number; lost: number; total: number; perfect: boolean; points?: number };
 };
+
+/**
+ * Obstacle du Concours : `idle` (pas encore commencé), `open` (une brebis l'a passé : les autres ont jusqu'à `until`),
+ * `done` (bleu, ne rapporte plus rien). `passed` : brebis déjà comptées.
+ */
+export type GateState = { state: "idle" | "open" | "done"; until: number; passed: number[]; a: Pt; b: Pt };
+export type CourseState = { gates: GateState[]; points: number };
+
+/** Les segments [p, q] et [a, b] se coupent-ils ? (passage d'une ligne d'obstacle pendant un pas) */
+function crosses(p: V, q: V, a: Pt, b: Pt) {
+  const o = (ax: number, ay: number, bx: number, by: number, cx: number, cy: number) => (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+  const d1 = o(a[0], a[1], b[0], b[1], p.x, p.y), d2 = o(a[0], a[1], b[0], b[1], q.x, q.y);
+  const d3 = o(p.x, p.y, q.x, q.y, a[0], a[1]), d4 = o(p.x, p.y, q.x, q.y, b[0], b[1]);
+  return ((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0));
+}
+
+/**
+ * Concours : une brebis qui franchit l'obstacle en cours (le premier qui n'est pas bleu) rapporte un point ;
+ * la première ouvre une fenêtre de 5 s pour les autres, puis l'obstacle devient bleu. Les suivants ne comptent pas avant.
+ */
+function stepCourse(g: Game, ev: GameEvent[]) {
+  const c = g.course!;
+  let cur = c.gates.find((x) => x.state !== "done");
+  if (cur?.state === "open" && g.tick >= cur.until) {
+    cur.state = "done";
+    ev.push({ type: "gateDone", gate: c.gates.indexOf(cur) });
+    cur = c.gates.find((x) => x.state !== "done");
+  }
+  if (!cur) return;
+  for (const s of g.sheep) {
+    if (s.state !== "free" || cur.passed.includes(s.id) || !crosses({ x: s.px, y: s.py }, s, cur.a, cur.b)) continue;
+    cur.passed.push(s.id);
+    c.points += CONTEST.perGate;
+    ev.push({ type: "gate", gate: c.gates.indexOf(cur), sheep: s.id });
+    if (cur.state === "idle") {
+      cur.state = "open";
+      cur.until = g.tick + CONTEST.window * TICK_RATE;
+    }
+  }
+}
 
 const randomFreeCell = (g: Game, ok: (x: number, y: number) => boolean, tries = 4000): V | null => {
   const { cell, cols, rows, ok: grid } = g.world.grid;
@@ -433,8 +496,13 @@ export function createGame(opts: { mapId: string; mode: Mode; seed: number; dogs
     mapId: def.id, mode: opts.mode, seed: opts.seed >>> 0, tick: 0, world,
     dogs: [], sheep: [], wolves: [], mines: [], nextId: 1,
     nextWolf: TUNING.wolfFirst * TICK_RATE,
-    rand: rng(opts.seed), over: null,
+    rand: rng(opts.seed), over: null, course: null,
   };
+  if (def.course) {
+    if (opts.mode !== "concours") throw new Error("Carte du mode Concours.");
+    return setupCourse(g, def, info.sheep, opts.dogs);
+  }
+  if (opts.mode === "concours") throw new Error("Carte inconnue en Concours.");
   const gate = { x: (world.gate[0][0] + world.gate[1][0]) / 2, y: (world.gate[0][1] + world.gate[1][1]) / 2 };
   const far = (x: number, y: number, p: V, d: number) => len(x - p.x, y - p.y) >= d;
   // chiens devant l'entrée de l'enclos
@@ -456,6 +524,29 @@ export function createGame(opts: { mapId: string; mode: Mode; seed: number; dogs
     const p = randomFreeCell(g, (x, y) => far(x, y, gate, 110) && !nearPen(x, y) && !inPoly(x, y, world.penPoly) && g.dogs.every((d) => far(x, y, d, 90)) && g.sheep.every((s) => far(x, y, s, 45)) && g.mines.every((m) => far(x, y, m, 70)));
     if (p) g.mines.push({ id: g.nextId++, x: p.x, y: p.y, boomTick: null });
   }
+  return g;
+}
+
+/** Concours : chien à son départ, brebis groupées dans leur zone, obstacles pas commencés. */
+function setupCourse(g: Game, def: MapDef, sheep: number, dogs: DogKind[]): Game {
+  const W = def.w, H = def.h, course = def.course!;
+  dogs.forEach((kind, i) => {
+    const d = { ...body(g.nextId++, g.world.outside.x + i * 22, g.world.outside.y), kind, stun: 0, barkCd: 0, barkFx: 0 } as Dog;
+    collide(g.world, d, TUNING.dogRadius, false);
+    g.dogs.push(d);
+  });
+  const [l, t, r, b] = course.sheep;
+  for (let n = 0; n < sheep; n++) {
+    const p =
+      randomFreeCell(g, (x, y) => x >= l * W && x <= r * W && y >= t * H && y <= b * H && g.sheep.every((s) => len(x - s.x, y - s.y) >= 26), 20000) ??
+      randomFreeCell(g, (x, y) => x >= l * W && g.sheep.every((s) => len(x - s.x, y - s.y) >= 18), 20000);
+    if (!p) break;
+    g.sheep.push({ ...body(g.nextId++, p.x, p.y), state: "free", boost: 0, sprint: 0, energy: 1, tired: 0, downT: 0, stuck: 0, nudge: 0, nx: 0, ny: 0, wanderT: 0, wx: 0, wy: 0, home: -1 });
+  }
+  g.course = {
+    points: 0,
+    gates: course.gates.map(([a, b]) => ({ state: "idle", until: 0, passed: [], a: [a[0] * W, a[1] * H], b: [b[0] * W, b[1] * H] })),
+  };
   return g;
 }
 
@@ -784,6 +875,16 @@ export function step(g: Game, inputs: Input[]): GameEvent[] {
   g.wolves = g.wolves.filter((wf) => wf.t >= 0);
 
   /* fin */
+  if (g.course) {
+    stepCourse(g, ev);
+    // Concours : les 4 obstacles terminés (bleus), ou la minute écoulée
+    if (g.course.gates.every((x) => x.state === "done") || g.tick >= CONTEST.time * TICK_RATE) {
+      const lost = g.sheep.filter((s) => !alive(s)).length;
+      g.over = { tick: g.tick, saved: g.sheep.length - lost, lost, total: g.sheep.length, perfect: true, points: g.course.points };
+      ev.push({ type: "end" });
+    }
+    return ev;
+  }
   const total = g.sheep.length;
   const saved = g.sheep.filter((s) => s.state === "penned").length;
   const living = g.sheep.filter(alive).length;

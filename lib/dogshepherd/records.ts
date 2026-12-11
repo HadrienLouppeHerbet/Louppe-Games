@@ -10,9 +10,9 @@
  */
 import { randomBytes } from "node:crypto";
 import { kv, withLock } from "../store.ts";
-import { mapById, MAPS } from "./maps.ts";
+import { CONTEST_MAPS, mapById, MAPS } from "./maps.ts";
 import { pointsFor } from "./pointsTable.ts";
-import { DOGS, MAX_TICKS, MODES, replay, TICK_RATE, type DogKind, type InputLog, type Mode } from "./sim.ts";
+import { ALL_MODES, DOGS, MAX_TICKS, MODES, replay, TICK_RATE, type ClassicMode, type DogKind, type InputLog, type Mode } from "./sim.ts";
 
 export const GAME = "dog-shepherd";
 
@@ -27,8 +27,9 @@ const RUN_TTL = 2 * 60 * 60;
 export async function startRun(input: { map?: unknown; mode?: unknown; dog?: unknown }, who: { id?: string; name: string } | null) {
   const map = mapById(String(input.map ?? ""));
   if (!map) throw new DogError("Carte inconnue.");
-  const mode = MODES.find((m) => m === input.mode);
+  const mode = ALL_MODES.find((m) => m === input.mode);
   if (!mode) throw new DogError("Mode inconnu.");
+  if (!!map.course !== (mode === "concours")) throw new DogError("Cette carte n'est pas jouable dans ce mode.");
   const dog = DOGS.find((d) => d.id === input.dog)?.id;
   if (!dog) throw new DogError("Chien inconnu.");
   const id = randomBytes(9).toString("hex");
@@ -45,9 +46,9 @@ export type Best = { ticks: number; dog: DogKind; at: number };
 /** Temps d'un mode : élève → carte → meilleur temps. */
 type Times = Record<string, Record<string, Best>>;
 type Stats = { games: number; perfect: number };
-const timesKey = (mode: Mode) => `ds:times:${mode}`;
+const timesKey = (mode: ClassicMode) => `ds:times:${mode}`;
 /** ancien format (un seul meilleur temps par mode, avant le classement par moyenne des 7 cartes) */
-const oldKey = (mode: Mode) => `ds:best:${mode}`;
+const oldKey = (mode: ClassicMode) => `ds:best:${mode}`;
 const STATS_KEY = "ds:stats";
 const MAP_IDS = MAPS.map((m) => m.id);
 
@@ -70,7 +71,7 @@ async function migrateOld() {
   });
 }
 
-const getTimes = async (mode: Mode) => (await kv.get<Times>(timesKey(mode))) ?? {};
+const getTimes = async (mode: ClassicMode) => (await kv.get<Times>(timesKey(mode))) ?? {};
 
 /**
  * Ligne du classement d'un mode : seulement les élèves qui ont réussi les 7 cartes.
@@ -81,7 +82,7 @@ export type RankRow = { id: string; rank: number; avg: number; at: number; point
 const complete = (maps: Record<string, Best>) => MAP_IDS.every((id) => maps[id]);
 
 /** Classement d'un mode : la plus petite moyenne des 7 cartes d'abord ; à égalité, le premier arrivé devant. */
-export async function ranking(mode: Mode): Promise<RankRow[]> {
+export async function ranking(mode: ClassicMode): Promise<RankRow[]> {
   await migrateOld();
   const t = await getTimes(mode);
   return Object.entries(t)
@@ -97,9 +98,9 @@ export async function ranking(mode: Mode): Promise<RankRow[]> {
 }
 
 /** Progression d'un élève : ses meilleurs temps par carte, dans chaque mode. */
-export async function progress(sid: string): Promise<Record<Mode, Record<string, number>>> {
+export async function progress(sid: string): Promise<Record<ClassicMode, Record<string, number>>> {
   await migrateOld();
-  const out = {} as Record<Mode, Record<string, number>>;
+  const out = {} as Record<ClassicMode, Record<string, number>>;
   for (const mode of MODES) {
     const mine = (await getTimes(mode))[sid] ?? {};
     out[mode] = Object.fromEntries(Object.entries(mine).filter(([m]) => MAP_IDS.includes(m)).map(([m, b]) => [m, b.ticks]));
@@ -108,12 +109,31 @@ export async function progress(sid: string): Promise<Record<Mode, Record<string,
 }
 
 /** Formateur : les élèves pas encore classés (cartes réussies sur 7) dans un mode. */
-export async function inProgress(mode: Mode): Promise<{ id: string; done: number }[]> {
+export async function inProgress(mode: ClassicMode): Promise<{ id: string; done: number }[]> {
   const t = await getTimes(mode);
   return Object.entries(t)
     .map(([id, maps]) => ({ id, done: MAP_IDS.filter((m) => maps[m]).length }))
     .filter((r) => r.done < MAP_IDS.length && r.done > 0)
     .sort((a, b) => b.done - a.done);
+}
+
+/* ------------------------------- mode Concours ------------------------------- */
+
+/** Meilleure partie d'un élève sur une carte du Concours : le plus de points, puis le plus rapide. */
+export type ContestBest = { points: number; ticks: number; dog: DogKind; at: number };
+const contestKey = (map: string) => `ds:contest:${map}`;
+const getContest = async (map: string) => (await kv.get<Record<string, ContestBest>>(contestKey(map))) ?? {};
+const better = (a: { points: number; ticks: number }, b: { points: number; ticks: number }) => a.points > b.points || (a.points === b.points && a.ticks < b.ticks);
+
+export type ContestRow = { id: string; rank: number; score: number; ticks: number; at: number; points: number };
+
+/** Classement d'une carte du Concours : le plus de points d'abord, puis le temps ; à égalité, le premier arrivé. */
+export async function contestRanking(map: string): Promise<ContestRow[]> {
+  const t = await getContest(map);
+  return Object.entries(t)
+    .map(([id, b]) => ({ id, score: b.points, ticks: b.ticks, at: b.at }))
+    .sort((a, b) => b.score - a.score || a.ticks - b.ticks || a.at - b.at)
+    .map((r, i) => ({ ...r, rank: i + 1, points: pointsFor("concours", i + 1) }));
 }
 
 /** Pour le classement général : points, parties, parties parfaites et places de chaque élève. */
@@ -123,6 +143,14 @@ export async function dogStats(): Promise<Map<string, { pts: number; games: numb
   for (const [id, s] of Object.entries(stats)) out.set(id, { pts: 0, games: s.games, wins: s.perfect, placeSum: 0, placed: 0 });
   for (const mode of MODES)
     for (const r of await ranking(mode)) {
+      const o = out.get(r.id) ?? { pts: 0, games: 1, wins: 1, placeSum: 0, placed: 0 };
+      o.pts += r.points;
+      o.placeSum += r.rank;
+      o.placed += 1;
+      out.set(r.id, o);
+    }
+  for (const m of CONTEST_MAPS)
+    for (const r of await contestRanking(m.id)) {
       const o = out.get(r.id) ?? { pts: 0, games: 1, wins: 1, placeSum: 0, placed: 0 };
       o.pts += r.points;
       o.placeSum += r.rank;
@@ -152,6 +180,9 @@ export type Finish = {
   rank: number | null;
   avg: number | null;
   points: number;
+  /** Concours : points de la partie, et meilleure partie de l'élève sur la carte */
+  score: number | null;
+  best: { points: number; ticks: number } | null;
 };
 
 /** Vérifie les commandes (format, durée) avant de rejouer. */
@@ -183,9 +214,12 @@ export async function finishRun(runId: string, rawLog: unknown, who: { id?: stri
   if (!g.over) throw new DogError("Partie pas terminée.");
   const elapsed = (Date.now() - run.at) / 1000;
   if (g.over.tick / TICK_RATE > elapsed + 5) throw new DogError("Partie invalide.");
-  const res: Finish = { ...g.over, ticks: g.over.tick, map: run.map, mode: run.mode, mapBest: null, newBest: false, done: 0, maps: MAP_IDS.length, rank: null, avg: null, points: 0 };
+  const { points: score = null, ...over } = g.over;
+  const res: Finish = { ...over, ticks: g.over.tick, map: run.map, mode: run.mode, mapBest: null, newBest: false, done: 0, maps: MAP_IDS.length, rank: null, avg: null, points: 0, score, best: null };
   const sid = run.sid;
   if (!sid) return res;
+  if (run.mode === "concours") return finishContest(run, res, sid);
+  const mode = run.mode;
   await migrateOld();
   await withLock("ds:records", async () => {
     const stats = (await kv.get<Record<string, Stats>>(STATS_KEY)) ?? {};
@@ -193,17 +227,17 @@ export async function finishRun(runId: string, rawLog: unknown, who: { id?: stri
     s.games++;
     if (res.perfect) s.perfect++;
     await kv.set(STATS_KEY, stats);
-    const t = await getTimes(run.mode);
+    const t = await getTimes(mode);
     const mine = (t[sid] ??= {});
     if (res.perfect && (!mine[run.map] || res.ticks < mine[run.map].ticks)) {
       mine[run.map] = { ticks: res.ticks, dog: run.dog, at: Date.now() };
       res.newBest = true;
-      await kv.set(timesKey(run.mode), t);
+      await kv.set(timesKey(mode), t);
     }
     res.mapBest = mine[run.map]?.ticks ?? null;
     res.done = MAP_IDS.filter((m) => mine[m]).length;
   });
-  const row = (await ranking(run.mode)).find((r) => r.id === sid);
+  const row = (await ranking(mode)).find((r) => r.id === sid);
   if (row) {
     res.rank = row.rank;
     res.avg = row.avg;
@@ -212,8 +246,44 @@ export async function finishRun(runId: string, rawLog: unknown, who: { id?: stri
   return res;
 }
 
+/** Concours : garde la meilleure partie de l'élève sur la carte, et sa place. */
+async function finishContest(run: Run, res: Finish, sid: string): Promise<Finish> {
+  const mine = { points: res.score ?? 0, ticks: res.ticks };
+  await withLock("ds:records", async () => {
+    const stats = (await kv.get<Record<string, Stats>>(STATS_KEY)) ?? {};
+    const s = (stats[sid] ??= { games: 0, perfect: 0 });
+    s.games++;
+    await kv.set(STATS_KEY, stats);
+    const t = await getContest(run.map);
+    if (!t[sid] || better(mine, t[sid])) {
+      t[sid] = { ...mine, dog: run.dog, at: Date.now() };
+      res.newBest = true;
+      await kv.set(contestKey(run.map), t);
+    }
+    res.best = { points: t[sid].points, ticks: t[sid].ticks };
+  });
+  const row = (await contestRanking(run.map)).find((r) => r.id === sid);
+  if (row) {
+    res.rank = row.rank;
+    res.points = row.points;
+  }
+  return res;
+}
+
 /** Formateur : retire le temps d'un élève sur une carte (triche, erreur) ; sans carte : tous ses temps du mode. */
 export async function removeBest(mode: Mode, studentId: string, map?: string) {
+  if (mode === "concours") {
+    await withLock("ds:records", async () => {
+      for (const m of CONTEST_MAPS) {
+        if (map && m.id !== map) continue;
+        const t = await getContest(m.id);
+        if (!t[studentId]) continue;
+        delete t[studentId];
+        await kv.set(contestKey(m.id), t);
+      }
+    });
+    return;
+  }
   await migrateOld();
   await withLock("ds:records", async () => {
     const t = await getTimes(mode);
@@ -233,6 +303,13 @@ export async function deleteDogRecords(studentId: string) {
       if (t[studentId]) {
         delete t[studentId];
         await kv.set(timesKey(mode), t);
+      }
+    }
+    for (const m of CONTEST_MAPS) {
+      const t = await getContest(m.id);
+      if (t[studentId]) {
+        delete t[studentId];
+        await kv.set(contestKey(m.id), t);
       }
     }
     const stats = (await kv.get<Record<string, Stats>>(STATS_KEY)) ?? {};

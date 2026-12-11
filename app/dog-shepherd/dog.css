@@ -14,6 +14,8 @@
 /* l'image entière en largeur (tête comprise), rognée seulement en hauteur autour du chien */
 .ds-dog { width: 100%; max-width: 170px; aspect-ratio: 2 / 1; object-fit: cover; object-position: 50% 88%; }
 .ds-mode { padding: 12px 8px; }
+/* 4 modes (dont Concours) sur une ligne */
+.ds-choices.ds-modes4 { grid-template-columns: repeat(4, 1fr); }
 .ds-dogname { font-size: 1.15rem; line-height: 1.1; }
 .ds-maps { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
 .ds-map { padding: 6px; }
@@ -37,6 +39,8 @@
 .ds-rank .ds-gap { justify-content: center; color: var(--muted); border: 0; }
 .ds-noav { width: 30px; text-align: center; }
 .ds-page .rank-tabs, .ds-tabs3 { grid-template-columns: repeat(3, 1fr); }
+.ds-tabs4 { grid-template-columns: repeat(4, 1fr); }
+.ds-rank .score { font-weight: 800; color: var(--glow); font-variant-numeric: tabular-nums; }
 .ds-mine { background: rgba(4, 14, 38, 0.45); border: 1px solid var(--glass-line); border-radius: 12px; padding: 10px 12px; }
 .ds-mine-maps { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .ds-mine-maps span { font-size: .78rem; padding: 3px 8px; border-radius: 999px; background: rgba(156, 195, 255, 0.12); color: var(--muted); font-variant-numeric: tabular-nums; }
@@ -86,6 +90,7 @@
 
 @media (max-width: 640px) {
   .ds-choices { grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .ds-choices.ds-modes4 { grid-template-columns: repeat(4, 1fr); }
   .ds-maps { grid-template-columns: repeat(2, 1fr); }
   .ds-rank .pts { width: 56px; }
 }
