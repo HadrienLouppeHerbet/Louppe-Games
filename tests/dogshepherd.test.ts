@@ -4,6 +4,11 @@ import { MAPS } from "../lib/dogshepherd/maps.ts";
 import { createGame, formatTime, isInPen, MODE_INFO, replay, step, TICK_RATE, TUNING, type Game, type Input } from "../lib/dogshepherd/sim.ts";
 import { playBot } from "./dogshepherdBot.ts";
 
+const distSeg = (p: { x: number; y: number }, a: [number, number], b: [number, number]) => {
+  const dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy;
+  const t = l2 ? Math.max(0, Math.min(1, ((p.x - a[0]) * dx + (p.y - a[1]) * dy) / l2)) : 0;
+  return Math.hypot(p.x - a[0] - t * dx, p.y - a[1] - t * dy);
+};
 const idle: Input[] = [{ x: 0, y: 0, bark: false }];
 const run = (g: Game, n: number, inp = idle) => {
   for (let i = 0; i < n; i++) step(g, inp);
@@ -15,6 +20,11 @@ test("Dog Shepherd : départ selon le mode, même graine = même partie", () => 
       const g = createGame({ mapId: m.id, mode, seed: 7, dogs: ["border_collie"] });
       assert.equal(g.sheep.length, MODE_INFO[mode].sheep, `${m.id} ${mode} brebis`);
       assert.equal(g.mines.length, MODE_INFO[mode].mines, `${m.id} ${mode} mines`);
+      for (const mi of g.mines) {
+        const segs = [...g.world.fence, g.world.gate];
+        const d = Math.min(...segs.map(([a, b]) => distSeg(mi, a, b)));
+        assert.ok(d >= TUNING.minePenGap, `${m.id} ${mode} : mine à ${d.toFixed(0)} px de l'enclos`);
+      }
       for (const s of g.sheep) assert.ok(!isInPen(g.world, s), "aucune brebis déjà dans l'enclos");
       const again = createGame({ mapId: m.id, mode, seed: 7, dogs: ["border_collie"] });
       assert.deepEqual(again.sheep.map((s) => [s.x, s.y]), g.sheep.map((s) => [s.x, s.y]));

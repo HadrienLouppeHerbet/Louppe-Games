@@ -21,8 +21,8 @@ export const MODES: Mode[] = ["facile", "normal", "difficile"];
 /** `energy` : les brebis se fatiguent (barre d'énergie) ; sinon énergie illimitée */
 export const MODE_INFO: Record<Mode, { sheep: number; mines: number; wolves: boolean; energy: boolean; fr: string; en: string }> = {
   facile: { sheep: 6, mines: 0, wolves: false, energy: false, fr: "Facile", en: "Easy" },
-  normal: { sheep: 10, mines: 4, wolves: false, energy: false, fr: "Normal", en: "Normal" },
-  difficile: { sheep: 12, mines: 6, wolves: true, energy: true, fr: "Difficile", en: "Hard" },
+  normal: { sheep: 10, mines: 3, wolves: false, energy: false, fr: "Normal", en: "Normal" },
+  difficile: { sheep: 12, mines: 5, wolves: true, energy: true, fr: "Difficile", en: "Hard" },
 };
 
 export type DogKind = "border_collie" | "labrador_noir" | "golden_border";
@@ -61,6 +61,8 @@ export const TUNING = {
   barkTime: 1.2,
   barkCooldown: 2,
   mineTrigger: 9,
+  /** pas de mine à moins de tant de pixels de l'enclos (clôture ou entrée) */
+  minePenGap: 120,
   mineBlast: 30,
   stunTime: 3,
   wolfRadius: 9,
@@ -446,9 +448,10 @@ export function createGame(opts: { mapId: string; mode: Mode; seed: number; dogs
     if (!p) break;
     g.sheep.push({ ...body(g.nextId++, p.x, p.y), state: "free", boost: 0, sprint: 0, energy: 1, tired: 0, downT: 0, stuck: 0, nudge: 0, nx: 0, ny: 0, wanderT: 0, wx: 0, wy: 0, home: -1 });
   }
-  // mines visibles : loin de l'entrée, du chien, des brebis et des autres mines
+  // mines visibles : loin de l'enclos (clôture et entrée), du chien, des brebis et des autres mines
+  const nearPen = (x: number, y: number) => inPoly(x, y, world.penPoly) || [...world.fence, world.gate].some(([a, b]) => distToSeg({ x, y }, a, b) < TUNING.minePenGap);
   for (let n = 0; n < info.mines; n++) {
-    const p = randomFreeCell(g, (x, y) => far(x, y, gate, 110) && !inPoly(x, y, world.penPoly) && g.dogs.every((d) => far(x, y, d, 90)) && g.sheep.every((s) => far(x, y, s, 45)) && g.mines.every((m) => far(x, y, m, 70)));
+    const p = randomFreeCell(g, (x, y) => far(x, y, gate, 110) && !nearPen(x, y) && !inPoly(x, y, world.penPoly) && g.dogs.every((d) => far(x, y, d, 90)) && g.sheep.every((s) => far(x, y, s, 45)) && g.mines.every((m) => far(x, y, m, 70)));
     if (p) g.mines.push({ id: g.nextId++, x: p.x, y: p.y, boomTick: null });
   }
   return g;
