@@ -91,6 +91,12 @@ export async function rebuildPoints() {
       const p: Points = { total: 0, games: {} };
       // du plus ancien au plus récent
       for (const e of [...h].reverse()) {
+        // Tag-Tag : le jeu fixe les points (vainqueur seulement) ; on garde ceux enregistrés, même 0
+        if (e.game === "tag-tag") {
+          e.points = applyGame(p, e.game, e.result, false, placeOfEntry(e), e.points ?? 0);
+          games++;
+          continue;
+        }
         const vsBots = typeof e.points === "number" ? e.points === 0 : SOLO_ROOM.test(e.room);
         e.points = applyGame(p, e.game, e.result, vsBots, placeOfEntry(e));
         if (!vsBots) games++;

@@ -28,10 +28,13 @@ export async function getPoints(studentId: string): Promise<Points> {
   return (await kv.get<Points>(key(studentId))) ?? { total: 0, games: {} };
 }
 
-/** Ajoute une partie terminée ; renvoie les points gagnés (0 contre les robots, et la partie n'est pas comptée). */
-export function applyGame(p: Points, game: string, result: GameResult, vsBots: boolean, place?: number): number {
+/**
+ * Ajoute une partie terminée ; renvoie les points gagnés (0 contre les robots, et la partie n'est pas comptée).
+ * `fixed` : points imposés par le jeu (Tag-Tag : seul le vainqueur marque, selon le nombre de manches).
+ */
+export function applyGame(p: Points, game: string, result: GameResult, vsBots: boolean, place?: number, fixed?: number): number {
   if (vsBots) return 0;
-  const pts = POINTS[result] * coefOf(game);
+  const pts = fixed ?? POINTS[result] * coefOf(game);
   const g = (p.games[game] ??= { pts: 0, games: 0, wins: 0 });
   g.pts += pts;
   g.games += 1;
@@ -49,6 +52,16 @@ export async function addGame(studentId: string, game: string, result: GameResul
   return withLock(key(studentId), async () => {
     const p = await getPoints(studentId);
     const pts = applyGame(p, game, result, vsBots, place);
+    await kv.set(key(studentId), p);
+    return pts;
+  });
+}
+
+/** Partie dont le jeu fixe lui-même les points (Tag-Tag) ; comptée même à 0 point. */
+export async function addFixedGame(studentId: string, game: string, result: GameResult, points: number, place?: number) {
+  return withLock(key(studentId), async () => {
+    const p = await getPoints(studentId);
+    const pts = applyGame(p, game, result, false, place, points);
     await kv.set(key(studentId), p);
     return pts;
   });

@@ -2,13 +2,16 @@ import { WebSocketServer, type WebSocket } from "ws";
 import { randomInt } from "node:crypto";
 import { readTicket, type TicketUser } from "../dogshepherd/live/ticket.ts";
 import { ready, step, type Input, type Room, type Player, animals } from "./game.ts";
+import { recordTagGame } from "./record.ts";
 
 type Session = { user: TicketUser; ws: WebSocket; room?: Room; p?: Player };
 export function tagServer() {
   const server = new WebSocketServer({ noServer: true, maxPayload: 4096 });
   const rooms = new Map<string, Room>(),
     users = new Map<string, Session>(),
-    controls = new WeakMap<Room, Map<number, Input>>();
+    controls = new WeakMap<Room, Map<number, Input>>(),
+    /** place du joueur → identifiant de compte, pour les points de fin de partie (jamais envoyé aux navigateurs) */
+    accounts = new WeakMap<Room, Map<number, string>>();
   const send = (ws: WebSocket, data: unknown) => {
     if (ws.readyState === 1 && ws.bufferedAmount < 64000) ws.send(JSON.stringify(data));
   };
@@ -36,6 +39,8 @@ export function tagServer() {
     const n = animals.findIndex((_, i) => !r.players.some((p) => p.n === i));
     s.p = { n, name: s.user.name, x: 0, y: 0, pts: 0, away: 0 };
     r.players.push(s.p);
+    if (!accounts.has(r)) accounts.set(r, new Map());
+    accounts.get(r)!.set(n, s.user.id);
     s.room = r;
   }
   server.on("connection", (ws) => {
@@ -165,7 +170,10 @@ export function tagServer() {
         r.lock += ms;
         continue;
       }
+      const before = r.phase;
       for (let i = 0; i < ms; i += 25) step(r, controls.get(r)!, now, Math.min(25, ms - i) / 1000);
+      // partie terminée : points du vainqueur au classement, historique des inscrits
+      if (before !== "end" && r.phase === "end") void recordTagGame(r, new Map(accounts.get(r))).catch((e) => console.error("tag-tag", e));
     }
     if (tick % 2) return;
     const list = [...rooms.values()]

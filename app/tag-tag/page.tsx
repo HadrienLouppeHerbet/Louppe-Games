@@ -5,6 +5,7 @@ import { useSession, useAdminAway, api } from "@/lib/client";
 import StudentBar from "@/components/StudentBar";
 import { LIVE_PATH, LIVE_PORT } from "@/lib/dogshepherd/live/protocol";
 import { animals, type Room } from "@/lib/tagtag/game";
+import { POINTS_PER_ROUND } from "@/lib/tagtag/rules";
 import { renderer, picture } from "./draw";
 import "./tag.css";
 
@@ -185,6 +186,13 @@ export default function Tag() {
               </h2>
               <p>
                 {r.players.length}/{r.cap} {t("joueurs", "players")} · {r.rounds} × {r.seconds} s
+              </p>
+              <p className="small">
+                {end && r.players.some((p) => p.pts !== r.players[0].pts)
+                  ? t(`🏆 +${POINTS_PER_ROUND * r.rounds} pts au classement pour le vainqueur (élèves inscrits)`, `🏆 +${POINTS_PER_ROUND * r.rounds} leaderboard pts for the winner (registered students)`)
+                  : end
+                    ? t("Égalité parfaite : pas de points au classement.", "Perfect tie: no leaderboard points.")
+                    : t(`Le vainqueur gagne ${POINTS_PER_ROUND * r.rounds} pts au classement (${POINTS_PER_ROUND} par manche).`, `The winner earns ${POINTS_PER_ROUND * r.rounds} leaderboard pts (${POINTS_PER_ROUND} per round).`)}
               </p>
               {[...r.players]
                 .sort((a, b) => b.pts - a.pts)
