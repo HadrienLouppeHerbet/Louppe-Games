@@ -43,22 +43,29 @@ export function studentRanking<A>(rows: RowLike<A>[], game: string): (Entry<A> &
   return ranked(players, (a, b) => a.name.localeCompare(b.name, "fr"));
 }
 
-/** `pts` : moyenne par élève qui a joué (arrondie) ; `total` : somme des points de la classe */
+/** nombre d'élèves de chaque classe pris en compte dans son classement (les meilleurs) */
+export const CLASS_TOP = 10;
+
+/** `pts` : moyenne par élève de ses 10 meilleurs (arrondie) ; `total` : somme de leurs points ; `students` : élèves comptés */
 export type ClassRow = Stats & { id: string; name: string; students: number; total: number };
 
 /**
- * Classement des classes à la moyenne par élève (élèves de la classe qui ont joué à ce jeu, ou à n'importe quel jeu),
- * pour qu'une classe nombreuse ne passe pas devant juste parce qu'elle a plus d'élèves.
+ * Classement des classes à la moyenne par élève des 10 meilleurs élèves de la classe (parmi ceux qui ont joué
+ * à ce jeu, ou à n'importe quel jeu) : une classe nombreuse n'est pas avantagée, et les élèves qui jouent peu
+ * ne font pas baisser la moyenne de leur classe.
  */
 export function classRanking<A>(rows: RowLike<A>[], game: string): Ranked<ClassRow>[] {
-  const by = new Map<string, Stats & { students: number }>();
+  const by = new Map<string, Stats[]>();
   for (const r of rows) {
     const s = statsFor(r, game);
     if (s.games === 0) continue;
-    const c = by.get(r.classe) ?? { students: 0, ...zero() };
-    by.set(r.classe, { ...add(c, s), students: c.students + 1 });
+    by.set(r.classe, [...(by.get(r.classe) ?? []), s]);
   }
-  const list: ClassRow[] = [...by].map(([name, c]) => ({ ...c, id: name, name, total: c.pts, pts: Math.round(c.pts / c.students) }));
+  const list: ClassRow[] = [...by].map(([name, all]) => {
+    const top = [...all].sort((a, b) => b.pts - a.pts || b.wins - a.wins).slice(0, CLASS_TOP);
+    const c = top.reduce(add, zero());
+    return { ...c, id: name, name, students: top.length, total: c.pts, pts: Math.round(c.pts / top.length) };
+  });
   return ranked(list, (a, b) => b.total - a.total || a.name.localeCompare(b.name, "fr", { numeric: true }));
 }
 

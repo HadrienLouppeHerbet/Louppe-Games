@@ -46,6 +46,13 @@ test("classes : moyenne par élève qui a joué, une grande classe n'est pas ava
   assert.deepEqual(classRanking(rows, "rummy").map((c) => [c.id, c.pts, c.students]), [["C1", 25, 2], ["C2", 20, 1]]);
 });
 
+test("classes : seuls les 10 meilleurs élèves de chaque classe comptent", () => {
+  // C5 : 10 élèves à 50 pts et 5 élèves à 2 pts, qui ne font pas baisser la moyenne
+  const big: RowLike[] = Array.from({ length: 15 }, (_, i) => ({ id: `s${i}`, name: `S${i}`, classe: "C5", games: { rummy: g(i < 10 ? 50 : 2) } }));
+  const [c5] = classRanking(big, ALL);
+  assert.deepEqual([c5.pts, c5.total, c5.students], [50, 500, 10]);
+});
+
 test("classement moyen par partie", async () => {
   const { avgPlace } = await import("../lib/leaderView.ts");
   const r: RowLike = { id: "x", name: "X", classe: "C", games: { rummy: { pts: 20, games: 3, wins: 1, placeSum: 6, placed: 3 }, imposter: { pts: 10, games: 1, wins: 1, placeSum: 1, placed: 1 }, train: { pts: 3, games: 1, wins: 0 } } };

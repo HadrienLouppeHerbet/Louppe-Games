@@ -205,7 +205,7 @@ export default function Classement() {
                     "Dog Shepherd (solo): best times in each mode, only games with no sheep lost. The top 10 in each mode earn points by place (normal 500 → 50, easy half, hard × 1.5), and lose them if someone beats them.",
                   )}
                 </li>
-                <li>{t("Classes : rangées à la moyenne des points par élève qui a joué (une grande classe n'est pas avantagée).", "Classes: ranked by average points per student who played (a big class has no advantage).")}</li>
+                <li>{t("Classes : rangées à la moyenne des points de leurs 10 meilleurs élèves (une grande classe n'est pas avantagée).", "Classes: ranked by the average points of their top 10 students (a big class has no advantage).")}</li>
                 <li>{t("Seul contre les robots : pas de points.", "Alone against robots: no points.")}</li>
                 <li>{t("Seuls les élèves inscrits gagnent des points et apparaissent au classement.", "Only registered students earn points and appear on the leaderboard.")}</li>
               </ul>

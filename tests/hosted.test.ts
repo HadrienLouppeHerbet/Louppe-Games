@@ -4,31 +4,43 @@ import { createHosted, hostedName, isHost, MAX_HOSTED, purgeHosted, touchHosted,
 import { createRepo } from "../lib/rooms.ts";
 import { kv } from "../lib/store.ts";
 
-type Room = { id: string; name: string; createdAt: number; updatedAt: number; host?: string | null };
+type Room = { id: string; name: string; createdAt: number; updatedAt: number; host?: string | null; players?: { bot?: boolean }[] };
 const repo = createRepo<Room>("testgame");
+const repo2 = createRepo<Room>("othergame");
 let n = 0;
-const make = (host: string) => async () => {
-  const r: Room = { id: `r${++n}`, name: "Salle", createdAt: Date.now(), updatedAt: 0, host };
-  await repo.saveRoom(r);
+const make = (host: string, r_ = repo, bots = false) => async () => {
+  const r: Room = { id: `r${++n}`, name: "Salle", createdAt: Date.now(), updatedAt: 0, host, players: bots ? [{}, { bot: true }] : [{}] };
+  await r_.saveRoom(r);
   return r;
 };
 const reset = async () => {
-  for (const r of await repo.listRooms()) {
-    await repo.deleteRoom(r.id);
-    await unregisterHosted("testgame", r.id);
-  }
+  for (const [slug, r_] of [["testgame", repo], ["othergame", repo2]] as const)
+    for (const r of await r_.listRooms()) {
+      await r_.deleteRoom(r.id);
+      await unregisterHosted(slug, r.id);
+    }
 };
 
-test("student rooms: one per student, at most 5 in all", async () => {
+test("student rooms: one per student, at most 5 per game", async () => {
   await reset();
   const a = await createHosted("testgame", "Léa Martin", make("Léa Martin"));
   await assert.rejects(createHosted("testgame", "léa martin", make("léa martin")), /déjà une salle/);
   for (let i = 1; i < MAX_HOSTED; i++) await createHosted("testgame", `Élève ${i}`, make(`Élève ${i}`));
   await assert.rejects(createHosted("testgame", "Tom Petit", make("Tom Petit")), /déjà 5 salles/);
+  // un autre jeu a ses propres 5 places
+  await createHosted("othergame", "Tom Petit", make("Tom Petit", repo2));
   // l'hôte ferme sa salle : une place se libère
   await repo.deleteRoom(a.id);
   await unregisterHosted("testgame", a.id);
-  await createHosted("testgame", "Tom Petit", make("Tom Petit"));
+  await createHosted("testgame", "Zoé Durand", make("Zoé Durand"));
+  await reset();
+});
+
+test("student rooms: rooms with virtual players don't count", async () => {
+  await reset();
+  for (let i = 0; i < MAX_HOSTED; i++) await createHosted("testgame", `Bot ${i}`, make(`Bot ${i}`, repo, true));
+  for (let i = 0; i < MAX_HOSTED; i++) await createHosted("testgame", `Élève ${i}`, make(`Élève ${i}`));
+  await assert.rejects(createHosted("testgame", "Tom Petit", make("Tom Petit")), /déjà 5 salles/);
   await reset();
 });
 

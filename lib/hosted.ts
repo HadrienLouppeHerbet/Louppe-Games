@@ -1,6 +1,7 @@
 /**
  * Salles créées par les élèves (« salles d'élèves ») :
- *  - au plus MAX_HOSTED en même temps, tous jeux confondus, et une seule par élève ;
+ *  - au plus MAX_HOSTED en même temps dans chaque jeu (les salles avec des joueurs virtuels ne comptent pas),
+ *    et une seule par élève ;
  *  - temporaires : supprimées après IDLE_S sans action d'un élève dans la partie ;
  *  - l'élève qui l'a créée en est l'hôte : il la lance, la règle et la ferme, sans aucun droit sur les autres salles.
  * Les salles du formateur (et de la classe Formateur) ne sont pas concernées.
@@ -45,15 +46,15 @@ export async function unregisterHosted(slug: string, id: string) {
   await kv.del(alive(slug, id));
 }
 
-/** Supprime les salles d'élèves inactives depuis IDLE_S ; renvoie celles qui restent. */
-async function purgeNow(): Promise<Hosted[]> {
-  const live: Hosted[] = [];
+/** Supprime les salles d'élèves inactives depuis IDLE_S ; renvoie celles qui restent (`bots` : avec des joueurs virtuels). */
+async function purgeNow(): Promise<(Hosted & { bots: boolean })[]> {
+  const live: (Hosted & { bots: boolean })[] = [];
   for (const m of await kv.smembers(SET)) {
     const h = parse(m);
     // salle encore active : ni expirée, ni supprimée, ni terminée depuis 5 minutes (lib/roomExpiry.ts)
-    const room = await kv.get<{ phase?: unknown; endedAt?: number | null; updatedAt?: number }>(`${h.slug}:room:${h.id}`);
+    const room = await kv.get<{ phase?: unknown; endedAt?: number | null; updatedAt?: number; players?: { bot?: boolean }[] }>(`${h.slug}:room:${h.id}`);
     if ((await kv.get(alive(h.slug, h.id))) && room && !endedLongAgo(room)) {
-      live.push(h);
+      live.push({ ...h, bots: !!room.players?.some((p) => p.bot) });
       continue;
     }
     await kv.del(`${h.slug}:room:${h.id}`);
@@ -78,8 +79,8 @@ export async function createHosted<R extends { id: string; name: string }>(slug:
     const mine = live.find((h) => sameName(h.host, studentName));
     if (mine)
       throw new GameError(`Tu as déjà une salle ouverte (${GAME_NAMES[mine.slug] ?? mine.slug}). Ferme-la avant d'en créer une autre.`);
-    if (live.length >= MAX_HOSTED)
-      throw new GameError(`Il y a déjà ${MAX_HOSTED} salles d'élèves ouvertes. Rejoins l'une d'elles ou attends qu'une se libère.`);
+    if (live.filter((h) => h.slug === slug && !h.bots).length >= MAX_HOSTED)
+      throw new GameError(`Il y a déjà ${MAX_HOSTED} salles d'élèves ouvertes dans ${GAME_NAMES[slug] ?? "ce jeu"}. Rejoins l'une d'elles ou attends qu'une se libère.`);
     const room = await make();
     await kv.sadd(SET, `${slug}:${room.id}:${studentName}`);
     await kv.set(alive(slug, room.id), Date.now(), IDLE_S);

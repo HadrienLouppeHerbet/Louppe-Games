@@ -94,8 +94,8 @@ export function HostCreate({ slug, session, min, max, def, timed, teams: teamsOp
       </div>
       <p className="small muted" style={{ margin: 0 }}>
         {t(
-          `Tu deviens l'hôte : c'est toi qui lances la partie. ${MAX_HOSTED} salles d'élèves au plus, une par élève ; elle est fermée après ${IDLE_H} h sans activité.`,
-          `You become the host: you start the game. At most ${MAX_HOSTED} student rooms, one per student; it closes after ${IDLE_H} h without activity.`,
+          `Tu deviens l'hôte : c'est toi qui lances la partie. ${MAX_HOSTED} salles d'élèves au plus par jeu (sans compter celles avec des joueurs virtuels), une par élève ; elle est fermée après ${IDLE_H} h sans activité.`,
+          `You become the host: you start the game. At most ${MAX_HOSTED} student rooms per game (rooms with virtual players don't count), one per student; it closes after ${IDLE_H} h without activity.`,
         )}
       </p>
       {open && (
