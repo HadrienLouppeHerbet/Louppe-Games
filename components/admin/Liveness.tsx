@@ -23,3 +23,33 @@ export default function Liveness({ idleMs }: { idleMs?: number | null }) {
     <span className="live-badge off" title="Aucun joueur n'a la salle ouverte">💤 Endormie · {ago(idleMs)}</span>
   );
 }
+
+/**
+ * Liste des salles de l'espace formateur : les salles actives d'abord, puis les endormies regroupées dans un
+ * encadré replié (on l'ouvre d'un clic). `wrap` : la mise en page d'un groupe (grille de cartes ou liste).
+ */
+export function ByLiveness<R extends { id: string }>({ rooms, render, wrap, word = "salle", masc = false }: {
+  rooms: R[];
+  render: (r: R) => React.ReactNode;
+  wrap: (children: React.ReactNode) => React.ReactNode;
+  /** « salle », « table », « village »… */
+  word?: string;
+  /** mot masculin (« village ») */
+  masc?: boolean;
+}) {
+  const active = rooms.filter((r) => !isAsleep(r));
+  const asleep = rooms.filter((r) => isAsleep(r));
+  const s = asleep.length > 1 ? "s" : "";
+  const e = masc ? "" : "e";
+  return (
+    <>
+      {active.length > 0 ? wrap(active.map(render)) : asleep.length > 0 && <p className="small muted" style={{ margin: 0 }}>Aucun{e} {word} {masc ? "actif" : "active"} en ce moment.</p>}
+      {asleep.length > 0 && (
+        <details className="asleep-fold">
+          <summary>💤 {asleep.length} {word}{s} endormi{e}{s}</summary>
+          <div className="asleep-body">{wrap(asleep.map(render))}</div>
+        </details>
+      )}
+    </>
+  );
+}

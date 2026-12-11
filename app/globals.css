@@ -328,6 +328,11 @@ table.tally td { padding: 4px 6px; border-bottom: 1px solid var(--glass-line); }
 .live-badge.on { background: rgba(79, 214, 154, 0.18); color: var(--green); }
 .live-badge.off { background: rgba(156, 195, 255, 0.12); color: rgba(220, 232, 255, 0.7); }
 .room-asleep { opacity: .62; }
+/* espace formateur : salles endormies regroupées dans un encadré replié, sous les salles actives */
+.asleep-fold { border: 1px solid var(--glass-line); border-radius: 14px; background: rgba(4, 14, 38, 0.35); padding: 10px 14px; }
+.asleep-fold > summary { cursor: pointer; font-weight: 800; color: rgba(220, 232, 255, 0.8); }
+.asleep-fold[open] > summary { margin-bottom: 12px; }
+.asleep-body > * + * { margin-top: 8px; }
 .room-asleep:hover, .room-asleep.selected, .room-asleep.selected-card { opacity: 1; }
 
 /* classement (app/classement/page.tsx) */

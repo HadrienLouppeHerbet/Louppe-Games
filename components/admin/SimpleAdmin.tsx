@@ -4,7 +4,7 @@ import AdminGate from "@/components/AdminGate";
 import { api, usePoll, POLL } from "@/lib/client";
 import { Who } from "@/components/AvatarView";
 import { ChatLog } from "@/components/RoomChat";
-import Liveness, { isAsleep } from "@/components/admin/Liveness";
+import Liveness, { ByLiveness, isAsleep } from "@/components/admin/Liveness";
 import type { ChatMessage } from "@/lib/chat";
 
 type BaseView = { id: string; name: string; phase: string; maxPlayers: number; players: { id: string; name: string }[] };
@@ -44,8 +44,7 @@ function Manager<V extends BaseView, S extends Record<string, unknown>>({ def }:
         <CreateForm def={def} onCreated={rooms.refresh} />
         <div className="stack">
           {rooms.data?.length === 0 && <div className="card muted center">Aucune {def.roomWord} pour l'instant.</div>}
-          <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(230px, 1fr))" }}>
-            {rooms.data?.map((r) => (
+          <ByLiveness rooms={rooms.data ?? []} word={def.roomWord} wrap={(c) => <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(230px, 1fr))" }}>{c}</div>} render={(r) => (
               <div key={r.id} className={`card stack ${selected === r.id ? "selected-card" : ""} ${isAsleep(r) ? "room-asleep" : ""}`} style={{ padding: 16, cursor: "pointer" }} onClick={() => setSelected(r.id)}>
                 <div className="row between">
                   <b>{r.name}</b>
@@ -55,8 +54,7 @@ function Manager<V extends BaseView, S extends Record<string, unknown>>({ def }:
                 <div className="small muted">{def.summary(r)}</div>
                 <div className="players">{r.players.map((p) => <span key={p.id} className="chip small" style={{ padding: "3px 8px" }}><Who p={p} /></span>)}</div>
               </div>
-            ))}
-          </div>
+            )} />
           {selected && <Panel key={selected} def={def} id={selected} onDeleted={() => { setSelected(null); rooms.refresh(); }} />}
         </div>
       </div>

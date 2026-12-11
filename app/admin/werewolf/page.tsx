@@ -5,7 +5,7 @@ import AdminGate from "@/components/AdminGate";
 import GmConsole from "@/components/werewolf/GmConsole";
 import { nameOf } from "@/components/werewolf/Parts";
 import { api, usePoll, POLL } from "@/lib/client";
-import Liveness, { isAsleep } from "@/components/admin/Liveness";
+import Liveness, { ByLiveness, isAsleep } from "@/components/admin/Liveness";
 import { composition, defaultWolves, MAX_PLAYERS, MIN_PLAYERS, ROLES, type RoomSummary, type RoomView } from "@/lib/werewolf/logic";
 
 export default function AdminWerewolf() {
@@ -29,8 +29,7 @@ function Manager() {
         <CreateRooms onCreated={rooms.refresh} />
         <div className="stack">
           {rooms.data?.length === 0 && <div className="card muted center">Aucun village. Crée-en à gauche.</div>}
-          <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(230px, 1fr))" }}>
-            {rooms.data?.map((r) => {
+          <ByLiveness rooms={rooms.data ?? []} word="village" masc wrap={(c) => <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(230px, 1fr))" }}>{c}</div>} render={(r) => {
               const alive = r.players.filter((p) => p.alive);
               return (
                 <div key={r.id} className={`card stack ${selected === r.id ? "selected-card" : ""} ${isAsleep(r) ? "room-asleep" : ""}`} style={{ padding: 16, cursor: "pointer" }} onClick={() => setSelected(r.id)}>
@@ -50,8 +49,7 @@ function Manager() {
                   </div>
                 </div>
               );
-            })}
-          </div>
+            }} />
           {selected && <RoomPanel key={selected} id={selected} onDeleted={() => { setSelected(null); rooms.refresh(); }} />}
         </div>
       </div>

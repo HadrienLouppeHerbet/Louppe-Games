@@ -6,7 +6,7 @@ import AdminGate from "@/components/AdminGate";
 import ImposterTools from "@/components/imposter/Tools";
 import { EndPanel, History, nameOf, OrderPanel, RevealPanel, Tally } from "@/components/imposter/Board";
 import { api, usePoll, POLL } from "@/lib/client";
-import Liveness, { isAsleep } from "@/components/admin/Liveness";
+import Liveness, { ByLiveness, isAsleep } from "@/components/admin/Liveness";
 import { MAX_IMPOSTERS, MAX_PLAYERS, maxImpostersFor, MIN_PLAYERS, minPlayersFor, NO_LIMIT, seats, unlimited, type RoomSummary, type RoomView } from "@/lib/imposter/logic";
 import type { Preset } from "@/lib/imposter/presets";
 import { BUILTIN_WORDS, CATEGORIES, STUDENT_CATEGORIES } from "@/lib/imposter/words";
@@ -61,7 +61,7 @@ function Manager() {
           <div className="card">
             <h2>Salles</h2>
             {rooms.data?.length === 0 && <p className="muted">Aucune salle pour l'instant.</p>}
-            {rooms.data?.map((r) => (
+            <ByLiveness rooms={rooms.data ?? []} wrap={(c) => <>{c}</>} render={(r) => (
               <div key={r.id} className={`room-item ${selected === r.id ? "selected" : ""} ${isAsleep(r) ? "room-asleep" : ""}`} style={{ cursor: "pointer" }} onClick={() => setSelected(r.id)}>
                 <div>
                   <div style={{ fontWeight: 800 }}>{r.name}</div>
@@ -70,7 +70,7 @@ function Manager() {
                 </div>
                 <PhaseBadge room={r} />
               </div>
-            ))}
+            )} />
           </div>
           <div>
             {selected ? (
@@ -127,11 +127,7 @@ function Overview({ rooms, onOpen, onChanged }: { rooms: RoomView[] | null; onOp
         </button>
       </div>
       {msg && <div className="notice small">{msg}</div>}
-      <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(230px, 1fr))" }}>
-        {rooms.map((r) => (
-          <OverviewCard key={r.id} room={r} onOpen={() => onOpen(r.id)} />
-        ))}
-      </div>
+      <ByLiveness rooms={rooms} wrap={(c) => <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(230px, 1fr))" }}>{c}</div>} render={(r) => <OverviewCard key={r.id} room={r} onOpen={() => onOpen(r.id)} />} />
     </div>
   );
 }
