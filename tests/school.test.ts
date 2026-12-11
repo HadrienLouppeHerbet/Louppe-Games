@@ -113,3 +113,13 @@ test("avatar: les élèves qui avaient un avatar de l'ancien pack reçoivent un 
   // enregistré : le même animal à la lecture suivante
   assert.deepEqual((await getSchool()).students.find((x) => x.id === st.id)!.avatar, first);
 });
+
+test("avatar: an animal with its own outfit (barbarian bulldog) never gets headwear", () => {
+  const bull = ANIMALS.find((a) => a.noHat)!;
+  assert.ok(bull);
+  assert.deepEqual(cleanAvatar({ animal: bull.id, hat: HATS[0].id }), { animal: bull.id, hat: null });
+  for (let i = 0; i < 200; i++) {
+    const a = randomAvatar();
+    if (a.animal === bull.id) assert.equal(a.hat, null);
+  }
+});

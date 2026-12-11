@@ -5,7 +5,7 @@ import { InstallButton } from "@/components/InstallApp";
 import { LegalLinks } from "@/components/Legal";
 import StudentBar from "@/components/StudentBar";
 import { Modal } from "@/components/common";
-import { animalOf, ANIMALS, hatOf, HATS, randomAvatar, type AvatarConfig } from "@/lib/avatar/avatar";
+import { allowsHat, animalOf, ANIMALS, hatOf, HATS, randomAvatar, type AvatarConfig } from "@/lib/avatar/avatar";
 import { downloadAvatar } from "@/lib/avatar/render";
 import { GAMES } from "@/lib/games";
 import type { HistoryEntry } from "@/lib/history";
@@ -213,8 +213,17 @@ function Editor({ initial, onCancel, onSaved }: { initial: AvatarConfig | null; 
   const index = Math.max(0, options.indexOf(cat === "animal" ? av.animal : av.hat));
   const curName = cat === "animal" ? name(animalOf(av.animal) ?? ANIMALS[0]) : av.hat ? name(hatOf(av.hat)!) : t("Aucun", "None");
 
+  // animal sans accessoire possible (bouledogue barbare) : l'onglet Accessoire est désactivé
+  const hatsOff = !allowsHat(av.animal);
+  useEffect(() => {
+    if (hatsOff && cat === "hat") setCat("animal");
+  }, [hatsOff, cat]);
   function pick(id: string | null) {
-    setAv((a) => (cat === "animal" ? { ...a, animal: id ?? a.animal } : { ...a, hat: id }));
+    setAv((a) => {
+      if (cat !== "animal") return { ...a, hat: id };
+      const animal = id ?? a.animal;
+      return { animal, hat: allowsHat(animal) ? a.hat : null };
+    });
     setMsg(null);
   }
   /** ◀ ▶ : choix précédent / suivant dans la catégorie */
@@ -266,9 +275,9 @@ function Editor({ initial, onCancel, onSaved }: { initial: AvatarConfig | null; 
           <span className="pf-cat-thumb"><AvatarView avatar={{ animal: av.animal, hat: null }} size="100%" crop="tete" /></span>
           {t("Animal", "Animal")}
         </button>
-        <button className={`pf-cat ${cat === "hat" ? "active" : ""}`} aria-pressed={cat === "hat"} onClick={() => setCat("hat")}>
-          <span className="pf-cat-thumb">{av.hat ? <AvatarView avatar={av} size="100%" crop="tete" /> : <span aria-hidden="true">+</span>}</span>
-          {t("Accessoire", "Headwear")}
+        <button className={`pf-cat ${cat === "hat" ? "active" : ""}`} aria-pressed={cat === "hat"} onClick={() => setCat("hat")} disabled={hatsOff} title={hatsOff ? t("Pas d'accessoire pour cet animal", "No headwear for this animal") : undefined}>
+          <span className="pf-cat-thumb">{av.hat ? <AvatarView avatar={av} size="100%" crop="tete" /> : <span aria-hidden="true">{hatsOff ? "🚫" : "+"}</span>}</span>
+          {hatsOff ? t("Pas d'accessoire", "No headwear") : t("Accessoire", "Headwear")}
         </button>
       </nav>
 

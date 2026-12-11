@@ -5,7 +5,8 @@ export type Fit = { dx: number; dy: number; scale: number };
 export const CANVAS = 1024;
 export const ANCHOR = { x: 512, y: 220 };
 
-export const ANIMALS: { id: string; fr: string; en: string; fit: Fit; overrides?: Record<string, Fit> }[] = [
+/** `noHat` : animal déjà équipé (tenue complète), sans accessoire de tête possible */
+export const ANIMALS: { id: string; fr: string; en: string; fit: Fit; overrides?: Record<string, Fit>; noHat?: boolean }[] = [
   { id: "ours", fr: "Ours", en: "Bear", fit: { dx: 0, dy: 0, scale: 1 } },
   { id: "renard", fr: "Renard", en: "Fox", fit: { dx: -12, dy: 29, scale: 0.92 }, overrides: { "casque-audio": { dx: -13, dy: 10, scale: 0.94 }, "bandeau-sport": { dx: -11, dy: 34, scale: 0.97 }, "cowboy": { dx: -12, dy: 34, scale: 0.8004 }, "pirate": { dx: -12, dy: 34, scale: 0.8004 }, "pere-noel": { dx: -12, dy: 34, scale: 0.8004 }, "canotier": { dx: -12, dy: 34, scale: 0.8004 }, "casque-safari": { dx: -12, dy: 34, scale: 0.8004 }, "masque-bal": { dx: -5, dy: 38, scale: 0.8789 } } },
   { id: "loup", fr: "Loup", en: "Wolf", fit: { dx: -1, dy: 37, scale: 0.9 }, overrides: { "casque-audio": { dx: 0, dy: 11, scale: 0.99 }, "bandeau-sport": { dx: -1, dy: 39, scale: 1 }, "cowboy": { dx: -1, dy: 42, scale: 0.783 }, "pirate": { dx: -1, dy: 42, scale: 0.783 }, "pere-noel": { dx: -1, dy: 42, scale: 0.783 }, "canotier": { dx: -1, dy: 42, scale: 0.783 }, "casque-safari": { dx: -1, dy: 42, scale: 0.783 }, "masque-bal": { dx: -12, dy: 47, scale: 0.8945 } } },
@@ -39,6 +40,8 @@ export const ANIMALS: { id: string; fr: string; en: string; fit: Fit; overrides?
   { id: "chouette", fr: "Chouette", en: "Owl", fit: { dx: -9, dy: -26, scale: 0.8203 } },
   { id: "canard", fr: "Canard", en: "Duck", fit: { dx: 2, dy: -11, scale: 0.8672 } },
   { id: "coq", fr: "Coq", en: "Rooster", fit: { dx: -12, dy: 59, scale: 0.7109 } },
+  // ajouté à la main (image fournie le 2026-12-11) : il a déjà son bandeau, pas d'accessoire
+  { id: "bouledogue-barbare", fr: "Bouledogue barbare", en: "Barbarian bulldog", fit: { dx: 0, dy: 0, scale: 1 }, noHat: true },
 ];
 
 export const HATS: { id: string; fr: string; en: string }[] = [

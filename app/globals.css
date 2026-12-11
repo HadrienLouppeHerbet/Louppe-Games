@@ -377,6 +377,7 @@ table.tally td { padding: 4px 6px; border-bottom: 1px solid var(--glass-line); }
 .pf-cats { display: flex; gap: 8px; overflow-x: auto; padding: 14px 2px 8px; scroll-snap-type: x proximity; scrollbar-width: none; }
 .pf-cats::-webkit-scrollbar { display: none; }
 .pf-cat { flex: none; width: 66px; scroll-snap-align: start; appearance: none; border: 0; background: transparent; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 4px; color: var(--muted); font: 700 .7rem var(--text); text-align: center; line-height: 1.15; }
+.pf-cat:disabled { cursor: not-allowed; opacity: .5; }
 .pf-cat-thumb { width: 54px; height: 54px; border-radius: 50%; overflow: hidden; background: rgba(4, 14, 38, .6); border: 1px solid var(--glass-line); display: grid; place-items: center; font-size: 1.4rem; color: rgba(200, 222, 255, .6); }
 .pf-cat-thumb > .avatar-view { width: 100%; }
 .pf-cat.active { color: var(--glow); font-weight: 800; }

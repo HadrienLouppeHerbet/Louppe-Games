@@ -21,6 +21,8 @@ export const assetUrl = (kind: "animaux" | "accessoires", id: string) => `/avata
 
 export const animalOf = (id: string) => ANIMALS.find((a) => a.id === id) ?? null;
 export const hatOf = (id: string | null | undefined) => (id ? HATS.find((h) => h.id === id) ?? null : null);
+/** L'animal accepte-t-il un accessoire de tête ? (non pour les animaux déjà équipés, comme le bouledogue barbare) */
+export const allowsHat = (animal: string) => !animalOf(animal)?.noHat;
 
 /** Réglage de l'accessoire sur cet animal. */
 export function fitFor(animal: string, hat: string): Fit {
@@ -33,7 +35,7 @@ export function cleanAvatar(input: unknown): AvatarConfig | null {
   if (!input || typeof input !== "object") return null;
   const o = input as Record<string, unknown>;
   if (typeof o.animal !== "string" || !animalOf(o.animal)) return null;
-  const hat = typeof o.hat === "string" && hatOf(o.hat) ? o.hat : null;
+  const hat = typeof o.hat === "string" && hatOf(o.hat) && allowsHat(o.animal) ? o.hat : null;
   return { animal: o.animal, hat };
 }
 
@@ -43,7 +45,7 @@ export const isLegacyAvatar = (input: unknown) => !!input && typeof input === "o
 /** Un animal au hasard, avec un accessoire 3 fois sur 4. */
 export function randomAvatar(rng: () => number = Math.random): AvatarConfig {
   const animal = ANIMALS[Math.floor(rng() * ANIMALS.length)].id;
-  const hat = rng() < 0.75 ? HATS[Math.floor(rng() * HATS.length)].id : null;
+  const hat = allowsHat(animal) && rng() < 0.75 ? HATS[Math.floor(rng() * HATS.length)].id : null;
   return { animal, hat };
 }
 
