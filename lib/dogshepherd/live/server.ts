@@ -9,6 +9,7 @@
  */
 import { createServer } from "node:http";
 import { WebSocketServer, type WebSocket } from "ws";
+import { tagServer } from "../../tagtag/server.ts";
 import { LiveHub } from "./hub.ts";
 import { LIVE_PATH, LIVE_PORT, type ServerMsg } from "./protocol.ts";
 import { readTicket } from "./ticket.ts";
@@ -29,7 +30,9 @@ const http = createServer((req, res) => {
 });
 
 const wss = new WebSocketServer({ noServer: true, maxPayload: 4096 });
+const tag = tagServer();
 http.on("upgrade", (req, socket, head) => {
+  if (req.url === `${LIVE_PATH}/tag-tag`) return tag.handleUpgrade(req, socket, head, ws => tag.emit("connection", ws));
   if ((req.url ?? "").split("?")[0] !== `${LIVE_PATH}/ws`) return socket.destroy();
   wss.handleUpgrade(req, socket, head, (ws) => wss.emit("connection", ws));
 });
