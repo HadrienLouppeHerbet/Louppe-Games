@@ -17,3 +17,6 @@ louppe-games-export*.json
 
 # réglages Claude Code personnels
 .claude/settings.local.json
+
+# serveur en direct de Dog Shepherd compilé (npm run build:live)
+.ds-live/

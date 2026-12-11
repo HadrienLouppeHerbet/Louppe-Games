@@ -1,0 +1,18 @@
+{
+  "//": "Serveur en direct de Dog Shepherd compilé en JavaScript (le Node du VPS ne lit pas le TypeScript) : npm run build:live → .ds-live/",
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "rewriteRelativeImportExtensions": true,
+    "outDir": ".ds-live",
+    "rootDir": ".",
+    "strict": true,
+    "skipLibCheck": true,
+    "esModuleInterop": true,
+    "types": ["node"],
+    "noEmit": false,
+    "incremental": false
+  },
+  "files": ["lib/dogshepherd/live/server.ts"]
+}

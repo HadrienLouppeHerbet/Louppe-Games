@@ -4,9 +4,11 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "next build && npm run build:live",
+    "build:live": "tsc -p tsconfig.live.json",
+    "live": "node --experimental-strip-types lib/dogshepherd/live/server.ts",
     "start": "next start",
-    "test": "node --experimental-strip-types --test tests/imposter.test.ts tests/werewolf.test.ts tests/train.test.ts tests/rummy.test.ts tests/rural.test.ts tests/school.test.ts tests/roomExpiry.test.ts tests/trail.test.ts tests/leaderView.test.ts tests/places.test.ts tests/roomOrder.test.ts tests/transfer.test.ts tests/dogshepherd.test.ts"
+    "test": "node --experimental-strip-types --test tests/imposter.test.ts tests/werewolf.test.ts tests/train.test.ts tests/rummy.test.ts tests/rural.test.ts tests/school.test.ts tests/roomExpiry.test.ts tests/trail.test.ts tests/leaderView.test.ts tests/places.test.ts tests/roomOrder.test.ts tests/transfer.test.ts tests/dogshepherd.test.ts tests/dogshepherdLive.test.ts"
   },
   "dependencies": {
     "@upstash/redis": "^1.41.1",
@@ -14,13 +16,15 @@
     "qrcode": "^1.5.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "redis": "^5.12.5"
+    "redis": "^5.12.5",
+    "ws": "^8.18.3"
   },
   "devDependencies": {
     "@types/node": "^22",
     "@types/qrcode": "^1.5.6",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
+    "@types/ws": "^8.18.1",
     "typescript": "^5.9"
   }
 }

@@ -41,6 +41,12 @@ if [ "$LIVE" = "$ROOT/app" ]; then OTHER=$ROOT/build; else OTHER=$ROOT/app; fi
 switch_to() {
   ln -sfn "$1" "$ROOT/current.tmp" && chown -h louppe:louppe "$ROOT/current.tmp" && mv -T "$ROOT/current.tmp" "$ROOT/current"
   systemctl restart "$SERVICE"
+  # serveur en direct de Dog Shepherd (installé par scripts/setup-ds-live.sh) : les parties en cours sont coupées
+  if systemctl is-enabled --quiet ds-live 2>/dev/null; then
+    systemctl restart ds-live
+    sleep 1
+    echo "ds-live : $(curl -s http://127.0.0.1:3001/ds-live/health || echo 'ne répond pas')"
+  fi
   local code=000
   for i in $(seq 1 15); do
     sleep 1
