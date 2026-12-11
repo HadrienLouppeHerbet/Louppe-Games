@@ -17,7 +17,7 @@
 /* 4 modes (dont Concours) sur une ligne */
 .ds-choices.ds-modes4 { grid-template-columns: repeat(4, 1fr); }
 /* illustration du mode : carrée, coins arrondis */
-.ds-modeimg { width: 100%; max-width: 190px; aspect-ratio: 1; object-fit: cover; border-radius: 10px; display: block; }
+.ds-modeimg { width: 100%; max-width: 135px; aspect-ratio: 1; object-fit: cover; border-radius: 10px; display: block; }
 /* étape carte : Retour à gauche, Jouer qui prend le reste */
 .ds-nav { display: flex; gap: 10px; }
 .ds-nav .btn:last-child { flex: 1; }

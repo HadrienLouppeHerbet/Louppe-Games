@@ -134,9 +134,6 @@ export default function DogShepherd() {
       <main className="container ds-page">
         <section className="center">
           <h1 style={{ marginBottom: 4 }}>🐕 Dog Shepherd</h1>
-          <p className="muted" style={{ margin: 0 }}>
-            {t("Ramène toutes les brebis dans l'enclos, le plus vite possible… sans en perdre une seule !", "Bring every sheep back to the pen as fast as you can… without losing a single one!")}
-          </p>
           <div className="row" style={{ justifyContent: "center", marginTop: 10 }}>
             <button className="btn ghost small" aria-expanded={rules} onClick={() => setRules((r) => !r)}>📜 {rules ? t("Cacher les règles", "Hide the rules") : t("Voir les règles", "See the rules")}</button>
             <Link href="/classement" className="btn ghost small">🏆 {t("Classement", "Leaderboard")}</Link>
