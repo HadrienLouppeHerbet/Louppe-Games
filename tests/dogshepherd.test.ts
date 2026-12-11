@@ -407,12 +407,15 @@ test("Dog Shepherd Concours : obstacles dans l'ordre, 1 point par brebis, 5 s pu
 test("Dog Shepherd Concours : fin quand les 4 obstacles sont bleus, ou au bout d'une minute", () => {
   const g = createGame({ mapId: "c1-parcours-du-berger", mode: "concours", seed: 4, dogs: ["border_collie"] });
   for (let k = 0; k < 4; k++) {
-    for (let i = 0; i < 5; i++) pass(g, i, k);
-    run(g, 5 * TICK_RATE);
+    for (let i = 0; i < 4; i++) pass(g, i, k);
+    assert.equal(g.course!.gates[k].state, "open");
+    // la 5e brebis passe : obstacle validé tout de suite, sans attendre les 5 s
+    pass(g, 4, k);
+    if (k < 3) assert.equal(g.course!.gates[k].state, "done");
   }
   assert.ok(g.over, "terminée");
   assert.equal(g.over?.points, 20);
-  assert.ok(g.over!.tick < CONTEST.time * TICK_RATE);
+  assert.ok(g.over!.tick < 2 * TICK_RATE, String(g.over!.tick));
   // personne ne bouge : fin à 1 minute, 0 point
   const g2 = createGame({ mapId: "c1-parcours-du-berger", mode: "concours", seed: 4, dogs: ["border_collie"] });
   run(g2, CONTEST.time * TICK_RATE + 5);

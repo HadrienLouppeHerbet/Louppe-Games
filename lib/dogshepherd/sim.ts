@@ -449,8 +449,9 @@ function crosses(p: V, q: V, a: Pt, b: Pt) {
 }
 
 /**
- * Concours : une brebis qui franchit l'obstacle en cours (le premier qui n'est pas bleu) rapporte un point ;
- * la première ouvre une fenêtre de 5 s pour les autres, puis l'obstacle devient bleu. Les suivants ne comptent pas avant.
+ * Concours : une brebis qui franchit l'obstacle en cours (le premier qui n'est pas bleu) rapporte un point, une seule fois ;
+ * la première ouvre une fenêtre de 5 s pour les autres, puis l'obstacle devient bleu (tout de suite si toutes sont passées).
+ * Les suivants ne comptent pas avant.
  */
 function stepCourse(g: Game, ev: GameEvent[]) {
   const c = g.course!;
@@ -470,6 +471,11 @@ function stepCourse(g: Game, ev: GameEvent[]) {
       cur.state = "open";
       cur.until = g.tick + CONTEST.window * TICK_RATE;
     }
+  }
+  // toutes les brebis sont passées : l'obstacle est validé tout de suite, sans attendre la fin des 5 s
+  if (cur.state === "open" && g.sheep.every((s) => s.state !== "free" || cur.passed.includes(s.id))) {
+    cur.state = "done";
+    ev.push({ type: "gateDone", gate: c.gates.indexOf(cur) });
   }
 }
 
