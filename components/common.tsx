@@ -6,7 +6,7 @@ import { api, loadCreds, POLL, roomPollMs, saveCreds, useAdminAway, usePoll, use
 import { useLang } from "@/lib/i18n";
 import AvatarView from "@/components/AvatarView";
 import type { AvatarConfig } from "@/lib/avatar/avatar";
-import { GAMES } from "@/lib/games";
+import { PLAYED_GAMES as GAMES } from "@/lib/games";
 import TeacherPanel from "@/components/TeacherPanel";
 import { HostCreate } from "@/components/HostRoom";
 

@@ -118,7 +118,7 @@ export const GAMES: GameInfo[] = [
 /** Jeux en cours de développement : « Bientôt » sur l'accueil (bouton Jouer grisé), « En développement » dans l'espace formateur, pas de classement. */
 export const SOON_GAMES: GameInfo[] = [];
 
-/* Salles autonomes, sans classement annuel ni gestion des salles par le formateur. */
+/* Jeux en direct (serveur ds-live) : salles créées par les élèves, sans gestion des salles par le formateur. */
 export const LIVE_GAMES: GameInfo[] = [
   {
     slug: "tag-tag",
@@ -131,3 +131,6 @@ export const LIVE_GAMES: GameInfo[] = [
     en: { name: "Tag-Tag", subject: "Chase", description: "The tag game: catch the runners… or escape the cat!", short: "The tag game: catch the runners… or escape the cat!" },
   },
 ];
+
+/** Tous les jeux qui comptent au classement et dans l'historique (salles gérées par le site, puis jeux en direct). */
+export const PLAYED_GAMES: GameInfo[] = [...GAMES, ...LIVE_GAMES];

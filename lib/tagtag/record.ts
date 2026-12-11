@@ -1,0 +1,56 @@
+/**
+ * Tag-Tag : fin de partie → points au classement et historique des élèves inscrits.
+ *
+ * Règle (choix de l'utilisateur, 2026-12-12) : seul le vainqueur (le plus de points de manche, ex æquo compris)
+ * gagne des points au classement, selon le nombre de manches : POINTS_PER_ROUND par manche.
+ * Les autres joueurs ont la partie dans leur historique, sans point. Si tout le monde est à égalité, personne ne gagne.
+ * Les invités n'ont ni points ni historique. Appelé par le serveur en direct (ds-live), jamais par Next.js.
+ */
+import { addHistory, placesBy } from "../history.ts";
+import { addFixedGame } from "../points.ts";
+import type { Room } from "./game.ts";
+import { POINTS_PER_ROUND } from "./rules.ts";
+
+export { POINTS_PER_ROUND };
+
+export const TAG_GAME = "tag-tag";
+
+/** Points au classement du vainqueur d'une partie de `rounds` manches. */
+export const winnerPoints = (rounds: number) => POINTS_PER_ROUND * rounds;
+
+export type TagOutcome = { n: number; result: "win" | "lose" | "draw"; place: number; points: number };
+
+/** Résultat de chaque joueur (sans rien enregistrer). */
+export function outcomes(r: Room): TagOutcome[] {
+  const ps = r.players;
+  const best = Math.max(...ps.map((p) => p.pts));
+  const allTied = ps.every((p) => p.pts === best);
+  const places = placesBy(ps, (p) => p.pts);
+  return ps.map((p, i) => {
+    const result = allTied ? "draw" : p.pts === best ? "win" : "lose";
+    return { n: p.n, result, place: places[i], points: result === "win" ? winnerPoints(r.rounds) : 0 };
+  });
+}
+
+/** Enregistre la partie terminée. `ids` : place du joueur → identifiant de compte (« invite:… » pour un invité). */
+export async function recordTagGame(r: Room, ids: Map<number, string>) {
+  const at = Date.now();
+  const res = outcomes(r);
+  await Promise.all(
+    res.map(async (o) => {
+      const id = ids.get(o.n);
+      const p = r.players.find((x) => x.n === o.n)!;
+      if (!id || id.startsWith("invite:")) return;
+      // tout est lu avant la première attente : l'hôte peut relancer la salle (scores remis à 0) entre-temps
+      const detail = `🐈 ${p.pts} pt${p.pts > 1 ? "s" : ""} · ${o.place}${o.place === 1 ? "er" : "e"} · ${r.rounds} manche${r.rounds > 1 ? "s" : ""}`;
+      const detailEn = `🐈 ${p.pts} pt${p.pts > 1 ? "s" : ""} · #${o.place} · ${r.rounds} round${r.rounds > 1 ? "s" : ""}`;
+      const entry = { game: TAG_GAME, room: `Salle ${r.code}`, at, result: o.result, players: r.players.length, detail, detailEn, place: o.place };
+      try {
+        const points = await addFixedGame(id, TAG_GAME, o.result, o.points, o.place);
+        await addHistory(id, { ...entry, points });
+      } catch (e) {
+        console.error("tag-tag historique", e); // ne jamais bloquer la partie pour ça
+      }
+    }),
+  );
+}

@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import AvatarView from "@/components/AvatarView";
 import StudentBar from "@/components/StudentBar";
 import { api, useSession } from "@/lib/client";
-import { GAMES } from "@/lib/games";
+import { PLAYED_GAMES as GAMES } from "@/lib/games";
 import { useLang } from "@/lib/i18n";
 import { Modal } from "@/components/common";
 import DogTimes from "@/components/dogshepherd/Times";
@@ -199,6 +199,7 @@ export default function Classement() {
                   {t("Les jeux longs rapportent plus, pour qu'une heure de jeu vaille à peu près autant partout : ", "Longer games are worth more, so an hour of play is worth about the same everywhere: ")}
                   {GAMES.filter((g) => GAME_COEF[g.slug]).map((g) => `${gameName(g.slug)} ×${GAME_COEF[g.slug]}`).join(", ")}.
                 </li>
+                <li>{t("Tag-Tag : seul le vainqueur de la partie marque, 3 pts par manche jouée (5 manches = 15 pts).", "Tag-Tag: only the game winner scores, 3 pts per round played (5 rounds = 15 pts).")}</li>
                 <li>
                   {t(
                     "Dog Shepherd (solo) : classement par temps dans chaque mode, seulement les parties sans brebis perdue. Les 10 premiers de chaque mode gagnent des points selon leur place (normal 500 → 50, facile la moitié, difficile × 1,5), et les perdent s'ils sont dépassés.",

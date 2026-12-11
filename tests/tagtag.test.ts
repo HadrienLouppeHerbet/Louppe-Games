@@ -70,3 +70,37 @@ test("Glissement le long d’un obstacle et limite du terrain", () => {
   move(p, -5, 0);
   assert.equal(p.x, R);
 });
+
+test("Fin de partie : seul le vainqueur marque, selon le nombre de manches", async () => {
+  const { outcomes, winnerPoints } = await import("../lib/tagtag/record.ts");
+  const r = room(3);
+  r.rounds = 5;
+  r.players[0].pts = 4;
+  r.players[1].pts = 3;
+  r.players[2].pts = 4;
+  const o = outcomes(r);
+  assert.deepEqual(o.map((x) => x.result), ["win", "lose", "win"]);
+  assert.deepEqual(o.map((x) => x.points), [winnerPoints(5), 0, winnerPoints(5)]);
+  assert.deepEqual(o.map((x) => x.place), [1, 3, 1]);
+  assert.ok(winnerPoints(7) > winnerPoints(1));
+  for (const p of r.players) p.pts = 2; // tout le monde à égalité : personne ne gagne
+  assert.ok(outcomes(r).every((x) => x.result === "draw" && x.points === 0));
+});
+
+test("Fin de partie : points et historique enregistrés pour les inscrits, rien pour les invités", async () => {
+  const { recordTagGame, winnerPoints } = await import("../lib/tagtag/record.ts");
+  const { getPoints } = await import("../lib/points.ts");
+  const { getHistory } = await import("../lib/history.ts");
+  const r = room(3);
+  r.rounds = 3;
+  r.players[0].pts = 3;
+  r.players[1].pts = 1;
+  r.players[2].pts = 2;
+  await recordTagGame(r, new Map([[0, "tt-gagnant"], [1, "tt-perdant"], [2, "invite:paul"]]));
+  assert.equal((await getPoints("tt-gagnant")).total, winnerPoints(3));
+  assert.equal((await getPoints("tt-gagnant")).games["tag-tag"].wins, 1);
+  assert.equal((await getPoints("tt-perdant")).total, 0);
+  assert.equal((await getPoints("tt-perdant")).games["tag-tag"].games, 1);
+  assert.equal((await getHistory("tt-perdant"))[0].result, "lose");
+  assert.equal((await getHistory("invite:paul")).length, 0);
+});

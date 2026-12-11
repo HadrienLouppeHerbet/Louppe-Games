@@ -7,7 +7,7 @@ import StudentBar from "@/components/StudentBar";
 import { Modal } from "@/components/common";
 import { allowsHat, animalOf, ANIMALS, hatOf, HATS, randomAvatar, type AvatarConfig } from "@/lib/avatar/avatar";
 import { downloadAvatar } from "@/lib/avatar/render";
-import { GAMES } from "@/lib/games";
+import { PLAYED_GAMES as GAMES } from "@/lib/games";
 import type { HistoryEntry } from "@/lib/history";
 import type { LeaderRow } from "@/lib/points";
 import { api, useAdminAway, useSession, type Session } from "@/lib/client";
