@@ -1,6 +1,6 @@
 "use client";
 /**
- * Dog Shepherd (solo) : choix du chien, du mode et de la carte (✓ sur les cartes déjà réussies dans ce mode),
+ * Dog Shepherd : choix solo ou multijoueur (multi pas encore ouvert), puis du chien, du mode et de la carte (✓ sur les cartes déjà réussies dans ce mode),
  * partie, puis résultat vérifié par le serveur. Les classements sont sur la page Classement.
  */
 import Link from "next/link";
@@ -54,8 +54,8 @@ export default function DogShepherd() {
   const [checking, setChecking] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [rules, setRules] = useState(false);
-  /** écran de choix en 2 étapes : 1 = chien et mode, 2 = carte (puis Jouer) */
-  const [stage, setStage] = useState<1 | 2>(1);
+  /** écran de choix en 3 étapes : 0 = solo ou multi, 1 = chien et mode, 2 = carte (puis Jouer) */
+  const [stage, setStage] = useState<0 | 1 | 2>(0);
   const [mine, setMine] = useState<Mine | null>(null);
 
   const loadMine = useCallback(() => {
@@ -145,9 +145,30 @@ export default function DogShepherd() {
         {err && <div className="error">{err}</div>}
         {result && <ResultCard result={result} onAgain={start} />}
 
-        {stage === 1 ? (
+        {stage === 0 ? (
         <section className="card stack">
-          <h2 className="ds-step">1. {t("Ton chien", "Your dog")}</h2>
+          <h2 className="ds-step">1. {t("Seul ou à plusieurs ?", "Alone or with others?")}</h2>
+          <div className="ds-choices ds-players">
+            <button className="ds-choice ds-mode" onClick={() => setStage(1)}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/dog-shepherd/modes/solo.webp" alt="" className="ds-modeimg" />
+              <b className="ds-dogname">{t("Solo", "Solo")}</b>
+              <span className="small muted">{t("Toi et ton chien", "You and your dog")}</span>
+            </button>
+            <button className="ds-choice ds-mode ds-soon" disabled aria-disabled="true">
+              <span className="ds-soonart">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src="/dog-shepherd/modes/multi.webp" alt="" className="ds-modeimg" />
+                <span className="soon-stamp">{t("Bientôt", "Soon")}</span>
+              </span>
+              <b className="ds-dogname">{t("Multijoueur", "Multiplayer")}</b>
+              <span className="small muted">{t("Pas encore disponible", "Not available yet")}</span>
+            </button>
+          </div>
+        </section>
+        ) : stage === 1 ? (
+        <section className="card stack">
+          <h2 className="ds-step">2. {t("Ton chien", "Your dog")}</h2>
           <div className="ds-choices">
             {DOGS.map((d) => (
               <button key={d.id} className={`ds-choice ${dog === d.id ? "active" : ""}`} aria-pressed={dog === d.id} onClick={() => setDog(d.id)}>
@@ -158,7 +179,7 @@ export default function DogShepherd() {
             ))}
           </div>
 
-          <h2 className="ds-step">2. {t("Le mode", "The mode")}</h2>
+          <h2 className="ds-step">3. {t("Le mode", "The mode")}</h2>
           <div className="ds-choices ds-modes4">
             {ALL_MODES.map((m) => {
               const n = mine && m !== "concours" ? MAPS.filter((x) => mine[m][x.id] !== undefined).length : null;
@@ -173,12 +194,15 @@ export default function DogShepherd() {
             })}
           </div>
 
-          <button className="btn block" onClick={() => setStage(2)}>{t("Suivant", "Next")} →</button>
+          <div className="ds-nav">
+            <button className="btn ghost" onClick={() => setStage(0)}>← {t("Retour", "Back")}</button>
+            <button className="btn" onClick={() => setStage(2)}>{t("Suivant", "Next")} →</button>
+          </div>
         </section>
         ) : (
         <section className="card stack">
           <div className="row between">
-            <h2 className="ds-step">3. {t("La carte", "The map")} <span className="small muted">· {DOGS.find((d) => d.id === dog)?.name} · {MODE_INFO[mode][lang]}</span></h2>
+            <h2 className="ds-step">4. {t("La carte", "The map")} <span className="small muted">· {DOGS.find((d) => d.id === dog)?.name} · {MODE_INFO[mode][lang]}</span></h2>
           </div>
           {contest && (
             <p className="small muted" style={{ margin: 0 }}>

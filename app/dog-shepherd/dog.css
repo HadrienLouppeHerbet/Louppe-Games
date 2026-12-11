@@ -18,6 +18,14 @@
 .ds-choices.ds-modes4 { grid-template-columns: repeat(4, 1fr); }
 /* illustration du mode : carrée, coins arrondis */
 .ds-modeimg { width: 100%; max-width: 135px; aspect-ratio: 1; object-fit: cover; border-radius: 10px; display: block; }
+/* première étape : Solo ou Multijoueur, deux grandes cartes ; le multi est grisé avec le tampon « Bientôt » */
+.ds-choices.ds-players { grid-template-columns: repeat(2, 1fr); max-width: 560px; margin: 0 auto; width: 100%; }
+.ds-players .ds-modeimg { max-width: 230px; }
+.ds-soon { cursor: not-allowed; opacity: .85; }
+.ds-soon:hover { border-color: var(--glass-line); }
+.ds-soonart { position: relative; display: block; width: 100%; max-width: 230px; }
+.ds-soon .ds-modeimg { filter: grayscale(.35) brightness(.85); }
+.ds-soon .soon-stamp { font-size: clamp(1rem, 3.5vw, 1.6rem); }
 /* étape carte : Retour à gauche, Jouer qui prend le reste */
 .ds-nav { display: flex; gap: 10px; }
 .ds-nav .btn:last-child { flex: 1; }

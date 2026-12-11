@@ -7,7 +7,7 @@ out
 *.tsbuildinfo
 next-env.d.ts
 
-# images sources (versions web dans public/games)
+# images et zips sources fournis, rangés par jeu dans asets/ (versions web dans public/)
 img/
 regle jeux/
 asets/
