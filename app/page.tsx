@@ -44,8 +44,8 @@ function Login() {
 
       <div className="card snowcap">
         <div className="tabs">
-          <button className={tab === "eleve" ? "active" : ""} onClick={() => setTab("eleve")}>🎒 {t("Élève", "Student")}</button>
-          <button className={tab === "formateur" ? "active" : ""} onClick={() => setTab("formateur")}>🎓 {t("Formateur", "Teacher")}</button>
+          <button className={tab === "eleve" ? "active" : ""} onClick={() => setTab("eleve")}>🎒 {t("Utilisateur", "User")}</button>
+          <button className={tab === "formateur" ? "active" : ""} onClick={() => setTab("formateur")}>🎓 {t("Admin", "Admin")}</button>
         </div>
         {tab === "eleve" ? <StudentArea /> : <TeacherLogin totp={!!session?.totp} configured={session?.configured ?? true} />}
       </div>
@@ -75,8 +75,8 @@ function StudentArea() {
   return (
     <>
       <div className="seg" role="tablist">
-        <button type="button" className={mode === "invite" ? "active" : ""} onClick={() => choose("invite")}>👋 {t("Élève invité", "Guest student")}</button>
-        <button type="button" className={mode === "inscrit" ? "active" : ""} onClick={() => choose("inscrit")}>🪪 {t("Élève inscrit", "Registered student")}</button>
+        <button type="button" className={mode === "invite" ? "active" : ""} onClick={() => choose("invite")}>👋 {t("Invité", "Guest")}</button>
+        <button type="button" className={mode === "inscrit" ? "active" : ""} onClick={() => choose("inscrit")}>🪪 {t("Membre MFR", "MFR member")}</button>
       </div>
       {mode === "invite" ? <StudentLogin /> : <RegisteredLogin />}
     </>
