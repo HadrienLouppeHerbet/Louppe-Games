@@ -116,15 +116,18 @@ export const GAMES: GameInfo[] = [
 ];
 
 /** Jeux en cours de développement : « Bientôt » sur l'accueil (bouton Jouer grisé), « En développement » dans l'espace formateur, pas de classement. */
-export const SOON_GAMES: GameInfo[] = [
+export const SOON_GAMES: GameInfo[] = [];
+
+/* Salles autonomes, sans classement annuel ni gestion des salles par le formateur. */
+export const LIVE_GAMES: GameInfo[] = [
   {
     slug: "tag-tag",
     name: "Tag-Tag",
-    subject: "Bientôt",
+    subject: "Poursuite",
     description: "Le jeu du chat : attrape les fuyards… ou échappe au chat !",
     short: "Le jeu du chat : attrape les fuyards… ou échappe au chat !",
     emoji: "🐈",
     image: "/games/tagtag.webp",
-    en: { name: "Tag-Tag", subject: "Coming soon", description: "The tag game: catch the runners… or escape the cat!", short: "The tag game: catch the runners… or escape the cat!" },
+    en: { name: "Tag-Tag", subject: "Chase", description: "The tag game: catch the runners… or escape the cat!", short: "The tag game: catch the runners… or escape the cat!" },
   },
 ];

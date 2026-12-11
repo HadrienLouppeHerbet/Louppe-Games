@@ -1,0 +1,343 @@
+"use client";
+import { useEffect, useRef, useState, useCallback } from "react";
+import { useLang } from "@/lib/i18n";
+import { useSession, useAdminAway, api } from "@/lib/client";
+import StudentBar from "@/components/StudentBar";
+import { LIVE_PATH, LIVE_PORT } from "@/lib/dogshepherd/live/protocol";
+import { animals, type Room } from "@/lib/tagtag/game";
+import { renderer, picture } from "./draw";
+import "./tag.css";
+
+type Frame = { room: Room; me: number; now: number; stamp: number };
+type Summary = { code: string; host: string; count: number; cap: number };
+export default function Tag() {
+  const { session } = useSession();
+  useAdminAway(session);
+  const { t } = useLang();
+  const socket = useRef<WebSocket | null>(null);
+  const [state, set] = useState<Frame | null>(null),
+    [list, rooms] = useState<Summary[]>([]),
+    [code, change] = useState(""),
+    [status, info] = useState("connecting"),
+    [err, error] = useState(false);
+  const [cap, size] = useState(4),
+    [rounds, round] = useState(5),
+    [seconds, duration] = useState(60);
+  const send = useCallback((m: object) => {
+    if (socket.current?.readyState === 1) socket.current.send(JSON.stringify(m));
+  }, []);
+  useEffect(() => {
+    let alive = true,
+      timer = 0;
+    async function connect() {
+      try {
+        const { ticket } = await api<{ ticket: string }>("/api/tag-tag/ticket", { method: "POST" });
+        if (!alive) return;
+        const l = location;
+        const ws = (socket.current = new WebSocket(
+          (l.protocol === "https:" ? "wss://" : "ws://") +
+            (l.port === "3000" ? l.hostname + ":" + LIVE_PORT : l.host) +
+            LIVE_PATH +
+            "/tag-tag",
+        ));
+        ws.onopen = () => ws.send(JSON.stringify({ ticket }));
+        ws.onmessage = (e) => {
+          const m = JSON.parse(e.data);
+          if (m.ok) info("ok");
+          if (m.error) error(true);
+          if (m.list) {
+            rooms(m.list);
+            set(null);
+          }
+          if (m.room) {
+            set({ ...m, stamp: performance.now() });
+            error(false);
+          }
+        };
+        ws.onclose = (e) => {
+          if (!alive) return;
+          if (e.code === 4001) {
+            set(null);
+            info("other");
+            return;
+          }
+          info("offline");
+          timer = window.setTimeout(connect, 1600);
+        };
+      } catch {
+        if (alive) {
+          info("login");
+          timer = window.setTimeout(connect, 4000);
+        }
+      }
+    }
+    connect();
+    return () => {
+      alive = false;
+      clearTimeout(timer);
+      socket.current?.close();
+    };
+  }, []);
+  const r = state?.room,
+    me = state?.me,
+    host = r?.players[0]?.n === me;
+  const message =
+    status === "ok"
+      ? ""
+      : status === "other"
+        ? t("Compte ouvert ailleurs.", "Account active elsewhere.")
+        : status === "login"
+          ? t("Vérifie ta connexion au site.", "Check your login.")
+          : t("Connexion au serveur…", "Connecting…");
+  if (state && r && r.phase !== "wait" && r.phase !== "end")
+    return <Arena frame={state} send={send} message={message} />;
+  const end = r?.phase === "end";
+  return (
+    <>
+      <StudentBar session={session} back={{ href: "/jeux", label: t("← Jeux", "← Games") }} />
+      <main className="tt">
+        <div className="ttHero">
+          <div>
+            <small>LOUPPE GAMES</small>
+            <strong>
+              TAG<span> TAG</span>
+            </strong>
+            {t("Échappe au chat !", "Escape the cat!")}
+          </div>
+          <img src="/games/tagtag.webp" alt="" />
+        </div>
+        {message && <p role="status">{message}</p>}
+        {!r ? (
+          <>
+            <p>
+              {t(
+                "Touche un joueur pour lui passer le rôle du chat. À la fin de chaque manche, tout le monde gagne 1 point, sauf le chat.",
+                "Touch another player to pass the tag. Everyone except the cat earns 1 point per round.",
+              )}
+            </p>
+            <section>
+              <h2>{t("Créer une salle", "Create a room")}</h2>
+              <div className="ttRow">
+                {[
+                  [t("Joueurs", "Players"), cap, size, animals.map((_, i) => i + 1).slice(1)],
+                  [t("Manches", "Rounds"), rounds, round, [1, 3, 5, 7]],
+                  [t("Durée", "Time"), seconds, duration, [30, 60, 90, 120]],
+                ].map(([label, v, f, options], i) => (
+                  <label key={i}>
+                    {String(label)}
+                    <select value={Number(v)} onChange={(e) => (f as (n: number) => void)(+e.target.value)}>
+                      {(options as number[]).map((n) => (
+                        <option key={n} value={n}>
+                          {n}
+                          {i === 2 ? " s" : ""}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                ))}
+              </div>
+              <button disabled={!!message} onClick={() => send({ t: "create", cap, rounds, seconds })}>
+                {t("Créer la salle", "Create room")}
+              </button>
+            </section>
+            <section>
+              <h2>{t("Rejoindre une salle", "Join a room")}</h2>
+              <form
+                className="ttRow"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  send({ t: "join", code });
+                }}
+              >
+                <input
+                  aria-label="Code"
+                  placeholder="Code"
+                  inputMode="numeric"
+                  maxLength={5}
+                  value={code}
+                  onChange={(e) => {
+                    change(e.target.value.replace(/\D/g, ""));
+                    error(false);
+                  }}
+                />
+                <button disabled={!!message || code.length !== 5}>{t("Rejoindre", "Join")}</button>
+              </form>
+              {err && <p role="alert">{t("Salle introuvable ou complète.", "Room full or unavailable.")}</p>}
+              {list.map((s) => (
+                <button className="ttAlt" key={s.code} onClick={() => send({ t: "join", code: s.code })}>
+                  {s.host} · {s.code}　{s.count}/{s.cap} →
+                </button>
+              ))}
+            </section>
+          </>
+        ) : (
+          <>
+            <section>
+              <small>{end ? t("CLASSEMENT FINAL", "FINAL SCORES") : t("CODE DE LA SALLE", "ROOM CODE")}</small>
+              <h2>
+                {end
+                  ? "🏆 " +
+                    r.players
+                      .filter((p) => p.pts === Math.max(...r.players.map((q) => q.pts)))
+                      .map((p) => p.name)
+                      .join(" · ")
+                  : r.code}
+              </h2>
+              <p>
+                {r.players.length}/{r.cap} {t("joueurs", "players")} · {r.rounds} × {r.seconds} s
+              </p>
+              {[...r.players]
+                .sort((a, b) => b.pts - a.pts)
+                .map((p) => (
+                  <div className="ttPlayer" key={p.n}>
+                    <img src={picture(p.n)} alt="" />
+                    <b>
+                      {p.name}
+                      {p.n === me ? t(" (toi)", " (you)") : ""}
+                    </b>
+                    {p.away ? "…" : end ? p.pts + " pt" : p === r.players[0] ? t("Hôte", "Host") : "✓"}
+                  </div>
+                ))}
+              {host ? (
+                <button
+                  disabled={!!message || (!end && (r.players.length !== r.cap || r.players.some((p) => p.away)))}
+                  onClick={() => send({ t: end ? "reset" : "start" })}
+                >
+                  {end ? t("Rejouer", "Play again") : t("Lancer la partie", "Start game")}
+                </button>
+              ) : (
+                <p>{t("En attente de l’hôte…", "Waiting for host…")}</p>
+              )}
+              <button className="ttAlt" onClick={() => send({ t: "leave" })}>
+                {t("Quitter la salle", "Leave room")}
+              </button>
+            </section>
+          </>
+        )}
+      </main>
+    </>
+  );
+}
+function Arena({ frame, send, message }: { frame: Frame; send: (m: object) => void; message: string }) {
+  const { lang, t } = useLang(),
+    canvas = useRef<HTMLCanvasElement>(null),
+    latest = useRef(frame),
+    stick = useRef({ x: 0, y: 0 }),
+    knob = useRef<HTMLDivElement>(null);
+  latest.current = frame;
+  const { room: r, me, now } = frame;
+  const cat = r.players.find((p) => p.n === r.cat),
+    self = r.players.find((p) => p.n === me)!;
+  const left = Math.max(0, Math.ceil((r.until - now) / 1000));
+  useEffect(() => {
+    const draw = renderer(canvas.current!),
+      keys = new Set<string>();
+    let raf = 0;
+    function paint(time: number) {
+      const f = latest.current;
+      draw(f.room, f.me, time, f.now + time - f.stamp, lang === "en");
+      raf = requestAnimationFrame(paint);
+    }
+    raf = requestAnimationFrame(paint);
+    const down = (e: KeyboardEvent) => {
+      if (e.key.startsWith("Arrow")) e.preventDefault();
+      keys.add(e.key.toLowerCase());
+    };
+    const up = (e: KeyboardEvent) => {
+      keys.delete(e.key.toLowerCase());
+    };
+    const stop = () => {
+      keys.clear();
+      stick.current = { x: 0, y: 0 };
+      if (knob.current) knob.current.style.transform = "none";
+      send({ t: "move", x: 0, y: 0 });
+    };
+    window.addEventListener("keydown", down);
+    window.addEventListener("keyup", up);
+    window.addEventListener("blur", stop);
+    const has = (...k: string[]) => Number(k.some((a) => keys.has(a)));
+    const id = setInterval(() => {
+      const x = has("arrowright", "d") - has("arrowleft", "q", "a"),
+        y = has("arrowdown", "s") - has("arrowup", "z", "w");
+      const v = x || y ? { x, y } : stick.current;
+      if (knob.current) knob.current.style.transform = "translate(" + v.x * 30 + "px," + v.y * 30 + "px)";
+      send({ t: "move", ...v });
+    }, 40);
+    return () => {
+      cancelAnimationFrame(raf);
+      clearInterval(id);
+      window.removeEventListener("keydown", down);
+      window.removeEventListener("keyup", up);
+      window.removeEventListener("blur", stop);
+    };
+  }, [lang, send]);
+  function point(e: React.PointerEvent<HTMLDivElement>) {
+    const b = e.currentTarget.getBoundingClientRect(),
+      x = e.clientX - b.left - b.width / 2,
+      y = e.clientY - b.top - b.height / 2,
+      d = Math.max(32, Math.hypot(x, y));
+    stick.current = { x: x / d, y: y / d };
+  }
+  const paused =
+    message || (r.players.some((p) => p.away) ? t("Pause · reconnexion…", "Paused · reconnecting…") : "");
+  return (
+    <div className="ttFull">
+      <div className="ttArena">
+        <canvas ref={canvas} />
+        <div className="ttHud">
+          <button
+            aria-label={t("Quitter", "Leave")}
+            onClick={() => {
+              if (confirm(t("Quitter la partie ?", "Leave game?"))) send({ t: "leave" });
+            }}
+          >
+            ×
+          </button>
+          <b>
+            {t("Manche", "Round")} {r.round}/{r.rounds}
+          </b>
+          <strong style={{ color: left <= 10 ? "#ff9b72" : "#ffe698" }}>
+            {r.phase === "play" ? Math.floor(left / 60) + ":" + String(left % 60).padStart(2, "0") : "–:––"}
+          </strong>
+          <b>{self.pts} pt</b>
+        </div>
+        <div className={"ttRole " + (me === r.cat ? "hot" : "")}>
+          {me === r.cat ? t("Tu es le chat !", "You’re it!") : t("Chat · ", "It · ") + cat?.name}
+        </div>
+        {(paused || r.phase !== "play") && (
+          <div className="ttBanner">
+            {paused ||
+              (r.phase === "ready" ? (
+                <>
+                  {t("Départ dans ", "Starting in ")}
+                  {left}
+                  <small>{t("Joystick ou flèches / ZQSD", "Joystick or arrows / WASD")}</small>
+                </>
+              ) : (
+                <>
+                  {me === r.cat ? t("Chat ! +0 pt", "It! +0 pt") : "+1 pt"}
+                  <small>
+                    {t("Prochaine manche dans ", "Next round in ")}
+                    {left} s
+                  </small>
+                </>
+              ))}
+          </div>
+        )}
+        <div
+          className="ttStick"
+          onPointerDown={(e) => {
+            e.currentTarget.setPointerCapture(e.pointerId);
+            point(e);
+          }}
+          onPointerMove={(e) => {
+            if (e.currentTarget.hasPointerCapture(e.pointerId)) point(e);
+          }}
+          onLostPointerCapture={() => (stick.current = { x: 0, y: 0 })}
+        >
+          <div ref={knob} />
+        </div>
+      </div>
+    </div>
+  );
+}

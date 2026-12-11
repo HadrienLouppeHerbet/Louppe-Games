@@ -5,9 +5,10 @@ import { useEffect, useRef, useState } from "react";
 import AvatarView from "@/components/AvatarView";
 import StudentBar from "@/components/StudentBar";
 import { api, useAdminAway, useSession } from "@/lib/client";
-import { GAMES, SOON_GAMES } from "@/lib/games";
+import { GAMES as CORE, LIVE_GAMES, SOON_GAMES } from "@/lib/games";
 
 /** jeux de l'accueil : les jouables, puis les annoncés (« Bientôt ») */
+const GAMES = [...CORE, ...LIVE_GAMES];
 const HOME = [...GAMES, ...SOON_GAMES];
 const isSoon = (slug: string) => SOON_GAMES.some((g) => g.slug === slug);
 import { useLang } from "@/lib/i18n";

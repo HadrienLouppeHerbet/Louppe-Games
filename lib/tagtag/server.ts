@@ -1,0 +1,196 @@
+import { WebSocketServer, type WebSocket } from "ws";
+import { randomInt } from "node:crypto";
+import { readTicket, type TicketUser } from "../dogshepherd/live/ticket.ts";
+import { ready, step, type Input, type Room, type Player, animals } from "./game.ts";
+
+type Session = { user: TicketUser; ws: WebSocket; room?: Room; p?: Player };
+export function tagServer() {
+  const server = new WebSocketServer({ noServer: true, maxPayload: 4096 });
+  const rooms = new Map<string, Room>(),
+    users = new Map<string, Session>(),
+    controls = new WeakMap<Room, Map<number, Input>>();
+  const send = (ws: WebSocket, data: unknown) => {
+    if (ws.readyState === 1 && ws.bufferedAmount < 64000) ws.send(JSON.stringify(data));
+  };
+  function leave(s: Session) {
+    const r = s.room,
+      p = s.p;
+    if (!r || !p) return;
+    controls.get(r)?.delete(p.n);
+    r.players = r.players.filter((q) => q !== p);
+    if (!r.players.length) rooms.delete(r.code);
+    else if (r.phase !== "wait" && r.phase !== "end") {
+      if (r.players.length < 2) {
+        r.phase = "wait";
+        r.round = 0;
+        r.players[0].pts = 0;
+      } else if (r.cat === p.n) {
+        r.cat = r.players.find((q) => !q.away)?.n ?? r.players[0].n;
+        r.lock = Date.now() + 1450;
+      }
+    }
+    s.room = undefined;
+    s.p = undefined;
+  }
+  function join(s: Session, r: Room) {
+    const n = animals.findIndex((_, i) => !r.players.some((p) => p.n === i));
+    s.p = { n, name: s.user.name, x: 0, y: 0, pts: 0, away: 0 };
+    r.players.push(s.p);
+    s.room = r;
+  }
+  server.on("connection", (ws) => {
+    let s: Session | undefined,
+      at = Date.now(),
+      count = 0,
+      lastAction = 0;
+    const timeout = setTimeout(() => {
+      if (!s) ws.close(4003);
+    }, 6000);
+    ws.on("error", () => ws.terminate());
+    ws.on("message", (raw) => {
+      const now = Date.now();
+      if (now - at >= 1000) {
+        at = now;
+        count = 0;
+      }
+      if (++count > 60) return;
+      let m;
+      try {
+        m = JSON.parse(String(raw));
+      } catch {
+        return;
+      }
+      if (!m || typeof m !== "object") return;
+      if (!s) {
+        const user = readTicket(m.ticket);
+        if (!user) return ws.close(4003);
+        s = users.get(user.id);
+        if (s) {
+          s.ws.close(4001);
+          s.ws = ws;
+          if (s.p) s.p.away = 0;
+        } else {
+          s = { user, ws };
+          users.set(user.id, s);
+        }
+        send(ws, { ok: true });
+        return;
+      }
+      if (s.ws !== ws) return;
+      const r = s.room;
+      if (m.t === "move") {
+        if (r && s.p && Number.isFinite(m.x) && Number.isFinite(m.y) && Math.abs(m.x) <= 1 && Math.abs(m.y) <= 1)
+          controls.get(r)!.set(s.p.n, { x: m.x, y: m.y, at: now });
+        return;
+      }
+      if (now - lastAction < 100 && m.t !== "leave") return;
+      lastAction = now;
+      if (m.t === "leave") {
+        leave(s);
+        return;
+      }
+      if (!r) {
+        if (
+          m.t === "create" &&
+          Number.isInteger(m.cap) &&
+          m.cap >= 2 &&
+          m.cap <= animals.length &&
+          [1, 3, 5, 7].includes(m.rounds) &&
+          [30, 60, 90, 120].includes(m.seconds)
+        ) {
+          let code;
+          do {
+            code = String(randomInt(10000, 100000));
+          } while (rooms.has(code));
+          const room: Room = {
+            code,
+            cap: m.cap,
+            rounds: m.rounds,
+            seconds: m.seconds,
+            players: [],
+            phase: "wait",
+            round: 0,
+            cat: -1,
+            until: 0,
+            lock: 0,
+            first: 0,
+          };
+          rooms.set(code, room);
+          controls.set(room, new Map());
+          join(s, room);
+        } else if (m.t === "join") {
+          const room = rooms.get(m.code);
+          if (room && room.phase === "wait" && room.players.length < room.cap) join(s, room);
+          else send(ws, { error: true });
+        }
+      } else if (s.p === r.players[0]) {
+        if (
+          m.t === "start" &&
+          r.phase === "wait" &&
+          r.players.length === r.cap &&
+          r.players.every((p) => !p.away)
+        ) {
+          r.first = randomInt(r.cap);
+          ready(r, now);
+        }
+        if (m.t === "reset" && r.phase === "end") {
+          r.phase = "wait";
+          r.round = 0;
+          for (const p of r.players) p.pts = 0;
+        }
+      }
+    });
+    ws.on("close", () => {
+      clearTimeout(timeout);
+      if (!s || s.ws !== ws) return;
+      if (s.p) s.p.away = Date.now();
+      else users.delete(s.user.id);
+    });
+  });
+  let last = Date.now(),
+    tick = 0;
+  const loop = setInterval(() => {
+    const now = Date.now(),
+      ms = Math.min(100, now - last);
+    last = now;
+    tick++;
+    for (const [id, s] of users)
+      if (s.p?.away && now - s.p.away > 20000) {
+        leave(s);
+        users.delete(id);
+      }
+    for (const r of rooms.values()) {
+      if (r.players.some((p) => p.away)) {
+        r.until += ms;
+        r.lock += ms;
+        continue;
+      }
+      for (let i = 0; i < ms; i += 25) step(r, controls.get(r)!, now, Math.min(25, ms - i) / 1000);
+    }
+    if (tick % 2) return;
+    const list = [...rooms.values()]
+      .filter((r) => r.phase === "wait" && r.players.length < r.cap)
+      .map((r) => ({ code: r.code, host: r.players[0].name.split(" ")[0], count: r.players.length, cap: r.cap }));
+    for (const s of users.values()) {
+      if (s.room) {
+        if (s.room.phase === "play" || tick % 8 === 0) send(s.ws, { room: s.room, me: s.p!.n, now });
+      } else if (tick % 12 === 0) send(s.ws, { list });
+    }
+  }, 25);
+  const alive = new WeakSet<WebSocket>();
+  server.on("connection", (ws) => {
+    alive.add(ws);
+    ws.on("pong", () => alive.add(ws));
+  });
+  const ping = setInterval(() => {
+    for (const ws of server.clients) {
+      if (!alive.delete(ws)) ws.terminate();
+      else ws.ping();
+    }
+  }, 8000);
+  server.on("close", () => {
+    clearInterval(loop);
+    clearInterval(ping);
+  });
+  return server;
+}
