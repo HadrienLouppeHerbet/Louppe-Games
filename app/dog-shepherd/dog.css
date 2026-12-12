@@ -35,6 +35,19 @@
 .ds-map img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 9px; display: block; }
 .ds-map { position: relative; }
 .ds-map span { font-weight: 700; font-size: .9rem; }
+/* Visionnage des records */
+.ds-replays { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
+.ds-replay { display: flex; flex-direction: column; gap: 6px; cursor: default; }
+.ds-replay .btn { align-self: stretch; }
+.ds-holder { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.ds-holder > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ds-holder span { font-weight: 400; }
+.ds-holder b { font-weight: 800; }
+.ds-rec-time { font-variant-numeric: tabular-nums; }
+.ds-vcr { flex: none; display: flex; align-items: center; gap: 10px; position: relative; z-index: 10; padding: 2px 0 4px; }
+.ds-vcr input[type="range"] { flex: 1; min-width: 0; accent-color: var(--glow); }
+.ds-vcr .btn { flex: none; }
+.ds-speeds { flex: none; display: flex; gap: 4px; }
 .ds-map .ds-done { position: absolute; top: 10px; right: 10px; padding: 2px 7px; border-radius: 999px; background: var(--green); color: #052a18; font-size: .75rem; font-weight: 800; font-variant-numeric: tabular-nums; }
 .ds-progress { font-size: .78rem; font-weight: 800; color: var(--muted); }
 .ds-progress.full { color: var(--green); }

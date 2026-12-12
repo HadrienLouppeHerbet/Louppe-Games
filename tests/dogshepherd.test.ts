@@ -199,7 +199,7 @@ test("Dog Shepherd : temps affiché", () => {
 });
 
 test("Dog Shepherd serveur : rejeu, refus des parties trafiquées, classement et points", async () => {
-  const { startRun, finishRun, ranking, dogStats, progress, removeBest } = await import("../lib/dogshepherd/records.ts");
+  const { startRun, finishRun, ranking, dogStats, progress, removeBest, getReplay, mapRecords } = await import("../lib/dogshepherd/records.ts");
   const { kv } = await import("../lib/store.ts");
   // partie lancée « il y a 10 minutes » (le temps rejoué ne peut pas dépasser le temps écoulé)
   const play = async (sid: string, ago = 600_000) => {
@@ -232,6 +232,16 @@ test("Dog Shepherd serveur : rejeu, refus des parties trafiquées, classement et
   assert.equal(res.rank, null);
   assert.equal((await ranking("facile")).length, 0);
   assert.equal((await progress("eleve-b")).facile["07-lande"], res.ticks);
+  // visionnage : la partie du record est gardée, et la rejouer redonne le même temps
+  const rep = (await getReplay("facile", "07-lande"))!;
+  assert.equal(rep.sid, "eleve-b");
+  assert.equal(replay({ mapId: rep.map, mode: rep.mode, seed: rep.seed, dog: rep.dog }, rep.log).over!.tick, res.ticks);
+  // un record plus ancien, sans partie enregistrée : affiché « pas de vidéo »
+  await kv.set("ds:times:facile", { ...(await kv.get<object>("ds:times:facile")), "eleve-old": { "03-berge": { ticks: 700, dog: "border_collie", at: 1 } } });
+  const recs = await mapRecords();
+  assert.deepEqual(recs.facile.map((c) => [c.map, c.sid, c.video]).sort(), [["03-berge", "eleve-old", false], ["07-lande", "eleve-b", true]]);
+  assert.equal(await getReplay("facile", "03-berge"), null);
+  assert.equal(await getReplay("normal", "07-lande"), null);
 
   // les 6 autres cartes déjà réussies (posées à la main), puis la lande rejouée : classé sur la moyenne des 7
   const t = (await kv.get<Record<string, Record<string, unknown>>>("ds:times:facile"))!;
@@ -252,6 +262,9 @@ test("Dog Shepherd serveur : rejeu, refus des parties trafiquées, classement et
   // formateur : retirer un temps → plus classé
   await removeBest("facile", "eleve-b", "02-alpage");
   assert.equal((await ranking("facile")).length, 0);
+  // temps du record retiré : sa partie n'est plus proposée
+  await removeBest("facile", "eleve-b", "07-lande");
+  assert.equal(await getReplay("facile", "07-lande"), null);
 
   // anciens temps (un seul par mode) : repris comme meilleur temps de leur carte
   await kv.set("ds:best:normal", { "eleve-z": { ticks: 1234, map: "03-berge", dog: "border_collie", at: 1 } });

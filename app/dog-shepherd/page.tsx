@@ -7,6 +7,8 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import StudentBar from "@/components/StudentBar";
 import Play, { type PlayResult } from "@/components/dogshepherd/Play";
+import ReplayPlayer, { type ReplayData } from "@/components/dogshepherd/ReplayPlayer";
+import Replays from "@/components/dogshepherd/Replays";
 import { landscape } from "@/components/dogshepherd/landscape";
 import { api, useAdminAway, useSession } from "@/lib/client";
 import { useLang } from "@/lib/i18n";
@@ -40,6 +42,9 @@ export default function DogShepherd() {
   /** écran de choix en 3 étapes : 0 = solo ou multi, 1 = chien et mode, 2 = carte (puis Jouer) */
   const [stage, setStage] = useState<0 | 1 | 2>(0);
   const [mine, setMine] = useState<Mine | null>(null);
+  /** onglet Visionnage (records de chaque carte) et partie en cours de visionnage */
+  const [viewing, setViewing] = useState(false);
+  const [replay, setReplay] = useState<ReplayData | null>(null);
 
   const loadMine = useCallback(() => {
     api<{ mine: Mine | null }>("/api/dog-shepherd/ranking").then((d) => setMine(d.mine), () => {});
@@ -101,6 +106,13 @@ export default function DogShepherd() {
       </main>
     );
 
+  if (replay)
+    return (
+      <main className="ds-page ds-playing">
+        <ReplayPlayer data={replay} onClose={() => setReplay(null)} />
+      </main>
+    );
+
   const contest = mode === "concours";
   const done: Record<string, number> = (isClassic(mode) && mine?.[mode]) || {};
   const doneCount = MAPS.filter((m) => done[m.id] !== undefined).length;
@@ -119,6 +131,7 @@ export default function DogShepherd() {
           <h1 style={{ marginBottom: 4 }}>🐕 Dog Shepherd</h1>
           <div className="row" style={{ justifyContent: "center", marginTop: 10 }}>
             <button className="btn ghost small" aria-expanded={rules} onClick={() => setRules((r) => !r)}>📜 {rules ? t("Cacher les règles", "Hide the rules") : t("Voir les règles", "See the rules")}</button>
+            <button className={`btn small ${viewing ? "" : "ghost"}`} aria-pressed={viewing} onClick={() => setViewing((v) => !v)}>🎬 {viewing ? t("Retour au jeu", "Back to the game") : t("Visionnage", "Replays")}</button>
             <Link href="/classement" className="btn ghost small">🏆 {t("Classement", "Leaderboard")}</Link>
           </div>
         </section>
@@ -128,7 +141,9 @@ export default function DogShepherd() {
         {err && <div className="error">{err}</div>}
         {result && <ResultCard result={result} onAgain={start} />}
 
-        {stage === 0 ? (
+        {viewing ? (
+          <Replays onWatch={setReplay} />
+        ) : stage === 0 ? (
         <section className="card stack">
           <h2 className="ds-step">1. {t("Seul ou à plusieurs ?", "Alone or with others?")}</h2>
           <div className="ds-choices ds-players">
