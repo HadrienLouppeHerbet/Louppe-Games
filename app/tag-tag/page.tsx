@@ -392,6 +392,11 @@ function Arena({ frame, send, message }: { frame: Frame; send: (m: object) => vo
             {self.pts} pt{bonus ? " ×" + SEEN_BONUS : ""}
           </b>
         </div>
+        {r.near !== undefined && (
+          <div className="ttCompass" title={t("Joueur le plus proche", "Nearest player")}>
+            <div style={{ transform: `rotate(${r.near}rad)` }} />
+          </div>
+        )}
         <div className={"ttRole " + (me === r.cat ? "hot" : "")}>
           <img src={CAT_PORTRAIT} alt="" />
           {me === r.cat ? t("Tu es le chat !", "You’re it!") : t("Chat · ", "It · ") + cat?.name}

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { canTouch, defaultModel, eyesOnCat, dress, mapOf, move, ready, sees, step, view, type Player, type Room } from "../lib/tagtag/game.ts";
+import { canTouch, defaultModel, eyesOnCat, nearest, dress, mapOf, move, ready, sees, step, view, type Player, type Room } from "../lib/tagtag/game.ts";
 import { FERME, R as FR, blocks } from "../lib/tagtag/maps/ferme.ts";
 import { MAPS } from "../lib/tagtag/maps/index.ts";
 import { INSIDE, MFR_MAP, OUTSIDE, ROOMS } from "../lib/tagtag/maps/mfr.ts";
@@ -423,4 +423,25 @@ test("Tag-Tag robots : ils bougent, le chat-robot touche, personne ne traverse l
     assert.ok(r.players.every((p, i) => Math.hypot(p.x - start[i][0], p.y - start[i][1]) > 20), `${map} : un robot n'a pas bougé`);
     assert.ok(cats.size >= 2, `${map} : le chat-robot n'a touché personne`);
   }
+});
+
+test("Boussole : seul le chat reçoit la direction du fuyard le plus proche, même caché, jamais sa position", () => {
+  const r = room(3, "mfr"),
+    m = new Map();
+  ready(r, 0);
+  step(r, m, 3000, 0);
+  const cat = r.players.find((p) => p.n === r.cat)!;
+  const [a, b] = r.players.filter((p) => p !== cat);
+  Object.assign(cat, { z: OUTSIDE, x: 1000, y: 1000 });
+  Object.assign(a, { z: INSIDE, x: 1000, y: 800 }); // plus proche, dans une autre zone
+  Object.assign(b, { z: OUTSIDE, x: 1500, y: 1000 });
+  assert.ok(Math.abs(nearest(MFR_MAP, r)! + Math.PI / 2) < 1e-9, "vers le haut");
+  const v = view(r, cat.n);
+  assert.equal(v.near, nearest(MFR_MAP, r));
+  assert.ok(!v.seen.some((p) => p.n === a.n), "pas de position pour un joueur qu'il ne voit pas");
+  assert.equal(view(r, a.n).near, undefined);
+  a.away = 1; // un absent ne compte pas
+  assert.ok(Math.abs(nearest(MFR_MAP, r)!) < 1e-9, "vers la droite");
+  r.phase = "break";
+  assert.equal(view(r, cat.n).near, undefined);
 });

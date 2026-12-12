@@ -253,7 +253,30 @@ export function step(r: Room, inputs: Map<number, Input>, now: number, dt: numbe
 export type Public = { n: number; name: string; pts: number; away: number; g: Model; c: number; bot?: true };
 /** Joueur visible : sa position (le seul endroit où une position est envoyée). */
 export type Seen = { n: number; x: number; y: number; z: string; j: number };
-export type View = Omit<Room, "players" | "first"> & { players: Public[]; seen: Seen[]; me: number };
+/** `near` : pour le chat seulement, pendant la manche, la direction (radians, 0 = vers la droite) du fuyard le plus proche. */
+export type View = Omit<Room, "players" | "first"> & { players: Public[]; seen: Seen[]; me: number; near?: number };
+
+/**
+ * Boussole du chat : le fuyard le plus proche à vol d'oiseau, même s'il est caché ou dans une autre zone,
+ * mais au même niveau (étage) que le chat s'il y en a un ; seule une direction est envoyée, jamais une position.
+ */
+export function nearest(m: TagMap, r: Room): number | undefined {
+  const cat = r.players.find((p) => p.n === r.cat);
+  if (!cat || r.phase !== "play") return undefined;
+  const level = (z: string) => m.zones.find((q) => q.id === z)?.level ?? 0;
+  const runners = r.players.filter((p) => p !== cat && !p.away);
+  const same = runners.filter((p) => level(p.z) === level(cat.z));
+  let best: Player | undefined,
+    d = Infinity;
+  for (const p of same.length ? same : runners) {
+    const e = Math.hypot(p.x - cat.x, p.y - cat.y);
+    if (e < d) {
+      d = e;
+      best = p;
+    }
+  }
+  return best && Math.atan2(best.y - cat.y, best.x - cat.x);
+}
 
 /** Ce que reçoit le joueur `n` : la liste publique (noms, points) et les seuls joueurs qu'il voit (lui compris). */
 export function view(r: Room, n: number): View {
@@ -266,5 +289,6 @@ export function view(r: Room, n: number): View {
     players: players.map(({ n, name, pts, away, g, c, bot }) => ({ n, name, pts, away, g: g ?? defaultModel(n), c: c ?? n % COLOR_COUNT, ...(bot ? { bot: true as const } : {}) })),
     seen: me && r.phase !== "wait" && r.phase !== "end" ? players.filter((p) => sees(m, me, p)).map(({ n, x, y, z, j }) => ({ n, x, y, z, j })) : [],
     me: n,
+    ...(n === r.cat && r.phase === "play" ? { near: nearest(m, r) } : {}),
   };
 }

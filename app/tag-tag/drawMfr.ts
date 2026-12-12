@@ -264,6 +264,7 @@ export function mfrRenderer(canvas: HTMLCanvasElement) {
       my = h - size - 30;
     c.save();
     c.translate(mx, my);
+    c.globalAlpha = 0.5; // mini-carte à demi transparente : on voit le jeu dessous
     c.fillStyle = "#16333ee6";
     c.beginPath();
     c.roundRect(-6, -6, size + 12, size + 12, 12);
@@ -287,6 +288,7 @@ export function mfrRenderer(canvas: HTMLCanvasElement) {
     c.beginPath();
     c.arc(me.x * z, me.y * z, 4, 0, Math.PI * 2);
     c.fill();
+    c.globalAlpha = 1;
     // lieu actuel, au-dessus de la mini-carte
     const place = placeAt(me.z, me.x, me.y) ?? (en ? "Yard" : "Cour");
     c.font = "900 13px system-ui";
