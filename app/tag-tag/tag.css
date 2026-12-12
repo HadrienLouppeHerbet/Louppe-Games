@@ -277,3 +277,12 @@
   height: 56px;
   object-fit: contain;
 }
+
+/* robots (mode test) : boutons de l'hôte dans le salon */
+.ttBots {
+  display: flex;
+  gap: 8px;
+}
+.ttBots button {
+  flex: 1;
+}

@@ -54,7 +54,7 @@ export const LOCK = 1450;
  * `z` : zone ; `j` : nombre de passages franchis (le navigateur ne lisse pas le mouvement d'un saut) ;
  * `k` : palier d'arrivée du dernier passage, désarmé tant que le joueur ne s'en est pas éloigné (pas d'aller-retour automatique).
  */
-export type Player = { n: number; name: string; x: number; y: number; z: string; j: number; pts: number; away: number; g?: Model; c?: number; k?: { z: string; x: number; y: number } | null };
+export type Player = { n: number; name: string; x: number; y: number; z: string; j: number; pts: number; away: number; g?: Model; c?: number; bot?: boolean; k?: { z: string; x: number; y: number } | null };
 /** distance au palier d'arrivée au-delà de laquelle il est réarmé (l'arrivée est à 12) */
 const REARM = 14;
 export type Room = {
@@ -235,7 +235,7 @@ export function step(r: Room, inputs: Map<number, Input>, now: number, dt: numbe
 }
 
 /** Joueur tel que tout le monde le voit dans la liste (sans position). */
-export type Public = { n: number; name: string; pts: number; away: number; g: Model; c: number };
+export type Public = { n: number; name: string; pts: number; away: number; g: Model; c: number; bot?: true };
 /** Joueur visible : sa position (le seul endroit où une position est envoyée). */
 export type Seen = { n: number; x: number; y: number; z: string; j: number };
 export type View = Omit<Room, "players" | "first"> & { players: Public[]; seen: Seen[]; me: number };
@@ -248,7 +248,7 @@ export function view(r: Room, n: number): View {
   void _first;
   return {
     ...rest,
-    players: players.map(({ n, name, pts, away, g, c }) => ({ n, name, pts, away, g: g ?? defaultModel(n), c: c ?? n % COLOR_COUNT })),
+    players: players.map(({ n, name, pts, away, g, c, bot }) => ({ n, name, pts, away, g: g ?? defaultModel(n), c: c ?? n % COLOR_COUNT, ...(bot ? { bot: true as const } : {}) })),
     seen: me && r.phase !== "wait" && r.phase !== "end" ? players.filter((p) => sees(m, me, p)).map(({ n, x, y, z, j }) => ({ n, x, y, z, j })) : [],
     me: n,
   };
