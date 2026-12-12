@@ -1,3 +1,16 @@
+/**
+ * Tag-Tag : règles et simulation (serveur autoritaire, lib/tagtag/server.ts). Le navigateur n'envoie qu'une direction.
+ *
+ * - Un seul chat ; au contact, le rôle passe et le nouveau chat est ralenti pendant 1,45 s (protection).
+ * - Chaque manche : tous les joueurs sauf le chat gagnent 1 point à la fin du chrono.
+ * - Les cartes (lib/tagtag/maps) ont des zones reliées par des passages : on change de zone en franchissant
+ *   le seuil dans le bon sens ; deux joueurs de zones différentes ne se voient pas et ne se touchent pas.
+ * - Ordre d'un pas : fin de manche d'abord, puis déplacements (passages compris), puis contact.
+ * - `view` : ce qu'un joueur a le droit de recevoir (les positions des seuls joueurs qu'il voit).
+ */
+import { mapById } from "./maps/index.ts";
+import type { TagMap } from "./world.ts";
+
 export const animals = [
   "renard",
   "lapin",
@@ -16,30 +29,19 @@ export const animals = [
   "souris",
   "manchot",
 ];
-export const W = 1560,
-  H = 1740,
-  R = 17;
-export type Block = { x: number; y: number; w: number; h: number; k: string };
-export const blocks: Block[] = [];
-// Quartiers en miroir, place centrale et quatre chemins traversants
-for (const sx of [1, -1])
-  for (const sy of [1, -1]) {
-    for (const [x, y, w, h, k] of [
-      [120, 160, 165, 104, "barn"],
-      [450, 175, 170, 54, "hedge"],
-      [170, 420, 60, 165, "hedge"],
-      [345, 346, 75, 70, "tree"],
-      [565, 410, 85, 80, "tree"],
-      [368, 582, 165, 110, "pond"],
-      [80, 735, 160, 56, "hay"],
-      [641, 681, 56, 108, "hay"],
-    ] as const)
-      blocks.push({ x: sx > 0 ? x : W - x - w, y: sy > 0 ? y : H - y - h, w, h, k });
-  }
-blocks.push({ x: 714, y: 804, w: 132, h: 132, k: "pond" });
-export type Player = { n: number; name: string; x: number; y: number; pts: number; away: number };
+/** durée de la protection après une touche (ms) */
+export const LOCK = 1450;
+
+/**
+ * `z` : zone ; `j` : nombre de passages franchis (le navigateur ne lisse pas le mouvement d'un saut) ;
+ * `k` : palier d'arrivée du dernier passage, désarmé tant que le joueur ne s'en est pas éloigné (pas d'aller-retour automatique).
+ */
+export type Player = { n: number; name: string; x: number; y: number; z: string; j: number; pts: number; away: number; k?: { z: string; x: number; y: number } | null };
+/** distance au palier d'arrivée au-delà de laquelle il est réarmé (l'arrivée est à 12) */
+const REARM = 14;
 export type Room = {
   code: string;
+  map: string;
   cap: number;
   rounds: number;
   seconds: number;
@@ -53,35 +55,127 @@ export type Room = {
 };
 export type Input = { x: number; y: number; at: number };
 export const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(v, b));
-export function move(p: Player, dx: number, dy: number) {
-  for (const axis of ["x", "y"] as const) {
-    const delta = axis === "x" ? dx : dy;
-    p[axis] = clamp(p[axis] + delta, R, (axis === "x" ? W : H) - R);
-    for (const b of blocks)
-      if (p.x > b.x - R && p.x < b.x + b.w + R && p.y > b.y - R && p.y < b.y + b.h + R)
-        p[axis] = b[axis] + (delta > 0 ? -R : (axis === "x" ? b.w : b.h) + R);
+export const mapOf = (r: Pick<Room, "map">) => mapById(r.map);
+
+/**
+ * Franchissement d'un passage : les pieds passent la ligne du seuil dans le bon sens, assez près du centre.
+ * Arrivée à 12 unités après le seuil du palier d'en face ; si elle est bloquée, le joueur reste où il était.
+ */
+function cross(m: TagMap, p: Player, x: number, y: number, a: number, b: number): boolean {
+  for (const g of m.portals)
+    for (const [s, o] of [
+      [g.a, g.b],
+      [g.b, g.a],
+    ]) {
+      if (s.zone !== p.z) continue;
+      if (p.k && p.k.z === s.zone && p.k.x === s.x && p.k.y === s.y) continue;
+      const u0 = (p.x - s.x) * s.dx + (p.y - s.y) * s.dy,
+        u1 = (x - s.x) * s.dx + (y - s.y) * s.dy,
+        v = (x - s.x) * s.dy - (y - s.y) * s.dx;
+      if (Math.abs(v) >= g.half || u1 < 0 || u1 <= u0 || u0 > 4 || a * s.dx + b * s.dy <= 0) continue;
+      const X = o.x - o.dy * v - o.dx * 12,
+        Y = o.y + o.dx * v - o.dy * 12;
+      if (m.free(o.zone, X, Y)) {
+        p.x = X;
+        p.y = Y;
+        p.z = o.zone;
+        p.j++;
+        p.k = { z: o.zone, x: o.x, y: o.y };
+      }
+      return true;
+    }
+  return false;
+}
+
+/** Déplacement d'un joueur : un axe après l'autre, en glissant le long des obstacles. */
+export function move(m: TagMap, p: Player, dx: number, dy: number) {
+  if (p.k && (p.k.z !== p.z || Math.hypot(p.x - p.k.x, p.y - p.k.y) > REARM)) p.k = null;
+  for (const [a, b] of [
+    [dx, 0],
+    [0, dy],
+  ]) {
+    if (!a && !b) continue;
+    const x = p.x + a,
+      y = p.y + b;
+    if (m.free(p.z, x, y)) {
+      p.x = x;
+      p.y = y;
+      continue;
+    }
+    if (cross(m, p, x, y, a, b)) return;
+    // jusqu'au bord de l'obstacle
+    let ok = 0,
+      ko = 1;
+    for (let i = 0; i < 8; i++) {
+      const t = (ok + ko) / 2;
+      if (m.free(p.z, p.x + a * t, p.y + b * t)) ok = t;
+      else ko = t;
+    }
+    p.x += a * ok;
+    p.y += b * ok;
   }
 }
+
+/** A voit-il B ? Même zone et, à l'intérieur, pas de mur entre leurs pieds. */
+export function sees(m: TagMap, a: Player, b: Player) {
+  if (a === b) return true;
+  if (a.z !== b.z) return false;
+  if (!m.hidden) return true;
+  return !m.wall(a.z, a.x, a.y, b.x, b.y);
+}
+
+/** Le chat peut-il toucher P ? Même zone, à portée, ni mur ni base solide entre eux. */
+export function canTouch(m: TagMap, cat: Player, p: Player) {
+  return cat.z === p.z && Math.hypot(p.x - cat.x, p.y - cat.y) < m.reach && !m.solid(p.z, cat.x, cat.y, p.x, p.y) && sees(m, cat, p);
+}
+
+/**
+ * Départs : le chat sur un départ qui change à chaque manche, puis chaque joueur au départ le plus éloigné
+ * de ceux déjà placés, et jamais à moins d'un huitième de la carte du chat.
+ */
+export function places(m: TagMap, count: number, catIndex: number, round: number) {
+  const spots = m.spawns;
+  const cat = spots[(round * 7) % Math.min(spots.length, 40)];
+  const away = m.W / 8;
+  const out = new Array<{ z: string; x: number; y: number }>(count);
+  out[catIndex] = cat;
+  const taken = [cat];
+  for (let i = 0; i < count; i++) {
+    if (i === catIndex) continue;
+    let best = spots[0],
+      score = -1;
+    for (const s of spots) {
+      if (Math.hypot(s.x - cat.x, s.y - cat.y) < away) continue;
+      const d = Math.min(...taken.map((t) => Math.hypot(s.x - t.x, s.y - t.y)));
+      if (d > score) {
+        score = d;
+        best = s;
+      }
+    }
+    out[i] = best;
+    taken.push(best);
+  }
+  return out;
+}
+
 export function ready(r: Room, now: number) {
   r.round++;
   r.phase = "ready";
   r.until = now + 3000;
   r.lock = 0;
   const ps = r.players;
-  r.cat = ps[(r.first + r.round - 1) % ps.length].n;
+  const ci = (r.first + r.round - 1) % ps.length;
+  r.cat = ps[ci].n;
+  const spots = places(mapOf(r), ps.length, ci, r.round);
   ps.forEach((p, i) => {
-    const a = (2 * Math.PI * i) / ps.length;
-    p.x = W / 2 + 285 * Math.cos(a);
-    p.y = H / 2 + 285 * Math.sin(a);
-    for (
-      let j = 0;
-      j < 20 &&
-      blocks.some((b) => p.x > b.x - 25 && p.x < b.x + b.w + 25 && p.y > b.y - 25 && p.y < b.y + b.h + 25);
-      j++
-    )
-      p.y += p.y < H / 2 ? 15 : -15;
+    p.x = spots[i].x;
+    p.y = spots[i].y;
+    p.z = spots[i].z;
+    p.j++;
+    p.k = null;
   });
 }
+
 export function step(r: Room, inputs: Map<number, Input>, now: number, dt: number) {
   if (r.phase === "wait" || r.phase === "end") return;
   if (now >= r.until) {
@@ -97,18 +191,19 @@ export function step(r: Room, inputs: Map<number, Input>, now: number, dt: numbe
     return;
   }
   if (r.phase !== "play") return;
+  const m = mapOf(r);
   const cat = r.players.find((p) => p.n === r.cat)!;
   for (const p of r.players) {
     const v = inputs.get(p.n);
     if (!v || p.away || now - v.at > 400) continue;
-    const d = (dt * (p === cat ? (now < r.lock ? 85 : 264) : 240)) / Math.max(1, Math.hypot(v.x, v.y));
-    move(p, d * v.x, d * v.y);
+    const d = (dt * (p === cat ? (now < r.lock ? m.slow : m.catSpeed) : m.speed)) / Math.max(1, Math.hypot(v.x, v.y));
+    move(m, p, d * v.x, d * v.y);
   }
   if (now < r.lock || cat.away) return;
-  let nearest = 46,
+  let nearest = Infinity,
     target = cat;
   for (const p of r.players)
-    if (p !== cat && !p.away) {
+    if (p !== cat && !p.away && canTouch(m, cat, p)) {
       const d = Math.hypot(p.x - cat.x, p.y - cat.y);
       if (d < nearest) {
         nearest = d;
@@ -117,6 +212,26 @@ export function step(r: Room, inputs: Map<number, Input>, now: number, dt: numbe
     }
   if (target !== cat) {
     r.cat = target.n;
-    r.lock = now + 1450;
+    r.lock = now + LOCK;
   }
+}
+
+/** Joueur tel que tout le monde le voit dans la liste (sans position). */
+export type Public = { n: number; name: string; pts: number; away: number };
+/** Joueur visible : sa position (le seul endroit où une position est envoyée). */
+export type Seen = { n: number; x: number; y: number; z: string; j: number };
+export type View = Omit<Room, "players" | "first"> & { players: Public[]; seen: Seen[]; me: number };
+
+/** Ce que reçoit le joueur `n` : la liste publique (noms, points) et les seuls joueurs qu'il voit (lui compris). */
+export function view(r: Room, n: number): View {
+  const m = mapOf(r);
+  const me = r.players.find((p) => p.n === n);
+  const { players, first: _first, ...rest } = r;
+  void _first;
+  return {
+    ...rest,
+    players: players.map(({ n, name, pts, away }) => ({ n, name, pts, away })),
+    seen: me && r.phase !== "wait" && r.phase !== "end" ? players.filter((p) => sees(m, me, p)).map(({ n, x, y, z, j }) => ({ n, x, y, z, j })) : [],
+    me: n,
+  };
 }

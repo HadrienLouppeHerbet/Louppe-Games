@@ -1,9 +1,16 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { ready, move, step, blocks, R, type Room } from "../lib/tagtag/game.ts";
-function room(n = 3): Room {
+import { canTouch, mapOf, move, ready, sees, step, view, type Player, type Room } from "../lib/tagtag/game.ts";
+import { FERME, R as FR, blocks } from "../lib/tagtag/maps/ferme.ts";
+import { MAPS } from "../lib/tagtag/maps/index.ts";
+import { INSIDE, MFR_MAP, OUTSIDE, ROOMS } from "../lib/tagtag/maps/mfr.ts";
+import { MFR } from "../lib/tagtag/maps/mfrData.ts";
+import type { TagMap } from "../lib/tagtag/world.ts";
+
+function room(n = 3, map = "ferme"): Room {
   return {
-    players: Array.from({ length: n }, (_, n) => ({ n, name: "P" + n, x: 0, y: 0, pts: 0, away: 0 })),
+    players: Array.from({ length: n }, (_, n) => ({ n, name: "P" + n, x: 0, y: 0, z: "", j: 0, pts: 0, away: 0 })),
+    map,
     cap: n,
     code: "12345",
     rounds: 5,
@@ -16,12 +23,44 @@ function room(n = 3): Room {
     lock: 0,
   };
 }
-test("Départs jouables pour toutes les capacités", () => {
+const at = (n: number, z: string, x: number, y: number): Player => ({ n, name: "P" + n, x, y, z, j: 0, pts: 0, away: 0 });
+/** avance un joueur (direction unitaire) pendant `ms` millisecondes, par pas de 25 ms, à la vitesse du chat */
+function walk(m: TagMap, p: Player, dx: number, dy: number, ms: number, check?: () => void, until?: () => boolean) {
+  const l = Math.hypot(dx, dy) || 1;
+  for (let t = 0; t < ms && !until?.(); t += 25) {
+    move(m, p, ((m.catSpeed * 0.025) / l) * dx, ((m.catSpeed * 0.025) / l) * dy);
+    check?.();
+  }
+}
+/** cases libres atteignables depuis un point (grille de 4 unités), dans une zone */
+function reach(m: TagMap, z: string, x0: number, y0: number) {
+  const g = 4,
+    key = (x: number, y: number) => `${x},${y}`;
+  const sx = Math.round(x0 / g) * g,
+    sy = Math.round(y0 / g) * g;
+  const seen = new Set([key(sx, sy)]),
+    todo = [[sx, sy]];
+  while (todo.length) {
+    const [x, y] = todo.pop()!;
+    for (const [a, b] of [[g, 0], [-g, 0], [0, g], [0, -g]]) {
+      const k = key(x + a, y + b);
+      if (!seen.has(k) && m.free(z, x + a, y + b)) {
+        seen.add(k);
+        todo.push([x + a, y + b]);
+      }
+    }
+  }
+  return (x: number, y: number) => seen.has(key(Math.round(x / g) * g, Math.round(y / g) * g));
+}
+
+/* --------------------------------- la ferme --------------------------------- */
+
+test("Ferme : départs jouables pour toutes les capacités", () => {
   for (let n = 2; n <= 16; n++) {
     const r = room(n);
     ready(r, 0);
     for (const p of r.players) {
-      assert.ok(!blocks.some((b) => p.x > b.x - R && p.x < b.x + b.w + R && p.y > b.y - R && p.y < b.y + b.h + R));
+      assert.ok(!blocks.some((b) => p.x > b.x - FR && p.x < b.x + b.w + FR && p.y > b.y - FR && p.y < b.y + b.h + FR));
       assert.ok(!r.players.some((q) => q !== p && Math.hypot(q.x - p.x, q.y - p.y) < 65));
     }
   }
@@ -59,17 +98,237 @@ test("Cinq manches, un seul chat par manche et rotation", () => {
     [4, 4, 4, 4, 4],
   );
 });
-test("Glissement le long d’un obstacle et limite du terrain", () => {
-  const p = room().players[0];
-  p.x = 102;
-  p.y = 170;
-  move(p, 6, 6);
-  assert.equal(p.x, 103);
+test("Ferme : glissement le long d’un obstacle et limite du terrain", () => {
+  const p = at(0, "ferme", 102, 170);
+  move(FERME, p, 6, 6);
+  assert.ok(Math.abs(p.x - 103) < 0.05, String(p.x));
   assert.equal(p.y, 176);
   p.x = 18;
-  move(p, -5, 0);
-  assert.equal(p.x, R);
+  move(FERME, p, -5, 0);
+  assert.ok(Math.abs(p.x - FR) < 0.05);
+  // sur la ferme, tout le monde voit tout le monde
+  const r = room(3);
+  ready(r, 0);
+  assert.equal(view(r, 0).seen.length, 3);
 });
+
+/* ------------------------------- la MFR (recette) ------------------------------- */
+
+test("MFR 01 · départs libres, dans la cour, loin du chat, à 2, 8 et 16 joueurs", () => {
+  const m = MFR_MAP;
+  const ok = reach(m, OUTSIDE, m.spawns[0].x, m.spawns[0].y);
+  for (const n of [2, 8, 16])
+    for (let round = 0; round < 6; round++) {
+      const r = room(n, "mfr");
+      r.round = round;
+      ready(r, 0);
+      const cat = r.players.find((p) => p.n === r.cat)!;
+      for (const p of r.players) {
+        assert.equal(p.z, OUTSIDE);
+        assert.ok(m.free(p.z, p.x, p.y), `départ libre ${p.x},${p.y}`);
+        assert.ok(ok(p.x, p.y), `départ relié au reste de la cour ${p.x},${p.y}`);
+        if (p !== cat) assert.ok(Math.hypot(p.x - cat.x, p.y - cat.y) >= m.W / 8, "pas au contact du chat");
+        assert.ok(!r.players.some((q) => q !== p && Math.hypot(q.x - p.x, q.y - p.y) < 30), "pas les uns sur les autres");
+      }
+    }
+});
+
+test("MFR 02 · les trois portes, dans les deux sens et en diagonale, sans changer le score", () => {
+  const m = MFR_MAP;
+  for (const d of MFR.doors)
+    for (const slant of [0, 0.6, -0.6]) {
+      // dehors, devant la porte, on avance vers l'intérieur (en biais : un peu de côté en plus)
+      const p = at(0, OUTSIDE, d.x - d.dx * 20, d.y - d.dy * 20);
+      assert.ok(m.free(OUTSIDE, p.x, p.y), `${d.id} : départ dehors`);
+      walk(m, p, d.dx + slant * d.dy, d.dy + slant * d.dx, 600, undefined, () => p.z === INSIDE);
+      assert.equal(p.z, INSIDE, `${d.id} : entré`);
+      assert.equal(p.j, 1, `${d.id} : un seul passage`);
+      assert.ok(m.free(INSIDE, p.x, p.y), `${d.id} : arrivée libre`);
+      // demi-tour tout de suite : le seuil n'est pas encore réarmé, on reste dedans
+      walk(m, p, -d.dx, -d.dy, 75);
+      assert.equal(p.z, INSIDE, `${d.id} : pas d'aller-retour automatique`);
+      // on avance un peu, puis demi-tour : on ressort par la même porte (en visant le milieu de l'ouverture)
+      walk(m, p, d.dx, d.dy, 150);
+      for (let t = 0; t < 1200 && p.z === INSIDE; t += 25) walk(m, p, d.x - d.dx * 20 - p.x, d.y - d.dy * 20 - p.y, 25);
+      assert.equal(p.z, OUTSIDE, `${d.id} : ressorti`);
+      assert.equal(p.j, 2, `${d.id} : un seul passage au retour`);
+      assert.ok(m.free(OUTSIDE, p.x, p.y));
+      assert.equal(p.pts, 0);
+    }
+});
+
+test("MFR 03 / 09 · vues séparées : chacun ne reçoit que les joueurs qu'il voit", () => {
+  const r = room(3, "mfr");
+  ready(r, 0);
+  const [a, b, c] = r.players;
+  // A dans le couloir nord, juste après l'escalier ; B au pied des marches dehors ; C dans le couloir près de A
+  Object.assign(a, { z: INSIDE, x: 846, y: 290 });
+  Object.assign(b, { z: OUTSIDE, x: 846, y: 330 });
+  Object.assign(c, { z: INSIDE, x: 900, y: 280 });
+  const vb = view(r, b.n),
+    vc = view(r, c.n);
+  assert.deepEqual(vb.seen.map((s) => s.n), [b.n], "B ne reçoit pas la position de A");
+  assert.deepEqual(vc.seen.map((s) => s.n).sort(), [a.n, c.n], "C voit A");
+  assert.equal(JSON.stringify(vb).includes('"x":846,"y":290'), false, "aucune coordonnée de A chez B");
+  // la liste publique (noms, scores) est la même pour tous, sans position
+  assert.deepEqual(vb.players, vc.players);
+  assert.ok(vb.players.every((p) => !("x" in p) && !("z" in p)));
+});
+
+test("MFR 04 · cloison entre deux classes : ni vue ni touche, même avec une grande portée", () => {
+  const wide: TagMap = { ...MFR_MAP, id: "test-portee", reach: 60, playable: false };
+  MAPS.set(wide.id, wide);
+  const a = at(0, INSIDE, 770, 150),
+    b = at(1, INSIDE, 796, 150); // de part et d'autre du mur [779, 56, 8, 189]
+  assert.ok(MFR_MAP.free(INSIDE, a.x, a.y) && MFR_MAP.free(INSIDE, b.x, b.y));
+  assert.equal(sees(wide, a, b), false);
+  assert.equal(canTouch(wide, a, b), false);
+  const r = room(2, "test-portee");
+  ready(r, 0);
+  step(r, new Map(), 3000, 0);
+  Object.assign(r.players[0], { z: INSIDE, x: 770, y: 150 });
+  Object.assign(r.players[1], { z: INSIDE, x: 796, y: 150 });
+  const cat = r.cat;
+  step(r, new Map(), 4000, 0.025);
+  assert.equal(r.cat, cat, "le rôle ne passe pas à travers la cloison");
+});
+
+test("MFR 05 · porte ouverte : on se voit dans l'axe, plus derrière le mur", () => {
+  const a = at(0, INSIDE, 673, 200), // dans la classe A, face à sa porte (ouverture 651–695)
+    b = at(1, INSIDE, 673, 258); // dans le couloir, dans l'axe
+  assert.ok(MFR_MAP.free(INSIDE, a.x, a.y) && MFR_MAP.free(INSIDE, b.x, b.y));
+  assert.equal(sees(MFR_MAP, a, b), true);
+  b.x = 760; // décalé derrière le mur
+  assert.ok(MFR_MAP.free(INSIDE, b.x, b.y));
+  assert.equal(sees(MFR_MAP, a, b), false);
+});
+
+test("MFR 06 / 07 · obstacles : les pieds restent hors des bases, pas de touche à travers", () => {
+  const m = MFR_MAP;
+  const wide: TagMap = { ...MFR_MAP, id: "test-portee", reach: 60, playable: false };
+  for (const asset of ["arbre2", "bleue", "bureau"]) {
+    const o = MFR.objects.find((x) => x.asset === asset)!;
+    const z = o.inside ? INSIDE : OUTSIDE;
+    const foot = [o.x - o.footW / 2, o.base - o.footH, o.footW, o.footH];
+    const cy = o.base - o.footH / 2;
+    // de chaque côté libre de la base, on court vers son centre à pleine vitesse, puis en biais
+    let sides = 0;
+    for (const [dx, dy] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
+      const p = at(0, z, o.x + dx * (o.footW / 2 + m.R + 6), cy + dy * (o.footH / 2 + m.R + 6));
+      if (!m.free(z, p.x, p.y)) continue;
+      sides++;
+      const outside = () => assert.ok(!(p.x > foot[0] - m.R + 0.01 && p.x < foot[0] + foot[2] + m.R - 0.01 && p.y > foot[1] - m.R + 0.01 && p.y < foot[1] + foot[3] + m.R - 0.01), `${asset} : pieds dans la base ${p.x},${p.y}`);
+      walk(m, p, -dx, -dy, 600, outside);
+      walk(m, p, -dx + 0.5 * dy, -dy + 0.5 * dx, 600, outside);
+    }
+    assert.ok(sides > 0, `${asset} : au moins un côté accessible`);
+    // de part et d'autre de la base, à portée : pas de touche
+    const cat = at(1, z, o.x, o.base + m.R + 1),
+      runner = at(2, z, o.x, o.base - o.footH - m.R - 1);
+    if (m.free(z, runner.x, runner.y) && Math.hypot(cat.x - runner.x, cat.y - runner.y) < wide.reach) assert.equal(canTouch(wide, cat, runner), false, `${asset} : touche à travers`);
+  }
+  // le feuillage d'un arbre se traverse : seule la base bloque
+  const tree = MFR.objects.find((x) => x.asset === "arbre2")!;
+  assert.ok(m.free(OUTSIDE, tree.x, tree.base - tree.footH - m.R - 20));
+});
+
+test("MFR 08 · depuis chaque entrée, on rejoint les huit pièces et les deux autres entrées", () => {
+  const m = MFR_MAP;
+  for (const d of MFR.doors) {
+    const ok = reach(m, INSIDE, d.x - d.dx * -12, d.y - d.dy * -12);
+    for (const room of ROOMS) {
+      const [x, y, w, h] = room.rect;
+      let found = false;
+      for (let u = x; u < x + w && !found; u += 4) for (let v = y; v < y + h && !found; v += 4) found = ok(u, v);
+      assert.ok(found, `${d.id} → ${room.name}`);
+    }
+    for (const e of MFR.doors) assert.ok(ok(e.x + e.dx * 12, e.y + e.dy * 12), `${d.id} → porte ${e.id}`);
+  }
+  // dehors, les trois portes sont reliées à la cour
+  const out = reach(m, OUTSIDE, m.spawns[0].x, m.spawns[0].y);
+  for (const d of MFR.doors) assert.ok(out(d.x - d.dx * 12, d.y - d.dy * 12), `cour → ${d.id}`);
+});
+
+/* ------------------------- étages (niveau fictif, tests seulement) ------------------------- */
+
+const FLOOR = "test-etage-1";
+let blockArrival = false;
+const floors: TagMap = {
+  ...MFR_MAP,
+  id: "test-etages",
+  playable: false,
+  zones: [...MFR_MAP.zones, { id: FLOOR, kind: "inside", level: 1, building: "ecole", name: { fr: "Étage (test)", en: "Floor (test)" } }],
+  // escalier fictif : bout est du couloir nord, au rez-de-chaussée et à l'étage
+  portals: [
+    ...MFR_MAP.portals,
+    { id: "palier-test", kind: "stairs", half: 17, a: { zone: INSIDE, x: 1198, y: 275, dx: 1, dy: 0 }, b: { zone: FLOOR, x: 1198, y: 275, dx: 1, dy: 0 } },
+  ],
+  free: (z, x, y) => (z === FLOOR ? !(blockArrival && x > 1150 && Math.abs(y - 275) < 30) && MFR_MAP.free(INSIDE, x, y) : MFR_MAP.free(z, x, y)),
+  wall: (z, ...s) => MFR_MAP.wall(z === FLOOR ? INSIDE : z, ...s),
+  solid: (z, ...s) => MFR_MAP.solid(z === FLOOR ? INSIDE : z, ...s),
+};
+MAPS.set(floors.id, floors);
+
+test("Étage fictif 10 · mêmes coordonnées sur deux niveaux : ni vue, ni touche, ni position reçue", () => {
+  const r = room(2, "test-etages");
+  ready(r, 0);
+  step(r, new Map(), 3000, 0);
+  Object.assign(r.players[0], { z: INSIDE, x: 900, y: 280 });
+  Object.assign(r.players[1], { z: FLOOR, x: 900, y: 280 });
+  const m = mapOf(r);
+  assert.equal(sees(m, r.players[0], r.players[1]), false);
+  assert.equal(canTouch(m, r.players[0], r.players[1]), false);
+  assert.deepEqual(view(r, 0).seen.map((s) => s.n), [0]);
+  const cat = r.cat;
+  step(r, new Map(), 4000, 0.025);
+  assert.equal(r.cat, cat);
+  // la carte de test n'est jamais proposée aux élèves
+  assert.equal(MAPS.get("test-etages")!.playable, false);
+});
+
+test("Étage fictif 11 · palier : un seul passage, pas de rebond, retour possible, arrivée bloquée", () => {
+  const m = floors;
+  const p = at(0, INSIDE, 1150, 275);
+  assert.ok(m.free(INSIDE, p.x, p.y));
+  walk(m, p, 1, 0, 400);
+  assert.equal(p.z, FLOOR, "monté");
+  // on garde la direction après l'arrivée (vers le palier, à l'étage) : pas de rebond
+  assert.equal(p.j, 1, "pas de rebond");
+  assert.ok(m.free(FLOOR, p.x, p.y));
+  // on repart dans le couloir de l'étage, puis on revient sur le palier : on redescend
+  walk(m, p, -1, 0, 200);
+  assert.equal(p.z, FLOOR);
+  walk(m, p, 1, 0, 600);
+  assert.equal(p.z, INSIDE, "redescendu");
+  assert.equal(p.j, 2);
+  // arrivée bloquée : on reste en bas, à une position valide
+  blockArrival = true;
+  const q = at(1, INSIDE, 1150, 275);
+  walk(m, q, 1, 0, 400);
+  blockArrival = false;
+  assert.equal(q.z, INSIDE);
+  assert.ok(m.free(INSIDE, q.x, q.y));
+});
+
+test("MFR 13 · fin de manche après un changement de zone : 1 pt par fuyard, puis tout le monde repart de la cour", () => {
+  const r = room(3, "mfr"),
+    inputs = new Map();
+  ready(r, 0);
+  step(r, inputs, 3000, 0); // la manche commence
+  const runner = r.players.find((p) => p.n !== r.cat)!;
+  Object.assign(runner, { z: INSIDE, x: 846, y: 290 });
+  step(r, inputs, r.until, 0); // fin du chrono
+  assert.deepEqual(
+    r.players.map((p) => p.pts),
+    r.players.map((p) => (p.n === r.cat ? 0 : 1)),
+  );
+  const j = runner.j;
+  step(r, inputs, r.until, 0); // manche suivante
+  assert.ok(r.players.every((p) => p.z === OUTSIDE));
+  assert.equal(runner.j, j + 1, "nouvelle position, pas de lissage depuis l'ancienne");
+});
+
+/* ------------------------------- points de fin de partie ------------------------------- */
 
 test("Fin de partie : seul le vainqueur marque, selon le nombre de manches", async () => {
   const { outcomes, winnerPoints } = await import("../lib/tagtag/record.ts");

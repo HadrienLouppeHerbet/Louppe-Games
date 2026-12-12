@@ -1,7 +1,8 @@
 import { WebSocketServer, type WebSocket } from "ws";
 import { randomInt } from "node:crypto";
 import { readTicket, type TicketUser } from "../dogshepherd/live/ticket.ts";
-import { ready, step, type Input, type Room, type Player, animals } from "./game.ts";
+import { ready, step, view, type Input, type Room, type Player, animals } from "./game.ts";
+import { DEFAULT_MAP, MAPS } from "./maps/index.ts";
 import { recordTagGame } from "./record.ts";
 
 type Session = { user: TicketUser; ws: WebSocket; room?: Room; p?: Player };
@@ -37,7 +38,7 @@ export function tagServer() {
   }
   function join(s: Session, r: Room) {
     const n = animals.findIndex((_, i) => !r.players.some((p) => p.n === i));
-    s.p = { n, name: s.user.name, x: 0, y: 0, pts: 0, away: 0 };
+    s.p = { n, name: s.user.name, x: 0, y: 0, z: "", j: 0, pts: 0, away: 0 };
     r.players.push(s.p);
     if (!accounts.has(r)) accounts.set(r, new Map());
     accounts.get(r)!.set(n, s.user.id);
@@ -101,7 +102,8 @@ export function tagServer() {
           m.cap >= 2 &&
           m.cap <= animals.length &&
           [1, 3, 5, 7].includes(m.rounds) &&
-          [30, 60, 90, 120].includes(m.seconds)
+          [30, 60, 90, 120].includes(m.seconds) &&
+          (m.map === undefined || MAPS.get(m.map)?.playable)
         ) {
           let code;
           do {
@@ -109,6 +111,7 @@ export function tagServer() {
           } while (rooms.has(code));
           const room: Room = {
             code,
+            map: m.map ?? DEFAULT_MAP,
             cap: m.cap,
             rounds: m.rounds,
             seconds: m.seconds,
@@ -178,10 +181,11 @@ export function tagServer() {
     if (tick % 2) return;
     const list = [...rooms.values()]
       .filter((r) => r.phase === "wait" && r.players.length < r.cap)
-      .map((r) => ({ code: r.code, host: r.players[0].name.split(" ")[0], count: r.players.length, cap: r.cap }));
+      .map((r) => ({ code: r.code, map: r.map, host: r.players[0].name.split(" ")[0], count: r.players.length, cap: r.cap }));
     for (const s of users.values()) {
       if (s.room) {
-        if (s.room.phase === "play" || tick % 8 === 0) send(s.ws, { room: s.room, me: s.p!.n, now });
+        // chacun ne reçoit que les positions des joueurs qu'il voit
+        if (s.room.phase === "play" || tick % 8 === 0) send(s.ws, { room: view(s.room, s.p!.n), me: s.p!.n, now });
       } else if (tick % 12 === 0) send(s.ws, { list });
     }
   }, 25);

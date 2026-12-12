@@ -210,3 +210,29 @@
   background: linear-gradient(#ffdc70, #ffa130);
   pointer-events: none;
 }
+.ttMaps {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.tt .ttMaps button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  background: #254666;
+  color: white;
+  box-shadow: none;
+  border: 2px solid transparent;
+  font-size: 15px;
+}
+.tt .ttMaps button.on {
+  border-color: #ffbf4c;
+  background: #2f5a80;
+}
+.ttMaps img {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 9px;
+}
