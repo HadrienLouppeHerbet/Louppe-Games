@@ -243,3 +243,37 @@
   object-fit: cover;
   border-radius: 9px;
 }
+
+/* choix du personnage dans le salon */
+.ttLook {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 4px;
+}
+.ttLook span {
+  flex: 1;
+  font-weight: 800;
+}
+.tt .ttLook button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  width: 84px;
+  margin: 0;
+  padding: 6px 4px;
+  background: #254666;
+  color: white;
+  box-shadow: none;
+  border: 2px solid transparent;
+  font-size: 14px;
+}
+.tt .ttLook button.on {
+  border-color: #ffbf4c;
+  background: #2f5a80;
+}
+.ttLook img {
+  height: 56px;
+  object-fit: contain;
+}

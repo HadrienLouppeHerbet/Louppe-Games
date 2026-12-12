@@ -1,8 +1,8 @@
 /**
  * Tag-Tag : les personnages (pack Tag-Tag-Personnages, planches préparées par scripts/tagtag-persos.cjs).
  *
- * - Chaque place (0 à 15) a sa tenue : 8 couleurs de maillot × 2 modèles (garçon, fille), toutes différentes.
- *   Jusqu'à 8 joueurs, 8 couleurs différentes ; le modèle alterne d'une place à l'autre.
+ * - Chaque joueur choisit son modèle (garçon ou fille) dans le salon ; le serveur lui donne une couleur de maillot
+ *   libre pour ce modèle (lib/tagtag/game.ts, `dress`) : deux joueurs n'ont pas la même tenue.
  * - Le chat (désigné par le serveur) est dessiné en chat tigré ; quand le rôle passe, l'ancien chat retrouve sa tenue.
  * - Planche : 8 lignes (directions) × 4 images de course (125 ms chacune), cases de 128 px, pieds en (64, 120).
  *   La direction vient du déplacement (8 secteurs de 45°) ; à l'arrêt, la dernière direction, 2e image.
@@ -20,13 +20,30 @@ export const HEX: Record<(typeof COLORS)[number], string> = {
   cyan: "#00cfe3",
 };
 
-/** Tenue de la place n : couleur n % 8 ; modèle alterné, inversé pour les places 8 à 15 (16 tenues différentes). */
-export function look(n: number) {
-  const color = COLORS[n % 8];
-  const model = (n + Math.floor(n / 8)) % 2 === 0 ? "masculin" : "feminin";
+/** Tenue d'un joueur : modèle g (0 garçon, 1 fille) et couleur c (0 à 7), comme les envoie le serveur. */
+export function look(p: { g: number; c: number }) {
+  const color = COLORS[p.c % 8];
+  const model = p.g === 1 ? "feminin" : "masculin";
   return { color, model, id: `${model}-${color}`, hex: HEX[color] };
 }
-export const portrait = (n: number) => `${BASE}portraits/${look(n).id}.webp`;
+export const portrait = (p: { g: number; c: number }) => `${BASE}portraits/${look(p).id}.webp`;
+/** modèle choisi, gardé sur l'appareil pour les prochaines salles */
+const PREF = "tagtag:modele";
+export function savedModel(): 0 | 1 | undefined {
+  try {
+    const v = localStorage.getItem(PREF);
+    return v === "0" ? 0 : v === "1" ? 1 : undefined;
+  } catch {
+    return undefined;
+  }
+}
+export function saveModel(g: 0 | 1) {
+  try {
+    localStorage.setItem(PREF, String(g));
+  } catch {
+    /* navigation privée : pas de mémoire, tant pis */
+  }
+}
 export const CAT_PORTRAIT = `${BASE}portraits/chat.webp`;
 
 const CELL = 128;
@@ -56,14 +73,14 @@ export function runners() {
   };
   const rows = new Map<number, number>();
   /**
-   * Coureur n, pieds en (x, y), case de côté `size` ; (dx, dy) : son déplacement, `running` : il court.
+   * Coureur n (tenue `who`), pieds en (x, y), case de côté `size` ; (dx, dy) : son déplacement, `running` : il court.
    * Renvoie false tant que sa planche n'est pas chargée (rien n'est dessiné).
    */
-  return function draw(c: CanvasRenderingContext2D, n: number, cat: boolean, x: number, y: number, size: number, dx: number, dy: number, running: boolean, time: number) {
+  return function draw(c: CanvasRenderingContext2D, n: number, who: { g: number; c: number }, cat: boolean, x: number, y: number, size: number, dx: number, dy: number, running: boolean, time: number) {
     let row = rows.get(n) ?? 0;
     if (running && (dx || dy)) rows.set(n, (row = rowOf(dx, dy)));
     // les deux planches sont chargées dès le début : pas de trou quand le rôle passe
-    const own = sheet(look(n).id),
+    const own = sheet(look(who).id),
       chat = sheet("chat");
     const im = cat ? chat : own;
     if (!im.complete || !im.naturalWidth) return false;

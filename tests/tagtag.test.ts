@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { canTouch, mapOf, move, ready, sees, step, view, type Player, type Room } from "../lib/tagtag/game.ts";
+import { canTouch, defaultModel, dress, mapOf, move, ready, sees, step, view, type Player, type Room } from "../lib/tagtag/game.ts";
 import { FERME, R as FR, blocks } from "../lib/tagtag/maps/ferme.ts";
 import { MAPS } from "../lib/tagtag/maps/index.ts";
 import { INSIDE, MFR_MAP, OUTSIDE, ROOMS } from "../lib/tagtag/maps/mfr.ts";
@@ -362,4 +362,24 @@ test("Fin de partie : points et historique enregistrés pour les inscrits, rien 
   assert.equal((await getPoints("tt-perdant")).games["tag-tag"].games, 1);
   assert.equal((await getHistory("tt-perdant"))[0].result, "lose");
   assert.equal((await getHistory("invite:paul")).length, 0);
+});
+
+test("Tag-Tag : personnage choisi (garçon / fille), jamais deux tenues identiques", () => {
+  const r = room(16);
+  // sans choix : modèle alterné, couleur de la place ; les 16 tenues sont différentes
+  for (const p of r.players) dress(r.players, p);
+  const key = (p: Player) => p.g + "-" + p.c;
+  assert.equal(new Set(r.players.map(key)).size, 16);
+  assert.deepEqual([0, 1, 8, 9].map(defaultModel), [0, 1, 1, 0]);
+  // 3 joueurs, tous des filles : 3 couleurs différentes
+  const small = room(3);
+  for (const p of small.players) dress(small.players, p, 1);
+  assert.equal(new Set(small.players.map((p) => p.c)).size, 3);
+  // changer d'avis : la couleur reste libre pour le nouveau modèle
+  dress(small.players, small.players[1], 0);
+  assert.equal(small.players[1].g, 0);
+  assert.equal(new Set(small.players.map(key)).size, 3);
+  // la vue publique donne le modèle et la couleur de chacun
+  const v = view(small, 0);
+  assert.deepEqual(v.players.map((p) => [p.g, p.c]), small.players.map((p) => [p.g, p.c]));
 });
