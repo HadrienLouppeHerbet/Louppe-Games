@@ -110,6 +110,13 @@
 }
 .ttPlayer img {
   width: 46px;
+  height: 46px;
+  object-fit: contain;
+}
+.ttRole img {
+  height: 1.6em;
+  vertical-align: middle;
+  margin: -6px 6px -4px -6px;
 }
 .ttFull {
   position: fixed;

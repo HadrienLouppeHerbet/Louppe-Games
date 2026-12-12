@@ -11,7 +11,7 @@
 import type { View } from "@/lib/tagtag/game";
 import { GEOMETRY, INSIDE, MFR_MAP, placeAt } from "@/lib/tagtag/maps/mfr";
 import { MFR } from "@/lib/tagtag/maps/mfrData";
-import { picture } from "./draw";
+import { BODY, runners } from "./persos";
 
 const S = MFR.size;
 const HERO = MFR.player; // hauteur d'un personnage (unités)
@@ -80,12 +80,7 @@ export function mfrRenderer(canvas: HTMLCanvasElement) {
   const mini = { out: load(BASE + "mini-ext.webp"), in: load(BASE + "mini-int.webp") };
   const assets = new Map<string, HTMLImageElement>();
   for (const o of MFR.objects) if (!assets.has(o.asset)) assets.set(o.asset, load(BASE + o.asset + ".webp"));
-  const pics = new Map<number, HTMLImageElement>();
-  const pic = (n: number) => {
-    let im = pics.get(n);
-    if (!im) pics.set(n, (im = load(picture(n))));
-    return im;
-  };
+  const draw = runners();
   const pos = new Map<number, { x: number; y: number; j: number; seen: number }>();
   let zone = "",
     flash = 0;
@@ -106,11 +101,13 @@ export function mfrRenderer(canvas: HTMLCanvasElement) {
       let q = pos.get(s.n);
       if (!q || q.j !== s.j || time - q.seen > 300) q = { x: s.x, y: s.y, j: s.j, seen: time };
       const speed = Math.hypot(s.x - q.x, s.y - q.y);
-      q.x += (s.x - q.x) * 0.42;
-      q.y += (s.y - q.y) * 0.42;
+      const dx = s.x - q.x,
+        dy = s.y - q.y;
+      q.x += dx * 0.42;
+      q.y += dy * 0.42;
       q.seen = time;
       pos.set(s.n, q);
-      return { n: s.n, z: s.z, x: q.x, y: q.y, speed, name: names.get(s.n) ?? "" };
+      return { n: s.n, z: s.z, x: q.x, y: q.y, dx, dy, speed, name: names.get(s.n) ?? "" };
     });
     // joueurs qui ne sont plus visibles : on oublie leur ancienne position
     for (const n of [...pos.keys()]) if (!r.seen.some((s) => s.n === n)) pos.delete(n);
@@ -146,12 +143,9 @@ export function mfrRenderer(canvas: HTMLCanvasElement) {
     const near = (o: Obj) => o.inside === inside && o.x + o.w / 2 > box[0] && o.x - o.w / 2 < box[0] + vw && o.y > box[1] && o.y - o.h < box[1] + vh + o.h;
     type Item = { y: number; obj?: Obj; p?: (typeof ps)[number] };
     const items: Item[] = [...MFR.objects.filter(near).map((o) => ({ y: o.base, obj: o })), ...ps.map((p) => ({ y: p.y, p }))].sort((a, b) => a.y - b.y);
+    // la silhouette fait la hauteur d'un personnage (HERO), pieds sur la position
     const sprite = (p: (typeof ps)[number]) => {
-      const bob = p.speed > 0.3 ? Math.abs(Math.sin(time / 69)) * 2.5 : 0;
-      const im = pic(p.n);
-      const s = HERO * 1.05;
-      if (ready(im)) c.drawImage(im, p.x - s / 2, p.y - s + 3 - bob, s, s);
-      else {
+      if (!draw(c, p.n, p.n === r.cat, p.x, p.y, HERO / BODY, p.dx, p.dy, p.speed > 0.3, time)) {
         c.fillStyle = "#20344a";
         c.beginPath();
         c.arc(p.x, p.y - HERO / 2, HERO / 3, 0, Math.PI * 2);
