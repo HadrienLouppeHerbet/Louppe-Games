@@ -1,5 +1,4 @@
-import { getReplay, mapRecords } from "@/lib/dogshepherd/records";
-import { MODES, type ClassicMode } from "@/lib/dogshepherd/sim";
+import { getReplay, mapRecords, REPLAY_MODES, type ReplayMode } from "@/lib/dogshepherd/records";
 import { fail, handle, ok } from "@/lib/http";
 import { getSchool } from "@/lib/school";
 
@@ -7,7 +6,7 @@ export const dynamic = "force-dynamic";
 
 /**
  * Visionnage de Dog Shepherd.
- * - sans paramètre : le record de chaque carte dans chaque mode (nom et classe de l'élève, partie enregistrée ou non) ;
+ * - sans paramètre : le record de chaque carte dans chaque mode (Concours compris) (nom et classe de l'élève, partie enregistrée ou non) ;
  * - `?mode=…&map=…` : la partie du record (graine et commandes), pour la rejouer dans le navigateur.
  */
 export async function GET(req: Request) {
@@ -21,15 +20,15 @@ export async function GET(req: Request) {
     };
     const q = new URL(req.url).searchParams;
     if (q.has("map")) {
-      const mode = MODES.find((m) => m === q.get("mode")) as ClassicMode | undefined;
+      const mode = REPLAY_MODES.find((m) => m === q.get("mode")) as ReplayMode | undefined;
       const r = mode ? await getReplay(mode, String(q.get("map"))) : null;
       const w = r && who(r.sid);
       if (!r || !w) return fail("Pas de partie enregistrée pour ce record.", 404);
-      return ok({ map: r.map, mode: r.mode, dog: r.dog, seed: r.seed, ticks: r.ticks, at: r.at, log: r.log, ...w });
+      return ok({ map: r.map, mode: r.mode, dog: r.dog, seed: r.seed, ticks: r.ticks, points: r.points ?? 0, at: r.at, log: r.log, ...w });
     }
     const all = await mapRecords();
     const records = Object.fromEntries(
-      MODES.map((mode) => [mode, all[mode].flatMap(({ sid, ...c }) => {
+      REPLAY_MODES.map((mode) => [mode, all[mode].flatMap(({ sid, ...c }) => {
         const w = who(sid);
         return w ? [{ ...c, ...w }] : [];
       })]),

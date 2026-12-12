@@ -36,9 +36,11 @@
 .ds-map { position: relative; }
 .ds-map span { font-weight: 700; font-size: .9rem; }
 /* Visionnage des records */
-.ds-replays { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
-.ds-replay { display: flex; flex-direction: column; gap: 6px; cursor: default; }
+.ds-replays { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
+.ds-replay { display: flex; flex-direction: column; gap: 6px; cursor: default; min-width: 0; }
+.ds-replay > * { max-width: 100%; }
 .ds-replay .btn { align-self: stretch; }
+.ds-page .rank-tabs.ds-tabs4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .ds-holder { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .ds-holder > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ds-holder span { font-weight: 400; }
@@ -119,6 +121,16 @@
   .ds-choices.ds-modes4 { grid-template-columns: repeat(2, 1fr); }
   .ds-maps { grid-template-columns: repeat(2, 1fr); }
   .ds-rank .pts { width: 56px; }
+  /* visionnage : 2 aperçus par ligne, compacts, sans déborder de l'écran */
+  .ds-replays { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .ds-replay { padding: 4px; gap: 3px; border-radius: 10px; }
+  .ds-replay img { border-radius: 7px; }
+  .ds-replay span { font-size: .78rem; }
+  .ds-replay .ds-holder { gap: 4px; width: 100%; justify-content: center; }
+  .ds-replay .ds-holder .small { display: none; }
+  .ds-replay .ds-rec-time { font-size: .8rem; }
+  .ds-replay .btn { padding: 4px 6px; font-size: .78rem; }
+  .ds-page .rank-tabs.ds-tabs4 button { padding: 8px 2px; font-size: .82rem; }
 }
 
 /* ------------------------------ multijoueur ------------------------------ */

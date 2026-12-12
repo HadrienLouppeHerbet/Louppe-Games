@@ -123,62 +123,78 @@ export async function inProgress(mode: ClassicMode): Promise<{ id: string; done:
  * Partie enregistrée du record d'une carte dans un mode (tous élèves confondus) : la graine et les commandes
  * suffisent pour la rejouer à l'identique. Remplacée à chaque nouveau record. Les records d'avant cette
  * fonction n'ont pas de partie : ils restent affichés « sans vidéo » jusqu'à ce qu'ils soient battus.
+ * Modes classiques : le meilleur temps ; Concours : le plus de points, puis le plus rapide.
  */
-export type Replay = { sid: string; map: string; mode: ClassicMode; dog: DogKind; seed: number; ticks: number; at: number; log: InputLog };
-const replayKey = (mode: ClassicMode, map: string) => `ds:replay:${mode}:${map}`;
+export type ReplayMode = ClassicMode | "concours";
+export const REPLAY_MODES: ReplayMode[] = [...MODES, "concours"];
+export type Replay = { sid: string; map: string; mode: ReplayMode; dog: DogKind; seed: number; ticks: number; points?: number; at: number; log: InputLog };
+const replayKey = (mode: ReplayMode, map: string) => `ds:replay:${mode}:${map}`;
+const replayMaps = (mode: ReplayMode) => (mode === "concours" ? CONTEST_MAPS.map((m) => m.id) : MAP_IDS);
 
-/** Le meilleur temps d'une carte (tous élèves) ; à égalité, le premier arrivé. */
-function holder(t: Times, map: string, prefer?: string) {
-  let best: { sid: string; b: Best } | null = null;
-  for (const [sid, maps] of Object.entries(t)) {
-    const b = maps[map];
-    if (!b) continue;
-    if (!best || b.ticks < best.b.ticks || (b.ticks === best.b.ticks && (sid === prefer || (best.sid !== prefer && b.at < best.b.at)))) best = { sid, b };
+/** Résultat d'un élève sur une carte (points = 0 hors Concours). */
+type Entry = { sid: string; ticks: number; points: number; dog: DogKind; at: number };
+
+async function entries(mode: ReplayMode, map: string): Promise<Entry[]> {
+  if (mode === "concours") return Object.entries(await getContest(map)).map(([sid, b]) => ({ sid, ticks: b.ticks, points: b.points, dog: b.dog, at: b.at }));
+  return Object.entries(await getTimes(mode)).flatMap(([sid, maps]) => (maps[map] ? [{ sid, ticks: maps[map].ticks, points: 0, dog: maps[map].dog, at: maps[map].at }] : []));
+}
+
+/** Le record d'une carte : le plus de points, puis le plus rapide ; à égalité, `prefer`, sinon le premier arrivé. */
+function holder(list: Entry[], prefer?: string) {
+  let best: Entry | null = null;
+  for (const e of list) {
+    if (
+      !best ||
+      e.points > best.points ||
+      (e.points === best.points && (e.ticks < best.ticks || (e.ticks === best.ticks && (e.sid === prefer || (best.sid !== prefer && e.at < best.at)))))
+    )
+      best = e;
   }
   return best;
 }
 
+/** La partie gardée correspond toujours au résultat de l'élève (pas retiré par le formateur). */
+const valid = (r: Replay, list: Entry[]) => list.some((e) => e.sid === r.sid && e.ticks === r.ticks && e.points === (r.points ?? 0));
+
 /** Garde la partie si elle est (au moins à égalité) le record de la carte et meilleure que la partie gardée. */
-async function keepReplay(mode: ClassicMode, run: Run, sid: string, ticks: number, log: InputLog, t: Times) {
-  const top = holder(t, run.map, sid);
-  if (!top || top.sid !== sid || top.b.ticks !== ticks) return;
+async function keepReplay(mode: ReplayMode, run: Run, sid: string, ticks: number, points: number, log: InputLog) {
+  const list = await entries(mode, run.map);
+  const top = holder(list, sid);
+  if (!top || top.sid !== sid || top.ticks !== ticks || top.points !== points) return;
   const old = await kv.get<Replay>(replayKey(mode, run.map));
-  if (old && valid(old, t) && old.ticks <= ticks && old.sid !== sid) return;
-  const r: Replay = { sid, map: run.map, mode, dog: run.dog, seed: run.seed, ticks, at: Date.now(), log };
+  // à égalité avec une partie d'un autre élève déjà gardée : le premier arrivé reste
+  if (old && old.sid !== sid && valid(old, list) && old.ticks === ticks && (old.points ?? 0) === points) return;
+  const r: Replay = { sid, map: run.map, mode, dog: run.dog, seed: run.seed, ticks, points, at: Date.now(), log };
   await kv.set(replayKey(mode, run.map), r);
 }
 
-/** La partie gardée correspond toujours au temps de l'élève (pas retiré par le formateur). */
-const valid = (r: Replay, t: Times) => t[r.sid]?.[r.map]?.ticks === r.ticks;
+export type RecordCell = { map: string; sid: string; ticks: number; points: number; dog: DogKind; at: number; video: boolean };
 
-export type RecordCell = { map: string; sid: string; ticks: number; dog: DogKind; at: number; video: boolean };
-
-/** Visionnage : le record de chaque carte dans chaque mode, et s'il a sa partie enregistrée. */
-export async function mapRecords(): Promise<Record<ClassicMode, RecordCell[]>> {
+/** Visionnage : le record de chaque carte dans chaque mode (Concours compris), et s'il a sa partie enregistrée. */
+export async function mapRecords(): Promise<Record<ReplayMode, RecordCell[]>> {
   await migrateOld();
-  const out = {} as Record<ClassicMode, RecordCell[]>;
-  for (const mode of MODES) {
-    const t = await getTimes(mode);
+  const out = {} as Record<ReplayMode, RecordCell[]>;
+  for (const mode of REPLAY_MODES) {
     out[mode] = [];
-    for (const id of MAP_IDS) {
+    for (const id of replayMaps(mode)) {
+      const list = await entries(mode, id);
       const r = await kv.get<Replay>(replayKey(mode, id));
-      const ok = r && valid(r, t) ? r : null;
-      const top = holder(t, id, ok?.sid);
+      const ok = r && valid(r, list) ? r : null;
+      const top = holder(list, ok?.sid);
       if (!top) continue;
-      out[mode].push({ map: id, sid: top.sid, ticks: top.b.ticks, dog: top.b.dog, at: top.b.at, video: !!ok && ok.sid === top.sid && ok.ticks === top.b.ticks });
+      out[mode].push({ map: id, sid: top.sid, ticks: top.ticks, points: top.points, dog: top.dog, at: top.at, video: !!ok && ok.sid === top.sid });
     }
   }
   return out;
 }
 
 /** La partie du record d'une carte, si elle est enregistrée et toujours le record. */
-export async function getReplay(mode: ClassicMode, map: string): Promise<Replay | null> {
-  if (!MAP_IDS.includes(map)) return null;
+export async function getReplay(mode: ReplayMode, map: string): Promise<Replay | null> {
+  if (!replayMaps(mode).includes(map)) return null;
   const r = await kv.get<Replay>(replayKey(mode, map));
   if (!r) return null;
-  const t = await getTimes(mode);
-  const top = holder(t, map, r.sid);
-  return valid(r, t) && top?.sid === r.sid ? r : null;
+  const list = await entries(mode, map);
+  return valid(r, list) && holder(list, r.sid)?.sid === r.sid ? r : null;
 }
 
 /* ------------------------------- mode Concours ------------------------------- */
@@ -282,7 +298,7 @@ export async function finishRun(runId: string, rawLog: unknown, who: { id?: stri
   const res: Finish = { ...over, ticks: g.over.tick, map: run.map, mode: run.mode, mapBest: null, newBest: false, done: 0, maps: MAP_IDS.length, rank: null, avg: null, points: 0, score, best: null };
   const sid = run.sid;
   if (!sid) return res;
-  if (run.mode === "concours") return finishContest(run, res, sid);
+  if (run.mode === "concours") return finishContest(run, res, sid, log);
   if (!isClassic(run.mode)) return res;
   const mode = run.mode;
   await migrateOld();
@@ -298,7 +314,7 @@ export async function finishRun(runId: string, rawLog: unknown, who: { id?: stri
       mine[run.map] = { ticks: res.ticks, dog: run.dog, at: Date.now() };
       res.newBest = true;
       await kv.set(timesKey(mode), t);
-      await keepReplay(mode, run, sid, res.ticks, log, t);
+      await keepReplay(mode, run, sid, res.ticks, 0, log);
     }
     res.mapBest = mine[run.map]?.ticks ?? null;
     res.done = MAP_IDS.filter((m) => mine[m]).length;
@@ -313,7 +329,7 @@ export async function finishRun(runId: string, rawLog: unknown, who: { id?: stri
 }
 
 /** Concours : garde la meilleure partie de l'élève sur la carte, et sa place. */
-async function finishContest(run: Run, res: Finish, sid: string): Promise<Finish> {
+async function finishContest(run: Run, res: Finish, sid: string, log: InputLog): Promise<Finish> {
   const mine = { points: res.score ?? 0, ticks: res.ticks };
   await withLock("ds:records", async () => {
     const stats = (await kv.get<Record<string, Stats>>(STATS_KEY)) ?? {};
@@ -325,6 +341,7 @@ async function finishContest(run: Run, res: Finish, sid: string): Promise<Finish
       t[sid] = { ...mine, dog: run.dog, at: Date.now() };
       res.newBest = true;
       await kv.set(contestKey(run.map), t);
+      await keepReplay("concours", run, sid, mine.ticks, mine.points, log);
     }
     res.best = { points: t[sid].points, ticks: t[sid].ticks };
   });

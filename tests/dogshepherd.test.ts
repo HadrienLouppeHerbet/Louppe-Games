@@ -440,6 +440,34 @@ test("Dog Shepherd Concours : fin quand les 4 obstacles sont bleus, ou au bout d
   assert.equal(again.over?.tick, CONTEST.time * TICK_RATE);
 });
 
+test("Dog Shepherd Concours : la partie du record est gardée pour le visionnage", async () => {
+  const { startRun, finishRun, getReplay, mapRecords, removeBest } = await import("../lib/dogshepherd/records.ts");
+  const { kv } = await import("../lib/store.ts");
+  const map = "c1-parcours-du-berger";
+  const log: [number, number, number, 0 | 1][] = [[0, -8, 0, 0]];
+  const play = async (sid: string) => {
+    const r = await startRun({ map, mode: "concours", dog: "border_collie" }, { id: sid, name: sid });
+    const run = (await kv.get<Record<string, unknown>>(`ds:run:${r.runId}`))!;
+    await kv.set(`ds:run:${r.runId}`, { ...run, seed: 4, at: Date.now() - 600_000 });
+    return finishRun(r.runId, log, { id: sid });
+  };
+  const a = await play("cc-a");
+  const rep = (await getReplay("concours", map))!;
+  assert.equal(rep.sid, "cc-a");
+  assert.equal(rep.points, a.score);
+  assert.equal(replay({ mapId: map, mode: "concours", seed: rep.seed, dog: rep.dog }, rep.log).over!.tick, a.ticks);
+  // même résultat par un autre élève : le premier arrivé garde le record
+  await play("cc-b");
+  assert.equal((await getReplay("concours", map))!.sid, "cc-a");
+  const cell = (await mapRecords()).concours.find((c) => c.map === map)!;
+  assert.deepEqual([cell.sid, cell.points, cell.video], ["cc-a", a.score, true]);
+  // résultat retiré par le formateur : plus de partie proposée, le record passe à l'autre (sans vidéo)
+  await removeBest("concours", "cc-a", map);
+  assert.equal(await getReplay("concours", map), null);
+  const cell2 = (await mapRecords()).concours.find((c) => c.map === map)!;
+  assert.deepEqual([cell2.sid, cell2.video], ["cc-b", false]);
+});
+
 test("Dog Shepherd Concours : les barrières et le berger arrêtent le chien", () => {
   const g = createGame({ mapId: "c1-parcours-du-berger", mode: "concours", seed: 4, dogs: ["border_collie"] });
   const d = g.dogs[0];

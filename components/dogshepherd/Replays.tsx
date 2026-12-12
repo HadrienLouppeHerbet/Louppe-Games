@@ -1,6 +1,6 @@
 "use client";
 /**
- * Onglet Visionnage de Dog Shepherd : le record de chaque carte dans chaque mode, avec le nom de l'élève,
+ * Onglet Visionnage de Dog Shepherd : le record de chaque carte dans chaque mode (Concours compris), avec le nom de l'élève,
  * et ▶ pour revoir sa partie. Les records d'avant l'enregistrement des parties sont marqués « pas de vidéo ».
  */
 import { useEffect, useState } from "react";
@@ -8,21 +8,24 @@ import AvatarView from "@/components/AvatarView";
 import type { AvatarConfig } from "@/lib/avatar/avatar";
 import { api } from "@/lib/client";
 import { useLang } from "@/lib/i18n";
-import { MAPS } from "@/lib/dogshepherd/maps";
+import { CONTEST_MAPS, MAPS } from "@/lib/dogshepherd/maps";
 import { formatTime, MODE_INFO, MODES, type ClassicMode, type DogKind } from "@/lib/dogshepherd/sim";
 import type { ReplayData } from "./ReplayPlayer";
 
-type Cell = { map: string; ticks: number; dog: DogKind; at: number; video: boolean; name: string; classe: string; avatar: AvatarConfig | null };
+type ReplayMode = ClassicMode | "concours";
+const TABS: ReplayMode[] = [...MODES, "concours"];
+
+type Cell = { map: string; ticks: number; points: number; dog: DogKind; at: number; video: boolean; name: string; classe: string; avatar: AvatarConfig | null };
 
 export default function Replays({ onWatch }: { onWatch: (r: ReplayData) => void }) {
   const { t, lang } = useLang();
-  const [mode, setMode] = useState<ClassicMode>("facile");
-  const [records, setRecords] = useState<Record<ClassicMode, Cell[]> | null>(null);
+  const [mode, setMode] = useState<ReplayMode>("facile");
+  const [records, setRecords] = useState<Record<ReplayMode, Cell[]> | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [loading, setLoading] = useState<string | null>(null);
 
   useEffect(() => {
-    api<{ records: Record<ClassicMode, Cell[]> }>("/api/dog-shepherd/replays").then((d) => setRecords(d.records), (e: Error) => setErr(e.message));
+    api<{ records: Record<ReplayMode, Cell[]> }>("/api/dog-shepherd/replays").then((d) => setRecords(d.records), (e: Error) => setErr(e.message));
   }, []);
 
   async function watch(map: string) {
@@ -44,12 +47,12 @@ export default function Replays({ onWatch }: { onWatch: (r: ReplayData) => void 
       <h2 className="ds-step">🎬 {t("Visionnage des records", "Watch the records")}</h2>
       <p className="small muted" style={{ margin: 0 }}>
         {t(
-          "Revois la partie du meilleur temps de chaque carte pour voir comment le champion s'y est pris. À chaque nouveau record, la partie est remplacée.",
-          "Watch the best-time game on each map to see how the champion did it. Each new record replaces the game.",
+          "Revois la partie du record de chaque carte (meilleur temps, ou plus de points au Concours) pour voir comment le champion s'y est pris. À chaque nouveau record, la partie est remplacée.",
+          "Watch the record game on each map (best time, or most points in the Contest) to see how the champion did it. Each new record replaces the game.",
         )}
       </p>
-      <div className="rank-tabs">
-        {MODES.map((m) => (
+      <div className="rank-tabs ds-tabs4">
+        {TABS.map((m) => (
           <button key={m} className={mode === m ? "active" : ""} onClick={() => setMode(m)}>{MODE_INFO[m][lang]}</button>
         ))}
       </div>
@@ -57,7 +60,7 @@ export default function Replays({ onWatch }: { onWatch: (r: ReplayData) => void 
       {!records && !err && <p className="muted pulse">{t("Chargement…", "Loading…")}</p>}
       {records && (
         <div className="ds-maps ds-replays">
-          {MAPS.map((m) => {
+          {(mode === "concours" ? CONTEST_MAPS : MAPS).map((m) => {
             const c = cells.get(m.id);
             return (
               <div key={m.id} className="ds-map ds-replay">
@@ -67,13 +70,15 @@ export default function Replays({ onWatch }: { onWatch: (r: ReplayData) => void 
                 {c ? (
                   <>
                     <div className="ds-holder">
-                      {c.avatar && <AvatarView avatar={c.avatar} size={28} crop="tete" className="head-mini" />}
+                      {c.avatar && <AvatarView avatar={c.avatar} size={22} crop="tete" className="head-mini" />}
                       <span>
                         <b>{c.name}</b>
                         {c.classe && <span className="small muted"> · {c.classe}</span>}
                       </span>
                     </div>
-                    <b className="ds-rec-time">⏱ {formatTime(c.ticks)}</b>
+                    <b className="ds-rec-time">
+                      {mode === "concours" && <>🏅 {c.points} pt{c.points > 1 ? "s" : ""} · </>}⏱ {formatTime(c.ticks)}
+                    </b>
                     {c.video ? (
                       <button className="btn small" disabled={loading !== null} onClick={() => watch(m.id)}>
                         {loading === m.id ? "…" : `▶ ${t("Regarder", "Watch")}`}

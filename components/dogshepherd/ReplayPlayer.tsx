@@ -10,7 +10,7 @@ import { mapById } from "@/lib/dogshepherd/maps";
 import { createGame, DOGS, formatTime, MODE_INFO, step, TICK_RATE, type ClassicMode, type DogKind, type Game, type Input, type InputLog } from "@/lib/dogshepherd/sim";
 import { drawScene, loadSprites, PLAYER_COLORS, type Sprites } from "./render";
 
-export type ReplayData = { map: string; mode: ClassicMode; dog: DogKind; seed: number; ticks: number; at: number; log: InputLog; name: string; classe: string };
+export type ReplayData = { map: string; mode: ClassicMode | "concours"; dog: DogKind; seed: number; ticks: number; points?: number; at: number; log: InputLog; name: string; classe: string };
 
 const SPEEDS = [1, 2, 4];
 const NO_INPUT: Input = { x: 0, y: 0, bark: false };
@@ -114,6 +114,7 @@ export default function ReplayPlayer({ data, onClose }: { data: ReplayData; onCl
       <div className="ds-hud">
         <span className="ds-chip">🎬 <b>{data.name}</b>{data.classe && <span className="muted"> · {data.classe}</span>}</span>
         <span className="ds-chip">{MODE_INFO[data.mode][lang]} · {def.name[lang]} · {DOGS.find((d) => d.id === data.dog)?.name}</span>
+        {data.mode === "concours" && <span className="ds-chip">🏅 {data.points ?? 0} pt{(data.points ?? 0) > 1 ? "s" : ""}</span>}
         <span className="ds-chip time">⏱ {formatTime(tick)} / {formatTime(data.ticks)}</span>
         <button className="btn ghost small" onClick={onClose}>{t("Fermer", "Close")}</button>
       </div>
