@@ -1,6 +1,6 @@
-import { animals, type View } from "@/lib/tagtag/game";
+import type { View } from "@/lib/tagtag/game";
 import { W, H, blocks } from "@/lib/tagtag/maps/ferme";
-export const picture = (i: number) => "/avatar-animaux/animaux/" + animals[i] + ".webp";
+import { runners } from "./persos";
 type C = CanvasRenderingContext2D;
 function art(c: C) {
   function poly(color: string, ...v: number[]) {
@@ -179,11 +179,7 @@ export function renderer(canvas: HTMLCanvasElement) {
   const c = canvas.getContext("2d")!,
     tile = landscape(),
     { box, dot, poly } = art(c);
-  const pics = animals.map((_, i) => {
-    const a = new Image();
-    a.src = picture(i);
-    return a;
-  });
+  const draw = runners();
   const pos = new Map<number, { x: number; y: number; j: number }>();
   let round = 0;
   return (r: View, id: number, time: number, now: number, en: boolean) => {
@@ -205,11 +201,13 @@ export function renderer(canvas: HTMLCanvasElement) {
       const p = { ...s, name: names.get(s.n) ?? "" };
       let q = pos.get(p.n);
       if (!q || q.j !== p.j) q = { x: p.x, y: p.y, j: p.j };
-      const speed = Math.hypot(p.x - q.x, p.y - q.y);
-      q.x += (p.x - q.x) * 0.42;
-      q.y += (p.y - q.y) * 0.42;
+      const dx = p.x - q.x,
+        dy = p.y - q.y;
+      const speed = Math.hypot(dx, dy);
+      q.x += dx * 0.42;
+      q.y += dy * 0.42;
       pos.set(p.n, q);
-      return { ...p, ...q, speed };
+      return { ...p, ...q, dx, dy, speed };
     });
     const me = ps.find((p) => p.n === id);
     if (!me) return;
@@ -233,26 +231,24 @@ export function renderer(canvas: HTMLCanvasElement) {
         dot(clr, x, y + 14, 26, 10);
         dot("#fff6de", x, y + 13, 22, 7);
       }
-      const bob = p.speed > 1 ? Math.abs(Math.sin(time / 69)) * 6 : 0;
-      const pic = pics[p.n];
-      if (pic.naturalWidth) c.drawImage(pic, x - 31, y - 39 - bob, 62, 62);
-      else dot(clr, x, y, 18);
+      // pieds en y + 18 (sur l'ombre), silhouette d'environ 66 unités
+      if (!draw(c, p.n, cat, x, y + 18, 76, p.dx, p.dy, p.speed > 1, time)) dot(clr, x, y, 18);
       c.font = "900 14px system-ui";
       c.textAlign = "center";
       const label =
         (cat ? (en ? "IT · " : "CHAT · ") : "") +
         (self ? (en ? "YOU" : "TOI") : p.name.split(" ")[0].slice(0, 11));
       const len = c.measureText(label).width + 18;
-      box("#fff9dc", x - len / 2 - 2, y - 69, len + 4, 26, 12);
-      box(clr, x - len / 2, y - 67, len, 22, 10);
-      poly(clr, x - 6, y - 46, x + 6, y - 46, x, y - 39);
+      box("#fff9dc", x - len / 2 - 2, y - 81, len + 4, 26, 12);
+      box(clr, x - len / 2, y - 79, len, 22, 10);
+      poly(clr, x - 6, y - 58, x + 6, y - 58, x, y - 51);
       c.fillStyle = "white";
-      c.fillText(label, x, y - 51);
+      c.fillText(label, x, y - 63);
       if (cat && r.lock > now) {
         c.strokeStyle = "#fff";
         c.lineWidth = 3;
         c.beginPath();
-        c.arc(x, y - 8, 34, 0, (Math.PI * 2 * (r.lock - now)) / 1450);
+        c.arc(x, y - 14, 40, 0, (Math.PI * 2 * (r.lock - now)) / 1450);
         c.stroke();
       }
     }

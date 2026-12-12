@@ -7,7 +7,8 @@ import { LIVE_PATH, LIVE_PORT } from "@/lib/dogshepherd/live/protocol";
 import { animals, type View } from "@/lib/tagtag/game";
 import { DEFAULT_MAP, mapById, playableMaps } from "@/lib/tagtag/maps";
 import { POINTS_PER_ROUND } from "@/lib/tagtag/rules";
-import { renderer, picture } from "./draw";
+import { renderer } from "./draw";
+import { CAT_PORTRAIT, portrait } from "./persos";
 import { mfrRenderer } from "./drawMfr";
 import "./tag.css";
 
@@ -210,7 +211,7 @@ export default function Tag() {
                 .sort((a, b) => b.pts - a.pts)
                 .map((p) => (
                   <div className="ttPlayer" key={p.n}>
-                    <img src={picture(p.n)} alt="" />
+                    <img src={portrait(p.n)} alt="" />
                     <b>
                       {p.name}
                       {p.n === me ? t(" (toi)", " (you)") : ""}
@@ -322,6 +323,7 @@ function Arena({ frame, send, message }: { frame: Frame; send: (m: object) => vo
           <b>{self.pts} pt</b>
         </div>
         <div className={"ttRole " + (me === r.cat ? "hot" : "")}>
+          <img src={CAT_PORTRAIT} alt="" />
           {me === r.cat ? t("Tu es le chat !", "You’re it!") : t("Chat · ", "It · ") + cat?.name}
         </div>
         {(paused || r.phase !== "play") && (
