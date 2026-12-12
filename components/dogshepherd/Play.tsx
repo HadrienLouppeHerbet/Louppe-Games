@@ -9,6 +9,7 @@ import { useLang } from "@/lib/i18n";
 import { mapById } from "@/lib/dogshepherd/maps";
 import { CONTEST, createGame, formatTime, step, TICK_RATE, TUNING, type DogKind, type Game, type Input, type InputLog, type Mode } from "@/lib/dogshepherd/sim";
 import { drawScene, loadSprites, type Sprites } from "./render";
+import { useHand } from "./hand";
 
 
 export type PlayResult = { log: InputLog; game: Game };
@@ -26,6 +27,7 @@ export default function Play({ runId, seed, mapId, mode, dog, onEnd, onQuit }: {
   const [countdown, setCountdown] = useState(3);
   const input = useRef({ keys: new Set<string>(), joy: { x: 0, y: 0 }, bark: false, barkTouch: false });
   const def = mapById(mapId)!;
+  const [hand] = useHand();
   const touch = typeof window !== "undefined" && window.matchMedia?.("(pointer: coarse)").matches;
   // téléphone tenu en portrait : la partie se met en pause (iPhone ne permet pas de bloquer l'orientation)
   const [portrait, setPortrait] = useState(false);
@@ -253,7 +255,7 @@ export default function Play({ runId, seed, mapId, mode, dog, onEnd, onQuit }: {
             </div>
           )}
           <button
-            className="ds-bark"
+            className={`ds-bark ${hand === "left" ? "left" : ""}`}
             disabled={hud.stun}
             onPointerDown={() => (input.current.barkTouch = true)}
             onPointerUp={() => (input.current.barkTouch = false)}

@@ -11,6 +11,8 @@ import { renderer } from "./draw";
 import { CAT_PORTRAIT, portrait, saveModel, savedModel } from "./persos";
 import { mfrRenderer } from "./drawMfr";
 import "./tag.css";
+/** rayon du joystick flottant (px), le même que Dog Shepherd */
+const JOY_R = 55;
 
 type Frame = { room: View; me: number; now: number; stamp: number };
 type Summary = { code: string; map: string; host: string; count: number; cap: number };
@@ -278,7 +280,7 @@ function Arena({ frame, send, message }: { frame: Frame; send: (m: object) => vo
     canvas = useRef<HTMLCanvasElement>(null),
     latest = useRef(frame),
     stick = useRef({ x: 0, y: 0 }),
-    knob = useRef<HTMLDivElement>(null);
+    [joy, setJoy] = useState<{ id: number; ox: number; oy: number; dx: number; dy: number } | null>(null);
   latest.current = frame;
   const { room: r, me, now } = frame;
   const cat = r.players.find((p) => p.n === r.cat),
@@ -308,7 +310,7 @@ function Arena({ frame, send, message }: { frame: Frame; send: (m: object) => vo
     const stop = () => {
       keys.clear();
       stick.current = { x: 0, y: 0 };
-      if (knob.current) knob.current.style.transform = "none";
+      setJoy(null);
       send({ t: "move", x: 0, y: 0 });
     };
     window.addEventListener("keydown", down);
@@ -319,7 +321,6 @@ function Arena({ frame, send, message }: { frame: Frame; send: (m: object) => vo
       const x = has("arrowright", "d") - has("arrowleft", "q", "a"),
         y = has("arrowdown", "s") - has("arrowup", "z", "w");
       const v = x || y ? { x, y } : stick.current;
-      if (knob.current) knob.current.style.transform = "translate(" + v.x * 30 + "px," + v.y * 30 + "px)";
       send({ t: "move", ...v });
     }, 40);
     return () => {
@@ -330,19 +331,48 @@ function Arena({ frame, send, message }: { frame: Frame; send: (m: object) => vo
       window.removeEventListener("blur", stop);
     };
   }, [lang, send]);
-  function point(e: React.PointerEvent<HTMLDivElement>) {
-    const b = e.currentTarget.getBoundingClientRect(),
-      x = e.clientX - b.left - b.width / 2,
-      y = e.clientY - b.top - b.height / 2,
-      d = Math.max(32, Math.hypot(x, y));
-    stick.current = { x: x / d, y: y / d };
-  }
+  /*
+   * Joystick flottant, comme Dog Shepherd : invisible au départ, il apparaît là où le joueur pose le doigt,
+   * le personnage suit le doigt autour de ce point, et il disparaît quand le doigt se lève.
+   */
+  const joyDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (joy) return; // un seul doigt
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {}
+    stick.current = { x: 0, y: 0 };
+    setJoy({ id: e.pointerId, ox: e.clientX, oy: e.clientY, dx: 0, dy: 0 });
+  };
+  const joyMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!joy || e.pointerId !== joy.id) return;
+    let dx = e.clientX - joy.ox,
+      dy = e.clientY - joy.oy;
+    const l = Math.hypot(dx, dy);
+    if (l > JOY_R) {
+      dx = (dx / l) * JOY_R;
+      dy = (dy / l) * JOY_R;
+    }
+    stick.current = l < JOY_R * 0.15 ? { x: 0, y: 0 } : { x: dx / JOY_R, y: dy / JOY_R };
+    setJoy({ ...joy, dx, dy });
+  };
+  const joyEnd = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!joy || e.pointerId !== joy.id) return;
+    stick.current = { x: 0, y: 0 };
+    setJoy(null);
+  };
   const paused =
     message || (r.players.some((p) => p.away) ? t("Pause · reconnexion…", "Paused · reconnecting…") : "");
   return (
     <div className="ttFull">
       <div className="ttArena">
         <canvas ref={canvas} />
+        {/* toute la zone de jeu sert à poser le doigt du joystick */}
+        <div className="ttTouch" onPointerDown={joyDown} onPointerMove={joyMove} onPointerUp={joyEnd} onPointerCancel={joyEnd} />
+        {joy && (
+          <div className="ttJoy" style={{ left: joy.ox - JOY_R, top: joy.oy - JOY_R, width: JOY_R * 2, height: JOY_R * 2 }}>
+            <div style={{ transform: `translate(${joy.dx}px, ${joy.dy}px)` }} />
+          </div>
+        )}
         <div className="ttHud">
           <button
             aria-label={t("Quitter", "Leave")}
@@ -373,11 +403,11 @@ function Arena({ frame, send, message }: { frame: Frame; send: (m: object) => vo
                 <>
                   {t("Départ dans ", "Starting in ")}
                   {left}
-                  <small>{t("Joystick ou flèches / ZQSD", "Joystick or arrows / WASD")}</small>
+                  <small>{t("Pose le doigt où tu veux, ou flèches / ZQSD", "Touch anywhere, or arrows / WASD")}</small>
                 </>
               ) : (
                 <>
-                  {me === r.cat ? t("Chat ! +0 pt", "It! +0 pt") : "+1 pt"}
+                  {t("Fin de manche · ", "End of round · ") + self.pts + " pt"}
                   <small>
                     {t("Prochaine manche dans ", "Next round in ")}
                     {left} s
@@ -386,19 +416,6 @@ function Arena({ frame, send, message }: { frame: Frame; send: (m: object) => vo
               ))}
           </div>
         )}
-        <div
-          className="ttStick"
-          onPointerDown={(e) => {
-            e.currentTarget.setPointerCapture(e.pointerId);
-            point(e);
-          }}
-          onPointerMove={(e) => {
-            if (e.currentTarget.hasPointerCapture(e.pointerId)) point(e);
-          }}
-          onLostPointerCapture={() => (stick.current = { x: 0, y: 0 })}
-        >
-          <div ref={knob} />
-        </div>
       </div>
     </div>
   );

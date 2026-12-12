@@ -10,6 +10,7 @@ import StudentBar from "@/components/StudentBar";
 import LivePlay from "@/components/dogshepherd/LivePlay";
 import { landscape } from "@/components/dogshepherd/landscape";
 import { TEAM_COLORS } from "@/components/dogshepherd/render";
+import { HandChoice } from "@/components/dogshepherd/hand";
 import { useAdminAway, useSession } from "@/lib/client";
 import { useLang } from "@/lib/i18n";
 import { DUEL_MAPS, MAPS } from "@/lib/dogshepherd/maps";
@@ -242,6 +243,7 @@ function Lobby({ live, room, you }: { live: ReturnType<typeof useLive>; room: Li
             </button>
           ))}
         </div>
+        <HandChoice />
         <div className="ds-nav">
           <button className="btn ghost" onClick={() => live.send({ t: "leave" })}>← {t("Quitter la salle", "Leave the room")}</button>
           {host ? (

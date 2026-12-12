@@ -14,6 +14,7 @@ import { applySnapshot, SNAP_EVERY, type LiveRoom, type LiveSnap, type LiveStart
 import type { Live } from "@/lib/dogshepherd/live/useLive";
 import { createGame, DUEL, formatTime, keepDogOut, TICK_RATE, TUNING, type Game } from "@/lib/dogshepherd/sim";
 import { drawScene, loadSprites, PLAYER_COLORS, TEAM_COLORS, type Sprites } from "./render";
+import { useHand } from "./hand";
 
 /** part de la largeur de la carte visible à l'écran (zoom ×1,8) */
 const ZOOM = 1.8;
@@ -32,6 +33,7 @@ export default function LivePlay({ live, start, room, you, onQuit }: { live: Liv
   const def = mapById(start.map)!;
   const me = start.order.indexOf(you);
   const duel = start.mode === "duel";
+  const [hand] = useHand();
   const touch = typeof window !== "undefined" && window.matchMedia?.("(pointer: coarse)").matches;
   const [portrait, setPortrait] = useState(false);
   const labels = start.order.map((id, i) => ({
@@ -349,7 +351,7 @@ export default function LivePlay({ live, start, room, you, onQuit }: { live: Liv
             </div>
           )}
           <button
-            className="ds-bark"
+            className={`ds-bark ${hand === "left" ? "left" : ""}`}
             disabled={hud.stun}
             onPointerDown={() => (input.current.bark = true)}
             onPointerUp={() => (input.current.bark = false)}

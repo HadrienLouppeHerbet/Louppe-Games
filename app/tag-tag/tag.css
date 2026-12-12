@@ -141,10 +141,6 @@
   height: 100%;
 }
 .ttHud,
-.ttHud .ttBonus {
-  color: #ffe698;
-  text-shadow: 0 0 8px #ff9b72;
-}
 .ttRole,
 .ttBanner {
   position: absolute;
@@ -184,6 +180,10 @@
   text-overflow: ellipsis;
   max-width: 95%;
 }
+.ttRole,
+.ttBanner {
+  pointer-events: none; /* le doigt peut se poser dessus pour bouger */
+}
 .ttRole.hot {
   background: #c63730;
 }
@@ -198,28 +198,33 @@
   font-size: 14px;
   color: #ffd47d;
 }
-.ttStick,
-.ttStick div {
-  border-radius: 50%;
-  border: 3px solid white;
-  box-shadow: 0 5px 0 #12364e56;
+.ttHud .ttBonus {
+  color: #ffe698;
+  text-shadow: 0 0 8px #ff9b72;
 }
-.ttStick {
+/* joystick flottant (comme Dog Shepherd) : on pose le doigt où on veut, il apparaît sous le doigt */
+.ttTouch {
   position: absolute;
-  bottom: max(36px, env(safe-area-inset-bottom));
-  left: 6%;
-  width: 30%;
-  aspect-ratio: 1;
-  background: #15344980;
-  display: grid;
-  place-items: center;
+  inset: 0;
   touch-action: none;
 }
-.ttStick div {
-  width: 49%;
-  aspect-ratio: 1;
-  background: linear-gradient(#ffdc70, #ffa130);
+.ttJoy,
+.ttJoy div {
+  border-radius: 50%;
   pointer-events: none;
+}
+.ttJoy {
+  position: fixed;
+  display: grid;
+  place-items: center;
+  background: #ffffff29;
+  border: 2px solid #ffffff73;
+}
+.ttJoy div {
+  width: 50px;
+  height: 50px;
+  background: linear-gradient(#ffdc70, #ffa130);
+  box-shadow: 0 2px 10px #0006;
 }
 .ttMaps {
   display: grid;

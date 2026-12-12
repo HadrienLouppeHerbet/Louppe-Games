@@ -9,6 +9,7 @@ import StudentBar from "@/components/StudentBar";
 import Play, { type PlayResult } from "@/components/dogshepherd/Play";
 import ReplayPlayer, { type ReplayData } from "@/components/dogshepherd/ReplayPlayer";
 import Replays from "@/components/dogshepherd/Replays";
+import { HandChoice } from "@/components/dogshepherd/hand";
 import { landscape } from "@/components/dogshepherd/landscape";
 import { api, useAdminAway, useSession } from "@/lib/client";
 import { useLang } from "@/lib/i18n";
@@ -225,6 +226,7 @@ export default function DogShepherd() {
             ))}
           </div>
 
+          <HandChoice />
           <div className="ds-nav">
             <button className="btn ghost" onClick={() => setStage(1)}>← {t("Retour", "Back")}</button>
             <button className="btn" onClick={start} disabled={checking}>▶ {t("Jouer", "Play")}</button>
