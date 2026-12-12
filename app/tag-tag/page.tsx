@@ -6,7 +6,7 @@ import StudentBar from "@/components/StudentBar";
 import { LIVE_PATH, LIVE_PORT } from "@/lib/dogshepherd/live/protocol";
 import { animals, type View } from "@/lib/tagtag/game";
 import { DEFAULT_MAP, mapById, playableMaps } from "@/lib/tagtag/maps";
-import { POINTS_PER_ROUND } from "@/lib/tagtag/rules";
+import { POINTS_PER_ROUND, PTS_PER_SECOND, SEEN_BONUS, VISION } from "@/lib/tagtag/rules";
 import { renderer } from "./draw";
 import { CAT_PORTRAIT, portrait, saveModel, savedModel } from "./persos";
 import { mfrRenderer } from "./drawMfr";
@@ -133,8 +133,8 @@ export default function Tag() {
           <>
             <p>
               {t(
-                "Touche un joueur pour lui passer le rôle du chat. À la fin de chaque manche, tout le monde gagne 1 point, sauf le chat.",
-                "Touch another player to pass the tag. Everyone except the cat earns 1 point per round.",
+                `Touche un joueur pour lui passer le rôle du chat. Tant que tu n'es pas le chat, tu gagnes ${PTS_PER_SECOND} points par seconde, ×${SEEN_BONUS} quand le chat est dans ton champ de vision.`,
+                `Touch another player to pass the tag. While you're not the cat, you earn ${PTS_PER_SECOND} points per second, ×${SEEN_BONUS} when the cat is in sight.`,
               )}
             </p>
             <section>
@@ -283,6 +283,10 @@ function Arena({ frame, send, message }: { frame: Frame; send: (m: object) => vo
   const { room: r, me, now } = frame;
   const cat = r.players.find((p) => p.n === r.cat),
     self = r.players.find((p) => p.n === me)!;
+  // même règle que le serveur (eyesOnCat) : le chat fait partie des joueurs que je vois, à moins de VISION
+  const mine = r.seen.find((p) => p.n === me),
+    seenCat = r.seen.find((p) => p.n === r.cat),
+    bonus = r.phase === "play" && me !== r.cat && !!mine && !!seenCat && Math.hypot(mine.x - seenCat.x, mine.y - seenCat.y) <= VISION;
   const left = Math.max(0, Math.ceil((r.until - now) / 1000));
   useEffect(() => {
     const draw = (latest.current.room.map === "mfr" ? mfrRenderer : renderer)(canvas.current!),
@@ -354,7 +358,9 @@ function Arena({ frame, send, message }: { frame: Frame; send: (m: object) => vo
           <strong style={{ color: left <= 10 ? "#ff9b72" : "#ffe698" }}>
             {r.phase === "play" ? Math.floor(left / 60) + ":" + String(left % 60).padStart(2, "0") : "–:––"}
           </strong>
-          <b>{self.pts} pt</b>
+          <b className={bonus ? "ttBonus" : ""}>
+            {self.pts} pt{bonus ? " ×" + SEEN_BONUS : ""}
+          </b>
         </div>
         <div className={"ttRole " + (me === r.cat ? "hot" : "")}>
           <img src={CAT_PORTRAIT} alt="" />

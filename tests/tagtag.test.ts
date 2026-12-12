@@ -1,11 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { canTouch, defaultModel, dress, mapOf, move, ready, sees, step, view, type Player, type Room } from "../lib/tagtag/game.ts";
+import { canTouch, defaultModel, eyesOnCat, dress, mapOf, move, ready, sees, step, view, type Player, type Room } from "../lib/tagtag/game.ts";
 import { FERME, R as FR, blocks } from "../lib/tagtag/maps/ferme.ts";
 import { MAPS } from "../lib/tagtag/maps/index.ts";
 import { INSIDE, MFR_MAP, OUTSIDE, ROOMS } from "../lib/tagtag/maps/mfr.ts";
 import { MFR } from "../lib/tagtag/maps/mfrData.ts";
 import type { TagMap } from "../lib/tagtag/world.ts";
+import { PTS_PER_SECOND, SEEN_BONUS, VISION } from "../lib/tagtag/rules.ts";
 
 function room(n = 3, map = "ferme"): Room {
   return {
@@ -77,10 +78,27 @@ test("Contact, protection et attribution à la seconde limite", () => {
   step(r, m, 5000, 0);
   assert.equal(r.cat, 1);
   step(r, m, 63000, 0);
+  assert.equal(r.phase, "break");
+});
+test("Points : 2 par seconde pour les fuyards, ×2 avec le chat dans le champ de vision, rien pour le chat", () => {
+  const r = room(4),
+    m = new Map();
+  ready(r, 0);
+  step(r, m, 3000, 0); // la manche commence ; chat = joueur 0
+  const [cat, near, far, gone] = r.players;
+  Object.assign(cat, { z: "ferme", x: 500, y: 500 });
+  Object.assign(near, { z: "ferme", x: 500 + VISION - 20, y: 500 });
+  Object.assign(far, { z: "ferme", x: 500 + VISION + 50, y: 500 });
+  Object.assign(gone, { z: "ferme", x: 520, y: 700, away: 1 });
+  for (let i = 0; i < 40; i++) step(r, m, 4000, 0.025); // 1 s de jeu
   assert.deepEqual(
     r.players.map((p) => p.pts),
-    [1, 0, 1],
+    [0, PTS_PER_SECOND * SEEN_BONUS, PTS_PER_SECOND, 0],
   );
+  assert.ok(eyesOnCat(FERME, near, cat) && !eyesOnCat(FERME, far, cat));
+  assert.ok(!eyesOnCat(FERME, { ...near, z: "ailleurs" }, cat), "une autre zone : pas de bonus");
+  ready(r, 70000);
+  assert.ok(r.players.every((p) => p.acc === 0), "les fractions de point repartent de zéro");
 });
 test("Cinq manches, un seul chat par manche et rotation", () => {
   const r = room(5),
@@ -93,10 +111,6 @@ test("Cinq manches, un seul chat par manche et rotation", () => {
     step(r, m, r.until, 0);
   }
   assert.equal(r.phase, "end");
-  assert.deepEqual(
-    r.players.map((p) => p.pts),
-    [4, 4, 4, 4, 4],
-  );
 });
 test("Ferme : glissement le long d’un obstacle et limite du terrain", () => {
   const p = at(0, "ferme", 102, 170);
@@ -310,7 +324,7 @@ test("Étage fictif 11 · palier : un seul passage, pas de rebond, retour possib
   assert.ok(m.free(INSIDE, q.x, q.y));
 });
 
-test("MFR 13 · fin de manche après un changement de zone : 1 pt par fuyard, puis tout le monde repart de la cour", () => {
+test("MFR 13 · fin de manche après un changement de zone : tout le monde repart de la cour", () => {
   const r = room(3, "mfr"),
     inputs = new Map();
   ready(r, 0);
@@ -318,10 +332,7 @@ test("MFR 13 · fin de manche après un changement de zone : 1 pt par fuyard, pu
   const runner = r.players.find((p) => p.n !== r.cat)!;
   Object.assign(runner, { z: INSIDE, x: 846, y: 290 });
   step(r, inputs, r.until, 0); // fin du chrono
-  assert.deepEqual(
-    r.players.map((p) => p.pts),
-    r.players.map((p) => (p.n === r.cat ? 0 : 1)),
-  );
+  assert.equal(r.phase, "break");
   const j = runner.j;
   step(r, inputs, r.until, 0); // manche suivante
   assert.ok(r.players.every((p) => p.z === OUTSIDE));

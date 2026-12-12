@@ -2,7 +2,8 @@
  * Tag-Tag : règles et simulation (serveur autoritaire, lib/tagtag/server.ts). Le navigateur n'envoie qu'une direction.
  *
  * - Un seul chat ; au contact, le rôle passe et le nouveau chat est ralenti pendant 1,45 s (protection).
- * - Chaque manche : tous les joueurs sauf le chat gagnent 1 point à la fin du chrono.
+ * - Pendant la manche, chaque fuyard (pas le chat, pas absent) gagne PTS_PER_SECOND points par seconde,
+ *   doublés (SEEN_BONUS) tant que le chat est dans son champ de vision (`eyesOnCat` : il le voit, à moins de VISION).
  * - Les cartes (lib/tagtag/maps) ont des zones reliées par des passages : on change de zone en franchissant
  *   le seuil dans le bon sens ; deux joueurs de zones différentes ne se voient pas et ne se touchent pas.
  * - Ordre d'un pas : fin de manche d'abord, puis déplacements (passages compris), puis contact.
@@ -10,6 +11,7 @@
  */
 import { mapById } from "./maps/index.ts";
 import type { TagMap } from "./world.ts";
+import { PTS_PER_SECOND, SEEN_BONUS, VISION } from "./rules.ts";
 
 export const animals = [
   "renard",
@@ -52,9 +54,10 @@ export const LOCK = 1450;
 
 /**
  * `z` : zone ; `j` : nombre de passages franchis (le navigateur ne lisse pas le mouvement d'un saut) ;
+ * `acc` : millièmes de point pas encore gagnés (les points restent entiers) ;
  * `k` : palier d'arrivée du dernier passage, désarmé tant que le joueur ne s'en est pas éloigné (pas d'aller-retour automatique).
  */
-export type Player = { n: number; name: string; x: number; y: number; z: string; j: number; pts: number; away: number; g?: Model; c?: number; bot?: boolean; k?: { z: string; x: number; y: number } | null };
+export type Player = { n: number; name: string; x: number; y: number; z: string; j: number; pts: number; away: number; g?: Model; c?: number; bot?: boolean; acc?: number; k?: { z: string; x: number; y: number } | null };
 /** distance au palier d'arrivée au-delà de laquelle il est réarmé (l'arrivée est à 12) */
 const REARM = 14;
 export type Room = {
@@ -142,6 +145,11 @@ export function sees(m: TagMap, a: Player, b: Player) {
   return !m.wall(a.z, a.x, a.y, b.x, b.y);
 }
 
+/** Le fuyard P a-t-il le chat dans son champ de vision ? (il le voit, et pas trop loin) */
+export function eyesOnCat(m: TagMap, p: Player, cat: Player) {
+  return p !== cat && sees(m, p, cat) && Math.hypot(p.x - cat.x, p.y - cat.y) <= VISION;
+}
+
 /** Le chat peut-il toucher P ? Même zone, à portée, ni mur ni base solide entre eux. */
 export function canTouch(m: TagMap, cat: Player, p: Player) {
   return cat.z === p.z && Math.hypot(p.x - cat.x, p.y - cat.y) < m.reach && !m.solid(p.z, cat.x, cat.y, p.x, p.y) && sees(m, cat, p);
@@ -191,6 +199,7 @@ export function ready(r: Room, now: number) {
     p.z = spots[i].z;
     p.j++;
     p.k = null;
+    p.acc = 0;
   });
 }
 
@@ -202,7 +211,6 @@ export function step(r: Room, inputs: Map<number, Input>, now: number, dt: numbe
       r.phase = "play";
       r.until = now + r.seconds * 1000;
     } else {
-      for (const p of r.players) if (p.n !== r.cat && !p.away) p.pts++;
       r.phase = r.round === r.rounds ? "end" : "break";
       r.until = now + 4000;
     }
@@ -216,6 +224,13 @@ export function step(r: Room, inputs: Map<number, Input>, now: number, dt: numbe
     if (!v || p.away || now - v.at > 400) continue;
     const d = (dt * (p === cat ? (now < r.lock ? m.slow : m.catSpeed) : m.speed)) / Math.max(1, Math.hypot(v.x, v.y));
     move(m, p, d * v.x, d * v.y);
+  }
+  for (const p of r.players) {
+    if (p === cat || p.away) continue;
+    p.acc = (p.acc ?? 0) + dt * 1000 * PTS_PER_SECOND * (eyesOnCat(m, p, cat) ? SEEN_BONUS : 1);
+    const won = Math.floor(p.acc / 1000);
+    p.pts += won;
+    p.acc -= won * 1000;
   }
   if (now < r.lock || cat.away) return;
   let nearest = Infinity,

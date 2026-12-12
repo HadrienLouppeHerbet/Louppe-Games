@@ -141,6 +141,10 @@
   height: 100%;
 }
 .ttHud,
+.ttHud .ttBonus {
+  color: #ffe698;
+  text-shadow: 0 0 8px #ff9b72;
+}
 .ttRole,
 .ttBanner {
   position: absolute;
