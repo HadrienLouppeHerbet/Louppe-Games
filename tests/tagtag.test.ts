@@ -383,3 +383,33 @@ test("Tag-Tag : personnage choisi (garçon / fille), jamais deux tenues identiqu
   const v = view(small, 0);
   assert.deepEqual(v.players.map((p) => [p.g, p.c]), small.players.map((p) => [p.g, p.c]));
 });
+
+test("Tag-Tag robots : ils bougent, le chat-robot touche, personne ne traverse les murs", async () => {
+  const { botInput } = await import("../lib/tagtag/bots.ts");
+  for (const map of ["ferme", "mfr"]) {
+    let seed = 7;
+    const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const r = room(4, map);
+    r.rounds = 1;
+    r.seconds = 60;
+    for (const p of r.players) p.bot = true;
+    const m = mapOf(r);
+    let now = 1_000_000;
+    ready(r, now);
+    now = r.until;
+    step(r, new Map(), now, 0.025); // début de la manche
+    assert.equal(r.phase, "play");
+    const start = r.players.map((p) => [p.x, p.y]);
+    const cats = new Set([r.cat]);
+    const inputs = new Map();
+    for (let t = 0; t < 50_000; t += 25) {
+      now += 25;
+      for (const p of r.players) inputs.set(p.n, botInput(r, p, now, rand));
+      step(r, inputs, now, 0.025);
+      cats.add(r.cat);
+      for (const p of r.players) assert.ok(m.free(p.z, p.x, p.y), `${map} : ${p.name} dans un obstacle`);
+    }
+    assert.ok(r.players.every((p, i) => Math.hypot(p.x - start[i][0], p.y - start[i][1]) > 20), `${map} : un robot n'a pas bougé`);
+    assert.ok(cats.size >= 2, `${map} : le chat-robot n'a touché personne`);
+  }
+});

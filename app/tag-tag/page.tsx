@@ -218,7 +218,9 @@ export default function Tag() {
                 {mapById(r.map).name[lang]} · {r.players.length}/{r.cap} {t("joueurs", "players")} · {r.rounds} × {r.seconds} s
               </p>
               <p className="small">
-                {end && r.players.some((p) => p.pts !== r.players[0].pts)
+                {r.players.some((p) => p.bot)
+                  ? t("🤖 Partie avec des robots (test) : pas de points au classement.", "🤖 Game with robots (test): no leaderboard points.")
+                  : end && r.players.some((p) => p.pts !== r.players[0].pts)
                   ? t(`🏆 +${POINTS_PER_ROUND * r.rounds} pts au classement pour le vainqueur (élèves inscrits)`, `🏆 +${POINTS_PER_ROUND * r.rounds} leaderboard pts for the winner (registered students)`)
                   : end
                     ? t("Égalité parfaite : pas de points au classement.", "Perfect tie: no leaderboard points.")
@@ -234,9 +236,23 @@ export default function Tag() {
                       {p.name}
                       {p.n === me ? t(" (toi)", " (you)") : ""}
                     </b>
-                    {p.away ? "…" : end ? p.pts + " pt" : p === r.players[0] ? t("Hôte", "Host") : "✓"}
+                    {p.away ? "…" : end ? p.pts + " pt" : p === r.players[0] ? t("Hôte", "Host") : p.bot ? "🤖" : "✓"}
                   </div>
                 ))}
+              {host && (r.phase === "wait" || r.players.some((p) => p.bot)) && (
+                <div className="ttBots">
+                  {r.phase === "wait" && (
+                    <button className="ttAlt" disabled={r.players.length >= r.cap} onClick={() => send({ t: "bot" })}>
+                      🤖 {t("Ajouter un robot", "Add a robot")}
+                    </button>
+                  )}
+                  {r.players.some((p) => p.bot) && (
+                    <button className="ttAlt" onClick={() => send({ t: "unbot" })}>
+                      {t("Retirer un robot", "Remove a robot")}
+                    </button>
+                  )}
+                </div>
+              )}
               {host ? (
                 <button
                   disabled={!!message || (!end && (r.players.length !== r.cap || r.players.some((p) => p.away)))}

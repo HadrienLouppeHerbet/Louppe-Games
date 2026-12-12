@@ -3,6 +3,7 @@ import { randomInt } from "node:crypto";
 import { readTicket, type TicketUser } from "../dogshepherd/live/ticket.ts";
 import { dress, ready, step, view, type Input, type Model, type Room, type Player, animals } from "./game.ts";
 import { DEFAULT_MAP, MAPS } from "./maps/index.ts";
+import { botInput } from "./bots.ts";
 import { recordTagGame } from "./record.ts";
 
 type Session = { user: TicketUser; ws: WebSocket; room?: Room; p?: Player };
@@ -22,7 +23,9 @@ export function tagServer() {
     if (!r || !p) return;
     controls.get(r)?.delete(p.n);
     r.players = r.players.filter((q) => q !== p);
-    if (!r.players.length) rooms.delete(r.code);
+    // l'hôte est toujours un humain (le premier de la liste) ; plus d'humain : la salle ferme
+    r.players.sort((a, b) => Number(!!a.bot) - Number(!!b.bot));
+    if (!r.players.length || r.players[0].bot) rooms.delete(r.code);
     else if (r.phase !== "wait" && r.phase !== "end") {
       if (r.players.length < 2) {
         r.phase = "wait";
@@ -147,6 +150,22 @@ export function tagServer() {
           r.first = randomInt(r.cap);
           ready(r, now);
         }
+        // robots (mode test) : l'hôte en ajoute ou en retire dans le salon
+        if (m.t === "bot" && r.phase === "wait" && r.players.length < r.cap) {
+          const n = animals.findIndex((_, i) => !r.players.some((p) => p.n === i));
+          const k = r.players.filter((p) => p.bot).length + 1;
+          const bot: Player = { n, name: "Robot " + k, x: 0, y: 0, z: "", j: 0, pts: 0, away: 0, bot: true };
+          r.players.push(bot);
+          dress(r.players, bot, randomInt(2) as Model);
+        }
+        if (m.t === "unbot" && (r.phase === "wait" || r.phase === "end")) {
+          const bot = [...r.players].reverse().find((p) => p.bot);
+          if (bot) {
+            r.players = r.players.filter((p) => p !== bot);
+            controls.get(r)?.delete(bot.n);
+            if (r.phase === "end") r.phase = "wait";
+          }
+        }
         if (m.t === "reset" && r.phase === "end") {
           r.phase = "wait";
           r.round = 0;
@@ -180,9 +199,11 @@ export function tagServer() {
         continue;
       }
       const before = r.phase;
-      for (let i = 0; i < ms; i += 25) step(r, controls.get(r)!, now, Math.min(25, ms - i) / 1000);
-      // partie terminée : points du vainqueur au classement, historique des inscrits
-      if (before !== "end" && r.phase === "end") void recordTagGame(r, new Map(accounts.get(r))).catch((e) => console.error("tag-tag", e));
+      const inputs = controls.get(r)!;
+      for (const p of r.players) if (p.bot) inputs.set(p.n, botInput(r, p, now));
+      for (let i = 0; i < ms; i += 25) step(r, inputs, now, Math.min(25, ms - i) / 1000);
+      // partie terminée : points du vainqueur au classement, historique des inscrits ; avec des robots, la partie ne compte pas
+      if (before !== "end" && r.phase === "end" && !r.players.some((p) => p.bot)) void recordTagGame(r, new Map(accounts.get(r))).catch((e) => console.error("tag-tag", e));
     }
     if (tick % 2) return;
     const list = [...rooms.values()]
