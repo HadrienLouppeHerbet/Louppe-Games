@@ -1,4 +1,5 @@
-import { W, H, blocks, animals, type Room } from "@/lib/tagtag/game";
+import { animals, type View } from "@/lib/tagtag/game";
+import { W, H, blocks } from "@/lib/tagtag/maps/ferme";
 export const picture = (i: number) => "/avatar-animaux/animaux/" + animals[i] + ".webp";
 type C = CanvasRenderingContext2D;
 function art(c: C) {
@@ -183,9 +184,9 @@ export function renderer(canvas: HTMLCanvasElement) {
     a.src = picture(i);
     return a;
   });
-  const pos = new Map<number, { x: number; y: number }>();
+  const pos = new Map<number, { x: number; y: number; j: number }>();
   let round = 0;
-  return (r: Room, id: number, time: number, now: number, en: boolean) => {
+  return (r: View, id: number, time: number, now: number, en: boolean) => {
     const w = canvas.clientWidth,
       h = canvas.clientHeight,
       d = Math.min(devicePixelRatio, 2);
@@ -199,15 +200,19 @@ export function renderer(canvas: HTMLCanvasElement) {
       pos.clear();
       round = r.round;
     }
-    const ps = r.players.map((p) => {
-      const q = pos.get(p.n) || { x: p.x, y: p.y };
+    const names = new Map(r.players.map((p) => [p.n, p.name]));
+    const ps = r.seen.map((s) => {
+      const p = { ...s, name: names.get(s.n) ?? "" };
+      let q = pos.get(p.n);
+      if (!q || q.j !== p.j) q = { x: p.x, y: p.y, j: p.j };
       const speed = Math.hypot(p.x - q.x, p.y - q.y);
       q.x += (p.x - q.x) * 0.42;
       q.y += (p.y - q.y) * 0.42;
       pos.set(p.n, q);
       return { ...p, ...q, speed };
     });
-    const me = ps.find((p) => p.n === id)!;
+    const me = ps.find((p) => p.n === id);
+    if (!me) return;
     c.save();
     c.translate(w / 2, h / 2);
     c.scale(scale, scale);

@@ -4,17 +4,19 @@ import { useLang } from "@/lib/i18n";
 import { useSession, useAdminAway, api } from "@/lib/client";
 import StudentBar from "@/components/StudentBar";
 import { LIVE_PATH, LIVE_PORT } from "@/lib/dogshepherd/live/protocol";
-import { animals, type Room } from "@/lib/tagtag/game";
+import { animals, type View } from "@/lib/tagtag/game";
+import { DEFAULT_MAP, mapById, playableMaps } from "@/lib/tagtag/maps";
 import { POINTS_PER_ROUND } from "@/lib/tagtag/rules";
 import { renderer, picture } from "./draw";
+import { mfrRenderer } from "./drawMfr";
 import "./tag.css";
 
-type Frame = { room: Room; me: number; now: number; stamp: number };
-type Summary = { code: string; host: string; count: number; cap: number };
+type Frame = { room: View; me: number; now: number; stamp: number };
+type Summary = { code: string; map: string; host: string; count: number; cap: number };
 export default function Tag() {
   const { session } = useSession();
   useAdminAway(session);
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const socket = useRef<WebSocket | null>(null);
   const [state, set] = useState<Frame | null>(null),
     [list, rooms] = useState<Summary[]>([]),
@@ -23,7 +25,8 @@ export default function Tag() {
     [err, error] = useState(false);
   const [cap, size] = useState(4),
     [rounds, round] = useState(5),
-    [seconds, duration] = useState(60);
+    [seconds, duration] = useState(60),
+    [map, pick] = useState(DEFAULT_MAP);
   const send = useCallback((m: object) => {
     if (socket.current?.readyState === 1) socket.current.send(JSON.stringify(m));
   }, []);
@@ -137,7 +140,16 @@ export default function Tag() {
                   </label>
                 ))}
               </div>
-              <button disabled={!!message} onClick={() => send({ t: "create", cap, rounds, seconds })}>
+              <div className="ttMaps" role="radiogroup" aria-label={t("Carte", "Map")}>
+                {playableMaps().map((m) => (
+                  <button key={m.id} role="radio" aria-checked={map === m.id} className={map === m.id ? "on" : ""} onClick={() => pick(m.id)}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={m.id === "mfr" ? "/tag-tag/mfr/mini-ext.webp" : "/games/tagtag.webp"} alt="" />
+                    {m.name[lang]}
+                  </button>
+                ))}
+              </div>
+              <button disabled={!!message} onClick={() => send({ t: "create", cap, rounds, seconds, map })}>
                 {t("Créer la salle", "Create room")}
               </button>
             </section>
@@ -166,7 +178,7 @@ export default function Tag() {
               {err && <p role="alert">{t("Salle introuvable ou complète.", "Room full or unavailable.")}</p>}
               {list.map((s) => (
                 <button className="ttAlt" key={s.code} onClick={() => send({ t: "join", code: s.code })}>
-                  {s.host} · {s.code}　{s.count}/{s.cap} →
+                  {s.host} · {mapById(s.map).name[lang]} · {s.code}　{s.count}/{s.cap} →
                 </button>
               ))}
             </section>
@@ -185,7 +197,7 @@ export default function Tag() {
                   : r.code}
               </h2>
               <p>
-                {r.players.length}/{r.cap} {t("joueurs", "players")} · {r.rounds} × {r.seconds} s
+                {mapById(r.map).name[lang]} · {r.players.length}/{r.cap} {t("joueurs", "players")} · {r.rounds} × {r.seconds} s
               </p>
               <p className="small">
                 {end && r.players.some((p) => p.pts !== r.players[0].pts)
@@ -238,7 +250,7 @@ function Arena({ frame, send, message }: { frame: Frame; send: (m: object) => vo
     self = r.players.find((p) => p.n === me)!;
   const left = Math.max(0, Math.ceil((r.until - now) / 1000));
   useEffect(() => {
-    const draw = renderer(canvas.current!),
+    const draw = (latest.current.room.map === "mfr" ? mfrRenderer : renderer)(canvas.current!),
       keys = new Set<string>();
     let raf = 0;
     function paint(time: number) {
