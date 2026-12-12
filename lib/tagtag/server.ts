@@ -1,7 +1,7 @@
 import { WebSocketServer, type WebSocket } from "ws";
 import { randomInt } from "node:crypto";
 import { readTicket, type TicketUser } from "../dogshepherd/live/ticket.ts";
-import { ready, step, view, type Input, type Room, type Player, animals } from "./game.ts";
+import { dress, ready, step, view, type Input, type Model, type Room, type Player, animals } from "./game.ts";
 import { DEFAULT_MAP, MAPS } from "./maps/index.ts";
 import { recordTagGame } from "./record.ts";
 
@@ -36,10 +36,13 @@ export function tagServer() {
     s.room = undefined;
     s.p = undefined;
   }
-  function join(s: Session, r: Room) {
+  /** modèle demandé par le navigateur (0 garçon, 1 fille), sinon celui de la place */
+  const model = (g: unknown): Model | undefined => (g === 0 || g === 1 ? g : undefined);
+  function join(s: Session, r: Room, g?: Model) {
     const n = animals.findIndex((_, i) => !r.players.some((p) => p.n === i));
     s.p = { n, name: s.user.name, x: 0, y: 0, z: "", j: 0, pts: 0, away: 0 };
     r.players.push(s.p);
+    dress(r.players, s.p, g);
     if (!accounts.has(r)) accounts.set(r, new Map());
     accounts.get(r)!.set(n, s.user.id);
     s.room = r;
@@ -125,12 +128,15 @@ export function tagServer() {
           };
           rooms.set(code, room);
           controls.set(room, new Map());
-          join(s, room);
+          join(s, room, model(m.g));
         } else if (m.t === "join") {
           const room = rooms.get(m.code);
-          if (room && room.phase === "wait" && room.players.length < room.cap) join(s, room);
+          if (room && room.phase === "wait" && room.players.length < room.cap) join(s, room, model(m.g));
           else send(ws, { error: true });
         }
+      } else if (m.t === "look" && s.p && (r.phase === "wait" || r.phase === "end") && model(m.g) !== undefined) {
+        // choix du personnage dans le salon (pas pendant la partie)
+        dress(r.players, s.p, model(m.g));
       } else if (s.p === r.players[0]) {
         if (
           m.t === "start" &&

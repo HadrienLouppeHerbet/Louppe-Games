@@ -8,12 +8,29 @@ import { animals, type View } from "@/lib/tagtag/game";
 import { DEFAULT_MAP, mapById, playableMaps } from "@/lib/tagtag/maps";
 import { POINTS_PER_ROUND } from "@/lib/tagtag/rules";
 import { renderer } from "./draw";
-import { CAT_PORTRAIT, portrait } from "./persos";
+import { CAT_PORTRAIT, portrait, saveModel, savedModel } from "./persos";
 import { mfrRenderer } from "./drawMfr";
 import "./tag.css";
 
 type Frame = { room: View; me: number; now: number; stamp: number };
 type Summary = { code: string; map: string; host: string; count: number; cap: number };
+/** Choix du personnage dans le salon : garçon ou fille, dans la couleur de maillot donnée par le serveur. */
+function ModelChoice({ mine, pick }: { mine?: { g: 0 | 1; c: number }; pick: (g: 0 | 1) => void }) {
+  const { t } = useLang();
+  if (!mine) return null;
+  return (
+    <div className="ttLook" role="group" aria-label={t("Ton personnage", "Your character")}>
+      <span>{t("Ton personnage", "Your character")}</span>
+      {([0, 1] as const).map((g) => (
+        <button key={g} className={mine.g === g ? "on" : ""} aria-pressed={mine.g === g} onClick={() => mine.g !== g && pick(g)}>
+          <img src={portrait({ g, c: mine.c })} alt="" />
+          {g === 0 ? t("Garçon", "Boy") : t("Fille", "Girl")}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export default function Tag() {
   const { session } = useSession();
   useAdminAway(session);
@@ -150,7 +167,7 @@ export default function Tag() {
                   </button>
                 ))}
               </div>
-              <button disabled={!!message} onClick={() => send({ t: "create", cap, rounds, seconds, map })}>
+              <button disabled={!!message} onClick={() => send({ t: "create", cap, rounds, seconds, map, g: savedModel() })}>
                 {t("Créer la salle", "Create room")}
               </button>
             </section>
@@ -160,7 +177,7 @@ export default function Tag() {
                 className="ttRow"
                 onSubmit={(e) => {
                   e.preventDefault();
-                  send({ t: "join", code });
+                  send({ t: "join", code, g: savedModel() });
                 }}
               >
                 <input
@@ -178,7 +195,7 @@ export default function Tag() {
               </form>
               {err && <p role="alert">{t("Salle introuvable ou complète.", "Room full or unavailable.")}</p>}
               {list.map((s) => (
-                <button className="ttAlt" key={s.code} onClick={() => send({ t: "join", code: s.code })}>
+                <button className="ttAlt" key={s.code} onClick={() => send({ t: "join", code: s.code, g: savedModel() })}>
                   {s.host} · {mapById(s.map).name[lang]} · {s.code}　{s.count}/{s.cap} →
                 </button>
               ))}
@@ -207,11 +224,12 @@ export default function Tag() {
                     ? t("Égalité parfaite : pas de points au classement.", "Perfect tie: no leaderboard points.")
                     : t(`Le vainqueur gagne ${POINTS_PER_ROUND * r.rounds} pts au classement (${POINTS_PER_ROUND} par manche).`, `The winner earns ${POINTS_PER_ROUND * r.rounds} leaderboard pts (${POINTS_PER_ROUND} per round).`)}
               </p>
+              <ModelChoice mine={r.players.find((p) => p.n === me)} pick={(g) => (saveModel(g), send({ t: "look", g }))} />
               {[...r.players]
                 .sort((a, b) => b.pts - a.pts)
                 .map((p) => (
                   <div className="ttPlayer" key={p.n}>
-                    <img src={portrait(p.n)} alt="" />
+                    <img src={portrait(p)} alt="" />
                     <b>
                       {p.name}
                       {p.n === me ? t(" (toi)", " (you)") : ""}

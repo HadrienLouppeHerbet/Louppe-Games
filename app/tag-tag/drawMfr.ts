@@ -96,6 +96,8 @@ export function mfrRenderer(canvas: HTMLCanvasElement) {
     c.setTransform(d, 0, 0, d, 0, 0);
     c.imageSmoothingQuality = "high";
     const names = new Map(r.players.map((p) => [p.n, p.name]));
+    const dressOf = new Map(r.players.map((p) => [p.n, p]));
+    const NONE = { g: 0, c: 0 };
     // positions lissées ; un joueur qui vient de franchir un passage (ou qui réapparaît) n'est pas lissé
     const ps = r.seen.map((s) => {
       let q = pos.get(s.n);
@@ -145,7 +147,7 @@ export function mfrRenderer(canvas: HTMLCanvasElement) {
     const items: Item[] = [...MFR.objects.filter(near).map((o) => ({ y: o.base, obj: o })), ...ps.map((p) => ({ y: p.y, p }))].sort((a, b) => a.y - b.y);
     // la silhouette fait la hauteur d'un personnage (HERO), pieds sur la position
     const sprite = (p: (typeof ps)[number]) => {
-      if (!draw(c, p.n, p.n === r.cat, p.x, p.y, HERO / BODY, p.dx, p.dy, p.speed > 0.3, time)) {
+      if (!draw(c, p.n, dressOf.get(p.n) ?? NONE, p.n === r.cat, p.x, p.y, HERO / BODY, p.dx, p.dy, p.speed > 0.3, time)) {
         c.fillStyle = "#20344a";
         c.beginPath();
         c.arc(p.x, p.y - HERO / 2, HERO / 3, 0, Math.PI * 2);

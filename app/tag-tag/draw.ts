@@ -197,6 +197,8 @@ export function renderer(canvas: HTMLCanvasElement) {
       round = r.round;
     }
     const names = new Map(r.players.map((p) => [p.n, p.name]));
+    const dressOf = new Map(r.players.map((p) => [p.n, p]));
+    const NONE = { g: 0, c: 0 };
     const ps = r.seen.map((s) => {
       const p = { ...s, name: names.get(s.n) ?? "" };
       let q = pos.get(p.n);
@@ -232,7 +234,7 @@ export function renderer(canvas: HTMLCanvasElement) {
         dot("#fff6de", x, y + 13, 22, 7);
       }
       // pieds en y + 18 (sur l'ombre), silhouette d'environ 66 unités
-      if (!draw(c, p.n, cat, x, y + 18, 76, p.dx, p.dy, p.speed > 1, time)) dot(clr, x, y, 18);
+      if (!draw(c, p.n, dressOf.get(p.n) ?? NONE, cat, x, y + 18, 76, p.dx, p.dy, p.speed > 1, time)) dot(clr, x, y, 18);
       c.font = "900 14px system-ui";
       c.textAlign = "center";
       const label =

@@ -29,6 +29,24 @@ export const animals = [
   "souris",
   "manchot",
 ];
+/**
+ * Personnage : `g` modèle choisi par l'élève (0 garçon, 1 fille), `c` couleur du maillot (0 à 7).
+ * Sans choix, le modèle alterne d'une place à l'autre. La couleur part de la place (n % 8) et prend la suivante libre
+ * parmi les joueurs du même modèle : deux joueurs n'ont jamais la même tenue (tant qu'il reste une couleur libre).
+ */
+export type Model = 0 | 1;
+export const COLOR_COUNT = 8;
+export const defaultModel = (n: number): Model => ((n + Math.floor(n / COLOR_COUNT)) % 2) as Model;
+export function dress(players: Player[], p: Player, g: Model = p.g ?? defaultModel(p.n)) {
+  p.g = g;
+  const taken = new Set(players.filter((q) => q !== p && (q.g ?? defaultModel(q.n)) === g).map((q) => q.c));
+  for (let i = 0; i < COLOR_COUNT; i++) {
+    const c = (p.n + i) % COLOR_COUNT;
+    if (!taken.has(c)) return void (p.c = c);
+  }
+  p.c = p.n % COLOR_COUNT;
+}
+
 /** durée de la protection après une touche (ms) */
 export const LOCK = 1450;
 
@@ -36,7 +54,7 @@ export const LOCK = 1450;
  * `z` : zone ; `j` : nombre de passages franchis (le navigateur ne lisse pas le mouvement d'un saut) ;
  * `k` : palier d'arrivée du dernier passage, désarmé tant que le joueur ne s'en est pas éloigné (pas d'aller-retour automatique).
  */
-export type Player = { n: number; name: string; x: number; y: number; z: string; j: number; pts: number; away: number; k?: { z: string; x: number; y: number } | null };
+export type Player = { n: number; name: string; x: number; y: number; z: string; j: number; pts: number; away: number; g?: Model; c?: number; k?: { z: string; x: number; y: number } | null };
 /** distance au palier d'arrivée au-delà de laquelle il est réarmé (l'arrivée est à 12) */
 const REARM = 14;
 export type Room = {
@@ -217,7 +235,7 @@ export function step(r: Room, inputs: Map<number, Input>, now: number, dt: numbe
 }
 
 /** Joueur tel que tout le monde le voit dans la liste (sans position). */
-export type Public = { n: number; name: string; pts: number; away: number };
+export type Public = { n: number; name: string; pts: number; away: number; g: Model; c: number };
 /** Joueur visible : sa position (le seul endroit où une position est envoyée). */
 export type Seen = { n: number; x: number; y: number; z: string; j: number };
 export type View = Omit<Room, "players" | "first"> & { players: Public[]; seen: Seen[]; me: number };
@@ -230,7 +248,7 @@ export function view(r: Room, n: number): View {
   void _first;
   return {
     ...rest,
-    players: players.map(({ n, name, pts, away }) => ({ n, name, pts, away })),
+    players: players.map(({ n, name, pts, away, g, c }) => ({ n, name, pts, away, g: g ?? defaultModel(n), c: c ?? n % COLOR_COUNT })),
     seen: me && r.phase !== "wait" && r.phase !== "end" ? players.filter((p) => sees(m, me, p)).map(({ n, x, y, z, j }) => ({ n, x, y, z, j })) : [],
     me: n,
   };
