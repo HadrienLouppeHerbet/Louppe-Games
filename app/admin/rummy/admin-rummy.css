@@ -1,0 +1,19 @@
+/* Espace formateur, Rami : mains des joueurs (components/rummy/AdminHands.tsx), écran de PC */
+.adm-rummy { gap: 10px; }
+.adm-hand { padding: 10px 12px; border-radius: 12px; background: rgba(156, 195, 255, 0.07); border: 1px solid var(--glass-line); display: flex; flex-direction: column; gap: 8px; }
+.adm-hand.playing { border-color: #ffd43b; box-shadow: 0 0 0 1px #ffd43b inset; }
+.adm-hand-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.adm-push { margin-left: auto; }
+.adm-row { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.adm-best { gap: 8px; }
+.adm-meld, .adm-left { display: inline-flex; gap: 3px; padding: 3px; border-radius: 8px; }
+.adm-meld { background: rgba(105, 219, 124, 0.22); outline: 2px solid #69db7c; }
+.adm-left { background: rgba(255, 107, 107, 0.14); outline: 1px dashed #ff8787; }
+.adm-pen { color: #ffa8a8; } .adm-zero { color: #8ce99a; }
+.adm-card { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; width: 34px; height: 46px; border-radius: 5px;
+  background: #fffdf7; border: 2px solid #d9cfb8; font-weight: 800; line-height: 1.05; position: relative; flex: none; }
+.adm-card b { font-size: 15px; } .adm-card i { font-style: normal; font-size: 15px; }
+.adm-card.s0 { color: #1d1d1d; } .adm-card.s1 { color: #d1263b; } .adm-card.s2 { color: #1f7a3f; } .adm-card.s3 { color: #e07b00; } .adm-card.s4 { color: #2c58c7; } .adm-card.jk { color: #8a2b6d; }
+.adm-card.wild { background: linear-gradient(135deg, #ffd6d6, #fff3bf 40%, #d3f9d8 70%, #d0ebff); border-color: #fab005; }
+.adm-card.wild::after { content: "★"; position: absolute; top: 1px; right: 3px; font-size: 9px; color: #e67700; }
+.adm-log { margin: 6px 0 0; padding-left: 18px; max-height: 180px; overflow: auto; }

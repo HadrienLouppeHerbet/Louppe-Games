@@ -1,5 +1,7 @@
 "use client";
+import "./admin-rummy.css";
 import SimpleAdmin, { type AdminDef } from "@/components/admin/SimpleAdmin";
+import AdminHands from "@/components/rummy/AdminHands";
 import { nameOf } from "@/components/rummy/Cards";
 import { MAX_PLAYERS, MIN_PLAYERS, rankLabel, roundName, roundNameLower, TOTAL_ROUNDS, type RoomView } from "@/lib/rummy/logic";
 
@@ -31,6 +33,8 @@ const def: AdminDef<RoomView, { rounds: number }> = {
         : `Joker : ${rankLabel(r.wildRank)} · tour de ${nameOf(r, r.current)}`,
   panel: (r, act, busy) =>
     r.phase === "lobby" ? null : (
+      <>
+      <AdminHands room={r} />
       <div className="card stack">
         <h3 style={{ margin: 0 }}>Scores</h3>
         <table className="tally">
@@ -46,6 +50,7 @@ const def: AdminDef<RoomView, { rounds: number }> = {
         </table>
         {r.phase === "roundEnd" && <button className="btn secondary small" disabled={busy} onClick={() => act({ action: "next" })}>⏩ Manche suivante maintenant</button>}
       </div>
+      </>
     ),
 };
 
