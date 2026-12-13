@@ -1,6 +1,5 @@
 import { currentStudent, isStaff } from "@/lib/auth";
-import { addChat, clearChat, type ChatMessage } from "@/lib/chat";
-import { archiveChat } from "@/lib/chatArchive";
+import { addChat, clearChat } from "@/lib/chat";
 import { isHost, notHost, touchHosted } from "@/lib/hosted";
 import { body, fail, handle, ok } from "@/lib/http";
 import {
@@ -63,16 +62,14 @@ export async function POST(req: Request, { params }: Ctx) {
 
     if (PLAYER_ACTIONS.has(action)) {
       const pid = String(b.pid ?? "");
-      let msg: ChatMessage | null = null;
       const { room } = await mutateRoom(id, (r) => {
         const me = r.players.find((p) => p.id === pid && p.token === b.token);
         if (!me) throw new GameError("Tu ne fais pas partie de cette salle.");
         if (action === "leave") leaveRoom(r, pid);
         else if (action === "clue") submitClue(r, pid, b.text ?? null, r.englishOnly ? checkEnglish : undefined);
         else if (action === "vote") castVote(r, pid, String(b.target ?? ""));
-        else if (action === "chat") msg = addChat(r, me, b.text);
+        else if (action === "chat") addChat(r, me, b.text);
       });
-      if (action === "chat") await archiveChat("imposter", room, msg);
       await touchHosted("imposter", room);
       return ok({ room: { ...viewFor(room, action === "leave" ? null : pid, false), host: room.host ?? null } });
     }
