@@ -53,7 +53,7 @@ function Chats() {
   return (
     <div className="stack tc">
       <h1 style={{ margin: 0 }}>💬 Archive des tchats</h1>
-      <p className="small muted" style={{ margin: 0 }}>Tous les messages envoyés dans les salles, rangés par jeu, par jour puis par salle. Archive commencée le 13 décembre 2026 : les discussions d'avant n'ont pas été gardées.</p>
+      <p className="small muted" style={{ margin: 0 }}>Tous les messages envoyés dans les salles, rangés par jeu, par jour puis par salle. Archive commencée le 13 décembre 2026 : les discussions d'avant n'ont pas été gardées. Chaque conversation est supprimée automatiquement 30 jours après son dernier message.</p>
       {err && <div className="error">{err}</div>}
       {!index && !err && <p className="muted pulse">Chargement…</p>}
       {index && games.length === 0 && <div className="card muted center">Aucune discussion archivée pour l'instant.</div>}
