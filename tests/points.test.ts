@@ -8,15 +8,15 @@ import { createClass, register } from "../lib/school.ts";
 test("points : barème × coefficient du jeu, rien contre les robots", () => {
   const p: Points = { total: 0, games: {} };
   assert.equal(applyGame(p, "imposter", "win", false), 10); // ×1
-  assert.equal(applyGame(p, "rummy", "win", false), 80); // ×8
-  assert.equal(applyGame(p, "rummy", "lose", false), 24);
+  assert.equal(applyGame(p, "rummy", "win", false), 40); // ×4
+  assert.equal(applyGame(p, "rummy", "lose", false), 12);
   assert.equal(applyGame(p, "train", "draw", false), 12); // ×2
   assert.equal(applyGame(p, "jeu-inconnu", "lose", false), 3); // ×1 par défaut
-  assert.deepEqual(p.games.rummy, { pts: 104, games: 2, wins: 1 });
-  assert.equal(p.total, 129);
+  assert.deepEqual(p.games.rummy, { pts: 52, games: 2, wins: 1 });
+  assert.equal(p.total, 77);
   // contre les robots : 0 point, et la partie ne compte pas
   assert.equal(applyGame(p, "rummy", "win", true), 0);
-  assert.deepEqual(p.games.rummy, { pts: 104, games: 2, wins: 1 });
+  assert.deepEqual(p.games.rummy, { pts: 52, games: 2, wins: 1 });
 });
 
 test("points : donnés en fin de partie aux seuls inscrits, classement avec la classe Formateur", async () => {
@@ -24,7 +24,7 @@ test("points : donnés en fin de partie aux seuls inscrits, classement avec la c
   const f = await createClass("Formateur");
   const ana = await register({ prenom: "Ana", nom: "Point", name: "Ana POINT" }, c.id, "motdepasse1");
   const bob = await register({ prenom: "Bob", nom: "Point", name: "Bob POINT" }, c.id, "motdepasse1");
-  await register({ prenom: "Prof", nom: "Point", name: "Prof POINT" }, f.id, "motdepasse1");
+  const prof = await register({ prenom: "Prof", nom: "Point", name: "Prof POINT" }, f.id, "motdepasse1");
   const room = {
     name: "Table 1", phase: "end", gamesPlayed: 1,
     players: [{ name: "Ana POINT" }, { name: "Bob POINT" }, { name: "Invité X" }, { name: "Prof POINT" }],
@@ -32,15 +32,25 @@ test("points : donnés en fin de partie aux seuls inscrits, classement avec la c
   const outcomes = () => room.players.map((p, i) => ({ name: p.name, result: i === 0 ? "win" as const : "lose" as const }));
   await logIfEnded("rummy", room, outcomes);
   await logIfEnded("rummy", room, outcomes); // une seule fois par partie
-  assert.equal((await getPoints(ana.id)).total, 80);
-  assert.equal((await getPoints(bob.id)).total, 24);
-  assert.equal((await getHistory(ana.id))[0].points, 80);
+  assert.equal((await getPoints(ana.id)).total, 40);
+  assert.equal((await getPoints(bob.id)).total, 12);
+  assert.equal((await getHistory(ana.id))[0].points, 40);
 
   // seul contre les robots
   const solo = { name: "Solo", phase: "end", gamesPlayed: 1, solo: true, players: [{ name: "Bob POINT" }, { name: "Robot", bot: true }] };
   await logIfEnded("rummy", solo, (r) => r.players.map((p) => ({ name: p.name, result: p.name === "Bob POINT" ? "win" as const : "lose" as const })));
-  assert.equal((await getPoints(bob.id)).total, 24); // inchangé
+  assert.equal((await getPoints(bob.id)).total, 12); // inchangé
   assert.equal((await getHistory(bob.id))[0].points, 0);
+
+  // exception : un formateur seul contre les robots au Rami gagne des points (et pas dans les autres jeux)
+  const profSolo = { name: "Solo", phase: "end", gamesPlayed: 1, solo: true, players: [{ name: "Prof POINT" }, { name: "Robot", bot: true }] };
+  const profWins = (r: typeof profSolo) => r.players.map((p) => ({ name: p.name, result: p.bot ? "lose" as const : "win" as const }));
+  assert.equal((await getPoints(prof.id)).total, 12); // défaite à la Table 1
+  await logIfEnded("rummy", profSolo, profWins);
+  assert.equal((await getPoints(prof.id)).total, 52); // + victoire ×4
+  assert.equal((await getHistory(prof.id))[0].points, 40);
+  await logIfEnded("rural", { ...profSolo }, profWins);
+  assert.equal((await getPoints(prof.id)).total, 52); // Rural Empire seul : toujours rien
 
   const board = await leaderboard();
   assert.deepEqual(board.map((r) => r.name).sort(), ["Ana POINT", "Bob POINT", "Prof POINT"]);

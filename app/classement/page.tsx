@@ -207,7 +207,7 @@ export default function Classement() {
                   )}
                 </li>
                 <li>{t("Classes : rangées à la moyenne des points de leurs 10 meilleurs élèves (une grande classe n'est pas avantagée).", "Classes: ranked by the average points of their top 10 students (a big class has no advantage).")}</li>
-                <li>{t("Seul contre les robots : pas de points.", "Alone against robots: no points.")}</li>
+                <li>{t("Seul contre les robots : pas de points (sauf les formateurs au Rami).", "Alone against robots: no points (except trainers at Rummy).")}</li>
                 <li>{t("Seuls les élèves inscrits gagnent des points et apparaissent au classement.", "Only registered students earn points and appear on the leaderboard.")}</li>
               </ul>
             </details>

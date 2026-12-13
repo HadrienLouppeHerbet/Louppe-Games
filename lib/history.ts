@@ -3,7 +3,7 @@
  * Enregistré une seule fois par partie, au moment où la salle passe en phase « end ».
  */
 import { addGame, applyGame, savePoints, type Points } from "./points.ts";
-import { getSchool } from "./school.ts";
+import { getSchool, isStaffClass } from "./school.ts";
 import { kv } from "./store.ts";
 
 export type GameResult = "win" | "lose" | "draw";
@@ -53,6 +53,8 @@ export async function logIfEnded<R extends Endable>(game: string, room: R, outco
     if (!list.length) return;
     const school = await getSchool();
     const byName = new Map(school.students.map((s) => [s.name.toLowerCase(), s.id]));
+    const staffClasses = new Set(school.classes.filter((c) => isStaffClass(c.name)).map((c) => c.id));
+    const staff = new Set(school.students.filter((s) => staffClasses.has(s.classId)).map((s) => s.id));
     const at = Date.now();
     // seul contre les robots : pas de points (lib/points.ts)
     const players = (room as { players?: { bot?: boolean }[] }).players;
@@ -62,7 +64,8 @@ export async function logIfEnded<R extends Endable>(game: string, room: R, outco
       list.map(async (o) => {
         const id = byName.get(o.name.toLowerCase());
         if (!id) return; // invité : pas d'historique
-        const points = await addGame(id, game, o.result, vsBots, o.place);
+        // exception : au Rami, les formateurs gagnent des points même seuls contre les robots
+        const points = await addGame(id, game, o.result, vsBots && !(game === "rummy" && staff.has(id)), o.place);
         const h = await getHistory(id);
         h.unshift({ game, room: room.name, at, result: o.result, players: list.length, detail: o.detail, detailEn: o.detailEn, points, place: o.place });
         await kv.set(key(id), h.slice(0, MAX));
@@ -111,7 +114,8 @@ export async function rebuildPoints() {
 
 // v2 : recalcul avec la place de chaque partie (classement moyen)
 // v3 : recalcul avec les coefficients par jeu (GAME_COEF, lib/points.ts)
-const BACKFILL = "points:backfill:v3";
+// v4 : Rami ×8 → ×4
+const BACKFILL = "points:backfill:v4";
 
 /** Classement rétroactif : fait une seule fois, à la première ouverture du classement. */
 export async function backfillPointsOnce() {
