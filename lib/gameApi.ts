@@ -4,6 +4,7 @@
  */
 import { currentStudent, isStaff } from "./auth.ts";
 import { addChat, chatFor, clearChat, type ChatMessage } from "./chat.ts";
+import { archiveChat } from "./chatArchive.ts";
 import { markSeen, withIdle } from "./presence.ts";
 import { createHosted, hostedName, isHost, notHost, purgeHosted, touchHosted, unregisterHosted } from "./hosted.ts";
 import { body, fail, handle, ok } from "./http.ts";
@@ -161,11 +162,12 @@ export function actionRoute<R extends BaseRoom & { name: string; players: P[] }>
       // tchat de la salle : tout joueur de la salle
       if (action === "chat") {
         const pid = String(b.pid ?? "");
-        const { room } = await g.repo.mutateRoom(id, (r) => {
+        const { room, result: msg } = await g.repo.mutateRoom(id, (r) => {
           const me = r.players.find((p) => p.id === pid && p.token === b.token);
           if (!me) throw new GameError("Tu ne fais pas partie de cette salle.");
-          addChat(r as R & WithChat, me as typeof me & { staff?: boolean }, b.text);
+          return addChat(r as R & WithChat, me as typeof me & { staff?: boolean }, b.text);
         });
+        await archiveChat(g.repo.prefix, room, msg);
         await touchHosted(g.repo.prefix, room as R & Hostable);
         return ok({ room: await viewOf(g, room, pid, false) });
       }

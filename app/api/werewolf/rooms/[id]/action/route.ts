@@ -1,5 +1,6 @@
 import { currentStudent, isStaff } from "@/lib/auth";
-import { addChat, clearChat } from "@/lib/chat";
+import { addChat, clearChat, type ChatMessage } from "@/lib/chat";
+import { archiveChat } from "@/lib/chatArchive";
 import { isHost, touchHosted } from "@/lib/hosted";
 import { body, fail, handle, ok } from "@/lib/http";
 import { GameError } from "@/lib/imposter/logic";
@@ -68,7 +69,7 @@ export async function POST(req: Request, { params }: Ctx) {
 
     const admin = await isStaff();
     const studentName = admin ? null : (await currentStudent())?.name;
-    const { room } = await mutateRoom(id, (r) => {
+    const { room, result } = await mutateRoom(id, (r) => {
       const isGm = !!r.gm && r.gm.id === b.pid && r.gm.token === b.token;
       const player = r.players.find((p) => p.id === b.pid && p.token === b.token);
       if (action === "leave") {
@@ -91,6 +92,7 @@ export async function POST(req: Request, { params }: Ctx) {
       if (!isGm && !admin && !host) throw new GameError("Action réservée au maître du jeu.");
       fn(r, b);
     });
+    if (action === "chat") await archiveChat("werewolf", room, result as ChatMessage);
     await touchHosted("werewolf", room);
     return ok({ room: { ...viewFor(room, admin && !b.pid ? null : b.pid ?? null, admin && !b.pid), host: room.host ?? null } });
   });

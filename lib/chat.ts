@@ -17,7 +17,8 @@ const MINUTE = 60_000;
 
 type WithChat = { chat?: ChatMessage[] | null; chatTimes?: Record<string, number[]> | null };
 
-export function addChat(r: WithChat, who: { id: string; name: string; staff?: boolean }, raw: unknown, now = Date.now()) {
+/** Ajoute le message au fil de la salle et le renvoie (pour l'archive des tchats, lib/chatArchive.ts). */
+export function addChat(r: WithChat, who: { id: string; name: string; staff?: boolean }, raw: unknown, now = Date.now()): ChatMessage {
   const text = String(raw ?? "").replace(/\s+/g, " ").trim().slice(0, CHAT_MAX);
   if (!text) throw new GameError("Message vide.");
   // insultes refusées pour tout le monde (lib/chatFilter.ts) ; un message refusé ne compte pas dans la limite par minute
@@ -32,7 +33,9 @@ export function addChat(r: WithChat, who: { id: string; name: string; staff?: bo
     throw new GameError(`Tu as déjà envoyé ${CHAT_PER_MIN} messages en une minute : réessaie dans ${wait} s.`);
   }
   r.chatTimes = { ...(r.chatTimes ?? {}), [who.id]: [...times, now].slice(-CHAT_PER_MIN) };
-  r.chat = [...chat, { pid: who.id, name: who.name, text, at: now }].slice(-CHAT_KEEP);
+  const msg = { pid: who.id, name: who.name, text, at: now };
+  r.chat = [...chat, msg].slice(-CHAT_KEEP);
+  return msg;
 }
 
 export function clearChat(r: WithChat) {
