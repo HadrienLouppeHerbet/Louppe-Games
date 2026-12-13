@@ -40,6 +40,7 @@ const base: Omit<TagMap, "spawns"> = {
   wall: () => false,
   solid: (_z, x0, y0, x1, y1) => rects.some((r) => segRect(x0, y0, x1, y1, r)),
   hidden: false,
-  playable: true,
+  // retirée du choix des cartes (2026-12-13, demande de l'utilisateur) ; gardée pour les tests du moteur
+  playable: false,
 };
 export const FERME: TagMap = { ...base, spawns: spawnGrid(base, "ferme", 40, 30) };

@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { canTouch, defaultModel, eyesOnCat, nearest, dress, mapOf, move, ready, sees, step, view, type Player, type Room } from "../lib/tagtag/game.ts";
 import { FERME, R as FR, blocks } from "../lib/tagtag/maps/ferme.ts";
-import { MAPS } from "../lib/tagtag/maps/index.ts";
+import { MAPS, playableMaps } from "../lib/tagtag/maps/index.ts";
 import { INSIDE, MFR_MAP, OUTSIDE, ROOMS } from "../lib/tagtag/maps/mfr.ts";
 import { MFR } from "../lib/tagtag/maps/mfrData.ts";
 import { ZONE_MAP, ZONE_OUTSIDE } from "../lib/tagtag/maps/zone.ts";
@@ -492,4 +492,10 @@ test("Zone 03 · deux bâtiments différents : ni vue, ni touche ; objets rangé
   for (const o of ZONE.objects) if (o.zone !== "exterieur") assert.equal(m.objectZone(o), o.zone);
   // chaque pièce porte son nom quand on y est
   for (const room of m.rooms) assert.equal(m.placeAt(room.zone, room.rect[0] + room.rect[2] / 2, room.rect[1] + room.rect[3] / 2), room.name);
+});
+test("Cartes proposées : la MFR et la zone d'activités, sans la ferme", () => {
+  assert.deepEqual(
+    playableMaps().map((m) => m.id),
+    ["mfr", "zone"],
+  );
 });
