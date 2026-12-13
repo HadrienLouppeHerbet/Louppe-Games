@@ -1,0 +1,2 @@
+# Exclu des recherches (rg/grep) : une seule ligne de 550 000 caractères, très coûteuse en tokens
+lib/imposter/english.generated.ts
