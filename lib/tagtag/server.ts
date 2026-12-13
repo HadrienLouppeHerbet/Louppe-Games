@@ -7,6 +7,15 @@ import { botInput } from "./bots.ts";
 import { recordTagGame } from "./record.ts";
 
 type Session = { user: TicketUser; ws: WebSocket; room?: Room; p?: Player };
+
+/** Ajoute un robot à la première place libre (salon de test ou onglet « Robots »). */
+function addBot(r: Room) {
+  const n = animals.findIndex((_, i) => !r.players.some((p) => p.n === i));
+  const k = r.players.filter((p) => p.bot).length + 1;
+  const bot: Player = { n, name: "Robot " + k, x: 0, y: 0, z: "", j: 0, pts: 0, away: 0, bot: true };
+  r.players.push(bot);
+  dress(r.players, bot, randomInt(2) as Model);
+}
 export function tagServer() {
   const server = new WebSocketServer({ noServer: true, maxPayload: 4096 });
   const rooms = new Map<string, Room>(),
@@ -132,6 +141,12 @@ export function tagServer() {
           rooms.set(code, room);
           controls.set(room, new Map());
           join(s, room, model(m.g));
+          // onglet « Robots » : l'élève contre des robots, la partie démarre tout de suite (ni points ni historique)
+          if (m.bots === m.cap - 1) {
+            for (let i = 0; i < m.bots; i++) addBot(room);
+            room.first = randomInt(room.cap);
+            ready(room, now);
+          }
         } else if (m.t === "join") {
           const room = rooms.get(m.code);
           if (room && room.phase === "wait" && room.players.length < room.cap) join(s, room, model(m.g));
@@ -151,13 +166,7 @@ export function tagServer() {
           ready(r, now);
         }
         // robots (mode test) : l'hôte en ajoute ou en retire dans le salon
-        if (m.t === "bot" && r.phase === "wait" && r.players.length < r.cap) {
-          const n = animals.findIndex((_, i) => !r.players.some((p) => p.n === i));
-          const k = r.players.filter((p) => p.bot).length + 1;
-          const bot: Player = { n, name: "Robot " + k, x: 0, y: 0, z: "", j: 0, pts: 0, away: 0, bot: true };
-          r.players.push(bot);
-          dress(r.players, bot, randomInt(2) as Model);
-        }
+        if (m.t === "bot" && r.phase === "wait" && r.players.length < r.cap) addBot(r);
         if (m.t === "unbot" && (r.phase === "wait" || r.phase === "end")) {
           const bot = [...r.players].reverse().find((p) => p.bot);
           if (bot) {

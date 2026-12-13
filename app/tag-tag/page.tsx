@@ -3,8 +3,9 @@ import { useEffect, useRef, useState, useCallback } from "react";
 import { useLang } from "@/lib/i18n";
 import { useSession, useAdminAway, api } from "@/lib/client";
 import StudentBar from "@/components/StudentBar";
+import { RulesButton } from "@/components/common";
 import { LIVE_PATH, LIVE_PORT } from "@/lib/dogshepherd/live/protocol";
-import { animals, type View } from "@/lib/tagtag/game";
+import type { View } from "@/lib/tagtag/game";
 import { DEFAULT_MAP, mapById, playableMaps } from "@/lib/tagtag/maps";
 import { POINTS_PER_ROUND, PTS_PER_SECOND, SEEN_BONUS, VISION } from "@/lib/tagtag/rules";
 import { renderer } from "./draw";
@@ -40,13 +41,8 @@ export default function Tag() {
   const socket = useRef<WebSocket | null>(null);
   const [state, set] = useState<Frame | null>(null),
     [list, rooms] = useState<Summary[]>([]),
-    [code, change] = useState(""),
     [status, info] = useState("connecting"),
     [err, error] = useState(false);
-  const [cap, size] = useState(4),
-    [rounds, round] = useState(5),
-    [seconds, duration] = useState(60),
-    [map, pick] = useState(DEFAULT_MAP);
   const send = useCallback((m: object) => {
     if (socket.current?.readyState === 1) socket.current.send(JSON.stringify(m));
   }, []);
@@ -115,6 +111,17 @@ export default function Tag() {
           : t("Connexion au serveur…", "Connecting…");
   if (state && r && r.phase !== "wait" && r.phase !== "end")
     return <Arena frame={state} send={send} message={message} />;
+  if (!r)
+    return (
+      <Launch
+        session={session}
+        list={list}
+        message={message}
+        failed={err}
+        create={(o) => (error(false), send({ t: "create", ...o, g: savedModel() }))}
+        join={(code) => (error(false), send({ t: "join", code, g: savedModel() }))}
+      />
+    );
   const end = r?.phase === "end";
   return (
     <>
@@ -131,82 +138,10 @@ export default function Tag() {
           <img src="/games/tagtag.webp" alt="" />
         </div>
         {message && <p role="status">{message}</p>}
-        {!r ? (
-          <>
-            <p>
-              {t(
-                `Touche un joueur pour lui passer le rôle du chat. Tant que tu n'es pas le chat, tu gagnes ${PTS_PER_SECOND} points par seconde, ×${SEEN_BONUS} quand le chat est dans ton champ de vision.`,
-                `Touch another player to pass the tag. While you're not the cat, you earn ${PTS_PER_SECOND} points per second, ×${SEEN_BONUS} when the cat is in sight.`,
-              )}
-            </p>
-            <section>
-              <h2>{t("Créer une salle", "Create a room")}</h2>
-              <div className="ttRow">
-                {[
-                  [t("Joueurs", "Players"), cap, size, animals.map((_, i) => i + 1).slice(1)],
-                  [t("Manches", "Rounds"), rounds, round, [1, 3, 5, 7]],
-                  [t("Durée", "Time"), seconds, duration, [30, 60, 90, 120]],
-                ].map(([label, v, f, options], i) => (
-                  <label key={i}>
-                    {String(label)}
-                    <select value={Number(v)} onChange={(e) => (f as (n: number) => void)(+e.target.value)}>
-                      {(options as number[]).map((n) => (
-                        <option key={n} value={n}>
-                          {n}
-                          {i === 2 ? " s" : ""}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                ))}
-              </div>
-              <div className="ttMaps" role="radiogroup" aria-label={t("Carte", "Map")}>
-                {playableMaps().map((m) => (
-                  <button key={m.id} role="radio" aria-checked={map === m.id} className={map === m.id ? "on" : ""} onClick={() => pick(m.id)}>
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={m.id === "mfr" || m.id === "zone" ? `/tag-tag/${m.id}/mini-ext.webp` : "/games/tagtag.webp"} alt="" />
-                    {m.name[lang]}
-                  </button>
-                ))}
-              </div>
-              <button disabled={!!message} onClick={() => send({ t: "create", cap, rounds, seconds, map, g: savedModel() })}>
-                {t("Créer la salle", "Create room")}
-              </button>
-            </section>
-            <section>
-              <h2>{t("Rejoindre une salle", "Join a room")}</h2>
-              <form
-                className="ttRow"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  send({ t: "join", code, g: savedModel() });
-                }}
-              >
-                <input
-                  aria-label="Code"
-                  placeholder="Code"
-                  inputMode="numeric"
-                  maxLength={5}
-                  value={code}
-                  onChange={(e) => {
-                    change(e.target.value.replace(/\D/g, ""));
-                    error(false);
-                  }}
-                />
-                <button disabled={!!message || code.length !== 5}>{t("Rejoindre", "Join")}</button>
-              </form>
-              {err && <p role="alert">{t("Salle introuvable ou complète.", "Room full or unavailable.")}</p>}
-              {list.map((s) => (
-                <button className="ttAlt" key={s.code} onClick={() => send({ t: "join", code: s.code, g: savedModel() })}>
-                  {s.host} · {mapById(s.map).name[lang]} · {s.code}　{s.count}/{s.cap} →
-                </button>
-              ))}
-            </section>
-          </>
-        ) : (
+        {r && (
           <>
             <section>
-              <small>{end ? t("CLASSEMENT FINAL", "FINAL SCORES") : t("CODE DE LA SALLE", "ROOM CODE")}</small>
+              <small>{end ? t("CLASSEMENT FINAL", "FINAL SCORES") : t("SALLE DE", "ROOM OF")}</small>
               <h2>
                 {end
                   ? "🏆 " +
@@ -214,7 +149,7 @@ export default function Tag() {
                       .filter((p) => p.pts === Math.max(...r.players.map((q) => q.pts)))
                       .map((p) => p.name)
                       .join(" · ")
-                  : r.code}
+                  : r.players[0]?.name.split(" ")[0]}
               </h2>
               <p>
                 {mapById(r.map).name[lang]} · {r.players.length}/{r.cap} {t("joueurs", "players")} · {r.rounds} × {r.seconds} s
@@ -275,6 +210,137 @@ export default function Tag() {
     </>
   );
 }
+type Settings = { cap: number; rounds: number; seconds: number; map: string; bots?: number };
+
+/**
+ * Accueil comme les autres jeux : onglets Rejoindre (salles ouvertes du serveur en direct, sans code à taper),
+ * Créer (l'élève devient l'hôte) et Robots (l'élève contre des robots, la partie démarre tout de suite).
+ */
+function Launch({ session, list, message, failed, create, join }: { session: ReturnType<typeof useSession>["session"]; list: Summary[]; message: string; failed: boolean; create: (o: Settings) => void; join: (code: string) => void }) {
+  const { t, lang } = useLang();
+  const [picked, setTab] = useState<"join" | "create" | "solo" | null>(null);
+  const tab = picked ?? (list.length ? "join" : "create");
+  const [cap, size] = useState(4),
+    [bots, setBots] = useState(3),
+    [rounds, round] = useState(3),
+    [seconds, duration] = useState(60),
+    [map, pick] = useState(DEFAULT_MAP);
+  const student = !!session?.student || !!session?.staff;
+  const chips = (label: string, value: number, set: (n: number) => void, options: number[], unit = "") => (
+    <>
+      <div className="rl-label">{label}</div>
+      <div className="rl-chips" role="radiogroup" aria-label={label}>
+        {options.map((n) => (
+          <button key={n} type="button" role="radio" aria-checked={value === n} className={value === n ? "active" : ""} onClick={() => set(n)}>
+            {n}
+            {unit}
+          </button>
+        ))}
+      </div>
+    </>
+  );
+  const settings = (solo: boolean) => (
+    <div className="stack rl-create">
+      {solo ? chips(t("Nombre de robots", "Number of robots"), bots, setBots, [1, 2, 3, 4, 5, 7]) : chips(t("Nombre de joueurs", "Number of players"), cap, size, [2, 3, 4, 5, 6, 8, 10, 12])}
+      {chips(t("Manches", "Rounds"), rounds, round, [1, 3, 5, 7])}
+      {chips(t("Durée d'une manche", "Round length"), seconds, duration, [30, 60, 90, 120], " s")}
+      <div className="rl-label">{t("Carte", "Map")}</div>
+      <div className="ttMaps" role="radiogroup" aria-label={t("Carte", "Map")}>
+        {playableMaps().map((m) => (
+          <button key={m.id} type="button" role="radio" aria-checked={map === m.id} className={map === m.id ? "on" : ""} onClick={() => pick(m.id)}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={`/tag-tag/${m.id}/mini-ext.webp`} alt="" />
+            {m.name[lang]}
+          </button>
+        ))}
+      </div>
+      {student ? (
+        <button className="btn" disabled={!!message} onClick={() => create(solo ? { cap: bots + 1, bots, rounds, seconds, map } : { cap, rounds, seconds, map })}>
+          {solo ? `▶ ${t("Jouer", "Play")}` : t("Créer ma salle", "Create my room")}
+        </button>
+      ) : (
+        <p className="small muted" style={{ margin: 0 }}>{t("Connecte-toi pour jouer.", "Log in to play.")}</p>
+      )}
+    </div>
+  );
+  return (
+    <>
+      <StudentBar session={session} back={{ href: "/jeux", label: t("← Jeux", "← Games") }} />
+      <main className={`container narrow stack rl-page rl-on-${tab}`}>
+        <section className="rl-banner">
+          <div className="rl-banner-text">
+            <h1>Tag-Tag</h1>
+            <div className="row">
+              <RulesButton>
+                <p>{t("Un joueur est le chat : il doit toucher un autre joueur pour lui passer le rôle. Le nouveau chat est ralenti un court instant.", "One player is the cat: touch another player to pass the role. The new cat is slowed down for a moment.")}</p>
+                <p>{t(`Tant que tu n'es pas le chat, tu gagnes ${PTS_PER_SECOND} points par seconde, ×${SEEN_BONUS} quand le chat est dans ton champ de vision.`, `While you're not the cat, you earn ${PTS_PER_SECOND} points per second, ×${SEEN_BONUS} when the cat is in sight.`)}</p>
+                <p>{t("On peut entrer dans les bâtiments par les portes ouvertes et se cacher derrière le décor. Le chat a une boussole qui montre le joueur le plus proche.", "You can enter buildings through the open doors and hide behind the scenery. The cat has a compass pointing to the nearest player.")}</p>
+                <p>{t(`Le vainqueur gagne ${POINTS_PER_ROUND} pts au classement par manche jouée (pas contre les robots).`, `The winner earns ${POINTS_PER_ROUND} leaderboard pts per round played (not against robots).`)}</p>
+              </RulesButton>
+            </div>
+          </div>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/games/tagtag.webp" alt="" />
+        </section>
+        {message && <p className="muted" role="status">{message}</p>}
+        {failed && <div className="error">{t("Cette salle n'est plus ouverte.", "This room is no longer open.")}</div>}
+        <div className="rl-tabs" role="tablist">
+          <button role="tab" aria-selected={tab === "join"} className={tab === "join" ? "active" : ""} onClick={() => setTab("join")}>
+            {t("Rejoindre", "Join")} {list.length > 0 && <span className="rl-count">{list.length}</span>}
+          </button>
+          <button role="tab" aria-selected={tab === "create"} className={tab === "create" ? "active" : ""} onClick={() => setTab("create")}>
+            {t("Créer", "Create")}
+          </button>
+          <button role="tab" aria-selected={tab === "solo"} className={tab === "solo" ? "active" : ""} onClick={() => setTab("solo")}>
+            {t("Robots", "Robots")}
+          </button>
+        </div>
+        {tab === "join" && (
+          <div className="card">
+            {list.length === 0 && <p className="muted">{t("Aucune salle n'est ouverte pour l'instant. Crée la tienne !", "No room is open yet. Create yours!")}</p>}
+            {list.map((s) => (
+              <div key={s.code} className="room-item">
+                <div>
+                  <div style={{ fontWeight: 800 }}>
+                    {mapById(s.map).name[lang]}
+                    <span className="badge" style={{ marginLeft: 6 }}>
+                      🏠 {t("hôte", "host")} : {s.host}
+                    </span>
+                  </div>
+                  <div className="small muted">
+                    {s.count}/{s.cap} {t("joueurs", "players")} · {t("en attente", "waiting")}
+                  </div>
+                </div>
+                <button className="btn small" disabled={!!message} onClick={() => join(s.code)}>
+                  {t("Rejoindre", "Join")}
+                </button>
+              </div>
+            ))}
+            {list.length === 0 && (
+              <button className="btn" style={{ marginTop: 8 }} onClick={() => setTab("create")}>
+                {t("Créer ma salle", "Create my room")}
+              </button>
+            )}
+          </div>
+        )}
+        {tab === "create" && (
+          <div className="card stack">
+            <p className="small muted" style={{ margin: 0 }}>{t("Tu deviens l'hôte : tu lances la partie quand tout le monde est là.", "You become the host: you start the game when everyone is there.")}</p>
+            {settings(false)}
+          </div>
+        )}
+        {tab === "solo" && (
+          <div className="card stack">
+            <h2 style={{ margin: 0 }}>🤖 {t("Jouer contre les robots", "Play the robots")}</h2>
+            <p className="small muted" style={{ margin: 0 }}>{t("Toi contre des robots, pour t'entraîner. Pas de points au classement.", "You against robots, to practise. No leaderboard points.")}</p>
+            {settings(true)}
+          </div>
+        )}
+      </main>
+    </>
+  );
+}
+
 function Arena({ frame, send, message }: { frame: Frame; send: (m: object) => void; message: string }) {
   const { lang, t } = useLang(),
     canvas = useRef<HTMLCanvasElement>(null),
