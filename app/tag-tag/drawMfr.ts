@@ -3,7 +3,9 @@
  *
  * - Dehors : le sol, les bâtiments fermés (toits), puis objets et joueurs triés par profondeur (pieds / base).
  *   À l'intérieur : seulement le plancher, les murs et le mobilier du niveau, la cour est masquée.
- * - Un joueur caché derrière un objet garde le haut de sa silhouette visible (20 %), sans nom ni halo.
+ * - Un joueur caché derrière un objet garde le haut de sa silhouette visible (20 %), sans nom ni halo ;
+ *   son propre personnage est redessiné en entier, en transparence (on se voit toujours).
+ *   Les arbres sont en deux images : le tronc, puis le feuillage, à demi effacé quand un joueur passe dessous.
  * - À l'intérieur, les espaces hors de vue (derrière les murs, depuis les pieds du joueur) sont assombris.
  * - Mini-carte : le plan du niveau actif, sa propre position et les portes ; jamais les autres joueurs.
  * Le serveur n'envoie que les joueurs visibles : ceux qu'on ne voit pas ne sont simplement pas dans `seen`.
@@ -18,6 +20,11 @@ const HERO = MFR.player; // hauteur d'un personnage (unités)
 const SPAN = 300; // largeur de carte visible à l'écran (unités)
 const BASE = "/tag-tag/mfr/";
 type Obj = (typeof MFR.objects)[number];
+/** arbre en deux images : tronc (dessiné à sa profondeur) et feuillage (transparent quand un joueur passe dessous) */
+type Tree = Extract<Obj, { foliageAsset: string }>;
+const isTree = (o: Obj): o is Tree => "foliageAsset" in o;
+/** opacité du feuillage au-dessus d'un joueur */
+const FADED = 0.3;
 
 function load(src: string) {
   const im = new Image();
@@ -79,7 +86,9 @@ export function mfrRenderer(canvas: HTMLCanvasElement) {
   const layers = { sol: load(BASE + "sol.webp"), toits: load(BASE + "toits.webp"), plancher: load(BASE + "plancher.webp"), murs: load(BASE + "murs.webp") };
   const mini = { out: load(BASE + "mini-ext.webp"), in: load(BASE + "mini-int.webp") };
   const assets = new Map<string, HTMLImageElement>();
-  for (const o of MFR.objects) if (!assets.has(o.asset)) assets.set(o.asset, load(BASE + o.asset + ".webp"));
+  for (const o of MFR.objects)
+    for (const a of isTree(o) ? [o.trunkAsset, o.foliageAsset] : [o.asset]) if (!assets.has(a)) assets.set(a, load(BASE + a + ".webp"));
+  const fade = new Map<Obj, number>(); // opacité affichée du feuillage, qui varie en douceur
   const draw = runners();
   const pos = new Map<number, { x: number; y: number; j: number; seen: number }>();
   let zone = "",
@@ -163,6 +172,25 @@ export function mfrRenderer(canvas: HTMLCanvasElement) {
         c.beginPath();
         c.ellipse(o.x + 2, o.base - 3, o.footW * 0.55, o.footH * 0.38, 0, 0, Math.PI * 2);
         c.fill();
+        if (isTree(o)) {
+          // tronc à sa place, puis feuillage : à demi effacé si un joueur est dessous ou derrière
+          const trunk = assets.get(o.trunkAsset)!,
+            leaves = assets.get(o.foliageAsset)!;
+          if (ready(trunk)) c.drawImage(trunk, o.x - o.w / 2, o.y - o.h, o.w, o.h);
+          const crown = o.base - o.crownBottom;
+          const under = ps.some((p) => {
+            const [x, y, rw, rh] = rect(p);
+            return x < o.x + o.w / 2 && x + rw > o.x - o.w / 2 && y < crown && y + rh > o.y - o.h && p.y < o.base + HERO * 0.4;
+          });
+          const a = (fade.get(o) ?? 1) + ((under ? FADED : 1) - (fade.get(o) ?? 1)) * 0.25;
+          fade.set(o, a);
+          if (ready(leaves)) {
+            c.globalAlpha = a;
+            c.drawImage(leaves, o.x - o.w / 2, o.y - o.h, o.w, o.h);
+            c.globalAlpha = 1;
+          }
+          continue;
+        }
         const im = assets.get(o.asset)!;
         if (ready(im)) c.drawImage(im, o.x - o.w / 2, o.y - o.h, o.w, o.h);
         // ce décor passe devant un joueur déjà dessiné ?
@@ -188,9 +216,14 @@ export function mfrRenderer(canvas: HTMLCanvasElement) {
         sprite(p);
       }
     }
-    // le haut (20 %) d'un joueur caché reste visible, une seule fois
+    // joueur caché derrière un décor : soi-même en transparence (on se voit toujours) ;
+    // les autres gardent le haut (20 %) de la silhouette visible (cachettes), une seule fois
     for (const p of ps)
-      if (covered.has(p.n)) {
+      if (covered.has(p.n) && p.n === id) {
+        c.globalAlpha = 0.55;
+        sprite(p);
+        c.globalAlpha = 1;
+      } else if (covered.has(p.n)) {
         const [x, y, rw] = rect(p);
         c.save();
         c.beginPath();
