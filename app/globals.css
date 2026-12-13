@@ -185,18 +185,20 @@ table.tally td { padding: 4px 6px; border-bottom: 1px solid var(--glass-line); }
 
 /* ---------- paysage d'hiver (fond fixe) ---------- */
 .winter { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
-.winter .sky { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* étoiles et neige : images (public/winter, scripts/winter-sky.cjs) ; seules l'opacité d'une couche et le glissement des
+   couches de neige sont animés, ce que la carte graphique fait seule (rien à redessiner) */
+.winter .sky { position: absolute; left: 0; right: 0; top: 0; height: 58%; -webkit-mask-image: linear-gradient(#000 70%, transparent); mask-image: linear-gradient(#000 70%, transparent); }
+.winter .stars { position: absolute; inset: 0; background: url(/winter/etoiles-a.webp) 0 0 / 600px 400px repeat; }
+.winter .stars.b { background-image: url(/winter/etoiles-b.webp); background-position: 300px 130px; animation: twinkle 3.2s ease-in-out infinite; will-change: opacity; }
+@keyframes twinkle { 50% { opacity: .25; } }
 .winter .land { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: min(40vh, 400px); }
-.twinkle { animation: twinkle 3s ease-in-out infinite; }
-@keyframes twinkle { 50% { opacity: .2; } }
-.snowfall, .snowfall::after { position: absolute; inset: -100vh 0 0; background-image:
-  radial-gradient(3px 3px at 20px 30px, #fff, transparent), radial-gradient(2px 2px at 90px 140px, #fff, transparent),
-  radial-gradient(3px 3px at 170px 60px, #fff, transparent), radial-gradient(2px 2px at 250px 190px, #fff, transparent),
-  radial-gradient(2.5px 2.5px at 320px 100px, #fff, transparent), radial-gradient(2px 2px at 60px 240px, #fff, transparent),
-  radial-gradient(3px 3px at 210px 280px, #fff, transparent);
-  background-size: 340px 300px; animation: snow 18s linear infinite; opacity: .8; }
-.snowfall::after { content: ""; inset: 0; background-size: 230px 210px; animation-duration: 11s; opacity: .55; filter: blur(1px); }
-@keyframes snow { to { transform: translateY(100vh); } }
+.snowfall { position: absolute; inset: 0; overflow: hidden; }
+.snow { position: absolute; left: 0; right: 0; bottom: 0; will-change: transform; animation-timing-function: linear; animation-iteration-count: infinite; }
+.snow.far { top: -300px; background: url(/winter/neige-loin.webp) 0 0 / 300px 300px repeat; animation-name: snow-far; animation-duration: 9s; }
+.snow.near { top: -420px; background: url(/winter/neige-pres.webp) 0 0 / 420px 420px repeat; animation-name: snow-near; animation-duration: 7s; }
+/* chaque couche descend exactement d'un motif : la boucle ne se voit pas */
+@keyframes snow-far { to { transform: translateY(300px); } }
+@keyframes snow-near { to { transform: translateY(420px); } }
 
 /* ---------- accueil : les jeux en grand ---------- */
 .village-page { min-height: calc(100svh - 76px); display: flex; flex-direction: column; padding-bottom: 4vh; }

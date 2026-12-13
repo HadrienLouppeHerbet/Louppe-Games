@@ -1,18 +1,15 @@
-/** Paysage d'hiver fixe en fond du site : étoiles, lune, montagnes, sapins, neige. */
+/**
+ * Paysage d'hiver fixe en fond du site : étoiles, montagnes, sapins, neige.
+ * Étoiles et neige sont des images (public/winter, scripts/winter-sky.cjs) : les étoiles ne bougent pas (une moitié
+ * scintille d'un bloc), la neige glisse du haut vers le bas en boucle. Le navigateur ne fait que déplacer des images :
+ * plus de dizaines d'étoiles animées une à une ni de flou recalculé (ça ralentissait le Rami, 13/12/2026).
+ */
 
 // Pseudo-aléatoire déterministe (même rendu serveur / client).
 function seeded(seed: number) {
   let s = seed;
   return () => (s = (s * 16807) % 2147483647) / 2147483647;
 }
-
-const rnd = seeded(42);
-const STARS = Array.from({ length: 70 }, () => ({
-  x: rnd() * 100,
-  y: rnd() * 55,
-  r: 0.6 + rnd() * 1.4,
-  d: rnd() * 3,
-}));
 
 const rndT = seeded(7);
 const TREES = Array.from({ length: 26 }, (_, i) => ({
@@ -44,11 +41,10 @@ function Tree({ x, y, h }: { x: number; y: number; h: number }) {
 export default function WinterScene() {
   return (
     <div className="winter" aria-hidden="true">
-      <svg className="sky" preserveAspectRatio="none">
-        {STARS.map((s, i) => (
-          <circle key={i} cx={`${s.x}%`} cy={`${s.y}%`} r={s.r} fill="#fff" className="twinkle" style={{ animationDelay: `${s.d}s` }} />
-        ))}
-      </svg>
+      <div className="sky">
+        <div className="stars a" />
+        <div className="stars b" />
+      </div>
       <svg className="land" viewBox="0 0 1440 360" preserveAspectRatio="xMidYMax slice">
         <defs>
           <linearGradient id="mtn" x1="0" y1="0" x2="0" y2="1">
@@ -70,7 +66,10 @@ export default function WinterScene() {
         ))}
         <path d="M0 330 Q360 300 720 325 T1440 318 L1440 360 L0 360Z" fill="#f2f7ff" />
       </svg>
-      <div className="snowfall" />
+      <div className="snowfall">
+        <div className="snow far" />
+        <div className="snow near" />
+      </div>
     </div>
   );
 }
