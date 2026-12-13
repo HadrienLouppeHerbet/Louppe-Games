@@ -1,5 +1,5 @@
 /**
- * Tag-Tag : la MFR du Perche (asets/jeu-du-chat/mfr-v2, données dans mfrData.ts).
+ * Tag-Tag : la MFR du Perche (asets/jeu-du-chat/mfr-v3, données dans mfrData.ts).
  * Deux zones : la cour (extérieur) et le rez-de-chaussée de l'école (trois ailes reliées par les couloirs),
  * reliées par trois portes : l'escalier, l'entrée de service et l'arche. Grille de 1 254 unités.
  */

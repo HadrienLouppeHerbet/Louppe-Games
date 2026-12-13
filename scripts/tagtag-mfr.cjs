@@ -1,8 +1,8 @@
 /**
  * Tag-Tag, cartes à calques (MFR, zone d'activités) : prépare les images du jeu et les données de la carte
  * à partir du dossier fourni par ChatGPT (calques/, assets/, carte.json).
- *   node scripts/tagtag-mfr.cjs        → la MFR  (asets/jeu-du-chat/mfr-v2/MFR, Tag-Tag-MFR-Calques-v2.zip)
- *   node scripts/tagtag-mfr.cjs zone   → la zone d'activités (asets/jeu-du-chat/zone/Zone, Tag-Tag-Zone-Calques.zip)
+ *   node scripts/tagtag-mfr.cjs        → la MFR  (asets/jeu-du-chat/mfr-v3/MFR, Tag-Tag-MFR-Calques-v3.zip)
+ *   node scripts/tagtag-mfr.cjs zone   → la zone d'activités (asets/jeu-du-chat/zone-v3/Zone, Tag-Tag-Zone-Calques-v3.zip)
  * → public/tag-tag/<carte>/*.webp (calques 2048 px, objets, mini-cartes) et lib/tagtag/maps/<carte>Data.ts
  * Les arbres ont deux images (trunkAsset, foliageAsset) : le jeu rend le feuillage transparent quand un joueur passe dessous.
  */
@@ -11,8 +11,8 @@ const path = require("node:path");
 const sharp = require("sharp");
 
 const CARTES = {
-  mfr: { src: "mfr-v2/MFR", out: "mfr", data: "mfrData.ts", name: "MFR", title: "Carte de la MFR du Perche" },
-  zone: { src: "zone/Zone", out: "zone", data: "zoneData.ts", name: "ZONE", title: "Carte de la zone d'activités animale" },
+  mfr: { src: "mfr-v3/MFR", out: "mfr", data: "mfrData.ts", name: "MFR", title: "Carte de la MFR du Perche" },
+  zone: { src: "zone-v3/Zone", out: "zone", data: "zoneData.ts", name: "ZONE", title: "Carte de la zone d'activités animale" },
 };
 const CARTE = CARTES[process.argv[2] ?? "mfr"];
 if (!CARTE) throw new Error("Carte inconnue : " + process.argv[2]);

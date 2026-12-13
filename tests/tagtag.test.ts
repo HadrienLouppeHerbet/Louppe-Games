@@ -486,9 +486,10 @@ test("Zone 02 · chaque entrée : rejointe dehors, puis toutes les pièces de so
 });
 test("Zone 03 · deux bâtiments différents : ni vue, ni touche ; objets rangés dans leur bâtiment", () => {
   const m = ZONE_MAP;
-  const a = at(0, "animalerie", 300, 950),
-    b = at(1, "toilettage", 300, 950);
+  const a = at(0, "animalerie", 300, 900),
+    b = at(1, "toilettage", 300, 900);
   assert.ok(!sees(m, a, b) && !canTouch(m, a, b));
   for (const o of ZONE.objects) if (o.zone !== "exterieur") assert.equal(m.objectZone(o), o.zone);
-  assert.equal(m.placeAt("toilettage", 760, 900) !== null, true);
+  // chaque pièce porte son nom quand on y est
+  for (const room of m.rooms) assert.equal(m.placeAt(room.zone, room.rect[0] + room.rect[2] / 2, room.rect[1] + room.rect[3] / 2), room.name);
 });
