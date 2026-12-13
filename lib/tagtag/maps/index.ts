@@ -2,9 +2,11 @@
 import type { TagMap } from "../world.ts";
 import { FERME } from "./ferme.ts";
 import { MFR_MAP } from "./mfr.ts";
+import { ZONE_MAP } from "./zone.ts";
 
 export const MAPS = new Map<string, TagMap>([
   [MFR_MAP.id, MFR_MAP],
+  [ZONE_MAP.id, ZONE_MAP],
   [FERME.id, FERME],
 ]);
 /** carte proposée par défaut à la création d'une salle */

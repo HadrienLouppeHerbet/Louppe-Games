@@ -9,7 +9,7 @@ import { DEFAULT_MAP, mapById, playableMaps } from "@/lib/tagtag/maps";
 import { POINTS_PER_ROUND, PTS_PER_SECOND, SEEN_BONUS, VISION } from "@/lib/tagtag/rules";
 import { renderer } from "./draw";
 import { CAT_PORTRAIT, portrait, saveModel, savedModel } from "./persos";
-import { mfrRenderer } from "./drawMfr";
+import { mfrRenderer, zoneRenderer } from "./drawMfr";
 import "./tag.css";
 /** rayon du joystick flottant (px), le même que Dog Shepherd */
 const JOY_R = 55;
@@ -164,7 +164,7 @@ export default function Tag() {
                 {playableMaps().map((m) => (
                   <button key={m.id} role="radio" aria-checked={map === m.id} className={map === m.id ? "on" : ""} onClick={() => pick(m.id)}>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={m.id === "mfr" ? "/tag-tag/mfr/mini-ext.webp" : "/games/tagtag.webp"} alt="" />
+                    <img src={m.id === "mfr" || m.id === "zone" ? `/tag-tag/${m.id}/mini-ext.webp` : "/games/tagtag.webp"} alt="" />
                     {m.name[lang]}
                   </button>
                 ))}
@@ -291,7 +291,7 @@ function Arena({ frame, send, message }: { frame: Frame; send: (m: object) => vo
     bonus = r.phase === "play" && me !== r.cat && !!mine && !!seenCat && Math.hypot(mine.x - seenCat.x, mine.y - seenCat.y) <= VISION;
   const left = Math.max(0, Math.ceil((r.until - now) / 1000));
   useEffect(() => {
-    const draw = (latest.current.room.map === "mfr" ? mfrRenderer : renderer)(canvas.current!),
+    const draw = ({ mfr: mfrRenderer, zone: zoneRenderer }[latest.current.room.map] ?? renderer)(canvas.current!),
       keys = new Set<string>();
     let raf = 0;
     function paint(time: number) {

@@ -5,6 +5,8 @@ import { FERME, R as FR, blocks } from "../lib/tagtag/maps/ferme.ts";
 import { MAPS } from "../lib/tagtag/maps/index.ts";
 import { INSIDE, MFR_MAP, OUTSIDE, ROOMS } from "../lib/tagtag/maps/mfr.ts";
 import { MFR } from "../lib/tagtag/maps/mfrData.ts";
+import { ZONE_MAP, ZONE_OUTSIDE } from "../lib/tagtag/maps/zone.ts";
+import { ZONE } from "../lib/tagtag/maps/zoneData.ts";
 import type { TagMap } from "../lib/tagtag/world.ts";
 import { PTS_PER_SECOND, SEEN_BONUS, VISION } from "../lib/tagtag/rules.ts";
 
@@ -444,4 +446,49 @@ test("Boussole : seul le chat reçoit la direction du fuyard le plus proche, mê
   assert.ok(Math.abs(nearest(MFR_MAP, r)!) < 1e-9, "vers la droite");
   r.phase = "break";
   assert.equal(view(r, cat.n).near, undefined);
+});
+
+/* ------------------------- la zone d'activités (4 bâtiments) ------------------------- */
+
+test("Zone 01 · départs libres dehors, reliés entre eux, à 2, 8 et 16 joueurs", () => {
+  const m = ZONE_MAP;
+  const ok = reach(m, ZONE_OUTSIDE, m.spawns[0].x, m.spawns[0].y);
+  for (const n of [2, 8, 16]) {
+    const r = room(n, "zone");
+    ready(r, 0);
+    for (const p of r.players) {
+      assert.equal(p.z, ZONE_OUTSIDE);
+      assert.ok(m.free(p.z, p.x, p.y) && ok(p.x, p.y), `départ ${p.x},${p.y}`);
+    }
+  }
+});
+test("Zone 02 · chaque entrée : rejointe dehors, puis toutes les pièces de son bâtiment, dans les deux sens", () => {
+  const m = ZONE_MAP;
+  const out = reach(m, ZONE_OUTSIDE, m.spawns[0].x, m.spawns[0].y);
+  for (const d of ZONE.doors) {
+    assert.ok(out(d.x - d.dx * 12, d.y - d.dy * 12), `dehors → ${d.id}`);
+    const ok = reach(m, d.zone, d.x + d.dx * 12, d.y + d.dy * 12);
+    for (const room of m.rooms.filter((q) => q.zone === d.zone)) {
+      const [x, y, w, h] = room.rect;
+      let found = false;
+      for (let u = x; u < x + w && !found; u += 4) for (let v = y; v < y + h && !found; v += 4) found = ok(u, v);
+      assert.ok(found, `${d.id} → ${room.name}`);
+    }
+    // franchir la porte en marchant : on entre dans le bon bâtiment, puis on ressort
+    const p = at(0, ZONE_OUTSIDE, d.x - d.dx * 20, d.y - d.dy * 20);
+    walk(m, p, d.dx, d.dy, 600, undefined, () => p.z !== ZONE_OUTSIDE);
+    assert.equal(p.z, d.zone, `entrée par ${d.id}`);
+    walk(m, p, d.dx, d.dy, 250); // on s'éloigne du seuil (pas d'aller-retour automatique)
+    walk(m, p, -d.dx, -d.dy, 1200, undefined, () => p.z === ZONE_OUTSIDE);
+    assert.equal(p.z, ZONE_OUTSIDE, `sortie par ${d.id}`);
+  }
+  assert.deepEqual(new Set(ZONE.doors.map((d) => d.zone)), new Set(["elevage", "entrepot", "animalerie", "toilettage"]));
+});
+test("Zone 03 · deux bâtiments différents : ni vue, ni touche ; objets rangés dans leur bâtiment", () => {
+  const m = ZONE_MAP;
+  const a = at(0, "animalerie", 300, 950),
+    b = at(1, "toilettage", 300, 950);
+  assert.ok(!sees(m, a, b) && !canTouch(m, a, b));
+  for (const o of ZONE.objects) if (o.zone !== "exterieur") assert.equal(m.objectZone(o), o.zone);
+  assert.equal(m.placeAt("toilettage", 760, 900) !== null, true);
 });

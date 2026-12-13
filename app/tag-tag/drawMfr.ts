@@ -1,5 +1,6 @@
 /**
- * Tag-Tag, carte de la MFR : dessin de la vue d'un joueur.
+ * Tag-Tag, cartes à calques (MFR, zone d'activités) : dessin de la vue d'un joueur.
+ * `layeredRenderer(carte, plan, dossier)` : les données de carte.json, la carte du moteur (buildingsMap) et le dossier des images.
  *
  * - Dehors : le sol, les bâtiments fermés (toits), puis objets et joueurs triés par profondeur (pieds / base).
  *   À l'intérieur : seulement le plancher, les murs et le mobilier du niveau, la cour est masquée.
@@ -11,17 +12,17 @@
  * Le serveur n'envoie que les joueurs visibles : ceux qu'on ne voit pas ne sont simplement pas dans `seen`.
  */
 import type { View } from "@/lib/tagtag/game";
-import { GEOMETRY, INSIDE, MFR_MAP, placeAt } from "@/lib/tagtag/maps/mfr";
+import type { BuildingsMap, Carte, CarteObject } from "@/lib/tagtag/maps/buildings";
+import { MFR_MAP } from "@/lib/tagtag/maps/mfr";
 import { MFR } from "@/lib/tagtag/maps/mfrData";
+import { ZONE_MAP } from "@/lib/tagtag/maps/zone";
+import { ZONE } from "@/lib/tagtag/maps/zoneData";
 import { BODY, runners } from "./persos";
 
-const S = MFR.size;
-const HERO = MFR.player; // hauteur d'un personnage (unités)
 const SPAN = 300; // largeur de carte visible à l'écran (unités)
-const BASE = "/tag-tag/mfr/";
-type Obj = (typeof MFR.objects)[number];
+type Obj = CarteObject;
 /** arbre en deux images : tronc (dessiné à sa profondeur) et feuillage (transparent quand un joueur passe dessous) */
-type Tree = Extract<Obj, { foliageAsset: string }>;
+type Tree = Obj & { trunkAsset: string; foliageAsset: string; crownBottom: number };
 const isTree = (o: Obj): o is Tree => "foliageAsset" in o;
 /** opacité du feuillage au-dessus d'un joueur */
 const FADED = 0.3;
@@ -34,16 +35,18 @@ function load(src: string) {
 }
 const ready = (im: HTMLImageElement) => im.complete && im.naturalWidth > 0;
 
+type Seg = [number, number, number, number];
 /** Segments des murs (bords des rectangles), pour le polygone de visibilité. */
-const SEGS: [number, number, number, number][] = GEOMETRY.walls.flatMap(([x, y, w, h]) => [
-  [x, y, x + w, y],
-  [x + w, y, x + w, y + h],
-  [x + w, y + h, x, y + h],
-  [x, y + h, x, y],
-]);
+const edges = (walls: readonly (readonly number[])[]): Seg[] =>
+  walls.flatMap(([x, y, w, h]) => [
+    [x, y, x + w, y],
+    [x + w, y, x + w, y + h],
+    [x + w, y + h, x, y + h],
+    [x, y + h, x, y],
+  ]);
 
 /** Polygone de ce que l'on voit depuis (px, py) à l'intérieur : rayons vers les coins des murs. */
-function sight(px: number, py: number, box: [number, number, number, number]) {
+function sight(SEGS: Seg[], px: number, py: number, box: [number, number, number, number]) {
   const [bx, by, bw, bh] = box;
   const segs = [
     ...SEGS.filter(([x0, y0, x1, y1]) => Math.max(x0, x1) >= bx && Math.min(x0, x1) <= bx + bw && Math.max(y0, y1) >= by && Math.min(y0, y1) <= by + bh),
@@ -81,12 +84,18 @@ function sight(px: number, py: number, box: [number, number, number, number]) {
   return pts;
 }
 
-export function mfrRenderer(canvas: HTMLCanvasElement) {
+export const mfrRenderer = (canvas: HTMLCanvasElement) => layeredRenderer(MFR, MFR_MAP, "/tag-tag/mfr/")(canvas);
+export const zoneRenderer = (canvas: HTMLCanvasElement) => layeredRenderer(ZONE, ZONE_MAP, "/tag-tag/zone/")(canvas);
+
+const layeredRenderer = (CARTE: Carte, M: BuildingsMap, BASE: string) => (canvas: HTMLCanvasElement) => {
+  const S = CARTE.size;
+  const HERO = CARTE.player; // hauteur d'un personnage (unités)
+  const segsOf = new Map(M.zones.map((z) => [z.id, edges(M.wallsOf(z.id))]));
   const c = canvas.getContext("2d")!;
   const layers = { sol: load(BASE + "sol.webp"), toits: load(BASE + "toits.webp"), plancher: load(BASE + "plancher.webp"), murs: load(BASE + "murs.webp") };
   const mini = { out: load(BASE + "mini-ext.webp"), in: load(BASE + "mini-int.webp") };
   const assets = new Map<string, HTMLImageElement>();
-  for (const o of MFR.objects)
+  for (const o of CARTE.objects as Obj[])
     for (const a of isTree(o) ? [o.trunkAsset, o.foliageAsset] : [o.asset]) if (!assets.has(a)) assets.set(a, load(BASE + a + ".webp"));
   const fade = new Map<Obj, number>(); // opacité affichée du feuillage, qui varie en douceur
   const draw = runners();
@@ -124,7 +133,7 @@ export function mfrRenderer(canvas: HTMLCanvasElement) {
     for (const n of [...pos.keys()]) if (!r.seen.some((s) => s.n === n)) pos.delete(n);
     const me = ps.find((p) => p.n === id);
     if (!me) return;
-    const inside = me.z === INSIDE;
+    const inside = me.z !== M.outside;
     if (me.z !== zone) {
       if (zone) flash = time + 1400;
       zone = me.z;
@@ -151,9 +160,9 @@ export function mfrRenderer(canvas: HTMLCanvasElement) {
     }
 
     // objets et joueurs triés par profondeur
-    const near = (o: Obj) => o.inside === inside && o.x + o.w / 2 > box[0] && o.x - o.w / 2 < box[0] + vw && o.y > box[1] && o.y - o.h < box[1] + vh + o.h;
+    const near = (o: Obj) => M.objectZone(o) === me.z && o.x + o.w / 2 > box[0] && o.x - o.w / 2 < box[0] + vw && o.y > box[1] && o.y - o.h < box[1] + vh + o.h;
     type Item = { y: number; obj?: Obj; p?: (typeof ps)[number] };
-    const items: Item[] = [...MFR.objects.filter(near).map((o) => ({ y: o.base, obj: o })), ...ps.map((p) => ({ y: p.y, p }))].sort((a, b) => a.y - b.y);
+    const items: Item[] = [...(CARTE.objects as Obj[]).filter(near).map((o) => ({ y: o.base, obj: o })), ...ps.map((p) => ({ y: p.y, p }))].sort((a, b) => a.y - b.y);
     // la silhouette fait la hauteur d'un personnage (HERO), pieds sur la position
     const sprite = (p: (typeof ps)[number]) => {
       if (!draw(c, p.n, dressOf.get(p.n) ?? NONE, p.n === r.cat, p.x, p.y, HERO / BODY, p.dx, p.dy, p.speed > 0.3, time)) {
@@ -235,7 +244,7 @@ export function mfrRenderer(canvas: HTMLCanvasElement) {
 
     // intérieur : ce qui est hors de vue est assombri (pas un disque : les cloisons coupent la vue)
     if (inside) {
-      const poly = sight(me.x, me.y, box);
+      const poly = sight(segsOf.get(me.z) ?? [], me.x, me.y, box);
       c.beginPath();
       c.rect(box[0] - 2, box[1] - 2, vw + 4, vh + 4);
       if (poly.length > 2) {
@@ -275,7 +284,7 @@ export function mfrRenderer(canvas: HTMLCanvasElement) {
 
     // niveau atteint (bref)
     if (time < flash) {
-      const z = MFR_MAP.zones.find((x) => x.id === me.z);
+      const z = M.zones.find((x) => x.id === me.z);
       const text = (en ? z?.name.en : z?.name.fr) ?? "";
       c.globalAlpha = Math.min(1, (flash - time) / 400);
       c.font = "900 18px system-ui";
@@ -304,7 +313,7 @@ export function mfrRenderer(canvas: HTMLCanvasElement) {
     c.fill();
     const plan = inside ? mini.in : mini.out;
     if (ready(plan)) c.drawImage(plan, 0, 0, size, size);
-    for (const g of MFR_MAP.portals) {
+    for (const g of M.portals) {
       c.fillStyle = "#74ffe6";
       c.beginPath();
       c.arc(g.a.x * z, g.a.y * z, 3, 0, Math.PI * 2);
@@ -323,7 +332,7 @@ export function mfrRenderer(canvas: HTMLCanvasElement) {
     c.fill();
     c.globalAlpha = 1;
     // lieu actuel, au-dessus de la mini-carte
-    const place = placeAt(me.z, me.x, me.y) ?? (en ? "Yard" : "Cour");
+    const place = M.placeAt(me.z, me.x, me.y) ?? M.zones[0].name[en ? "en" : "fr"];
     c.font = "900 13px system-ui";
     c.textAlign = "left";
     const pw = c.measureText(place).width + 18;
