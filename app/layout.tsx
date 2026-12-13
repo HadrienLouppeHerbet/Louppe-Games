@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import Presence from "@/components/Presence";
 import { Courier_Prime, Mountains_of_Christmas, Nunito, Sancreek, Special_Elite } from "next/font/google";
 import WinterScene from "@/components/WinterScene";
 import { InstallCapture } from "@/components/InstallApp";
@@ -38,6 +39,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         <WinterScene />
         <InstallCapture />
+        <Presence />
         <LangProvider>
           {children}
           <MustChangePassword />

@@ -33,6 +33,7 @@ function Gate({ children, adminOnly }: { children: React.ReactNode; adminOnly: b
           allowed && (
             <>
               <Link className="btn ghost small" href="/admin">Jeux</Link>
+              {session.admin && <Link className="btn ghost small" href="/admin/stats">Tableau de bord</Link>}
               {session.admin && <Link className="btn ghost small" href="/admin/classes">Classes</Link>}
               {session.admin && <Link className="btn ghost small" href="/admin/securite">Sécurité</Link>}
               {session.admin && <button className="btn secondary small" onClick={() => logout("formateur")}>Déconnexion</button>}

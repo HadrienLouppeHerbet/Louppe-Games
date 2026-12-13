@@ -107,6 +107,7 @@ export default function AdminHome() {
             <p className="muted">Choisis un jeu pour créer et piloter ses salles.</p>
           </div>
           <div className="row">
+            {session?.admin && <Link className="btn small" href="/admin/stats">📊 Tableau de bord</Link>}
             {session?.admin && <Link className="btn secondary small" href="/admin/classes">👥 Classes & élèves inscrits</Link>}
             <SiteQr />
           </div>
