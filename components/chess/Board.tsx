@@ -1,0 +1,82 @@
+"use client";
+import { useMemo, useState } from "react";
+import { Chess, SQUARES, type Square, type Move } from "chess.js";
+import type { RoomView } from "@/lib/chess/logic";
+import Piece, { names } from "./Piece";
+import "./board.css";
+
+type Act = (b: Record<string, unknown>) => Promise<void>;
+export default function Board({room, act}: {room: RoomView; act?: Act}) {
+  const pos = useMemo(() => new Chess(room.fen), [room.fen]);
+  const [picked, pick] = useState<Square | null>(null);
+  const [promo, promote] = useState<Move[]>([]);
+  const [busy, wait] = useState(false);
+  const [error, report] = useState("");
+  const flip = !!room.me && room.players[1]?.id === room.me.id;
+  const order = flip ? [...SQUARES].reverse() : SQUARES;
+  const active = room.players[pos.turn() === "w" ? 0 : 1];
+  const mine = !!act && room.phase === "play" && !!room.me && room.me.id === active?.id;
+  const options = useMemo(() => picked && mine ? pos.moves({square:picked,verbose:true}) : [], [picked,mine,pos]);
+  const checked = pos.inCheck();
+  const winner = room.players.find(p => p.id === room.winner);
+  async function send(body: Record<string,unknown>) {
+    if (!act || busy) return;
+    wait(true); report(""); pick(null); promote([]);
+    try { await act(body); }
+    catch (e) { report((e as Error).message); }
+    finally { wait(false); }
+  }
+  function move(m: Move) {
+    return send({action:"move", from:m.from, to:m.to, promotion:m.promotion, ply:room.moves.length});
+  }
+  function tap(s: Square) {
+    if (!mine || busy || promo.length) return;
+    const legal = options.filter(m => m.to === s);
+    if (legal.length > 1) promote(legal);
+    else if (legal.length) void move(legal[0]);
+    else pick(s !== picked && pos.get(s)?.color === pos.turn() ? s : null);
+  }
+  function player(i: number) {
+    const p = room.players[i];
+    return <div className="ch-player">
+      <span><i data-black={i===1}/> {p?.name}</span>
+      <small>{i ? "Noirs" : "Blancs"} {room.phase==="play" && p===active ? " •" : ""}</small>
+    </div>;
+  }
+  return <section className="ch-table">
+    <div className="ch-status" role="status">{room.phase === "end" ? (winner ? winner.name + " gagne · " : "Partie nulle · ") + room.reason :
+      busy ? "Coup en cours…" : (checked ? "Échec ! " : "") + (mine ? "À toi de jouer" : "Au tour de " + active?.name)}</div>
+    {player(flip ? 0 : 1)}
+    <div className="ch-board" aria-label="Échiquier">
+      {order.map((s,i) => {
+        const p = pos.get(s);
+        const legal = options.find(m=>m.to===s);
+        const label = p ? names[p.type] + (p.color==="w" ? " · blancs" : " · noirs") : "vide";
+        return <button type="button" key={s} onClick={()=>tap(s)}
+          aria-label={s+" · "+label+(legal ? legal.captured ? " · prise possible" : " · déplacement possible" : "")}
+          aria-pressed={picked===s} disabled={!mine || busy || !!promo.length}
+          className={["ch-square",(Math.floor(i/8)+i)%2 ? "wood" : "",room.last.includes(s) ? "last" : "", picked===s ? "chosen" : "",
+            checked && p?.type==="k" && p.color===pos.turn() ? "check" : "",legal ? legal.captured ? "capture" : "target" : ""].join(" ")}>
+          {p && <Piece type={p.type} color={p.color}/>}
+          {i%8===0 && <small>{s[1]}</small>}{i>=56 && <small className="file">{s[0]}</small>}
+        </button>;
+      })}
+      {!!promo.length && <div role="dialog" aria-label="Promotion" className="ch-promo">
+        <b>Choisis ta nouvelle pièce</b>
+        {promo.map(m=><button type="button" key={m.promotion} aria-label={names[m.promotion!]} onClick={()=>move(m)}><Piece type={m.promotion!} color={pos.turn()}/></button>)}
+        <button type="button" onClick={()=>promote([])}>Annuler</button>
+      </div>}
+    </div>
+    {player(flip ? 1 : 0)}
+    {error && <div className="error">{error}</div>}
+    <div className="ch-tip">{picked ? names[pos.get(picked)!.type] + " · " + (options.length ? "Choisis une case marquée" : "Aucun déplacement possible") :
+      room.phase==="play" && mine ? "Touche une pièce pour voir ses déplacements." : room.moves.slice(-4).join("  ·  ")}</div>
+    <div className="row">
+      {room.moves.length>0 && <details><summary>Coups ({room.moves.length})</summary>
+        <p>{room.moves.map((m,i)=>(i%2===0 ? (1+i/2)+". " : "")+m).join(" ")}</p></details>}
+      {room.me && act && room.phase === "play" && <button className="btn small ghost" disabled={busy} onClick={()=>{if(confirm("Abandonner la partie et donner la victoire à ton adversaire ?")) void send({action:"resign"});}}>Abandonner</button>}
+      {room.me && act && room.phase==="end" && room.solo && <button className="btn" disabled={busy} onClick={()=>send({action:"replay"})}>Rejouer</button>}
+    </div>
+  </section>;
+}
+

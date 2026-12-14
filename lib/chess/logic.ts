@@ -1,0 +1,131 @@
+import { Chess, type Move, type PieceSymbol } from "chess.js";
+import { GameError, randomId } from "../imposter/logic.ts";
+
+export const levels = ["Débutant", "Facile", "Difficile"] as const;
+type Player = { id: string; token: string; name: string; bot?: boolean; staff?: boolean; look?: unknown };
+export type Room = {
+  id: string; name: string; createdAt: number; updatedAt: number; gamesPlayed: number;
+  phase: "lobby" | "play" | "end"; autoStart: boolean; maxPlayers: number;
+  players: Player[]; solo: boolean; level: number; moves: string[]; fen: string;
+  last: string[]; winner: string | null; reason: string; host?: string | null;
+};
+
+export function createRoom(name: string, autoStart = true): Room {
+  return { id: randomId(8), name, createdAt: Date.now(), updatedAt: Date.now(), gamesPlayed: 0,
+    phase: "lobby", autoStart, maxPlayers: 2, players: [], solo: false, level: 0,
+    moves: [], fen: new Chess().fen(), last: [], winner: null, reason: "" };
+}
+
+export function reset(r: Room) {
+  r.phase = "lobby";
+  r.moves = [];
+  r.last = [];
+  r.fen = new Chess().fen();
+  r.winner = null;
+  r.reason = "";
+}
+
+export function start(r: Room) {
+  if (r.phase === "play" || r.players.length !== 2) throw new GameError("Il faut deux joueurs disponibles.");
+  reset(r);
+  if (r.gamesPlayed && !r.solo) r.players.reverse();
+  r.gamesPlayed++;
+  r.phase = "play";
+}
+
+export function join(r: Room, name: string) {
+  const existing = r.players.find(p => !p.bot && p.name.toLowerCase() === name.toLowerCase());
+  if (existing) return existing;
+  if (r.phase !== "lobby" || r.players.length >= 2 || r.solo) throw new GameError("Cette salle est complète.");
+  const p: Player = { id: randomId(), token: randomId(24), name };
+  r.players.push(p);
+  if (r.players.length === 2 && r.autoStart) start(r);
+  return p;
+}
+
+export function createSolo(name: string, level: unknown) {
+  const room = createRoom("Solo · " + name);
+  const me = join(room, name);
+  room.solo = true;
+  room.level = level === 1 || level === 2 ? level : 0;
+  room.players.push({ id: randomId(), token: randomId(24), name: "Robot · " + levels[room.level], bot: true });
+  start(room);
+  return { room, me };
+}
+
+const value: Record<PieceSymbol, number> = { p: 100, n: 320, b: 330, r: 500, q: 900, k: 0 };
+function gain(m: Move) {
+  return (m.captured ? value[m.captured] : 0) + (m.promotion ? value[m.promotion] - 100 : 0);
+}
+function priority(m: Move) {
+  if (m.san.endsWith("#")) return 100000;
+  const center = 7 - Math.abs(m.to.charCodeAt(0) - 100.5) - Math.abs(Number(m.to[1]) - 4.5);
+  return gain(m) + center + (m.san.startsWith("O-O") ? 15 : 0) + (m.san.endsWith("+") ? 8 : 0);
+}
+
+// Pour le niveau difficile, chaque candidat est évalué après la meilleure réponse adverse.
+export function robot(c: Chess, level: number, rng = Math.random) {
+  const moves = c.moves({ verbose: true });
+  if (!level || (level === 1 && rng() < .38)) return moves[Math.floor(rng() * moves.length)];
+  let best = -Infinity, choice = moves[0];
+  for (const move of moves) {
+    let score = priority(move) + rng() * 3;
+    if (level === 2 && score < 100000) {
+      c.move(move);
+      const replies = c.moves({ verbose: true });
+      if (c.isDraw()) score = 0;
+      else {
+        const danger = Math.max(0, ...replies.map(reply => {
+          if (reply.san.endsWith("#")) return 50000;
+          const defended = reply.captured && c.isAttacked(reply.to, move.color);
+          return gain(reply) - (defended ? value[reply.piece] * .8 : 0) + priority(reply) * .015;
+        }));
+        score -= danger;
+      }
+      c.undo();
+    }
+    if (score > best) { best = score; choice = move; }
+  }
+  return choice;
+}
+
+function record(r: Room, c: Chess, move: Move) {
+  r.moves.push(move.san);
+  r.last = [move.from, move.to];
+  r.fen = c.fen();
+  if (!c.isGameOver()) return;
+  r.phase = "end";
+  if (c.isCheckmate()) {
+    r.winner = r.players[move.color === "w" ? 0 : 1].id;
+    r.reason = "Échec et mat";
+  } else r.reason = c.isStalemate() ? "Pat" : c.isInsufficientMaterial() ? "Matériel insuffisant" :
+    c.isThreefoldRepetition() ? "Triple répétition" : "Règle des 50 coups";
+}
+
+export function play(r: Room, id: string, b: Record<string, unknown>) {
+  if (r.phase !== "play" || r.players[r.moves.length % 2]?.id !== id) throw new GameError("Ce n’est pas ton tour.");
+  if (b.ply !== r.moves.length) throw new GameError("La position a changé.");
+  const c = new Chess();
+  // Rejouer les coups conserve les répétitions de position.
+  for (const san of r.moves) c.move(san);
+  const move = c.moves({ verbose: true }).find(m => m.from === b.from && m.to === b.to && m.promotion === b.promotion);
+  if (!move) throw new GameError("Déplacement impossible.");
+  record(r, c, c.move(move));
+  if (r.solo && r.phase === "play") record(r, c, c.move(robot(c, r.level)));
+}
+
+export function resign(r: Room, id: string) {
+  if (r.phase !== "play" || !r.players.some(p => p.id === id)) throw new GameError("Partie inactive.");
+  r.phase = "end";
+  r.winner = r.players.find(p => p.id !== id)!.id;
+  r.reason = "Abandon";
+}
+
+export function view(r: Room, id: string | null) {
+  const players = r.players.map(p => ({ id: p.id, name: p.name, bot: p.bot, staff: p.staff }));
+  return { id: r.id, name: r.name, players, me: players.find(p => p.id === id) ?? null,
+    phase: r.phase, maxPlayers: 2, autoStart: r.autoStart, solo: r.solo, host: r.host,
+    moves: r.moves, last: r.last, fen: r.fen, winner: r.winner, reason: r.reason, gamesPlayed: r.gamesPlayed };
+}
+export type RoomView = ReturnType<typeof view>;
+

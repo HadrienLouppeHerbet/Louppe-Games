@@ -1,0 +1,27 @@
+.ch-table{width:min(100%,68svh,690px);margin:auto;padding:clamp(7px,1.4vw,16px);color:#fff3dc;background:linear-gradient(145deg,#313955,#15172e);border:2px solid #ba854b;border-radius:22px;box-shadow:0 12px 30px #1f101c35;box-sizing:border-box}
+.ch-status,.ch-tip{text-align:center;color:#ffdb91;font-weight:800;line-height:1.2}
+.ch-tip{font-size:.92rem;margin:4px 0 12px}
+.ch-board{display:grid;grid-template-columns:repeat(8,1fr);aspect-ratio:1;position:relative;isolation:isolate;border-radius:8px;overflow:hidden;box-shadow:0 0 0 3px #be8c5e}
+.ch-square{position:relative;min-width:0;min-height:0;background:#fce5b5;border:0;border-radius:0;margin:0;padding:0;color:#85552b;cursor:pointer;touch-action:manipulation;opacity:1}
+.ch-square.wood{background:#a66a4d;color:#ffe1b3}
+.ch-square:disabled{opacity:1;cursor:default}
+.ch-square.last{background-image:linear-gradient(#ffcf3270,#ffcf3270)}
+.ch-square.chosen,.ch-square:focus-visible{background:#ffcb54;box-shadow:inset 0 0 0 3px #734618}
+.ch-square.check{background:#ff7261}
+.ch-square svg{position:absolute;width:92%;height:92%;inset:4%;filter:drop-shadow(0 2px 1px #43150c50);pointer-events:none}
+.ch-square small{position:absolute;top:1%;left:3%;font:bold clamp(8px,1.3vmin,12px) sans-serif}
+.ch-square .file{inset:auto 3% 1% auto}
+.ch-square.target:after,.ch-square.capture:after{content:"";position:absolute;inset:32%;border-radius:50%;background:#116455;box-shadow:0 0 0 2px #ebffd4}
+.ch-square.capture:after{inset:4%;background:transparent;border:4px solid #b91c32}
+.ch-player{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 2px;font-weight:700}
+.ch-player span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ch-player small{color:#ffdc97;white-space:nowrap}
+.ch-player i{display:inline-block;width:14px;height:14px;border:2px solid #ffdf97;background:#fff2d6;border-radius:50%;vertical-align:middle}
+.ch-player i[data-black=true]{background:#293251;border-color:#94cfff}
+.ch-table .row{justify-content:space-between;font-size:.88rem}
+.ch-table summary{cursor:pointer}
+.ch-table .btn.ghost{color:#ffebc5;background:#ffffff12}
+.ch-promo{position:absolute;inset:0;background:#16152bd9;display:flex;flex-wrap:wrap;align-content:center;justify-content:center;text-align:center;gap:6px;z-index:3}
+.ch-promo b,.ch-promo button:last-child{width:90%}
+.ch-promo button{width:21%;padding:5px;border:0;border-radius:12px;background:#ffe8b9;color:#241e32;cursor:pointer}
+

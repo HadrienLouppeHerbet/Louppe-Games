@@ -97,6 +97,14 @@ export const GAMES: GameInfo[] = [
     },
   },
   {
+    slug: "chess",
+    name: "Échecs", subject: "Stratégie", emoji: "♟️", image: "/games/chess.webp",
+    short: "Protège ton roi lion et fais échec et mat !",
+    description: "Défie un camarade ou affronte un robot sur un échiquier peuplé d’animaux.",
+    en: { name: "Chess", subject: "Strategy", short: "Protect your lion king and deliver checkmate!",
+      description: "Challenge a friend or a computer opponent on an animal chessboard." },
+  },
+  {
     slug: "dog-shepherd",
     name: "Dog Shepherd",
     subject: "Adresse",
