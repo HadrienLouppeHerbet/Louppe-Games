@@ -447,18 +447,18 @@ function StepIdea({ room, team, act, onBack }: { room: RoomView; team: TeamView;
   const saving = !pending && !!mine && !mine.buildings.length;
   const owned = (b: BuildingId) => team.buildings.some((x) => x.b === b);
   const blocked = (b: BuildingId) => {
-    if (draft.includes(b)) return null;
+    if (BUILDINGS[b].unique && draft.includes(b)) return "déjà choisi";
     if (BUILDINGS[b].unique && owned(b)) return "déjà construit";
     if (draft.length >= max) return `${max} au maximum`;
     if (priceOf(room, b) > left) return "trop cher";
     return null;
   };
-  const toggle = (b: BuildingId) => {
+  const changeQuantity = (b: BuildingId, delta: 1 | -1) => {
     setErr(null);
-    let next: BuildingId[];
-    if (draft.includes(b)) next = draft.filter((x) => x !== b);
-    else if (!blocked(b)) next = [...draft, b];
-    else return;
+    if (delta === 1 && blocked(b)) return;
+    const next = [...draft];
+    if (delta === 1) next.push(b);
+    else next.splice(next.lastIndexOf(b), 1);
     setDraft(next);
     // tout retirer = plus d'idée (ce n'est pas « économiser », qui est un choix à part)
     sync(next.length ? { action: "plan", buildings: next } : { action: "withdraw" });
@@ -485,7 +485,8 @@ function StepIdea({ room, team, act, onBack }: { room: RoomView; team: TeamView;
         {onBack && <button type="button" className="ra-link" onClick={onBack}>← Retour au comparateur</button>}
         <div className="ra-list">
           {byCat[cat].map((b) => {
-            const on = draft.includes(b);
+            const count = draft.filter(x => x === b).length;
+            const on = count > 0;
             const why = blocked(b);
             const help = profileHelp(team, b, room.profiles, draft.filter((x) => x !== b));
             const attract = help.unlocks.length
@@ -510,9 +511,14 @@ function StepIdea({ room, team, act, onBack }: { room: RoomView; team: TeamView;
                   {attract && <span className="ra-item-attract">{attract}</span>}
                 </span>
                 <b className="ra-item-cost">{kEuros(priceOf(room, b))}</b>
-                <button type="button" className={`ra-add ${on ? "on" : why ? "off" : ""}`} aria-label={on ? `Retirer ${BUILDINGS[b].name}` : `Ajouter ${BUILDINGS[b].name}`} aria-disabled={!on && !!why} onClick={(e) => { e.stopPropagation(); toggle(b); }}>
-                  {on ? "✓" : "+"}
-                </button>
+                <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                  {on && <>
+                    <button type="button" className="ra-add on" aria-label={`Retirer un exemplaire de ${BUILDINGS[b].name}`} onClick={e => { e.stopPropagation(); changeQuantity(b, -1); }}>−</button>
+                    <b aria-live="polite">×{count}</b>
+                  </>}
+                  {(!on || (!BUILDINGS[b].unique && max > 1)) &&
+                    <button type="button" className={why ? "ra-add off" : "ra-add"} aria-label={`Ajouter ${BUILDINGS[b].name}`} title={why ?? undefined} aria-disabled={!!why} onClick={e => { e.stopPropagation(); changeQuantity(b, 1); }}>+</button>}
+                </span>
                 {open === b && <BuildingDetail b={b} />}
               </div>
             );

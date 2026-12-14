@@ -6,7 +6,7 @@ import { SpeedSelect, StepTimer } from "@/components/StepTimer";
 import type { Speed } from "@/lib/timer";
 import { Arrivals, Board, BuildingIcon, EventCard, kEuros, nextPhaseName, PhaseBar, ProfileCard, Ranking, TeamName, TerritoryComparison, YearReport } from "@/components/rural/Rural";
 import { BUILDINGS, DEFAULT_ROUNDS, EVENTS, EVENT_IDS, MAP_VARIANTS, mapName, PHASE_INFO, RULES, TERRITORIES, TERRITORY_IDS } from "@/lib/rural/config";
-import { MAX_PLAYERS, MAX_ROUNDS, MIN_PLAYERS, MIN_TEAMS, PHASE_NAMES, type RoomView, type TeamView } from "@/lib/rural/logic";
+import { MAX_PLAYERS, MAX_ROUNDS, MIN_ROUNDS, ROUND_OPTIONS, MIN_PLAYERS, MIN_TEAMS, PHASE_NAMES, type RoomView, type TeamView } from "@/lib/rural/logic";
 
 type Settings = { teams: number; rounds: number; maxPurchases: number; speed: Speed };
 type Act = (b: Record<string, unknown>) => Promise<void>;
@@ -27,7 +27,7 @@ const def: AdminDef<RoomView, Settings> = {
       </div>
       <div className="field">
         <label>Années ({s.rounds})</label>
-        <input type="range" min={3} max={MAX_ROUNDS} value={s.rounds} onChange={(e) => set({ ...s, rounds: Number(e.target.value) })} />
+        <input type="range" min={MIN_ROUNDS} max={MAX_ROUNDS} value={s.rounds} onChange={(e) => set({ ...s, rounds: Number(e.target.value) })} />
       </div>
       <div className="field">
         <label>Bâtiments achetés au maximum par an ({s.maxPurchases})</label>
@@ -68,7 +68,7 @@ function Panel({ r, act, busy }: { r: RoomView; act: Act; busy: boolean }) {
             <div className="row">
               <label className="small">Années{" "}
                 <select value={r.settings.rounds} disabled={busy} onChange={(e) => act({ action: "settings", rounds: Number(e.target.value) })}>
-                  {Array.from({ length: MAX_ROUNDS - 2 }, (_, i) => i + 3).map((n) => <option key={n} value={n}>{n}</option>)}
+                  {ROUND_OPTIONS.map((n) => <option key={n} value={n}>{n}</option>)}
                 </select>
               </label>
               <label className="small">Achats par an{" "}
@@ -101,7 +101,7 @@ function Panel({ r, act, busy }: { r: RoomView; act: Act; busy: boolean }) {
               )}
               <label className="small">Années{" "}
                 <select value={r.settings.rounds} disabled={busy} onChange={(e) => act({ action: "settings", rounds: Number(e.target.value) })}>
-                  {Array.from({ length: MAX_ROUNDS - 2 }, (_, i) => i + 3).filter((n) => n >= r.round).map((n) => <option key={n} value={n}>{n}</option>)}
+                  {ROUND_OPTIONS.filter((n) => n >= r.round).map((n) => <option key={n} value={n}>{n}</option>)}
                 </select>
               </label>
               {confirmEnd ? (

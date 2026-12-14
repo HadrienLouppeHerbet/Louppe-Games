@@ -12,7 +12,7 @@ import { Board, CommuneCard, nextPhaseName, PhaseBar, Ranking, RuralRules, TeamN
 import { RuralStudentApp } from "@/components/rural/StudentApp";
 import { useSession } from "@/lib/client";
 import { YEAR_PHASES } from "@/lib/rural/config";
-import type { RoomView } from "@/lib/rural/logic";
+import { ROUND_OPTIONS, type RoomView } from "@/lib/rural/logic";
 
 type Act = (b: Record<string, unknown>) => Promise<void>;
 
@@ -34,6 +34,30 @@ function useRun(act: Act) {
     }
   }
   return { busy, err, run, setErr };
+}
+
+function LobbyRules({ room, act, canManage }: { room: RoomView; act: Act; canManage: boolean }) {
+  const { busy, err, run } = useRun(act);
+  const { rounds, maxPurchases } = room.settings;
+  return (
+    <section className="card">
+      <h3>Règles de la partie</h3>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 16 }}>
+        <label>Durée de la partie{" "}
+          <select disabled={!canManage || busy} value={rounds} onChange={(e) => run({ action: "lobbyRules", rounds: Number(e.target.value) })}>
+            {ROUND_OPTIONS.map(n => <option key={n} value={n}>{n} ans</option>)}
+          </select>
+        </label>
+        <label>Achats maximum par an{" "}
+          <select disabled={!canManage || busy} value={maxPurchases} onChange={(e) => run({ action: "lobbyRules", maxPurchases: Number(e.target.value) })}>
+            {[1, 2, 3].map(n => <option key={n} value={n}>{n} bâtiment{n > 1 ? "s" : ""}</option>)}
+          </select>
+        </label>
+      </div>
+      {!canManage && <small>La personne qui organise la partie peut modifier ces règles.</small>}
+      {err && <p role="alert">{err}</p>}
+    </section>
+  );
 }
 
 export default function RuralGame() {
@@ -94,6 +118,7 @@ export default function RuralGame() {
             )}
             {room.phase === "lobby" ? (
               <>
+                <LobbyRules room={room} act={act} canManage={amHost(room, session) || !!session?.staff} />
                 <Lobby
                   players={room.players}
                   maxPlayers={room.maxPlayers}

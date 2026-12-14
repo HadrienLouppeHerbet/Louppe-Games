@@ -1,7 +1,7 @@
 import type { GameDef } from "../gameApi.ts";
 import { createRepo } from "../rooms.ts";
 import {
-  addTeam, advance, approve, autoTeams, pickTeam, removeTeam, backToLobby, chooseTerritory, createRoom, endGame, join, kick, leave, moveToTeam, nextPhase, pause, place,
+  lobbyRules, addTeam, advance, approve, autoTeams, pickTeam, removeTeam, backToLobby, chooseTerritory, createRoom, endGame, join, kick, leave, moveToTeam, nextPhase, pause, place,
   propose, renameTeam, resume, timerAdd, timerPause, timerResume, setEvent, setMapVariant, setSettings, soloNext, soloReplay, spreadTerritories, startGame, startWithBots, summarize, unplace,
   viewFor, vote, withdraw, type Room,
 } from "./logic.ts";
@@ -39,8 +39,9 @@ export const ruralGame: GameDef<Room> = {
     soloNext: (r, pid) => soloNext(r, pid),
     soloReplay: (r, pid) => soloReplay(r, pid),
   },
-  hostActions: ["start", "startBots", "lobby", "kick", "next", "addTeam", "removeTeam", "timerPause", "timerResume", "timerAdd", "timerSkip", "speed"],
+  hostActions: ["lobbyRules", "start", "startBots", "lobby", "kick", "next", "addTeam", "removeTeam", "timerPause", "timerResume", "timerAdd", "timerSkip", "speed"],
   adminActions: {
+    lobbyRules: (r, b) => lobbyRules(r, { rounds: b.rounds, maxPurchases: b.maxPurchases }),
     start: (r) => startGame(r),
     startBots: (r) => startWithBots(r),
     lobby: (r) => backToLobby(r),

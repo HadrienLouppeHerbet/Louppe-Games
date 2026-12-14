@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  addTeam, advance, approve, timerAdd, chooseTerritory, moveToTeam, pickTeam, removeTeam, setSettings, createRoom, createSolo, eventMoney, join, kick, nextPhase, place, placerOf, planCost, priceOf, propose, setEvent,
+  lobbyRules, addTeam, advance, approve, timerAdd, chooseTerritory, moveToTeam, pickTeam, removeTeam, setSettings, createRoom, createSolo, eventMoney, join, kick, nextPhase, place, placerOf, planCost, priceOf, propose, setEvent,
   soloNext, soloReplay, startGame, currentProfiles, ensureReachableProfiles, reachableProfiles, startWithBots, statsOf, unplace, viewFor, vote, winningPlan, yearIncome, type Room,
 } from "../lib/rural/logic.ts";
 import { activeRules, at, bestSpot, cellsFor, CELLS, checkProfile, computeStats, placeError, preview, scoreOf, terrainOf } from "../lib/rural/board.ts";
@@ -675,4 +675,23 @@ test("décor des cartes : une grille par carte, et assez de place pour que les h
       if (walk[Math.floor(sy / DECOR_SUB) * GRID + Math.floor(sx / DECOR_SUB)]) { all++; if (rows[sy][sx] === ".") ok++; }
     assert.ok(ok / all > 0.6, `${m.file} : ${Math.round((100 * ok) / all)} % libre`);
   });
+});
+
+test("réglages de la salle et achats répétés", () => {
+  const r = createRoom({ name: "R", maxPlayers: 8 });
+  assert.equal(r.settings.rounds, 8);
+  assert.equal(r.settings.maxPurchases, 2);
+  lobbyRules(r, { rounds: 2, maxPurchases: 0 });
+  assert.equal(r.settings.rounds, 4);
+  assert.equal(r.settings.maxPurchases, 1);
+  lobbyRules(r, { rounds: 15, maxPurchases: 5 });
+  assert.equal(r.settings.rounds, 12);
+  assert.equal(r.settings.maxPurchases, 3);
+  const game = room();
+  assert.throws(() => lobbyRules(game, { rounds: 4 }), /commencé/);
+  buy(game, ["logements", "logements"]);
+  const team = game.teams[0];
+  assert.equal(team.budget, 70000);
+  assert.deepEqual(team.reserve.map(x => x.b), ["logements", "logements"]);
+  assert.notEqual(team.reserve[0].id, team.reserve[1].id);
 });

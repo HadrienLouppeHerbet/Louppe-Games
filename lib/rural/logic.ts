@@ -201,7 +201,14 @@ const int = (v: unknown, def: number, min: number, max: number) => {
   const n = Math.floor(Number(v));
   return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : def;
 };
-export const MAX_ROUNDS = 10;
+export const MIN_ROUNDS = 4;
+export const MAX_ROUNDS = 12;
+export const ROUND_OPTIONS = Array.from({ length: MAX_ROUNDS - MIN_ROUNDS + 1 }, (_, i) => MIN_ROUNDS + i);
+
+export function lobbyRules(r: Room, b: { rounds?: unknown; maxPurchases?: unknown }) {
+  if (r.phase !== "lobby") throw new GameError("La partie a déjà commencé.");
+  setSettings(r, { rounds: b.rounds, maxPurchases: b.maxPurchases });
+}
 
 export function createRoom(opts: { name: string; maxPlayers: number; autoStart?: boolean; teams?: unknown; rounds?: unknown; maxPurchases?: unknown; speed?: unknown }): Room {
   const name = opts.name.trim().slice(0, 40);
@@ -216,7 +223,7 @@ export function createRoom(opts: { name: string; maxPlayers: number; autoStart?:
     name,
     maxPlayers,
     autoStart: opts.autoStart ?? false,
-    settings: { teams, rounds: int(opts.rounds, DEFAULT_ROUNDS, 3, MAX_ROUNDS), maxPurchases: int(opts.maxPurchases, RULES.maxPurchases, 1, 3), speed: speedOf(opts.speed) },
+    settings: { teams, rounds: int(opts.rounds, DEFAULT_ROUNDS, MIN_ROUNDS, MAX_ROUNDS), maxPurchases: int(opts.maxPurchases, RULES.maxPurchases, 1, 3), speed: speedOf(opts.speed) },
     phase: "lobby",
     round: 0,
     paused: false,
@@ -423,7 +430,7 @@ export function spreadTerritories(r: Room) {
 /** Paramètres modifiables (nombre d'années pendant la partie, achats par an et choix des équipes avant). */
 export function setSettings(r: Room, b: { rounds?: unknown; maxPurchases?: unknown; teamChoice?: unknown; speed?: unknown }) {
   if (b.speed !== undefined) r.settings.speed = speedOf(b.speed);
-  if (b.rounds !== undefined) r.settings.rounds = int(b.rounds, r.settings.rounds, Math.max(3, r.round), MAX_ROUNDS);
+  if (b.rounds !== undefined) r.settings.rounds = int(b.rounds, r.settings.rounds, Math.max(MIN_ROUNDS, r.round), MAX_ROUNDS);
   if (b.maxPurchases !== undefined) r.settings.maxPurchases = int(b.maxPurchases, r.settings.maxPurchases, 1, 3);
   if (b.teamChoice !== undefined) r.settings.teamChoice = b.teamChoice === true;
 }

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { RoomList } from "@/components/common";
 import { RuralRules } from "@/components/rural/Rural";
 import { api, saveCreds, useSession } from "@/lib/client";
+import { ROUND_OPTIONS } from "@/lib/rural/logic";
 import { DEFAULT_ROUNDS, MAX_TEAMS, MIN_TEAMS, TERRITORIES, TERRITORY_IDS } from "@/lib/rural/config";
 
 export default function RuralRooms() {
@@ -24,7 +25,7 @@ export default function RuralRooms() {
 function Solo() {
   const router = useRouter();
   const [teams, setTeams] = useState(3);
-  const [rounds, setRounds] = useState(5);
+  const [rounds, setRounds] = useState(DEFAULT_ROUNDS);
   const [territory, setTerritory] = useState<string>("campagne");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -56,7 +57,7 @@ function Solo() {
         </label>
         <label className="small">Années
           <select value={rounds} onChange={(e) => setRounds(Number(e.target.value))}>
-            {[3, 5, DEFAULT_ROUNDS, 10].map((n) => <option key={n} value={n}>{n}</option>)}
+            {ROUND_OPTIONS.map((n) => <option key={n} value={n}>{n}</option>)}
           </select>
         </label>
         <label className="small">Territoire
