@@ -17,7 +17,7 @@ export function createRepo<R extends BaseRoom>(
   prefix: string,
   advance?: (r: R, now: number) => boolean,
   /** fin de partie : résultat de chaque joueur, pour l'historique des élèves inscrits */
-  outcomes?: (r: R) => Outcome[],
+  outcomes?: (r: R) => Outcome[] | Promise<Outcome[]>,
 ) {
   const INDEX = `${prefix}:rooms`;
   const key = (id: string) => `${prefix}:room:${id}`;

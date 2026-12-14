@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Chess } from "chess.js";
-import {createRoom,createSolo,join,play,resign,robot,start,view} from "../lib/chess/logic.ts";
+import {createRoom,createSolo,join,play,resign,robot,robotTurn,ROBOT_DELAY,start,view} from "../lib/chess/logic.ts";
+import {expected,rankingPoints,ratingAfter} from "../lib/chess/elo.ts";
 
 function duel(){
   const r=createRoom("Duel");
@@ -46,7 +47,13 @@ test("les trois robots répondent par un coup légal",()=>{
   for(const level of [0,1,2]){
     const {room,me}=createSolo("Alice",level);
     play(room,me.id,{ply:0,from:"e2",to:"e4"});
+    assert.equal(room.moves.length,1);
+    assert.ok(view(room,me.id).botIn! > ROBOT_DELAY-1000);
+    assert.throws(()=>play(room,me.id,{ply:1,from:"d2",to:"d4"}));
+    assert.equal(robotTurn(room,Date.now()),false);
+    assert.equal(robotTurn(room,Date.now()+ROBOT_DELAY),true);
     assert.equal(room.moves.length,2);
+    assert.equal(view(room,me.id).botIn,null);
     assert.equal(new Chess(room.fen).turn(),"w");
   }
 });
@@ -57,3 +64,15 @@ test("le robot difficile trouve le mat et conserve la position analysée",()=>{
   assert.equal(c.fen(),before);
 });
 
+test("niveau Elo et points du classement selon l'écart de niveau",()=>{
+  assert.equal(expected(1000,1000),.5);
+  assert.equal(rankingPoints(1000,1000,"win"),10);
+  assert.equal(rankingPoints(1000,1000,"lose"),3);
+  assert.equal(rankingPoints(1000,1000,"draw"),6);
+  assert.ok(rankingPoints(900,1300,"win")>=18);
+  assert.ok(rankingPoints(1300,900,"win")<=2);
+  assert.ok(rankingPoints(900,1300,"lose")>rankingPoints(1300,900,"lose"));
+  assert.equal(ratingAfter(1000,1000,"win"),1016);
+  assert.equal(ratingAfter(1000,1000,"lose"),984);
+  assert.ok(ratingAfter(900,1300,"win")-900>ratingAfter(1300,900,"win")-1300);
+});

@@ -2,13 +2,14 @@
  * Historique des parties des élèves inscrits.
  * Enregistré une seule fois par partie, au moment où la salle passe en phase « end ».
  */
-import { addGame, applyGame, savePoints, type Points } from "./points.ts";
+import { addFixedGame, addGame, applyGame, savePoints, type Points } from "./points.ts";
 import { getSchool, isStaffClass } from "./school.ts";
 import { kv } from "./store.ts";
 
 export type GameResult = "win" | "lose" | "draw";
 /** `place` : rang du joueur à la fin de la partie (1 = premier ; jeux en équipes : 1 gagnants, 2 perdants) */
-export type Outcome = { name: string; result: GameResult; detail?: string; detailEn?: string; place?: number };
+/** `points` : points imposés par le jeu (Échecs : selon le niveau des deux joueurs) */
+export type Outcome = { name: string; result: GameResult; detail?: string; detailEn?: string; place?: number; points?: number };
 export type HistoryEntry = { game: string; room: string; at: number; result: GameResult; players: number; detail?: string; detailEn?: string; points?: number; place?: number };
 
 /** Rangs « de compétition » (ex æquo au même rang) d'après un score ; `lowWins` : le plus petit score gagne. */
@@ -45,11 +46,11 @@ export async function addHistory(studentId: string, entry: HistoryEntry) {
 type Endable ={ name: string; phase: string; gamesPlayed: number; historyLogged?: number; solo?: boolean };
 
 /** À appeler juste avant d'enregistrer une salle : note la partie terminée dans l'historique des inscrits. */
-export async function logIfEnded<R extends Endable>(game: string, room: R, outcomes: (r: R) => Outcome[]) {
+export async function logIfEnded<R extends Endable>(game: string, room: R, outcomes: (r: R) => Outcome[] | Promise<Outcome[]>) {
   if (room.phase !== "end" || room.historyLogged === room.gamesPlayed) return;
   room.historyLogged = room.gamesPlayed;
   try {
-    const list = outcomes(room);
+    const list = await outcomes(room);
     if (!list.length) return;
     const school = await getSchool();
     const byName = new Map(school.students.map((s) => [s.name.toLowerCase(), s.id]));
@@ -65,7 +66,10 @@ export async function logIfEnded<R extends Endable>(game: string, room: R, outco
         const id = byName.get(o.name.toLowerCase());
         if (!id) return; // invité : pas d'historique
         // exception : au Rami, les formateurs gagnent des points même seuls contre les robots
-        const points = await addGame(id, game, o.result, vsBots && !(game === "rummy" && staff.has(id)), o.place);
+        const points =
+          typeof o.points === "number" && !vsBots
+            ? await addFixedGame(id, game, o.result, o.points, o.place)
+            : await addGame(id, game, o.result, vsBots && !(game === "rummy" && staff.has(id)), o.place);
         const h = await getHistory(id);
         h.unshift({ game, room: room.name, at, result: o.result, players: list.length, detail: o.detail, detailEn: o.detailEn, points, place: o.place });
         await kv.set(key(id), h.slice(0, MAX));
@@ -94,8 +98,8 @@ export async function rebuildPoints() {
       const p: Points = { total: 0, games: {} };
       // du plus ancien au plus récent
       for (const e of [...h].reverse()) {
-        // Tag-Tag : le jeu fixe les points (vainqueur seulement) ; on garde ceux enregistrés, même 0
-        if (e.game === "tag-tag") {
+        // Tag-Tag (vainqueur seulement) et Échecs (selon le niveau) : le jeu fixe les points ; on garde ceux enregistrés
+        if (e.game === "tag-tag" || (e.game === "chess" && !SOLO_ROOM.test(e.room) && typeof e.points === "number")) {
           e.points = applyGame(p, e.game, e.result, false, placeOfEntry(e), e.points ?? 0);
           games++;
           continue;

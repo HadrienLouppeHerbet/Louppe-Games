@@ -1,13 +1,40 @@
 import type { GameDef } from "../gameApi.ts";
+import type { GameResult, Outcome } from "../history.ts";
 import { createRepo } from "../rooms.ts";
+import { getSchool } from "../school.ts";
 import { GameError } from "../imposter/logic.ts";
-import { createRoom, join, play, reset, resign, start, view, type Room } from "./logic.ts";
+import { rankingPoints, ratingAfter, START } from "./elo.ts";
+import { getRating, setRating } from "./rating.ts";
+import { createRoom, join, play, reset, resign, robotTurn, start, view, type Room } from "./logic.ts";
 
-export const repo = createRepo<Room>("chess", undefined, r =>
-  r.players.filter(p => !p.bot).map(p => ({
-    name: p.name, result: !r.winner ? "draw" : p.id === r.winner ? "win" : "lose",
-    detail: r.reason, place: !r.winner ? undefined : p.id === r.winner ? 1 : 2
-  })));
+/**
+ * Fin de partie : historique des élèves. À deux, le niveau de chacun change (Elo) et les points
+ * du classement dépendent de l'écart de niveau (lib/chess/elo.ts). Contre le robot : ni niveau ni points.
+ */
+async function outcomes(r: Room): Promise<Outcome[]> {
+  const humans = r.players.filter(p => !p.bot);
+  const resultOf = (id: string): GameResult => !r.winner ? "draw" : id === r.winner ? "win" : "lose";
+  const base = humans.map(p => ({
+    name: p.name, result: resultOf(p.id), detail: r.reason,
+    place: !r.winner ? undefined : p.id === r.winner ? 1 : 2,
+  }));
+  if (r.solo || humans.length !== 2) return base;
+  const school = await getSchool();
+  const ids = humans.map(p => school.students.find(s => s.name.toLowerCase() === p.name.toLowerCase())?.id);
+  const before = await Promise.all(ids.map(id => id ? getRating(id) : START));
+  r.elo = {};
+  const list = base.map((o, i) => {
+    const opp = before[1 - i];
+    const after = ratingAfter(before[i], opp, o.result);
+    const points = rankingPoints(before[i], opp, o.result);
+    r.elo![humans[i].id] = { before: before[i], after, points };
+    return { ...o, points, detail: `${r.reason} · niveau ${before[i]} → ${after}` };
+  });
+  await Promise.all(ids.map((id, i) => id ? setRating(id, r.elo![humans[i].id].after) : null));
+  return list;
+}
+
+export const repo = createRepo<Room>("chess", robotTurn, outcomes);
 
 function remove(r: Room, id: string) {
   if (r.phase === "play") throw new GameError("Abandonne la partie avant de quitter.");
@@ -21,6 +48,8 @@ export const chessGame: GameDef<Room> = {
   view, join, leave: remove,
   playerActions: {
     move: play, resign,
+    // contre le robot : le client redemande la salle à l'heure prévue, le coup est joué à la lecture (robotTurn)
+    robot: () => {},
     replay: r => {
       if (!r.solo || r.phase !== "end") throw new GameError("Revanche indisponible.");
       start(r);
@@ -35,4 +64,3 @@ export const chessGame: GameDef<Room> = {
     }
   }
 };
-

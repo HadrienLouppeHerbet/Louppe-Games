@@ -1,5 +1,6 @@
 "use client";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { api } from "@/lib/client";
 import { Chess, SQUARES, type Square, type Move } from "chess.js";
 import type { RoomView } from "@/lib/chess/logic";
 import Piece, { names } from "./Piece";
@@ -19,6 +20,27 @@ export default function Board({room, act}: {room: RoomView; act?: Act}) {
   const options = useMemo(() => picked && mine ? pos.moves({square:picked,verbose:true}) : [], [picked,mine,pos]);
   const checked = pos.inCheck();
   const winner = room.players.find(p => p.id === room.winner);
+  const thinking = room.botIn !== null && room.phase === "play";
+  // contre le robot : redemander la salle quand son temps de réflexion est passé
+  useEffect(() => {
+    if (room.botIn === null || !act) return;
+    const t = setTimeout(() => { act({action:"robot"}).catch(() => {}); }, room.botIn + 150);
+    return () => clearTimeout(t);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [room.botIn, room.moves.length]);
+  // niveau aux échecs des joueurs (parties à deux)
+  const [ratings, setRatings] = useState<Record<string, number | null>>({});
+  useEffect(() => {
+    if (room.solo) return;
+    api<{ratings: Record<string, number | null>}>("/api/chess/rating?room=" + room.id).then(d => setRatings(d.ratings)).catch(() => {});
+  }, [room.id, room.solo, room.players.map(p => p.id).join(), room.phase]);
+  // dernier coup : la pièce glisse de sa case de départ à sa case d'arrivée
+  const [from, to] = room.last;
+  const at = (s?: string) => order.indexOf(s as Square);
+  const slide = from && to ? { dx: at(from) % 8 - at(to) % 8, dy: Math.floor(at(from) / 8) - Math.floor(at(to) / 8) } : null;
+  const moved = to ? pos.get(to as Square) : undefined;
+  const mover = room.moves.length ? room.players[(room.moves.length - 1) % 2] : undefined;
+  const lastText = moved && mover ? `${mover.bot ? "Le robot" : mover.name} : ${names[moved.type]} ${from} → ${to}` : "";
   async function send(body: Record<string,unknown>) {
     if (!act || busy) return;
     wait(true); report(""); pick(null); promote([]);
@@ -38,14 +60,16 @@ export default function Board({room, act}: {room: RoomView; act?: Act}) {
   }
   function player(i: number) {
     const p = room.players[i];
+    const e = p && room.elo?.[p.id];
+    const level = p && ratings[p.id];
     return <div className="ch-player">
-      <span><i data-black={i===1}/> {p?.name}</span>
-      <small>{i ? "Noirs" : "Blancs"} {room.phase==="play" && p===active ? " •" : ""}</small>
+      <span><i data-black={i===1}/> {p?.name}{!e && typeof level === "number" && <small> · niveau {level}</small>}</span>
+      <small>{e ? `niveau ${e.before} → ${e.after} · +${e.points} pts` : <>{i ? "Noirs" : "Blancs"} {room.phase==="play" && p===active ? " •" : ""}</>}</small>
     </div>;
   }
   return <section className="ch-table">
     <div className="ch-status" role="status">{room.phase === "end" ? (winner ? winner.name + " gagne · " : "Partie nulle · ") + room.reason :
-      busy ? "Coup en cours…" : (checked ? "Échec ! " : "") + (mine ? "À toi de jouer" : "Au tour de " + active?.name)}</div>
+      busy ? "Coup en cours…" : (checked ? "Échec ! " : "") + (mine ? "À toi de jouer" : thinking ? "Le robot réfléchit…" : "Au tour de " + active?.name)}</div>
     {player(flip ? 0 : 1)}
     <div className="ch-board" aria-label="Échiquier">
       {order.map((s,i) => {
@@ -55,9 +79,10 @@ export default function Board({room, act}: {room: RoomView; act?: Act}) {
         return <button type="button" key={s} onClick={()=>tap(s)}
           aria-label={s+" · "+label+(legal ? legal.captured ? " · prise possible" : " · déplacement possible" : "")}
           aria-pressed={picked===s} disabled={!mine || busy || !!promo.length}
-          className={["ch-square",(Math.floor(i/8)+i)%2 ? "wood" : "",room.last.includes(s) ? "last" : "", picked===s ? "chosen" : "",
+          className={["ch-square",(Math.floor(i/8)+i)%2 ? "wood" : "",s===from ? "last-from" : "",s===to ? "last-to" : "", picked===s ? "chosen" : "",
             checked && p?.type==="k" && p.color===pos.turn() ? "check" : "",legal ? legal.captured ? "capture" : "target" : ""].join(" ")}>
-          {p && <Piece type={p.type} color={p.color}/>}
+          {p && (s===to && slide ? <span key={room.moves.length} className="ch-move" style={{"--dx":slide.dx,"--dy":slide.dy} as React.CSSProperties}><Piece type={p.type} color={p.color}/></span>
+            : <Piece type={p.type} color={p.color}/>)}
           {i%8===0 && <small>{s[1]}</small>}{i>=56 && <small className="file">{s[0]}</small>}
         </button>;
       })}
@@ -70,7 +95,7 @@ export default function Board({room, act}: {room: RoomView; act?: Act}) {
     {player(flip ? 1 : 0)}
     {error && <div className="error">{error}</div>}
     <div className="ch-tip">{picked ? names[pos.get(picked)!.type] + " · " + (options.length ? "Choisis une case marquée" : "Aucun déplacement possible") :
-      room.phase==="play" && mine ? "Touche une pièce pour voir ses déplacements." : room.moves.slice(-4).join("  ·  ")}</div>
+      lastText ? "Dernier coup · " + lastText : room.phase==="play" && mine ? "Touche une pièce pour voir ses déplacements." : ""}</div>
     <div className="row">
       {room.moves.length>0 && <details><summary>Coups ({room.moves.length})</summary>
         <p>{room.moves.map((m,i)=>(i%2===0 ? (1+i/2)+". " : "")+m).join(" ")}</p></details>}

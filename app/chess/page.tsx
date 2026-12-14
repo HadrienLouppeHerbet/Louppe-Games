@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { RoomList } from "@/components/common";
 import { api, saveCreds, useSession } from "@/lib/client";
@@ -20,6 +20,9 @@ export default function Menu() {
           ["One square in any direction.","Straight lines and diagonals.","Horizontal and vertical lines.","Diagonals.","An L shape, jumping over pieces.","Forward one square, two on its first move. Captures diagonally."][i])}</div>
       </div>)}
       <p>{t("Pour roquer, déplace le roi de deux cases. La prise en passant et la promotion sont possibles.", "Move the king two squares to castle. En passant and promotion are supported.")}</p>
+      <h3>{t("Niveau et points", "Rating and points")}</h3>
+      <p>{t("Chaque joueur a un niveau aux échecs (1000 au départ). Il monte quand tu gagnes et baisse quand tu perds, surtout face à un adversaire de ton niveau ou plus fort. Les points du classement dépendent aussi de l'écart de niveau : battre plus fort que soi rapporte beaucoup (jusqu'à 20), battre plus faible très peu ; le perdant gagne aussi quelques points. Contre le robot, ni niveau ni points.",
+        "Each player has a chess rating (1000 to start). It goes up when you win and down when you lose. Ranking points depend on the rating gap: beating a stronger player earns a lot (up to 20), beating a weaker one very little; the loser also earns a few points. No rating or points against the computer.")}</p>
     </div>}/>;
 }
 
@@ -29,6 +32,8 @@ function Solo() {
   const {t} = useLang();
   const [busy,setBusy] = useState(false);
   const [error,setError] = useState("");
+  const [rating,setRating] = useState<number | null>(null);
+  useEffect(()=>{ if(session?.student) api<{rating:number}>("/api/chess/rating").then(d=>setRating(d.rating)).catch(()=>{}); },[session?.student]);
   async function launch(level:number) {
     setBusy(true);
     try {
@@ -38,6 +43,7 @@ function Solo() {
     } catch(e) { setError((e as Error).message); setBusy(false); }
   }
   return <div className="card stack">
+    {rating !== null && <p style={{margin:0}}>♟️ {t("Ton niveau aux échecs","Your chess rating")} : <b>{rating}</b></p>}
     <h2>{t("Choisis ton adversaire","Choose your opponent")}</h2>
     {!session?.student && <p>{t("Connecte-toi pour jouer.","Sign in to play.")}</p>}
     {error && <div className="error">{error}</div>}

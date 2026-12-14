@@ -8,7 +8,14 @@ export type Room = {
   phase: "lobby" | "play" | "end"; autoStart: boolean; maxPlayers: number;
   players: Player[]; solo: boolean; level: number; moves: string[]; fen: string;
   last: string[]; winner: string | null; reason: string; host?: string | null;
+  /** partie contre le robot : heure à laquelle il joue */
+  botAt?: number | null;
+  /** fin de partie à deux : niveau avant / après et points du classement de chaque joueur (lib/chess/elo.ts) */
+  elo?: Record<string, { before: number; after: number; points: number }> | null;
 };
+
+/** le robot attend un peu avant de jouer, pour qu'on voie son coup */
+export const ROBOT_DELAY = 5000;
 
 export function createRoom(name: string, autoStart = true): Room {
   return { id: randomId(8), name, createdAt: Date.now(), updatedAt: Date.now(), gamesPlayed: 0,
@@ -23,6 +30,8 @@ export function reset(r: Room) {
   r.fen = new Chess().fen();
   r.winner = null;
   r.reason = "";
+  r.botAt = null;
+  r.elo = null;
 }
 
 export function start(r: Room) {
@@ -111,7 +120,18 @@ export function play(r: Room, id: string, b: Record<string, unknown>) {
   const move = c.moves({ verbose: true }).find(m => m.from === b.from && m.to === b.to && m.promotion === b.promotion);
   if (!move) throw new GameError("Déplacement impossible.");
   record(r, c, c.move(move));
-  if (r.solo && r.phase === "play") record(r, c, c.move(robot(c, r.level)));
+  if (r.solo && r.phase === "play") r.botAt = Date.now() + ROBOT_DELAY;
+}
+
+/** Coup du robot, quand son temps de réflexion est passé (appliqué à la lecture de la salle). */
+export function robotTurn(r: Room, now: number) {
+  if (!r.solo || r.phase !== "play" || !r.botAt || now < r.botAt) return false;
+  r.botAt = null;
+  if (!r.players[r.moves.length % 2]?.bot) return false;
+  const c = new Chess();
+  for (const san of r.moves) c.move(san);
+  record(r, c, c.move(robot(c, r.level)));
+  return true;
 }
 
 export function resign(r: Room, id: string) {
@@ -125,7 +145,8 @@ export function view(r: Room, id: string | null) {
   const players = r.players.map(p => ({ id: p.id, name: p.name, bot: p.bot, staff: p.staff }));
   return { id: r.id, name: r.name, players, me: players.find(p => p.id === id) ?? null,
     phase: r.phase, maxPlayers: 2, autoStart: r.autoStart, solo: r.solo, host: r.host,
-    moves: r.moves, last: r.last, fen: r.fen, winner: r.winner, reason: r.reason, gamesPlayed: r.gamesPlayed };
+    moves: r.moves, last: r.last, fen: r.fen, winner: r.winner, reason: r.reason, gamesPlayed: r.gamesPlayed,
+    botIn: r.botAt && r.phase === "play" ? Math.max(0, r.botAt - Date.now()) : null, elo: r.elo ?? null };
 }
 export type RoomView = ReturnType<typeof view>;
 
