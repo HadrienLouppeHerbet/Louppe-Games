@@ -4,28 +4,22 @@ import { useState } from "react";
 import { RoomList } from "@/components/common";
 import { RuralRules } from "@/components/rural/Rural";
 import { api, saveCreds, useSession } from "@/lib/client";
-import { ROUND_OPTIONS } from "@/lib/rural/logic";
+import { MAX_ROUNDS, MIN_ROUNDS, ROUND_OPTIONS } from "@/lib/rural/logic";
 import { DEFAULT_ROUNDS, MAX_TEAMS, MIN_TEAMS, RULES, TERRITORIES, TERRITORY_IDS } from "@/lib/rural/config";
 
 export default function RuralRooms() {
   const { session } = useSession();
   // salle d'élève : durée et achats par an choisis dès la création (modifiables ensuite dans le salon)
   const [rounds, setRounds] = useState(DEFAULT_ROUNDS);
-  const [maxPurchases, setMaxPurchases] = useState(RULES.maxPurchases);
+  const [maxPurchases, setMaxPurchases] = useState<number>(RULES.maxPurchases);
   const extra = () => ({
     node: (
-      <div className="rl-selects">
-        <label className="small">Durée de la partie
-          <select value={rounds} onChange={(e) => setRounds(Number(e.target.value))}>
-            {ROUND_OPTIONS.map((n) => <option key={n} value={n}>{n} ans</option>)}
-          </select>
-        </label>
-        <label className="small">Achats maximum par an
-          <select value={maxPurchases} onChange={(e) => setMaxPurchases(Number(e.target.value))}>
-            {[1, 2, 3].map((n) => <option key={n} value={n}>{n} bâtiment{n > 1 ? "s" : ""}</option>)}
-          </select>
-        </label>
-      </div>
+      <>
+        <div className="rl-label">Durée de la partie : <b>{rounds} ans</b></div>
+        <input type="range" min={MIN_ROUNDS} max={MAX_ROUNDS} value={rounds} onChange={(e) => setRounds(Number(e.target.value))} aria-label="Durée de la partie (années)" />
+        <div className="rl-label">Achats maximum par an : <b>{maxPurchases} bâtiment{maxPurchases > 1 ? "s" : ""}</b></div>
+        <input type="range" min={1} max={3} value={maxPurchases} onChange={(e) => setMaxPurchases(Number(e.target.value))} aria-label="Achats maximum par an" />
+      </>
     ),
     body: { rounds, maxPurchases },
   });
