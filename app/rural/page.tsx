@@ -5,13 +5,33 @@ import { RoomList } from "@/components/common";
 import { RuralRules } from "@/components/rural/Rural";
 import { api, saveCreds, useSession } from "@/lib/client";
 import { ROUND_OPTIONS } from "@/lib/rural/logic";
-import { DEFAULT_ROUNDS, MAX_TEAMS, MIN_TEAMS, TERRITORIES, TERRITORY_IDS } from "@/lib/rural/config";
+import { DEFAULT_ROUNDS, MAX_TEAMS, MIN_TEAMS, RULES, TERRITORIES, TERRITORY_IDS } from "@/lib/rural/config";
 
 export default function RuralRooms() {
   const { session } = useSession();
+  // salle d'élève : durée et achats par an choisis dès la création (modifiables ensuite dans le salon)
+  const [rounds, setRounds] = useState(DEFAULT_ROUNDS);
+  const [maxPurchases, setMaxPurchases] = useState(RULES.maxPurchases);
+  const extra = () => ({
+    node: (
+      <div className="rl-selects">
+        <label className="small">Durée de la partie
+          <select value={rounds} onChange={(e) => setRounds(Number(e.target.value))}>
+            {ROUND_OPTIONS.map((n) => <option key={n} value={n}>{n} ans</option>)}
+          </select>
+        </label>
+        <label className="small">Achats maximum par an
+          <select value={maxPurchases} onChange={(e) => setMaxPurchases(Number(e.target.value))}>
+            {[1, 2, 3].map((n) => <option key={n} value={n}>{n} bâtiment{n > 1 ? "s" : ""}</option>)}
+          </select>
+        </label>
+      </div>
+    ),
+    body: { rounds, maxPurchases },
+  });
   return (
     <RoomList
-      hosting={{ min: 2, max: 30, def: 8, timed: true, teams: { min: MIN_TEAMS, max: MAX_TEAMS, def: 3 } }}
+      hosting={{ min: 2, max: 30, def: 8, timed: true, teams: { min: MIN_TEAMS, max: MAX_TEAMS, def: 3 }, extra }}
       slug="rural"
       title="🚜 Rural Empire"
       intro="En équipe, dirigez une commune rurale : construisez, attirez des habitants et trouvez le bon équilibre entre économie, services et environnement."
