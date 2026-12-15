@@ -1,85 +1,118 @@
 # Louppe Games
 
-Plateforme de jeux de classe en ligne (Next.js, hébergée sur Vercel).
+Jeux de classe en ligne, sur téléphone, tablette ou ordinateur : **https://louppe-games.com**
+(Next.js + Redis, hébergé sur un VPS OVH).
 
-La page d'accueil est une page de connexion à deux onglets :
-- **Élève** : prénom + nom → choisit un jeu → rejoint une salle (son nom sert de pseudo ;
-  s'il ferme l'onglet, il retrouve sa place en rejoignant à nouveau).
-- **Formateur** : mot de passe (`ADMIN_PASSWORD`) ou code à 6 chiffres d'une appli
-  d'authentification (Google/Microsoft Authenticator…), à activer dans **Espace formateur → Sécurité**.
-  Protection anti-force brute : 8 essais ratés par IP / 30 au total par 15 min.
+## Se connecter
 
-## Jeux
+- **Élève** : prénom + nom (ou compte inscrit par le formateur), puis il choisit un jeu et rejoint une salle.
+  S'il ferme l'onglet, il retrouve sa place en rejoignant à nouveau.
+- **Formateur** : mot de passe, ou code d'une appli d'authentification (à activer dans
+  **Espace formateur → Sécurité**). Il crée les salles, suit les parties, gère les classes et voit le tableau de bord.
 
-### 🕵️ The Imposter (anglais)
-1. Le prof crée une salle (nom, nombre de places, options).
-2. Les élèves la rejoignent avec un pseudo. Quand la salle est pleine, la partie démarre
-   (ou le prof la lance à la main, 4 joueurs minimum).
-3. Tous les joueurs reçoivent le même mot, sauf l'imposteur.
-4. Chacun donne un indice dans l'ordre imposé par l'appli (écrit ou à l'oral).
-5. Vote : si l'imposteur est éliminé, les joueurs gagnent. Sinon, on continue.
-   S'il ne reste que 3 joueurs, l'imposteur gagne. En cas d'égalité, personne n'est éliminé.
+Chaque partie rapporte des points au **classement** général (plus le jeu est long, plus il rapporte).
 
-Options : indices écrits ou oraux ; l'imposteur reçoit rien / la catégorie / un mot proche
-(dans ce dernier cas, il ne sait pas qu'il est l'imposteur) ; liste de mots personnalisée
-(`mot ; mot proche ; catégorie`, une ligne par mot).
+## Les jeux
 
-Côté prof : voir le mot et l'imposteur, passer le tour d'un élève absent, clore le vote,
-éliminer / retirer un joueur, rejouer avec un nouveau mot, **vue projection** (`?tv=1`).
+Les durées sont des ordres de grandeur, au rythme « normal » des chronos.
+
+| Jeu | Matière | Joueurs | Durée d'une partie |
+|---|---|---|---|
+| 🕵️ L'Imposteur | Anglais | 3 à 8 | 5 à 10 min |
+| 🐺 Loup-Garou | Jeu de rôle | 5 à 20 + 1 meneur | 20 à 40 min |
+| 🤠 Le Dernier Wagon | Stratégie | 3 à 7 (jusqu'à 20) | 15 à 30 min |
+| 👑 Rami Royal | Calcul | 2 à 7 | 15 min (5 manches) · 45 min (11 manches) |
+| 🚜 Rural Empire | Histoire-Géo | 2 à 30, en équipes | ~9 min par année : 75 min pour 8 ans |
+| ♟️ Échecs | Stratégie | 2, ou seul contre un robot | 10 à 30 min |
+| 🐕 Dog Shepherd | Adresse | seul, ou 2 à 4 | 1 à 3 min par carte |
+| 🐈 Tag-Tag | Poursuite | 2 et plus, ou robots | ~4 min (3 manches de 60 s) |
+
+### 🕵️ L'Imposteur
+- Tout le monde reçoit le même mot anglais, **sauf l'imposteur**.
+- Chacun son tour, on donne un indice en anglais (sans dire le mot).
+- On vote : le plus désigné est éliminé (égalité : personne).
+- Imposteur éliminé → **les joueurs gagnent**. Plus que 3 joueurs → **l'imposteur gagne**.
+
+Options du formateur : plusieurs imposteurs, l'imposteur reçoit rien / la catégorie / un mot proche,
+indices écrits ou oraux, liste de mots perso (`mot ; mot proche ; catégorie`), vue projection (`?tv=1`).
 
 ### 🐺 Loup-Garou
-1. Le formateur crée un ou plusieurs villages (5 à 20 joueurs + 1 maître du jeu), choisit le nombre
-   de loups et les rôles spéciaux (Voyante, Sorcière, Chasseur, Petite fille).
-2. Tant qu'il n'y a pas de maître du jeu (MJ), chaque élève qui rejoint voit « Es-tu le maître du jeu ? ».
-   Le premier qui répond oui devient MJ ; les suivants rejoignent directement comme joueurs.
-3. Quand le village est complet et qu'un MJ est là, les rôles sont distribués (carte secrète sur chaque téléphone).
-4. Le MJ suit sa console : texte à lire à voix haute, puis il enregistre les choix de la nuit
-   (voyante → loups → sorcière). La voyante reçoit sa vision en privé, la sorcière voit la victime.
-5. Le jour : annonce des morts, vote de chaque joueur sur son téléphone, le MJ valide l'élimination.
-   Le Chasseur tire en mourant. Fin : plus de loups → village ; loups ≥ autres → loups.
-Le formateur peut agir à la place du MJ, le retirer, ou mener lui-même la partie depuis son espace.
+- Chacun reçoit un rôle secret : loup, villageois, voyante, sorcière, chasseur, petite fille.
+- **La nuit**, les loups choisissent une victime ; la voyante découvre un rôle, la sorcière peut sauver ou tuer.
+- **Le jour**, le village débat puis vote pour éliminer un suspect.
+- Plus de loups → **le village gagne**. Autant de loups que de villageois → **les loups gagnent**.
 
-### 🤠 Le Dernier Wagon (3 à 7 joueurs)
-Jeu de programmation : chaque manche, chaque bandit choisit en secret 3 cartes (Avancer, Étage,
-Demi-tour, Tir, + options Réflexe et Cheval), puis les cartes sont révélées une à une (une toutes
-les 2,6 s, synchronisé pour tous). En fin de manche, le dernier wagon se détache. Dernier bandit à
-bord = vainqueur ; sinon, à la locomotive, le plus de butins. Conventions de règles documentées en
-tête de `lib/train/logic.ts`. Le formateur peut programmer au hasard pour les retardataires.
+Un élève est le **maître du jeu** (le premier qui accepte) : il lit le texte et valide les choix.
+Le formateur peut le remplacer.
 
-### 👑 Rami Royal (2 à 7 joueurs)
-Rami en 11 manches (3 → 13 cartes), 5 familles (♠ ♥ ♣ ♦ ☾), 6 jokers + joker tournant
-(la valeur distribuée). Les joueurs piochent / défaussent ; le serveur calcule automatiquement
-la meilleure combinaison de chaque main (aide affichée, conseil de défausse, sortie validée).
-Pénalités : valeur faciale, V/D/R = 11/12/13, joker de manche 20, joker 50. Nombre de manches réglable.
+### 🤠 Le Dernier Wagon
+- Chaque manche, programme en secret **3 cartes** (avancer, monter/descendre, demi-tour, tirer…).
+- Les cartes sont révélées une par une, chacun son tour.
+- Un bandit touché tombe : sa carte suivante sert à se relever.
+- En fin de manche, **le dernier wagon se détache** avec ceux qui sont dedans.
+- Dernier bandit à bord = gagnant (sinon, le plus de butins à la locomotive).
 
-Ces deux jeux reprennent des mécaniques de jeux du commerce avec un nom et un habillage originaux.
+### 👑 Rami Royal
+- Chaque manche, on reçoit de plus en plus de cartes (3 à la 1re, 13 à la dernière).
+- À ton tour : **prends** une carte (pioche ou défausse), puis **défausse**-en une.
+- Fais des **groupes** (trois 8) et des **suites** (5-6-7 ♥). Les jokers, et les cartes de la valeur de la manche, remplacent tout.
+- Tout est combiné ? Tu **sors** avec 0 point. Les autres comptent leurs cartes restantes.
+- Le moins de points à la fin gagne.
 
-## Déployer sur Vercel
+### 🚜 Rural Empire
+- Chaque équipe dirige une commune (campagne, montagne ou littoral).
+- Chaque année : un événement, des habitants qui veulent venir, chacun propose des bâtiments, l'équipe vote, puis place ce qu'elle a acheté.
+- Bien placer compte : les voisins donnent des bonus ou des nuisances.
+- Score = les 5 indicateurs + les nouveaux habitants. L'argent sert seulement à construire.
 
-1. Pousser ce dossier sur GitHub, puis **Add New → Project** sur vercel.com et l'importer.
-2. Dans le projet Vercel : **Storage → Create / Marketplace → Upstash for Redis** (offre gratuite),
-   le connecter au projet. Les variables `KV_REST_API_URL` / `KV_REST_API_TOKEN`
-   (ou `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN`) sont ajoutées automatiquement.
-3. **Settings → Environment Variables** : ajouter `ADMIN_PASSWORD` = ton mot de passe prof.
-4. Redéployer (Deployments → Redeploy).
+Durée réglable : 4 à 12 ans (8 par défaut). Chaque phase est chronométrée et ne s'arrête pas avant la fin
+du temps, sauf si l'hôte la passe : ~9 min par année au rythme normal, ~6 min en rapide, ~14 min en lent.
 
-> Sans Redis, l'appli utilise une mémoire locale : OK sur ton PC, mais **pas** en ligne.
+### ♟️ Échecs
+- Échecs classiques : les blancs sont des chiens, les noirs des chats.
+- Touche une pièce, puis une case verte (déplacer) ou rouge (prendre). Mets le roi adverse **échec et mat**.
+- Contre un camarade : le niveau (Elo, 1000 au départ) monte ou baisse ; battre plus fort rapporte plus de points.
+- Contre un robot (débutant, facile, difficile) : pour s'entraîner, sans points.
 
-Les salles s'effacent automatiquement 24 h après leur dernière activité.
-Les élèves interrogent le serveur toutes les 1,5 s (pause quand l'onglet est caché).
-Avec l'offre gratuite d'Upstash (~500 000 requêtes/mois), compte environ 40 000 requêtes
-par heure de jeu pour une classe de 25.
+### 🐕 Dog Shepherd
+- Tu es un chien de berger : place-toi derrière les brebis pour les pousser dans l'enclos.
+- Aboie (Espace) pour les faire courir plus vite.
+- Normal : attention aux mines 💣. Difficile : les brebis se fatiguent et des loups 🐺 arrivent.
+- **Concours** : fais passer 5 brebis par 4 obstacles en 1 minute.
+- **Classement** : réussir les 7 cartes sans perdre de brebis ; le meilleur temps moyen gagne.
+- À plusieurs : **coop** (rentrer les brebis ensemble) ou **duel** (chaque équipe son enclos, 5 min max).
+
+### 🐈 Tag-Tag
+- Un joueur est le chat : il touche quelqu'un pour lui passer le rôle.
+- Tant que tu n'es pas le chat, tu gagnes des points chaque seconde (plus si le chat te voit).
+- Cache-toi dans les bâtiments et derrière le décor. Le plus de points à la fin gagne.
 
 ## En local
 
 ```bash
 npm install
-npm run dev        # http://localhost:3000 — mot de passe prof : admin
-npm test           # tests des règles du jeu
+npm run dev        # http://localhost:3000 — mot de passe formateur : admin
+npm run live       # serveur des jeux en direct (Dog Shepherd à plusieurs, Tag-Tag)
+npm test           # tests des règles des jeux
 ```
+
+Sans Redis, l'appli garde tout en mémoire : parfait sur le PC, mais **pas** en ligne.
+
+## Mettre en ligne
+
+Vérifier d'abord : `npm test`, `npx tsc --noEmit`, `npm run build`. Puis :
+
+```bash
+git push origin main
+ssh louppe-vps 'sudo bash -s' < scripts/deploy-vps.sh
+```
+
+Détails (installation du serveur, retour à la version précédente) : [docs/hebergement-ovh.md](docs/hebergement-ovh.md).
+
+Les salles s'effacent 5 min après la fin de la partie, ou 24 h après leur dernière activité.
 
 ## Ajouter un jeu
 
 1. Déclarer le jeu dans `lib/games.ts`.
-2. Logique pure dans `lib/<jeu>/logic.ts` (voir `lib/imposter/` comme modèle).
-3. API dans `app/api/<jeu>/…`, pages élève dans `app/<jeu>/`, page prof dans `app/admin/<jeu>/`.
+2. Logique pure dans `lib/<jeu>/logic.ts` (modèle : `lib/imposter/`), avec ses tests dans `tests/`.
+3. API dans `app/api/<jeu>/…`, pages élève dans `app/<jeu>/`, page formateur dans `app/admin/<jeu>/`.

@@ -22,8 +22,8 @@ export default function Menu() {
       </div>)}
       <p>{t("Pour roquer, déplace le roi de deux cases. La prise en passant et la promotion sont possibles.", "Move the king two squares to castle. En passant and promotion are supported.")}</p>
       <h3>{t("Niveau et points", "Rating and points")}</h3>
-      <p>{t("Chaque joueur a un niveau aux échecs (1000 au départ). Il monte quand tu gagnes et baisse quand tu perds, surtout face à un adversaire de ton niveau ou plus fort. Les points du classement dépendent aussi de l'écart de niveau : battre plus fort que soi rapporte beaucoup (jusqu'à 20), battre plus faible très peu ; le perdant gagne aussi quelques points. Contre le robot, ni niveau ni points.",
-        "Each player has a chess rating (1000 to start). It goes up when you win and down when you lose. Ranking points depend on the rating gap: beating a stronger player earns a lot (up to 20), beating a weaker one very little; the loser also earns a few points. No rating or points against the computer.")}</p>
+      <p>{t("Ton niveau commence à 1000 : il monte quand tu gagnes, baisse quand tu perds. Battre plus fort que toi rapporte jusqu'à 20 points, battre plus faible très peu ; le perdant gagne aussi quelques points. Contre le robot : ni niveau ni points.",
+        "Your rating starts at 1000: it goes up when you win, down when you lose. Beating a stronger player earns up to 20 points, a weaker one very little; the loser also earns a few points. Against the computer: no rating or points.")}</p>
     </div>}/>;
 }
 

@@ -6,7 +6,7 @@ import { SpeedSelect, StepTimer } from "@/components/StepTimer";
 import type { Speed } from "@/lib/timer";
 import { Arrivals, Board, BuildingIcon, EventCard, kEuros, nextPhaseName, PhaseBar, ProfileCard, Ranking, TeamName, TerritoryComparison, YearReport } from "@/components/rural/Rural";
 import { BUILDINGS, DEFAULT_ROUNDS, EVENTS, EVENT_IDS, MAP_VARIANTS, mapName, PHASE_INFO, RULES, TERRITORIES, TERRITORY_IDS } from "@/lib/rural/config";
-import { MAX_PLAYERS, MAX_ROUNDS, MIN_ROUNDS, ROUND_OPTIONS, MIN_PLAYERS, MIN_TEAMS, PHASE_NAMES, type RoomView, type TeamView } from "@/lib/rural/logic";
+import { gameMinutes, MAX_PLAYERS, MAX_ROUNDS, MIN_ROUNDS, ROUND_OPTIONS, MIN_PLAYERS, MIN_TEAMS, PHASE_NAMES, type RoomView, type TeamView } from "@/lib/rural/logic";
 
 type Settings = { teams: number; rounds: number; maxPurchases: number; speed: Speed };
 type Act = (b: Record<string, unknown>) => Promise<void>;
@@ -26,7 +26,7 @@ const def: AdminDef<RoomView, Settings> = {
         <input type="range" min={MIN_TEAMS} max={6} value={s.teams} onChange={(e) => set({ ...s, teams: Number(e.target.value) })} />
       </div>
       <div className="field">
-        <label>Années ({s.rounds})</label>
+        <label>Années ({s.rounds}) — environ {gameMinutes(s.rounds, s.speed)} min de jeu</label>
         <input type="range" min={MIN_ROUNDS} max={MAX_ROUNDS} value={s.rounds} onChange={(e) => set({ ...s, rounds: Number(e.target.value) })} />
       </div>
       <div className="field">
@@ -37,7 +37,7 @@ const def: AdminDef<RoomView, Settings> = {
         <SpeedSelect value={s.speed} onChange={(v) => set({ ...s, speed: v })} />
       </div>
       <p className="small muted" style={{ margin: "6px 0 0" }}>
-        Chaque phase est chronométrée (rythme normal : environ 9 minutes par année) ; à la fin du temps, la partie passe à la phase suivante.
+        Chaque phase est chronométrée (environ 9 min par année au rythme normal, 6 en rapide, 14 en lent) et dure tout son chrono, même si tout le monde a fini ; à la fin du temps, la partie passe à la phase suivante.
         Vous pouvez mettre le chrono en pause, ajouter 30 s ou passer la phase. Dans la salle d'attente, le nombre de communes va de 2 à la moitié des élèves, puis une commune par élève.
       </p>
     </>

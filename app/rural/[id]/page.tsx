@@ -12,7 +12,7 @@ import { Board, CommuneCard, nextPhaseName, PhaseBar, Ranking, RuralRules, TeamN
 import { RuralStudentApp } from "@/components/rural/StudentApp";
 import { useSession } from "@/lib/client";
 import { YEAR_PHASES } from "@/lib/rural/config";
-import { ROUND_OPTIONS, type RoomView } from "@/lib/rural/logic";
+import { gameMinutes, ROUND_OPTIONS, type RoomView } from "@/lib/rural/logic";
 
 type Act = (b: Record<string, unknown>) => Promise<void>;
 
@@ -54,6 +54,7 @@ function LobbyRules({ room, act, canManage }: { room: RoomView; act: Act; canMan
           </select>
         </label>
       </div>
+      <p className="small muted">Durée estimée : environ {gameMinutes(rounds, room.settings.speed, room.settings.oneEach)} min (chaque phase dure tout son chrono).</p>
       {!canManage && <small>La personne qui organise la partie peut modifier ces règles.</small>}
       {err && <p role="alert">{err}</p>}
     </section>

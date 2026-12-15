@@ -30,7 +30,7 @@ function DurationPick({ rounds, setRounds }: { rounds: number; setRounds: (n: nu
   return (
     <div className="rl-duo rl-modes" role="radiogroup" aria-label={t("Durée", "Length")}>
       <button type="button" role="radio" aria-checked={rounds === 5} className={rounds === 5 ? "active" : ""} onClick={() => setRounds(5)}>
-        {t("Rapide", "Quick")}<small>{t("5 manches · ~20 min", "5 rounds · ~20 min")}</small>
+        {t("Rapide", "Quick")}<small>{t("5 manches · ~15 min", "5 rounds · ~15 min")}</small>
       </button>
       <button type="button" role="radio" aria-checked={rounds === TOTAL_ROUNDS} className={rounds === TOTAL_ROUNDS ? "active" : ""} onClick={() => setRounds(TOTAL_ROUNDS)}>
         {t("Complète", "Full")}<small>{t(`${TOTAL_ROUNDS} manches · ~45 min`, `${TOTAL_ROUNDS} rounds · ~45 min`)}</small>

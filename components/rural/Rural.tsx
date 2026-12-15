@@ -526,15 +526,15 @@ export function RuralRules() {
   return (
     <>
       <h3>🎯 Le but</h3>
-      <p>Ton équipe aménage une commune rurale pendant plusieurs années. Construisez au bon endroit pour améliorer la vie des habitants et en attirer de nouveaux.</p>
+      <p>Ton équipe dirige une commune pendant plusieurs années. Construisez au bon endroit pour attirer des habitants.</p>
       <h3>⭐ Le score</h3>
-      <p>La somme des 5 indicateurs ({INDICATORS.map((k) => `${IND_INFO[k].emoji} ${IND_INFO[k].name}`).join(", ")}) + 1 point tous les {SCORE.perPeople} nouveaux habitants. L'argent ne compte pas : il sert à construire.</p>
+      <p>Les 5 indicateurs ({INDICATORS.map((k) => `${IND_INFO[k].emoji} ${IND_INFO[k].name}`).join(", ")}) + 1 point tous les {SCORE.perPeople} nouveaux habitants. L'argent sert seulement à construire.</p>
       <h3>📅 Chaque année</h3>
       <ol>
         {YEAR_PHASES.map((p) => <li key={p}><b>{PHASE_INFO[p].emoji} {PHASE_INFO[p].name}</b> : {PHASE_INFO[p].todo}</li>)}
       </ol>
       <h3>📍 Le placement compte</h3>
-      <p>Un bâtiment gagne des bonus (🟩) ou subit des nuisances (🟧) selon ses parcelles voisines. Chaque bâtiment ne se construit que sur certains terrains (🟥 sinon). Le jeu fait tous les calculs.</p>
+      <p>Les voisins d'un bâtiment lui donnent des bonus (🟩) ou des nuisances (🟧). 🟥 : on ne peut pas construire ici. Le jeu fait les calculs.</p>
       <h3>🗺️ Les territoires</h3>
       <ul>
         {TERRITORY_IDS.map((l) => <li key={l}><b>{TERRITORIES[l].emoji} {TERRITORIES[l].name}</b> : 👍 {TERRITORIES[l].plus.join(", ")}. 👎 {TERRITORIES[l].minus.join(", ")}.</li>)}

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { RoomList } from "@/components/common";
 import { RuralRules } from "@/components/rural/Rural";
 import { api, saveCreds, useSession } from "@/lib/client";
-import { MAX_ROUNDS, MIN_ROUNDS, ROUND_OPTIONS } from "@/lib/rural/logic";
+import { gameMinutes, MAX_ROUNDS, MIN_ROUNDS, ROUND_OPTIONS } from "@/lib/rural/logic";
 import { DEFAULT_ROUNDS, MAX_TEAMS, MIN_TEAMS, RULES, TERRITORIES, TERRITORY_IDS } from "@/lib/rural/config";
 
 export default function RuralRooms() {
@@ -15,7 +15,7 @@ export default function RuralRooms() {
   const extra = () => ({
     node: (
       <>
-        <div className="rl-label">Durée de la partie : <b>{rounds} ans</b></div>
+        <div className="rl-label">Durée de la partie : <b>{rounds} ans</b> <span className="muted">(≈ {gameMinutes(rounds)} min au rythme normal)</span></div>
         <input type="range" min={MIN_ROUNDS} max={MAX_ROUNDS} value={rounds} onChange={(e) => setRounds(Number(e.target.value))} aria-label="Durée de la partie (années)" />
         <div className="rl-label">Achats maximum par an : <b>{maxPurchases} bâtiment{maxPurchases > 1 ? "s" : ""}</b></div>
         <input type="range" min={1} max={3} value={maxPurchases} onChange={(e) => setMaxPurchases(Number(e.target.value))} aria-label="Achats maximum par an" />

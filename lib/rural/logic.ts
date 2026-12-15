@@ -24,7 +24,7 @@ import type { AvatarConfig } from "../avatar/avatar.ts";
 import { addTime, retryLater, speedOf, stepMs, tickTimer, timerView, type Speed, type StepTimer } from "../timer.ts";
 import {
   BOT, BUILDINGS, buildingsFor, COMMUNES, DEFAULT_ROUNDS, EVENTS, EVENT_IDS, FIRST_YEAR_EVENTS, INDICATORS, MAP_VARIANTS, MAX_PLAYERS, MAX_TEAMS, MIN_PLAYERS, MIN_TEAMS,
-  PHASE_INFO, PHASE_SECONDS, PROFILE_HELP_UNTIL, PROFILE_IDS, PROFILES, PROFILES_PER_YEAR, RULES, grantFor, tiersFor, TERRITORIES, TERRITORY_IDS, YEAR_PHASES,
+  PHASE_INFO, PHASE_SECONDS, PROFILE_HELP_UNTIL, PROFILE_IDS, PROFILES, PROFILES_PER_YEAR, RULES, grantFor, tiersFor, TERRITORIES, TERRITORY_IDS, YEAR_PHASES, phasesFor,
   type BuildingId, type EventId, type Ind, type Phase, type ProfileId, type Territory,
 } from "./config.ts";
 import {
@@ -204,6 +204,13 @@ const int = (v: unknown, def: number, min: number, max: number) => {
 export const MIN_ROUNDS = 4;
 export const MAX_ROUNDS = 12;
 export const ROUND_OPTIONS = Array.from({ length: MAX_ROUNDS - MIN_ROUNDS + 1 }, (_, i) => MIN_ROUNDS + i);
+
+/**
+ * Durée d'une partie en minutes : chaque phase dure tout son chrono (elle ne s'arrête pas quand tout le monde a fini,
+ * seul l'hôte ou le formateur peut la passer). Rythme normal : ~9 min par année, ~75 min pour 8 ans.
+ */
+export const gameMinutes = (rounds: number, speed?: Speed, oneEach?: boolean) =>
+  Math.round((rounds * phasesFor(oneEach).reduce((s, p) => s + stepMs(PHASE_SECONDS[p], speed), 0)) / 60_000);
 
 export function lobbyRules(r: Room, b: { rounds?: unknown; maxPurchases?: unknown }) {
   if (r.phase !== "lobby") throw new GameError("La partie a déjà commencé.");

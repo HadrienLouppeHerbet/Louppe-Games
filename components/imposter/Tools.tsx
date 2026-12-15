@@ -90,38 +90,29 @@ function RulesFr() {
   return (
     <>
       <h3>🎯 Le but</h3>
-      <p>Tous les joueurs reçoivent le même mot secret en anglais… sauf un : <b>l'imposteur</b>. Les joueurs doivent le démasquer, l'imposteur doit se fondre dans le groupe.</p>
-      <p className="small muted">Selon la salle, l'imposteur ne reçoit rien, reçoit seulement la catégorie du mot, ou reçoit un mot proche (dans ce cas, il ne sait même pas qu'il est l'imposteur !).</p>
-      <p className="small muted">Le formateur peut mettre <b>plusieurs imposteurs</b> (jusqu'à 7 dans une grande partie) : ils ne savent pas qui sont les autres. Leur nombre est affiché au début de la partie.</p>
-      <p className="small muted">Tu ne peux être que dans <b>une seule salle à la fois</b> : en rejoignant une salle, tu quittes celle où tu attendais.</p>
+      <p>Tout le monde reçoit le même mot anglais, <b>sauf l'imposteur</b>. Les joueurs doivent le trouver ; l'imposteur doit passer inaperçu.</p>
       <h3>🔁 Une manche</h3>
       <ol>
-        <li><b>Indices</b> : chacun son tour, dans l'ordre affiché, donne 1 ou 2 mots <b>en anglais</b> en rapport avec le mot secret. Interdit de dire le mot lui-même ou de redonner un indice déjà dit dans la partie !</li>
-        <li><b>Vote</b> : quand tout le monde a parlé, chaque joueur vote pour celui qu'il soupçonne. On peut changer son vote tant que tout le monde n'a pas voté.</li>
-        <li><b>Résultat</b> : le joueur qui a le plus de voix est éliminé. En cas d'égalité, personne n'est éliminé.</li>
+        <li><b>Indice</b> : chacun son tour, dis 1 ou 2 mots <b>en anglais</b> liés au mot secret (pas le mot lui-même, pas un indice déjà dit).</li>
+        <li><b>Vote</b> : vote pour le joueur que tu soupçonnes.</li>
+        <li>Le plus désigné est éliminé. Égalité : personne.</li>
       </ol>
-      <h3>🏁 Fin de la partie</h3>
+      <h3>🏁 Qui gagne ?</h3>
       <ul>
-        <li>Si l'imposteur est éliminé (ou <b>tous</b> les imposteurs, s'il y en a plusieurs), <b>les joueurs gagnent</b>.</li>
-        <li>S'il ne reste que <b>3 joueurs</b> et que l'imposteur est toujours là, <b>l'imposteur gagne</b>. Avec plusieurs imposteurs : ils gagnent quand il ne reste pas plus d'un joueur de l'équipe de plus qu'eux (par exemple 2 imposteurs contre 3).</li>
-        <li>Sinon, une nouvelle manche commence.</li>
-        <li><b>À 3 joueurs</b> (1 imposteur contre 2), il n'y a <b>qu'une seule manche</b> : si le vote n'élimine pas l'imposteur, il gagne.</li>
+        <li>Tous les imposteurs éliminés → <b>les joueurs gagnent</b>.</li>
+        <li>Plus que 3 joueurs (ou presque autant de joueurs que d'imposteurs) → <b>l'imposteur gagne</b>.</li>
       </ul>
+      <p className="small muted">Selon la salle, l'imposteur ne reçoit rien, la catégorie, ou un mot proche (il ne sait alors pas qu'il est l'imposteur). Il peut y avoir plusieurs imposteurs.</p>
       <h3>⭐ Les points</h3>
       <table className="tally">
         <tbody>
           <tr><td>Tu votes pour un imposteur</td><td className="gold">+{POINTS.goodVote}</td></tr>
           <tr><td>Imposteur : tu survis à un vote</td><td className="gold">+{POINTS.imposterSurvives}</td></tr>
-          <tr><td>Les joueurs gagnent (chaque membre de l'équipe, même éliminé)</td><td className="gold">+{POINTS.crewWin}</td></tr>
-          <tr><td>L'imposteur gagne (chaque imposteur, même éliminé)</td><td className="gold">+{POINTS.imposterWin}</td></tr>
+          <tr><td>Ton équipe gagne (même éliminé)</td><td className="gold">+{POINTS.crewWin}</td></tr>
+          <tr><td>Imposteur : tu gagnes (même éliminé)</td><td className="gold">+{POINTS.imposterWin}</td></tr>
         </tbody>
       </table>
-      <p className="small muted">Les points s'additionnent d'une partie à l'autre dans la même salle. Il faut au moins {MIN_PLAYERS} joueurs pour jouer.</p>
-      <h3>💡 Conseils</h3>
-      <ul>
-        <li>Joueurs : soyez précis pour prouver que vous connaissez le mot… mais pas trop, sinon l'imposteur le devine !</li>
-        <li>Imposteur : écoute bien les premiers indices et reste vague.</li>
-      </ul>
+      <p className="small muted">💡 Sois assez précis pour prouver que tu connais le mot, mais pas trop ! {MIN_PLAYERS} joueurs minimum.</p>
     </>
   );
 }
@@ -130,38 +121,29 @@ function RulesEn() {
   return (
     <>
       <h3>🎯 The goal</h3>
-      <p>All players get the same secret word in English… except one: <b>the imposter</b>. The players must unmask them, the imposter must blend in.</p>
-      <p className="small muted">Depending on the room, the imposter gets nothing, only the category of the word, or a similar word (in that case, they don't even know they are the imposter!).</p>
-      <p className="small muted">Your teacher can add <b>several imposters</b> (up to 7 in a big game): they don't know who the others are. Their number is shown at the start of the game.</p>
-      <p className="small muted">You can only be in <b>one room at a time</b>: joining a room makes you leave the one you were waiting in.</p>
+      <p>Everyone gets the same English word, <b>except the imposter</b>. The players must find them; the imposter must blend in.</p>
       <h3>🔁 A round</h3>
       <ol>
-        <li><b>Clues</b>: one at a time, in the order shown, each player gives 1 or 2 words <b>in English</b> related to the secret word. Saying the word itself, or repeating a clue already given in the game, is not allowed!</li>
-        <li><b>Vote</b>: once everyone has spoken, each player votes for the person they suspect. You can change your vote until everyone has voted.</li>
-        <li><b>Result</b>: the player with the most votes is eliminated. If there is a tie, nobody is eliminated.</li>
+        <li><b>Clue</b>: one at a time, say 1 or 2 words <b>in English</b> linked to the secret word (not the word itself, not a clue already given).</li>
+        <li><b>Vote</b>: vote for the player you suspect.</li>
+        <li>The player with the most votes is out. Tie: nobody.</li>
       </ol>
-      <h3>🏁 End of the game</h3>
+      <h3>🏁 Who wins?</h3>
       <ul>
-        <li>If the imposter is eliminated (or <b>all</b> the imposters, if there are several), <b>the players win</b>.</li>
-        <li>If only <b>3 players</b> are left and the imposter is still there, <b>the imposter wins</b>. With several imposters: they win when the crew outnumbers them by one player at most (for example 2 imposters against 3).</li>
-        <li>Otherwise, a new round starts.</li>
-        <li><b>With 3 players</b> (1 imposter against 2), there is <b>only one round</b>: if the vote doesn't eliminate the imposter, the imposter wins.</li>
+        <li>All imposters out → <b>the players win</b>.</li>
+        <li>Only 3 players left (or almost as many players as imposters) → <b>the imposter wins</b>.</li>
       </ul>
+      <p className="small muted">Depending on the room, the imposter gets nothing, the category, or a similar word (then they don't know they are the imposter). There can be several imposters.</p>
       <h3>⭐ Points</h3>
       <table className="tally">
         <tbody>
           <tr><td>You vote for an imposter</td><td className="gold">+{POINTS.goodVote}</td></tr>
           <tr><td>Imposter: you survive a vote</td><td className="gold">+{POINTS.imposterSurvives}</td></tr>
-          <tr><td>The players win (each team member, even if eliminated)</td><td className="gold">+{POINTS.crewWin}</td></tr>
-          <tr><td>The imposter wins (each imposter, even eliminated)</td><td className="gold">+{POINTS.imposterWin}</td></tr>
+          <tr><td>Your team wins (even if out)</td><td className="gold">+{POINTS.crewWin}</td></tr>
+          <tr><td>Imposter: you win (even if out)</td><td className="gold">+{POINTS.imposterWin}</td></tr>
         </tbody>
       </table>
-      <p className="small muted">Points add up from one game to the next in the same room. At least {MIN_PLAYERS} players are needed.</p>
-      <h3>💡 Tips</h3>
-      <ul>
-        <li>Players: be precise enough to prove you know the word… but not too precise, or the imposter will guess it!</li>
-        <li>Imposter: listen carefully to the first clues and stay vague.</li>
-      </ul>
+      <p className="small muted">💡 Be precise enough to prove you know the word, but not too much! At least {MIN_PLAYERS} players.</p>
     </>
   );
 }
