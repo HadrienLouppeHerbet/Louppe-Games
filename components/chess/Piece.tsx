@@ -1,4 +1,5 @@
 import type { Color, PieceSymbol } from "chess.js";
+import "./board.css"; // taille des pièces, aussi hors de l'échiquier (menu, règles)
 
 // les blancs sont des chiens, les noirs des chats (images dans public/chess/pieces)
 export const names = { k: "Roi", q: "Dame", r: "Tour", b: "Fou", n: "Cavalier", p: "Pion" };

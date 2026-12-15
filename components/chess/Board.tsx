@@ -15,6 +15,9 @@ export default function Board({room, act}: {room: RoomView; act?: Act}) {
   const [promo, promote] = useState<Move[]>([]);
   const [busy, wait] = useState(false);
   const [error, report] = useState("");
+  // coup en cours d'envoi : la pièce glisse déjà vers sa case
+  const [going, go] = useState<{from: Square; to: Square} | null>(null);
+  const [glided, setGlided] = useState(-1); // ce coup-là a déjà glissé : pas de 2e animation
   const flip = !!room.me && room.players[1]?.id === room.me.id;
   const order = flip ? [...SQUARES].reverse() : SQUARES;
   const active = room.players[pos.turn() === "w" ? 0 : 1];
@@ -47,7 +50,7 @@ export default function Board({room, act}: {room: RoomView; act?: Act}) {
   // dernier coup : la pièce glisse de sa case de départ à sa case d'arrivée
   const [from, to] = room.last;
   const at = (s?: string) => order.indexOf(s as Square);
-  const slide = from && to ? { dx: at(from) % 8 - at(to) % 8, dy: Math.floor(at(from) / 8) - Math.floor(at(to) / 8) } : null;
+  const slide = from && to && glided !== room.moves.length ? { dx: at(from) % 8 - at(to) % 8, dy: Math.floor(at(from) / 8) - Math.floor(at(to) / 8) } : null;
   const moved = to ? pos.get(to as Square) : undefined;
   const mover = room.moves.length ? room.players[(room.moves.length - 1) % 2] : undefined;
   const lastText = moved && mover ? `${mover.bot ? "Le robot" : mover.name} : ${names[moved.type]} ${from} → ${to}` : "";
@@ -56,9 +59,10 @@ export default function Board({room, act}: {room: RoomView; act?: Act}) {
     wait(true); report(""); pick(null); promote([]);
     try { await act(body); }
     catch (e) { report((e as Error).message); }
-    finally { wait(false); }
+    finally { wait(false); go(null); }
   }
   function move(m: Move) {
+    go({from:m.from, to:m.to}); setGlided(room.moves.length + 1);
     return send({action:"move", from:m.from, to:m.to, promotion:m.promotion, ply:room.moves.length});
   }
   function tap(s: Square) {
@@ -85,13 +89,15 @@ export default function Board({room, act}: {room: RoomView; act?: Act}) {
       {order.map((s,i) => {
         const p = pos.get(s);
         const legal = options.find(m=>m.to===s);
+        const glide = going && going.from === s && p ? { dx: at(going.to) % 8 - i % 8, dy: Math.floor(at(going.to) / 8) - Math.floor(i / 8) } : null;
         const label = p ? names[p.type] + (p.color==="w" ? " · blancs" : " · noirs") : "vide";
         return <button type="button" key={s} onClick={()=>tap(s)}
           aria-label={s+" · "+label+(legal ? legal.captured ? " · prise possible" : " · déplacement possible" : "")}
           aria-pressed={picked===s} disabled={!mine || busy || !!promo.length}
           className={["ch-square",(Math.floor(i/8)+i)%2 ? "wood" : "",s===from ? "last-from" : "",s===to ? "last-to" : "", picked===s ? "chosen" : "",
-            checked && p?.type==="k" && p.color===pos.turn() ? "check" : "",legal ? legal.captured ? "capture" : "target" : ""].join(" ")}>
-          {p && (s===to && slide ? <span key={room.moves.length} className="ch-move" style={{"--dx":slide.dx,"--dy":slide.dy} as React.CSSProperties}><Piece type={p.type} color={p.color}/></span>
+            checked && p?.type==="k" && p.color===pos.turn() ? "check" : "",legal ? legal.captured ? "capture" : "target" : "", glide ? "going" : "", going?.to===s ? "taken" : ""].join(" ")}>
+          {p && (glide ? <span className="ch-go" style={{"--dx":glide.dx,"--dy":glide.dy} as React.CSSProperties}><Piece type={p.type} color={p.color}/></span>
+            : s===to && slide ? <span key={room.moves.length} className="ch-move" style={{"--dx":slide.dx,"--dy":slide.dy} as React.CSSProperties}><Piece type={p.type} color={p.color}/></span>
             : <Piece type={p.type} color={p.color}/>)}
           {i%8===0 && <small>{s[1]}</small>}{i>=56 && <small className="file">{s[0]}</small>}
         </button>;

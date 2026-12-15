@@ -9,11 +9,16 @@
 .ch-square.last-to{background-image:linear-gradient(#ffc21ac4,#ffc21ac4);box-shadow:inset 0 0 0 4px #d46a00;z-index:2}
 .ch-move{position:absolute;inset:0;z-index:2;animation:ch-slide .8s cubic-bezier(.25,.8,.3,1)}
 @keyframes ch-slide{from{transform:translate(calc(var(--dx)*100%),calc(var(--dy)*100%)) scale(1.15)}70%{transform:translate(0,0) scale(1.15)}to{transform:none}}
-@media (prefers-reduced-motion:reduce){.ch-move{animation:none}}
+/* coup joué par l'élève : la pièce part tout de suite vers la case choisie, sans attendre le serveur */
+.ch-square.going{z-index:4}
+.ch-go{position:absolute;inset:0;z-index:4;animation:ch-go .35s cubic-bezier(.3,.7,.4,1) forwards}
+@keyframes ch-go{to{transform:translate(calc(var(--dx)*100%),calc(var(--dy)*100%)) scale(1.1)}}
+.ch-square.taken .ch-piece{opacity:.25;transition:opacity .3s}
+@media (prefers-reduced-motion:reduce){.ch-move,.ch-go{animation:none}}
 .ch-square.chosen,.ch-square:focus-visible{background:#ffcb54;box-shadow:inset 0 0 0 3px #734618}
 .ch-square.check{background:#ff7261}
 .ch-piece{display:block;width:100%;height:auto;aspect-ratio:1;object-fit:contain;user-select:none;-webkit-user-drag:none}
-.ch-square .ch-piece{position:absolute;width:94%;height:94%;inset:3%;filter:drop-shadow(0 2px 1px #43150c60);pointer-events:none}
+.ch-square .ch-piece{position:absolute;width:98%;height:98%;inset:1%;filter:drop-shadow(0 2px 1px #43150c60);pointer-events:none}
 /* écran de victoire (2 s après la fin) avec feu d'artifice par-dessus */
 .ch-win{position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:16px;background:#0d0c1ccc;animation:ch-fade .6s ease-out}
 .ch-win figure{margin:0;width:min(94vw,760px);text-align:center;animation:ch-pop .7s cubic-bezier(.2,1.4,.4,1)}
