@@ -12,6 +12,7 @@ export default function Menu() {
   return <RoomList slug="chess" title={t("Échecs", "Chess")} hosting={{min:2,max:2,def:2}} solo={<Solo/>}
     rules={<div className="stack">
       <h2>{t("Les échecs", "Chess")}</h2>
+      <p>{t("Les blancs sont les chiens, les noirs sont les chats.", "White are the dogs, black are the cats.")}</p>
       <p>{t("Les blancs commencent. Touche une pièce puis un point vert pour la déplacer ou un cercle rouge pour capturer. Pour gagner, attaque le roi sans lui laisser de défense.", "White starts. Tap a piece, then a green dot to move or a red ring to capture. Checkmate the king to win.")}</p>
       {(["k","q","r","b","n","p"] as PieceSymbol[]).map((type,i)=><div className="row" key={type}>
         <div style={{width:50}}><Piece type={type} color="w"/></div>

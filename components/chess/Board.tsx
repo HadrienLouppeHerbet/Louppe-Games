@@ -3,7 +3,9 @@ import { useEffect, useMemo, useState } from "react";
 import { api } from "@/lib/client";
 import { Chess, SQUARES, type Square, type Move } from "chess.js";
 import type { RoomView } from "@/lib/chess/logic";
+import { victoryImage } from "@/lib/chess/victory";
 import Piece, { names } from "./Piece";
+import Fireworks from "./Fireworks";
 import "./board.css";
 
 type Act = (b: Record<string, unknown>) => Promise<void>;
@@ -21,6 +23,14 @@ export default function Board({room, act}: {room: RoomView; act?: Act}) {
   const checked = pos.inCheck();
   const winner = room.players.find(p => p.id === room.winner);
   const thinking = room.botIn !== null && room.phase === "play";
+  // fin de partie gagnée : écran de victoire et feu d'artifice 2 s après « Échec et mat »
+  const trophy = room.phase === "end" ? victoryImage(room.players, room.winner) : null;
+  const [party, setParty] = useState(false);
+  useEffect(() => {
+    if (!trophy) return setParty(false);
+    const t = setTimeout(() => setParty(true), 2000);
+    return () => clearTimeout(t);
+  }, [trophy]);
   // contre le robot : redemander la salle quand son temps de réflexion est passé
   useEffect(() => {
     if (room.botIn === null || !act) return;
@@ -93,6 +103,14 @@ export default function Board({room, act}: {room: RoomView; act?: Act}) {
       </div>}
     </div>
     {player(flip ? 1 : 0)}
+    {party && trophy && <div className="ch-win" role="dialog" aria-label="Victoire" onClick={()=>setParty(false)}>
+      <figure>
+        <img src={trophy} alt={(winner?.name ?? "") + " gagne"}/>
+        <figcaption>{winner?.name} gagne · {room.reason}</figcaption>
+        <button type="button" className="btn" onClick={()=>setParty(false)}>Voir l'échiquier</button>
+      </figure>
+      <Fireworks/>
+    </div>}
     {error && <div className="error">{error}</div>}
     <div className="ch-tip">{picked ? names[pos.get(picked)!.type] + " · " + (options.length ? "Choisis une case marquée" : "Aucun déplacement possible") :
       lastText ? "Dernier coup · " + lastText : room.phase==="play" && mine ? "Touche une pièce pour voir ses déplacements." : ""}</div>

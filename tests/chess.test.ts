@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Chess } from "chess.js";
 import {createRoom,createSolo,join,play,resign,robot,robotTurn,ROBOT_DELAY,start,view} from "../lib/chess/logic.ts";
+import {victoryImage} from "../lib/chess/victory.ts";
 import {expected,rankingPoints,ratingAfter} from "../lib/chess/elo.ts";
 
 function duel(){
@@ -75,4 +76,15 @@ test("niveau Elo et points du classement selon l'écart de niveau",()=>{
   assert.equal(ratingAfter(1000,1000,"win"),1016);
   assert.equal(ratingAfter(1000,1000,"lose"),984);
   assert.ok(ratingAfter(900,1300,"win")-900>ratingAfter(1300,900,"win")-1300);
+});
+
+test("écran de victoire : normal, ou « Cheh Chloé » si Hadrien bat Chloé", () => {
+  const h = {id:"h",name:"Hadrien Louppe-Herbet"}, c = {id:"c",name:"chloé ouvier"}, x = {id:"x",name:"Léo"};
+  assert.equal(victoryImage([x,c],"x"), "/chess/victoire/normal-blancs.webp");
+  assert.equal(victoryImage([x,c],"c"), "/chess/victoire/normal-noirs.webp");
+  assert.equal(victoryImage([x,c],null), null);
+  assert.equal(victoryImage([h,c],"h"), "/chess/victoire/cheh-blancs.webp");
+  assert.equal(victoryImage([c,{...h,name:"HADRIEN LOUPPE HERBET"}],"h"), "/chess/victoire/cheh-noirs.webp");
+  assert.equal(victoryImage([h,c],"c"), "/chess/victoire/normal-noirs.webp");
+  assert.equal(victoryImage([h,x],"h"), "/chess/victoire/normal-blancs.webp");
 });
