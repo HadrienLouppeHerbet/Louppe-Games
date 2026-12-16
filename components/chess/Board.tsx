@@ -6,6 +6,7 @@ import type { RoomView } from "@/lib/chess/logic";
 import { victoryImage } from "@/lib/chess/victory";
 import Piece, { names } from "./Piece";
 import Fireworks from "./Fireworks";
+import Material from "./Material";
 import "./board.css";
 
 type Act = (b: Record<string, unknown>) => Promise<void>;
@@ -17,13 +18,20 @@ export default function Board({room, act, screen}: {room: RoomView; act?: Act; s
   const [busy, wait] = useState(false);
   const [error, report] = useState("");
   // coup en cours d'envoi : la pièce glisse déjà vers sa case
-  const [going, go] = useState<{from: Square; to: Square} | null>(null);
+  const [going, go] = useState<{from: Square; to: Square; rook?: [Square, Square]} | null>(null);
   const [glided, setGlided] = useState(-1); // ce coup-là a déjà glissé : pas de 2e animation
   const flip = !!room.me && room.players[1]?.id === room.me.id;
   const order = flip ? [...SQUARES].reverse() : SQUARES;
   const active = room.players[pos.turn() === "w" ? 0 : 1];
   const mine = !!act && room.phase === "play" && !!room.me && room.me.id === active?.id;
   const options = useMemo(() => picked && mine ? pos.moves({square:picked,verbose:true}) : [], [picked,mine,pos]);
+  // roques possibles pour le roi choisi : point sur la case d'arrivée du roi (comme ses autres coups) et rond sur la tour ;
+  // toucher l'une ou l'autre fait le roque
+  const castles = options.filter(m => m.flags.includes("k") || m.flags.includes("q"));
+  const rookOf = (m: {from: string; flags: string}): [Square, Square] => {
+    const row = m.from[1], king = m.flags.includes("k");
+    return [(king ? "h" : "a") + row, (king ? "f" : "d") + row] as [Square, Square];
+  };
   const checked = pos.inCheck();
   const winner = room.players.find(p => p.id === room.winner);
   const thinking = room.botIn !== null && room.phase === "play";
@@ -54,7 +62,12 @@ export default function Board({room, act, screen}: {room: RoomView; act?: Act; s
   const slide = from && to && glided !== room.moves.length ? { dx: at(from) % 8 - at(to) % 8, dy: Math.floor(at(from) / 8) - Math.floor(at(to) / 8) } : null;
   const moved = to ? pos.get(to as Square) : undefined;
   const mover = room.moves.length ? room.players[(room.moves.length - 1) % 2] : undefined;
-  const lastText = moved && mover ? `${mover.bot ? "Le robot" : mover.name} : ${names[moved.type]} ${from} → ${to}` : "";
+  const san = room.moves[room.moves.length - 1] ?? "";
+  const castled = san.startsWith("O-O-O") ? "Grand roque" : san.startsWith("O-O") ? "Petit roque" : "";
+  // au roque, la tour glisse aussi
+  const lastRook = castled && from ? rookOf({from, flags: castled === "Petit roque" ? "k" : "q"}) : null;
+  const rookSlide = lastRook && slide ? { dx: at(lastRook[0]) % 8 - at(lastRook[1]) % 8, dy: 0 } : null;
+  const lastText = moved && mover ? `${mover.bot ? "Le robot" : mover.name} : ${castled || `${names[moved.type]} ${from} → ${to}`}` : "";
   async function send(body: Record<string,unknown>) {
     if (!act || busy) return;
     wait(true); report(""); pick(null); promote([]);
@@ -63,12 +76,14 @@ export default function Board({room, act, screen}: {room: RoomView; act?: Act; s
     finally { wait(false); go(null); }
   }
   function move(m: Move) {
-    go({from:m.from, to:m.to}); setGlided(room.moves.length + 1);
+    go({from:m.from, to:m.to, rook: m.flags.includes("k") || m.flags.includes("q") ? rookOf(m) : undefined}); setGlided(room.moves.length + 1);
     return send({action:"move", from:m.from, to:m.to, promotion:m.promotion, ply:room.moves.length});
   }
   function tap(s: Square) {
     if (!mine || busy || promo.length) return;
-    const legal = options.filter(m => m.to === s);
+    // roi choisi puis sa tour touchée : roque de ce côté
+    const castle = castles.find(m => rookOf(m)[0] === s);
+    const legal = castle ? [castle] : options.filter(m => m.to === s);
     if (legal.length > 1) promote(legal);
     else if (legal.length) void move(legal[0]);
     else pick(s !== picked && pos.get(s)?.color === pos.turn() ? s : null);
@@ -85,19 +100,24 @@ export default function Board({room, act, screen}: {room: RoomView; act?: Act; s
   return <section className={"ch-table" + (screen ? " ch-screen" : "")}>
     <div className="ch-status" role="status">{room.phase === "end" ? (winner ? winner.name + " gagne · " : "Partie nulle · ") + room.reason :
       busy ? "Coup en cours…" : (checked ? "Échec ! " : "") + (mine ? "À toi de jouer" : thinking ? "Le robot réfléchit…" : "Au tour de " + active?.name)}</div>
+    {/* score en direct : valeur des pièces de chaque camp */}
+    {room.phase !== "lobby" && <Material room={room}/>}
     {player(flip ? 0 : 1)}
     <div className="ch-board" aria-label="Échiquier">
       {order.map((s,i) => {
         const p = pos.get(s);
         const legal = options.find(m=>m.to===s);
-        const glide = going && going.from === s && p ? { dx: at(going.to) % 8 - i % 8, dy: Math.floor(at(going.to) / 8) - Math.floor(i / 8) } : null;
+        const rookCastle = castles.some(m => rookOf(m)[0] === s);
+        const dest = going && p ? going.from === s ? going.to : going.rook?.[0] === s ? going.rook[1] : null : null;
+        const glide = dest ? { dx: at(dest) % 8 - i % 8, dy: Math.floor(at(dest) / 8) - Math.floor(i / 8) } : null;
         const label = p ? names[p.type] + (p.color==="w" ? " · blancs" : " · noirs") : "vide";
         return <button type="button" key={s} onClick={()=>tap(s)}
-          aria-label={s+" · "+label+(legal ? legal.captured ? " · prise possible" : " · déplacement possible" : "")}
+          aria-label={s+" · "+label+(legal ? legal.captured ? " · prise possible" : " · déplacement possible" : rookCastle ? " · roque possible" : "")}
           aria-pressed={picked===s} disabled={!mine || busy || !!promo.length}
           className={["ch-square",(Math.floor(i/8)+i)%2 ? "wood" : "",s===from ? "last-from" : "",s===to ? "last-to" : "", picked===s ? "chosen" : "",
-            checked && p?.type==="k" && p.color===pos.turn() ? "check" : "",legal ? legal.captured ? "capture" : "target" : "", glide ? "going" : "", going?.to===s ? "taken" : ""].join(" ")}>
+            checked && p?.type==="k" && p.color===pos.turn() ? "check" : "",legal ? legal.captured ? "capture" : "target" : "", rookCastle ? "castle" : "", glide ? "going" : "", going?.to===s ? "taken" : ""].join(" ")}>
           {p && (glide ? <span className="ch-go" style={{"--dx":glide.dx,"--dy":glide.dy} as React.CSSProperties}><Piece type={p.type} color={p.color}/></span>
+            : s===lastRook?.[1] && rookSlide ? <span key={"r"+room.moves.length} className="ch-move" style={{"--dx":rookSlide.dx,"--dy":rookSlide.dy} as React.CSSProperties}><Piece type={p.type} color={p.color}/></span>
             : s===to && slide ? <span key={room.moves.length} className="ch-move" style={{"--dx":slide.dx,"--dy":slide.dy} as React.CSSProperties}><Piece type={p.type} color={p.color}/></span>
             : <Piece type={p.type} color={p.color}/>)}
           {i%8===0 && <small>{s[1]}</small>}{i>=56 && <small className="file">{s[0]}</small>}
@@ -119,7 +139,7 @@ export default function Board({room, act, screen}: {room: RoomView; act?: Act; s
       <Fireworks/>
     </div>}
     {error && <div className="error">{error}</div>}
-    <div className="ch-tip">{picked ? names[pos.get(picked)!.type] + " · " + (options.length ? "Choisis une case marquée" : "Aucun déplacement possible") :
+    <div className="ch-tip">{picked ? names[pos.get(picked)!.type] + " · " + (options.length ? castles.length ? "Choisis une case marquée, ou touche ta tour pour roquer" : "Choisis une case marquée" : "Aucun déplacement possible") :
       lastText ? "Dernier coup · " + lastText : room.phase==="play" && mine ? "Touche une pièce pour voir ses déplacements." : ""}</div>
     {!screen && <div className="row">
       {room.moves.length>0 && <details><summary>Coups ({room.moves.length})</summary>

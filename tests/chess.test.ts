@@ -88,3 +88,18 @@ test("écran de victoire : normal, ou « Cheh Chloé » si Hadrien bat Chloé", 
   assert.equal(victoryImage([h,c],"c"), "/chess/victoire/normal-noirs.webp");
   assert.equal(victoryImage([h,x],"h"), "/chess/victoire/normal-blancs.webp");
 });
+
+test("Échecs : score en direct (valeur des pièces de chaque camp, pièces perdues)", async () => {
+  const { material } = await import("../lib/chess/material.ts");
+  const start = material("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
+  assert.deepEqual([start.w, start.b, start.lostW.length, start.lostB.length], [39, 39, 0, 0]);
+  // les noirs ont perdu leur dame et un pion, les blancs un cavalier
+  const m = material("rnb1kbnr/ppp1pppp/8/8/8/8/PPPPPPPP/R1BQKBNR w KQkq - 0 1");
+  assert.deepEqual([m.w, m.b], [36, 29]);
+  assert.deepEqual(m.lostW, ["n"]);
+  assert.deepEqual(m.lostB, ["q", "p"]);
+  // promotion : une deuxième dame blanche à la place d'un pion
+  const promo = material("4k3/8/8/8/8/8/8/Q2QK3 w - - 0 1");
+  assert.equal(promo.w, 18);
+  assert.equal(promo.lostW.filter((k) => k === "q").length, 0);
+});
