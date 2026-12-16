@@ -71,14 +71,18 @@ export const TUNING = {
   dogSpeed: 150,
   dogRadius: 8,
   sheepRadius: 8,
-  sheepSpeed: 72,
+  sheepSpeed: 90,
   /** rayon d'influence du chien sur les brebis */
   fleeRadius: 105,
   barkRadius: 150,
   /** brebis qui fuit : rejoint les congénères à moins de tant de pixels… */
-  flockRadius: 130,
+  flockRadius: 170,
   /** …avec cette part de sa direction (le reste : à l'opposé du chien) */
-  flockPull: 0.65,
+  flockPull: 0.8,
+  /** part de la direction des brebis qui courent déjà (suivre le groupe) */
+  followPull: 0.45,
+  /** amplitude des petits pas au hasard quand elle broute */
+  wander: 0.12,
   barkBoost: 1.5,
   /** chien collé à la brebis (centres à moins de tant de pixels) : elle accélère un moment */
   sprintRadius: 30,
@@ -836,8 +840,8 @@ export function step(g: Game, inputs: Input[]): GameEvent[] {
       // direction des brebis qui courent déjà
       const al = len(avx, avy);
       const lx = an && al > 1e-6 ? avx / al : 0, ly = an && al > 1e-6 ? avy / al : 0;
-      dx = (fx * (1 - T.flockPull) + px * T.flockPull * w + lx * 0.3) * fear;
-      dy = (fy * (1 - T.flockPull) + py * T.flockPull * w + ly * 0.3) * fear;
+      dx = (fx * (1 - T.flockPull) + px * T.flockPull * w + lx * T.followPull) * fear;
+      dy = (fy * (1 - T.flockPull) + py * T.flockPull * w + ly * T.followPull) * fear;
       // garder une vitesse de fuite à peu près égale, quel que soit le mélange
       const m2 = len(dx, dy);
       if (m2 > 1e-6 && m2 < fear * 0.8) {
@@ -857,8 +861,8 @@ export function step(g: Game, inputs: Input[]): GameEvent[] {
       s.wy = moveNow ? ay / dist : 0;
     }
     if (fear < 0.05) {
-      dx += s.wx * 0.18;
-      dy += s.wy * 0.18;
+      dx += s.wx * T.wander;
+      dy += s.wy * T.wander;
     }
     if (s.state === "free") {
       // s'écarter des murs : la fuite glisse le long de l'obstacle au lieu de s'y coller
