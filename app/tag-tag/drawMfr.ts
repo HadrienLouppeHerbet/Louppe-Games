@@ -19,7 +19,7 @@ import { ZONE_MAP } from "@/lib/tagtag/maps/zone";
 import { ZONE } from "@/lib/tagtag/maps/zoneData";
 import { BODY, runners } from "./persos";
 
-const SPAN = 300; // largeur de carte visible à l'écran (unités)
+const SPAN = 300; // carte visible sur le plus petit côté de l'écran (unités) : même surface en portrait et en paysage
 type Obj = CarteObject;
 /** arbre en deux images : tronc (dessiné à sa profondeur) et feuillage (transparent quand un joueur passe dessous) */
 type Tree = Obj & { trunkAsset: string; foliageAsset: string; crownBottom: number };
@@ -139,10 +139,10 @@ const layeredRenderer = (CARTE: Carte, M: BuildingsMap, BASE: string) => (canvas
       zone = me.z;
     }
 
-    const k = w / SPAN,
-      vw = SPAN,
+    const k = Math.min(w, h) / SPAN,
+      vw = w / k,
       vh = h / k;
-    const cx = Math.max(Math.min(me.x, S - vw / 2), vw / 2),
+    const cx = S > vw ? Math.max(Math.min(me.x, S - vw / 2), vw / 2) : S / 2,
       cy = S > vh ? Math.max(Math.min(me.y - HERO / 2, S - vh / 2), vh / 2) : S / 2;
     const box: [number, number, number, number] = [cx - vw / 2, cy - vh / 2, vw, vh];
     c.fillStyle = inside ? "#0d1a29" : "#2f5131";
@@ -300,7 +300,7 @@ const layeredRenderer = (CARTE: Carte, M: BuildingsMap, BASE: string) => (canvas
     }
 
     // mini-carte : plan du niveau actif, sa propre position et les portes
-    const size = w * 0.31,
+    const size = Math.min(w, h) * 0.31,
       z = size / S,
       mx = w - size - 18,
       my = h - size - 30;

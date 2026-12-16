@@ -191,7 +191,8 @@ export function renderer(canvas: HTMLCanvasElement) {
       canvas.height = Math.round(h * d);
     }
     c.setTransform(d, 0, 0, d, 0, 0);
-    const scale = w / 450;
+    // le plus petit côté de l'écran montre 450 unités : même surface visible en portrait, en paysage et sur PC
+    const scale = Math.min(w, h) / 450;
     if (round !== r.round) {
       pos.clear();
       round = r.round;
@@ -255,8 +256,9 @@ export function renderer(canvas: HTMLCanvasElement) {
       }
     }
     c.restore();
-    const size = w * 0.31,
-      z = size / W;
+    const size = Math.min(w, h) * 0.31,
+      z = size / W,
+      half = w / scale / 2;
     c.save();
     c.translate(w - size - 18, h - (size * H) / W - 30);
     box("#16333ee6", -6, -6, size + 12, H * z + 12, 12);
@@ -273,9 +275,9 @@ export function renderer(canvas: HTMLCanvasElement) {
     c.strokeStyle = "white";
     c.lineWidth = 1;
     c.strokeRect(
-      Math.max(0, me.x - 225) * z,
+      Math.max(0, me.x - half) * z,
       Math.max(0, me.y - h / scale / 2) * z,
-      (Math.min(W, me.x + 225) - Math.max(0, me.x - 225)) * z,
+      (Math.min(W, me.x + half) - Math.max(0, me.x - half)) * z,
       (Math.min(H, me.y + h / scale / 2) - Math.max(0, me.y - h / scale / 2)) * z,
     );
     for (const p of ps.sort((a, b) => Number(a.n === r.cat) - Number(b.n === r.cat))) {

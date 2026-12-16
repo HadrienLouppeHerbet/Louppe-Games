@@ -348,6 +348,9 @@ function Arena({ frame, send, message }: { frame: Frame; send: (m: object) => vo
     stick = useRef({ x: 0, y: 0 }),
     [joy, setJoy] = useState<{ id: number; ox: number; oy: number; dx: number; dy: number } | null>(null);
   latest.current = frame;
+  // écran tactile : joystick sous le doigt ; PC : clavier seulement, comme Dog Shepherd
+  const [touch, setTouch] = useState(true);
+  useEffect(() => setTouch(window.matchMedia("(pointer: coarse)").matches), []);
   const { room: r, me, now } = frame;
   const cat = r.players.find((p) => p.n === r.cat),
     self = r.players.find((p) => p.n === me)!;
@@ -429,11 +432,11 @@ function Arena({ frame, send, message }: { frame: Frame; send: (m: object) => vo
   const paused =
     message || (r.players.some((p) => p.away) ? t("Pause · reconnexion…", "Paused · reconnecting…") : "");
   return (
-    <div className="ttFull">
+    <div className={"ttFull" + (touch ? "" : " ttPc")}>
       <div className="ttArena">
         <canvas ref={canvas} />
         {/* toute la zone de jeu sert à poser le doigt du joystick */}
-        <div className="ttTouch" onPointerDown={joyDown} onPointerMove={joyMove} onPointerUp={joyEnd} onPointerCancel={joyEnd} />
+        {touch && <div className="ttTouch" onPointerDown={joyDown} onPointerMove={joyMove} onPointerUp={joyEnd} onPointerCancel={joyEnd} />}
         {joy && (
           <div className="ttJoy" style={{ left: joy.ox - JOY_R, top: joy.oy - JOY_R, width: JOY_R * 2, height: JOY_R * 2 }}>
             <div style={{ transform: `translate(${joy.dx}px, ${joy.dy}px)` }} />
@@ -474,7 +477,7 @@ function Arena({ frame, send, message }: { frame: Frame; send: (m: object) => vo
                 <>
                   {t("Départ dans ", "Starting in ")}
                   {left}
-                  <small>{t("Pose le doigt où tu veux, ou flèches / ZQSD", "Touch anywhere, or arrows / WASD")}</small>
+                  <small>{touch ? t("Pose le doigt où tu veux pour bouger", "Touch anywhere to move") : t("Flèches ou ZQSD pour bouger", "Arrow keys or WASD to move")}</small>
                 </>
               ) : (
                 <>
@@ -488,6 +491,7 @@ function Arena({ frame, send, message }: { frame: Frame; send: (m: object) => vo
           </div>
         )}
       </div>
+      {!touch && <p className="ttKeys">{t("Flèches ou ZQSD : déplacer ton personnage", "Arrow keys or WASD: move your character")}</p>}
     </div>
   );
 }

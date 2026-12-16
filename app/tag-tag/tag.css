@@ -129,11 +129,35 @@
   user-select: none;
   overscroll-behavior: none;
 }
+/* la zone de jeu prend tout l'écran, en portrait comme en paysage (la caméra s'adapte, voir draw.ts) */
 .ttArena {
   position: relative;
-  width: min(100vw, 61dvh);
+  width: 100vw;
   height: 100dvh;
   overflow: hidden;
+}
+/* PC, comme Dog Shepherd : le jeu dans un cadre arrondi, les touches rappelées dessous */
+.ttFull.ttPc {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 12px;
+  place-items: stretch;
+}
+.ttPc .ttArena {
+  width: 100%;
+  height: auto;
+  flex: 1;
+  min-height: 0;
+  border-radius: 12px;
+  box-shadow: 0 10px 30px #00000080;
+}
+.ttKeys {
+  margin: 0;
+  text-align: center;
+  font-size: 14px;
+  font-weight: 600;
+  color: #b5c6e3;
 }
 .ttArena canvas {
   display: block;
@@ -150,7 +174,11 @@
   white-space: nowrap;
 }
 .ttHud {
-  inset: max(12px, env(safe-area-inset-top)) 3% auto;
+  top: max(12px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(94%, 560px);
+  box-sizing: border-box;
   padding: 6px 14px 6px 6px;
   border-radius: 20px;
   font-size: clamp(12px, 3.8vw, 17px);
@@ -188,7 +216,8 @@
   background: #c63730;
 }
 .ttBanner {
-  top: 29%;
+  /* téléphone en paysage (écran bas) : sous l'étiquette du chat */
+  top: max(29%, calc(max(12px, env(safe-area-inset-top)) + 112px));
   font-size: 23px;
   text-align: center;
   padding: 12px 18px;
@@ -205,7 +234,7 @@
 /* boussole du chat : la flèche montre le fuyard le plus proche */
 .ttCompass {
   position: absolute;
-  left: 4%;
+  left: max(4%, calc(env(safe-area-inset-left) + 8px));
   top: calc(max(12px, env(safe-area-inset-top)) + 110px);
   width: 64px;
   height: 64px;
