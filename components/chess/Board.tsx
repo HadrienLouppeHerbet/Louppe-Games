@@ -9,7 +9,8 @@ import Fireworks from "./Fireworks";
 import "./board.css";
 
 type Act = (b: Record<string, unknown>) => Promise<void>;
-export default function Board({room, act}: {room: RoomView; act?: Act}) {
+/** `screen` : écran de classe, l'échiquier en grand à projeter (vue spectateur, sans la liste des coups). */
+export default function Board({room, act, screen}: {room: RoomView; act?: Act; screen?: boolean}) {
   const pos = useMemo(() => new Chess(room.fen), [room.fen]);
   const [picked, pick] = useState<Square | null>(null);
   const [promo, promote] = useState<Move[]>([]);
@@ -81,7 +82,7 @@ export default function Board({room, act}: {room: RoomView; act?: Act}) {
       <small>{e ? `niveau ${e.before} → ${e.after} · +${e.points} pts` : <>{i ? "Noirs" : "Blancs"} {room.phase==="play" && p===active ? " •" : ""}</>}</small>
     </div>;
   }
-  return <section className="ch-table">
+  return <section className={"ch-table" + (screen ? " ch-screen" : "")}>
     <div className="ch-status" role="status">{room.phase === "end" ? (winner ? winner.name + " gagne · " : "Partie nulle · ") + room.reason :
       busy ? "Coup en cours…" : (checked ? "Échec ! " : "") + (mine ? "À toi de jouer" : thinking ? "Le robot réfléchit…" : "Au tour de " + active?.name)}</div>
     {player(flip ? 0 : 1)}
@@ -120,12 +121,12 @@ export default function Board({room, act}: {room: RoomView; act?: Act}) {
     {error && <div className="error">{error}</div>}
     <div className="ch-tip">{picked ? names[pos.get(picked)!.type] + " · " + (options.length ? "Choisis une case marquée" : "Aucun déplacement possible") :
       lastText ? "Dernier coup · " + lastText : room.phase==="play" && mine ? "Touche une pièce pour voir ses déplacements." : ""}</div>
-    <div className="row">
+    {!screen && <div className="row">
       {room.moves.length>0 && <details><summary>Coups ({room.moves.length})</summary>
         <p>{room.moves.map((m,i)=>(i%2===0 ? (1+i/2)+". " : "")+m).join(" ")}</p></details>}
       {room.me && act && room.phase === "play" && <button className="btn small ghost" disabled={busy} onClick={()=>{if(confirm("Abandonner la partie et donner la victoire à ton adversaire ?")) void send({action:"resign"});}}>Abandonner</button>}
       {room.me && act && room.phase==="end" && room.solo && <button className="btn" disabled={busy} onClick={()=>send({action:"replay"})}>Rejouer</button>}
-    </div>
+    </div>}
   </section>;
 }
 
