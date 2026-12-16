@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { rememberChessSet } from "@/components/chess/chessSet";
 
 /** Langue des messages d'erreur renvoyés par le serveur (mise à jour par LangProvider). */
 let apiLang: "en" | "fr" = "fr";
@@ -91,7 +92,7 @@ export function usePoll<T>(fn: (() => Promise<T>) | null, ms: number) {
 }
 
 export type Session = {
-  student: { prenom: string; nom: string; name: string; id?: string; classe?: string; avatar?: import("@/lib/avatar/avatar").AvatarConfig | null; mustChange?: boolean } | null;
+  student: { prenom: string; nom: string; name: string; id?: string; classe?: string; avatar?: import("@/lib/avatar/avatar").AvatarConfig | null; chessSet?: import("@/lib/chess/sets").ChessSet; mustChange?: boolean } | null;
   admin: boolean;
   /** compte formateur ou élève de la classe Formateur : crée et pilote les salles */
   staff: boolean;
@@ -108,6 +109,8 @@ export function useSession() {
     () =>
       api<Session>("/api/session")
         .then((s) => {
+          // thème des pièces d'échecs : celui du compte (élève inscrit)
+          if (s.student?.id) rememberChessSet(s.student.chessSet);
           setSession(s);
           return s;
         })

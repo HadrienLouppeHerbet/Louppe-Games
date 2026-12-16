@@ -1,6 +1,9 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import AvatarView from "@/components/AvatarView";
+import Piece from "@/components/chess/Piece";
+import { rememberChessSet, useChessSet } from "@/components/chess/chessSet";
+import { CHESS_SETS, type ChessSet } from "@/lib/chess/sets";
 import { InstallButton } from "@/components/InstallApp";
 import { LegalLinks } from "@/components/Legal";
 import StudentBar from "@/components/StudentBar";
@@ -178,6 +181,7 @@ function Showcase({ student, avatar, msg, onEdit }: { student: Student; avatar: 
       {msg && <div className="notice small">{msg}</div>}
       {err && <div className="error">{err}</div>}
 
+      <ChessSetCard />
       <InstallButton />
       <PasswordCard />
       <p className="small muted center" style={{ margin: 0 }}>
@@ -350,6 +354,49 @@ function History() {
           </span>
         </div>
       ))}
+    </div>
+  );
+}
+
+/** Thème des pièces d'échecs : enregistré tout de suite sur le compte, utilisé dans toutes les parties d'échecs. */
+function ChessSetCard() {
+  const { t, lang } = useLang();
+  const set = useChessSet();
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  async function choose(next: ChessSet) {
+    if (busy || next === set) return;
+    const before = set;
+    rememberChessSet(next);
+    setBusy(true);
+    setMsg(null);
+    try {
+      await api("/api/profil", { body: { action: "chessSet", set: next } });
+      setMsg({ ok: true, text: t("Pièces enregistrées : tu les verras dans tes parties d'échecs.", "Pieces saved: you'll see them in your chess games.") });
+    } catch (e) {
+      rememberChessSet(before);
+      setMsg({ ok: false, text: (e as Error).message });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="card pf-chess">
+      <h3>♟️ {t("Mes pièces d'échecs", "My chess pieces")}</h3>
+      <div className="pf-chess-sets">
+        {CHESS_SETS.map((s) => (
+          <button key={s.id} type="button" className={`pf-chess-set ${set === s.id ? "active" : ""}`} aria-pressed={set === s.id} disabled={busy} onClick={() => choose(s.id)}>
+            <span className="pf-chess-pieces" aria-hidden="true">
+              <Piece type="k" color="w" set={s.id} />
+              <Piece type="q" color="b" set={s.id} />
+            </span>
+            {lang === "en" ? s.en : s.fr}
+          </button>
+        ))}
+      </div>
+      {msg && <div className={msg.ok ? "notice small" : "error"}>{msg.text}</div>}
     </div>
   );
 }

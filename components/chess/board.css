@@ -50,4 +50,6 @@
 .ch-screen .ch-tip{font-size:1.1em;margin:10px 0 2px}
 .ch-screen .ch-player{padding:8px 4px}
 .ch-screen .ch-player i{width:.9em;height:.9em}
+.screen-set{display:inline-flex;align-items:center;gap:6px;font-size:.9rem}
+.screen-set select{width:auto;padding:4px 8px}
 .ch-screen .ch-square small{font-size:clamp(10px,1.8svh,20px)}

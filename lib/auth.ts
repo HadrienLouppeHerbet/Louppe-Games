@@ -1,6 +1,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import type { AvatarConfig } from "./avatar/avatar.ts";
+import type { ChessSet } from "./chess/sets.ts";
 import { getSchool, isStaffClass } from "./school.ts";
 import { kv } from "./store.ts";
 import { verifyTotp } from "./totp.ts";
@@ -95,6 +96,8 @@ export type Student = {
   id?: string;
   classe?: string;
   avatar?: AvatarConfig | null;
+  /** thème des pièces d'échecs (élève inscrit) */
+  chessSet?: ChessSet;
   /** mot de passe réinitialisé par le formateur : à changer avant de jouer */
   mustChange?: boolean;
 };
@@ -141,7 +144,7 @@ export async function currentStudent(): Promise<Student | null> {
     const st = school.students.find((x) => x.id === regId);
     if (st) {
       const classe = school.classes.find((c) => c.id === st.classId)?.name;
-      return { prenom: st.prenom, nom: st.nom, name: st.name, id: st.id, classe, avatar: st.avatar, ...(st.mustChange ? { mustChange: true } : {}) };
+      return { prenom: st.prenom, nom: st.nom, name: st.name, id: st.id, classe, avatar: st.avatar, ...(st.chessSet ? { chessSet: st.chessSet } : {}), ...(st.mustChange ? { mustChange: true } : {}) };
     }
   }
   const raw = jar.get(STUDENT_COOKIE)?.value;

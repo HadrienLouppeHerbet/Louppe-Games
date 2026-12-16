@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ANIMALS, cleanAvatar, DEFAULT_AVATAR, fitFor, HATS, isLegacyAvatar, randomAvatar } from "../lib/avatar/avatar.ts";
 import { existsSync } from "node:fs";
-import { changePassword, checkStudentPassword, rawSchool, createClass, deleteClass, deleteStudent, findStudent, publicList, register, renameStudent, resetPassword, setAvatar, setNewPassword } from "../lib/school.ts";
+import { changePassword, checkStudentPassword, rawSchool, createClass, deleteClass, deleteStudent, findStudent, publicList, register, renameStudent, resetPassword, setAvatar, setChessSet, setNewPassword } from "../lib/school.ts";
 
 test("classes, registration, passwords", async () => {
   const c = await createClass("4e A");
@@ -50,6 +50,10 @@ test("classes, registration, passwords", async () => {
   await assert.rejects(() => setAvatar(st.id, { animal: "../../etc", hat: null }));
   const a = randomAvatar();
   assert.deepEqual(await setAvatar(st.id, a), cleanAvatar(a));
+  // thème des pièces d'échecs : seulement un des thèmes connus, gardé sur la fiche
+  await assert.rejects(() => setChessSet(st.id, "../../etc"), /inconnu/);
+  assert.equal(await setChessSet(st.id, "sorciers"), "sorciers");
+  assert.equal((await findStudent(st.id))!.chessSet, "sorciers");
 });
 
 test("old plain-text records are encrypted on first read", async () => {

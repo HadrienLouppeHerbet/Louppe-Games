@@ -5,6 +5,7 @@
  */
 import { randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { cleanAvatar, isLegacyAvatar, randomAvatar, type AvatarConfig } from "./avatar/avatar.ts";
+import { isChessSet, type ChessSet } from "./chess/sets.ts";
 import { decrypt, dedicatedKey, encrypt } from "./crypto.ts";
 import { GameError } from "./imposter/logic.ts";
 import { kv, withLock } from "./store.ts";
@@ -19,6 +20,8 @@ export type Registered = {
   salt: string;
   hash: string;
   avatar: AvatarConfig | null;
+  /** thème des pièces d'échecs (absent : thème par défaut) */
+  chessSet?: ChessSet;
   createdAt: number;
   /** mot de passe réinitialisé par le formateur (RESET_PASSWORD) : à changer à la prochaine connexion */
   mustChange?: boolean;
@@ -262,6 +265,17 @@ export async function register(student: { prenom: string; nom: string; name: str
     const st: Registered = { id: newId(), ...student, classId, ...hashPassword(password), avatar: null, createdAt: Date.now() };
     s.students.push(st);
     return st;
+  });
+}
+
+/** Thème des pièces d'échecs choisi sur le profil. */
+export async function setChessSet(id: string, set: unknown) {
+  if (!isChessSet(set)) throw new GameError("Thème de pièces inconnu.");
+  return mutate((s) => {
+    const st = s.students.find((x) => x.id === id);
+    if (!st) throw new GameError("Élève introuvable.");
+    st.chessSet = set;
+    return set;
   });
 }
 

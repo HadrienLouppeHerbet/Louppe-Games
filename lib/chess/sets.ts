@@ -1,0 +1,20 @@
+/**
+ * Thèmes de pièces d'échecs, au choix de chaque élève (page profil).
+ * Chacun voit ses pièces dans son thème ; l'adversaire voit les siennes dans le sien.
+ * Images : public/chess/pieces (chiens et chats, thème par défaut) et public/chess/sets/<thème>/<couleur><pièce>.webp.
+ */
+export const CHESS_SETS = [
+  { id: "animaux", fr: "Chiens et chats", en: "Dogs and cats" },
+  { id: "classique", fr: "Classique", en: "Classic" },
+  { id: "minimaliste", fr: "Minimaliste", en: "Minimalist" },
+  { id: "sorciers", fr: "Sorciers", en: "Wizards" },
+] as const;
+
+export type ChessSet = (typeof CHESS_SETS)[number]["id"];
+export const DEFAULT_SET: ChessSet = "animaux";
+
+export const isChessSet = (v: unknown): v is ChessSet => CHESS_SETS.some((s) => s.id === v);
+
+/** Image d'une pièce : couleur « w » ou « b », pièce « k q r b n p ». */
+export const pieceSrc = (set: ChessSet, color: string, type: string) =>
+  set === "animaux" ? `/chess/pieces/${color}${type}.webp` : `/chess/sets/${set}/${color}${type}.webp`;
