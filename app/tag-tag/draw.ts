@@ -182,7 +182,8 @@ export function renderer(canvas: HTMLCanvasElement) {
   const draw = runners();
   const pos = new Map<number, { x: number; y: number; j: number }>();
   let round = 0;
-  return (r: View, id: number, time: number, now: number, en: boolean) => {
+  /** `watch` : écran de classe du formateur, le joueur suivi porte son prénom (pas « TOI ») */
+  return (r: View, id: number, time: number, now: number, en: boolean, watch = false) => {
     const w = canvas.clientWidth,
       h = canvas.clientHeight,
       d = Math.min(devicePixelRatio, 2);
@@ -240,7 +241,7 @@ export function renderer(canvas: HTMLCanvasElement) {
       c.textAlign = "center";
       const label =
         (cat ? (en ? "IT · " : "CHAT · ") : "") +
-        (self ? (en ? "YOU" : "TOI") : p.name.split(" ")[0].slice(0, 11));
+        (self && !watch ? (en ? "YOU" : "TOI") : p.name.split(" ")[0].slice(0, 11));
       const len = c.measureText(label).width + 18;
       box("#fff9dc", x - len / 2 - 2, y - 81, len + 4, 26, 12);
       box(clr, x - len / 2, y - 79, len, 22, 10);

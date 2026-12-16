@@ -7,6 +7,26 @@ import { botInput } from "./bots.ts";
 import { recordTagGame } from "./record.ts";
 
 type Session = { user: TicketUser; ws: WebSocket; room?: Room; p?: Player };
+/**
+ * Formateur spectateur (espace formateur, écran de classe) : il ne joue pas et ne prend pas de place.
+ * Sans salle : il reçoit la liste de toutes les salles ; avec une salle, la vue du joueur suivi (`follow`),
+ * exactement ce que ce joueur voit (mêmes murs, même champ de vision).
+ */
+type Watcher = { ws: WebSocket; code?: string; follow: number };
+/** Ticket de spectateur : signé par le site pour un formateur seulement (app/api/tag-tag/watch). */
+export const isWatchTicket = (u: TicketUser) => u.staff && u.id.startsWith("watch:");
+
+/** Résumé d'une salle pour l'espace formateur. */
+export const roomSummary = (r: Room) => ({
+  code: r.code,
+  map: r.map,
+  phase: r.phase,
+  round: r.round,
+  rounds: r.rounds,
+  seconds: r.seconds,
+  cap: r.cap,
+  players: r.players.map((p) => ({ n: p.n, name: p.name, pts: p.pts, bot: !!p.bot, away: !!p.away })),
+});
 
 /** Ajoute un robot à la première place libre (salon de test ou onglet « Robots »). */
 function addBot(r: Room) {
@@ -20,6 +40,7 @@ export function tagServer() {
   const server = new WebSocketServer({ noServer: true, maxPayload: 4096 });
   const rooms = new Map<string, Room>(),
     users = new Map<string, Session>(),
+    watchers = new Set<Watcher>(),
     controls = new WeakMap<Room, Map<number, Input>>(),
     /** place du joueur → identifiant de compte, pour les points de fin de partie (jamais envoyé aux navigateurs) */
     accounts = new WeakMap<Room, Map<number, string>>();
@@ -61,6 +82,7 @@ export function tagServer() {
   }
   server.on("connection", (ws) => {
     let s: Session | undefined,
+      w: Watcher | undefined,
       at = Date.now(),
       count = 0,
       lastAction = 0;
@@ -82,9 +104,25 @@ export function tagServer() {
         return;
       }
       if (!m || typeof m !== "object") return;
+      if (w) {
+        // spectateur : choisir une salle (null : retour à la liste), puis le joueur à suivre
+        if (m.t === "watch") {
+          w.code = typeof m.code === "string" && rooms.has(m.code) ? m.code : undefined;
+          w.follow = -1;
+          if (m.code && !w.code) send(ws, { gone: true });
+        } else if (m.t === "follow" && Number.isInteger(m.n)) w.follow = m.n;
+        return;
+      }
       if (!s) {
         const user = readTicket(m.ticket);
         if (!user) return ws.close(4003);
+        if (isWatchTicket(user)) {
+          clearTimeout(timeout);
+          w = { ws, follow: -1 };
+          watchers.add(w);
+          send(ws, { ok: true, watch: true });
+          return;
+        }
         s = users.get(user.id);
         if (s) {
           s.ws.close(4001);
@@ -184,6 +222,7 @@ export function tagServer() {
     });
     ws.on("close", () => {
       clearTimeout(timeout);
+      if (w) watchers.delete(w);
       if (!s || s.ws !== ws) return;
       if (s.p) s.p.away = Date.now();
       else users.delete(s.user.id);
@@ -223,6 +262,20 @@ export function tagServer() {
         // chacun ne reçoit que les positions des joueurs qu'il voit
         if (s.room.phase === "play" || tick % 8 === 0) send(s.ws, { room: view(s.room, s.p!.n), me: s.p!.n, now });
       } else if (tick % 12 === 0) send(s.ws, { list });
+    }
+    for (const v of watchers) {
+      const r = v.code ? rooms.get(v.code) : undefined;
+      if (v.code && !r) {
+        v.code = undefined;
+        send(v.ws, { gone: true });
+      }
+      if (!r) {
+        if (tick % 12 === 0) send(v.ws, { rooms: [...rooms.values()].map(roomSummary) });
+        continue;
+      }
+      // joueur suivi parti : le premier joueur présent
+      if (!r.players.some((p) => p.n === v.follow)) v.follow = (r.players.find((p) => !p.away) ?? r.players[0]).n;
+      if (r.phase === "play" || tick % 8 === 0) send(v.ws, { room: view(r, v.follow), me: v.follow, now, watch: roomSummary(r) });
     }
   }, 25);
   const alive = new WeakSet<WebSocket>();

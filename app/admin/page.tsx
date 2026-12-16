@@ -8,14 +8,15 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import AdminGate from "@/components/AdminGate";
 import SiteQr from "@/components/SiteQr";
-import { GAMES, SOON_GAMES } from "@/lib/games";
+import { GAMES, SOON_GAMES, LIVE_GAMES } from "@/lib/games";
 import { api, useSession } from "@/lib/client";
 
 const LAST_KEY = "admin-carrousel";
 
-/** Jeux jouables, puis jeux en cours de développement (affichés, mais sans salles à gérer). */
-const ALL = [...GAMES, ...SOON_GAMES];
+/** Jeux jouables, jeux en direct (Tag-Tag), puis jeux en cours de développement (affichés, mais sans salles à gérer). */
+const ALL = [...GAMES, ...LIVE_GAMES, ...SOON_GAMES];
 const isDev = (slug: string) => SOON_GAMES.some((g) => g.slug === slug);
+const isLive = (slug: string) => LIVE_GAMES.some((g) => g.slug === slug);
 
 type Stat = { rooms: number; players: number; playing: number };
 
@@ -142,6 +143,8 @@ export default function AdminHome() {
                       <span className="muted">Pas encore jouable (« Bientôt » sur l'accueil des élèves).</span>
                     ) : g.solo ? (
                       <span className="muted">Jeu solo : chaque élève joue de son côté, classement par temps.</span>
+                    ) : isLive(g.slug) ? (
+                      <span className="muted">Jeu en direct : les élèves créent leurs salles, tu suis les parties en écran de classe.</span>
                     ) : !s ? (
                       <span className="muted">…</span>
                     ) : s.rooms === 0 ? (
@@ -157,7 +160,7 @@ export default function AdminHome() {
                   {dev ? (
                     <button className="btn fm-go" disabled>En cours de développement</button>
                   ) : (
-                    <Link className="btn fm-go" href={`/admin/${g.slug}`} tabIndex={center ? 0 : -1}>{g.solo ? "Voir le classement →" : "Gérer les salles →"}</Link>
+                    <Link className="btn fm-go" href={`/admin/${g.slug}`} tabIndex={center ? 0 : -1}>{g.solo ? "Voir le classement →" : isLive(g.slug) ? "Suivre les parties →" : "Gérer les salles →"}</Link>
                   )}
                 </div>
               </article>

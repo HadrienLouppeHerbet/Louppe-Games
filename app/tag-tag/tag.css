@@ -345,3 +345,97 @@
 .ttBots button {
   flex: 1;
 }
+
+/* écran de classe du formateur (app/admin/tag-tag/ecran) : la partie vue par un joueur, à projeter */
+.tt-screen {
+  height: 100dvh;
+  min-height: 0;
+}
+.tt-follow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.tt-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px 4px 4px;
+  border-radius: 999px;
+  border: 2px solid var(--glass-line);
+  background: rgba(4, 14, 38, 0.55);
+  color: var(--snow);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.tt-chip img {
+  width: 32px;
+  height: 32px;
+  object-fit: contain;
+}
+.tt-chip b {
+  color: var(--glow);
+  font-variant-numeric: tabular-nums;
+}
+.tt-chip.on {
+  border-color: var(--ice);
+  background: rgba(156, 195, 255, 0.18);
+}
+.tt-chip.fixed {
+  border-color: var(--glow);
+  background: rgba(255, 213, 107, 0.16);
+}
+.tt-clock {
+  font-variant-numeric: tabular-nums;
+}
+.tt-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  border-radius: 14px;
+  overflow: hidden;
+  background: #071731;
+  box-shadow: 0 10px 30px #00000080;
+}
+.tt-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.tt-who,
+.tt-big {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font-weight: 900;
+  color: #fff8df;
+  background: #112940f0;
+  border: 2px solid #fff9db;
+  border-radius: 999px;
+  box-shadow: 0 4px 0 #06223349;
+  pointer-events: none;
+}
+.tt-who {
+  top: 14px;
+  padding: 8px 20px;
+  font-size: clamp(1.1rem, 2.2vw, 1.8rem);
+}
+.tt-who.hot {
+  background: #c63730;
+}
+.tt-who small {
+  font-size: 0.6em;
+  color: #ffd47d;
+}
+.tt-big {
+  top: 40%;
+  padding: 14px 28px;
+  font-size: clamp(1.4rem, 3vw, 2.6rem);
+}
+.tt-lobby {
+  position: absolute;
+  inset: auto 5% 30%;
+}

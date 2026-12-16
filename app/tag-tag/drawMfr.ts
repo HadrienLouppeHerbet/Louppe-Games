@@ -103,7 +103,8 @@ const layeredRenderer = (CARTE: Carte, M: BuildingsMap, BASE: string) => (canvas
   let zone = "",
     flash = 0;
 
-  return (r: View, id: number, time: number, now: number, en: boolean) => {
+  /** `watch` : écran de classe du formateur, le joueur suivi porte son prénom (pas « TOI ») */
+  return (r: View, id: number, time: number, now: number, en: boolean, watch = false) => {
     const w = canvas.clientWidth,
       h = canvas.clientHeight,
       d = Math.min(devicePixelRatio, 2);
@@ -263,7 +264,7 @@ const layeredRenderer = (CARTE: Carte, M: BuildingsMap, BASE: string) => (canvas
       if (covered.has(p.n) && p.n !== id) continue;
       const cat = p.n === r.cat,
         self = p.n === id;
-      const label = (cat ? (en ? "IT · " : "CHAT · ") : "") + (self ? (en ? "YOU" : "TOI") : p.name.split(" ")[0].slice(0, 11));
+      const label = (cat ? (en ? "IT · " : "CHAT · ") : "") + (self && !watch ? (en ? "YOU" : "TOI") : p.name.split(" ")[0].slice(0, 11));
       const lw = c.measureText(label).width + 8,
         ly = p.y - HERO - 10;
       c.fillStyle = cat ? "#ef413c" : self ? "#1365bc" : "#20344a";
