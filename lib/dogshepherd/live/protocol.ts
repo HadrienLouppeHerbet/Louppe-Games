@@ -105,11 +105,17 @@ export function snapshot(g: Game, ev: GameEvent[]): LiveSnap {
 /** Applique un état reçu à la partie recréée par le navigateur (positions précédentes gardées pour l'interpolation). */
 export function applySnapshot(g: Game, snap: LiveSnap) {
   g.tick = snap.tick;
-  snap.d.forEach(([x, y, dir, mv, stun, bark], i) => {
+  snap.d.forEach(([x, y, dir, mv, stun], i) => {
     const d = g.dogs[i];
     if (!d) return;
-    Object.assign(d, { px: d.x, py: d.y, x, y, dir, moving: mv === 1, stun: stun ? 1 : 0, barkFx: bark ? 0.5 : 0 });
+    // barkFx : lancé par l'événement « bark » ci-dessous, puis décompté par le navigateur (animation de l'onde)
+    Object.assign(d, { px: d.x, py: d.y, x, y, dir, moving: mv === 1, stun: stun ? 1 : 0 });
   });
+  for (const e of snap.ev) {
+    if (e.type !== "bark") continue;
+    const d = g.dogs.find((x) => x.id === e.dog);
+    if (d) d.barkFx = 0.5;
+  }
   snap.s.forEach(([x, y, dir, mv, st, en, pen], i) => {
     const s = g.sheep[i];
     if (!s) return;

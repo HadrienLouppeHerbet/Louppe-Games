@@ -29,6 +29,7 @@ export default function LivePlay({ live, start, room, you, onQuit }: { live: Liv
   const [sprites, setSprites] = useState<Sprites | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [hud, setHud] = useState({ saved: 0, lost: 0, total: 0, time: "0:00.0", barkCd: 0, stun: false, wolves: 0, score: [0, 0] });
+  /** bark : appui sur Ouaf / Espace pas encore envoyé (gardé même si le doigt est relevé avant la prochaine image) */
   const input = useRef({ keys: new Set<string>(), joy: { x: 0, y: 0 }, bark: false });
   const def = mapById(start.map)!;
   const me = start.order.indexOf(you);
@@ -60,16 +61,15 @@ export default function LivePlay({ live, start, room, you, onQuit }: { live: Liv
     const down = (e: KeyboardEvent) => {
       if (!KEYS.has(e.code) || (e.target as HTMLElement)?.tagName === "INPUT") return;
       e.preventDefault();
-      if (e.code === "Space") input.current.bark = true;
-      else input.current.keys.add(e.code);
+      if (e.code === "Space") {
+        if (!e.repeat) input.current.bark = true;
+      } else input.current.keys.add(e.code);
     };
     const up = (e: KeyboardEvent) => {
-      if (e.code === "Space") input.current.bark = false;
-      else input.current.keys.delete(e.code);
+      if (e.code !== "Space") input.current.keys.delete(e.code);
     };
     const blur = () => {
       input.current.keys.clear();
-      input.current.bark = false;
     };
     window.addEventListener("keydown", down);
     window.addEventListener("keyup", up);
@@ -88,15 +88,19 @@ export default function LivePlay({ live, start, room, you, onQuit }: { live: Liv
     const ctx = cv.getContext("2d")!, mctx = mc.getContext("2d")!;
     const g: Game = createGame({ mapId: start.map, mode: start.mode, seed: start.seed, dogs: start.dogs, teams: start.teams });
     let snapAt = performance.now();
+    /** temps de recharge de l'aboiement de son chien (le serveur ne l'envoie pas : compté ici depuis l'aboiement reçu) */
+    let barkCd = 0;
     const take = (s: LiveSnap) => {
       applySnapshot(g, s);
+      const myId = g.dogs[me]?.id;
+      if (s.ev.some((e) => e.type === "bark" && e.dog === myId)) barkCd = TUNING.barkCooldown;
       snapAt = performance.now();
     };
     if (live.lastSnap.current) take(live.lastSnap.current);
     live.onSnap.current = take;
 
     let raf = 0, frame = 0, prev = performance.now();
-    let lastSent = "", wasBark = false;
+    let lastSent = "";
     /** décalage de son chien prédit par rapport à la position du serveur */
     const off = { x: 0, y: 0 };
     let view = { s: 1, w: def.w, h: def.h, dpr: 1 };
@@ -184,8 +188,11 @@ export default function LivePlay({ live, start, room, you, onQuit }: { live: Liv
       // commandes : envoyées quand elles changent ; aboiement : une fois par appui
       const inp = readInput();
       const key = `${inp.x},${inp.y}`;
-      const barkNow = inp.bark && !wasBark;
-      wasBark = inp.bark;
+      const barkNow = inp.bark;
+      input.current.bark = false;
+      // ondes d'aboiement et recharge : décomptées ici entre deux états du serveur
+      for (const d of g.dogs) d.barkFx = Math.max(0, d.barkFx - dt);
+      barkCd = Math.max(0, barkCd - dt);
       if (!g.over && (key !== lastSent || barkNow)) {
         live.send({ t: "in", x: inp.x, y: inp.y, ...(barkNow ? { b: 1 as const } : {}) });
         lastSent = key;
@@ -228,7 +235,7 @@ export default function LivePlay({ live, start, room, you, onQuit }: { live: Liv
         const next = {
           saved, lost, total: g.sheep.length,
           time: formatTime(duel ? Math.max(0, DUEL.time * TICK_RATE - g.tick) : g.tick),
-          barkCd: 0, stun: !!mine && mine.stun > 0, wolves: g.wolves.length, score: g.score ? [...g.score] : [0, 0],
+          barkCd: Math.ceil(barkCd * 10) / 10, stun: !!mine && mine.stun > 0, wolves: g.wolves.length, score: g.score ? [...g.score] : [0, 0],
         };
         return JSON.stringify(h) === JSON.stringify(next) ? h : next;
       });
@@ -354,8 +361,7 @@ export default function LivePlay({ live, start, room, you, onQuit }: { live: Liv
             className={`ds-bark ${hand === "left" ? "left" : ""}`}
             disabled={hud.stun}
             onPointerDown={() => (input.current.bark = true)}
-            onPointerUp={() => (input.current.bark = false)}
-            onPointerCancel={() => (input.current.bark = false)}
+            style={{ "--cd": hud.barkCd / TUNING.barkCooldown } as React.CSSProperties}
           >
             🐕 {t("Ouaf !", "Woof!")}
           </button>
@@ -368,7 +374,10 @@ export default function LivePlay({ live, start, room, you, onQuit }: { live: Liv
           )}
         </>
       ) : (
-        <p className="small muted center ds-keys">{t("Flèches ou ZQSD : déplacer ton chien · Espace : aboyer", "Arrow keys or WASD: move your dog · Space: bark")}</p>
+        <p className="small muted center ds-keys">
+          {t("Flèches ou ZQSD : déplacer ton chien · Espace : aboyer", "Arrow keys or WASD: move your dog · Space: bark")}
+          {hud.barkCd > 0 && <span> · 🐕 {t("aboiement dans", "bark in")} {hud.barkCd.toFixed(1)} s</span>}
+        </p>
       )}
     </div>
   );
