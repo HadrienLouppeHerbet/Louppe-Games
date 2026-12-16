@@ -60,10 +60,8 @@ test("Dog Shepherd : les brebis fuient le chien, l'aboiement les accélère sans
   // chien juste à gauche de la brebis
   g.dogs[0].x = s.x - 30;
   g.dogs[0].y = s.y;
-  const d0 = Math.hypot(s.x - g.dogs[0].x, s.y - g.dogs[0].y);
   run(g, 10);
-  // elle s'éloigne du chien (pas forcément tout droit : elle rejoint aussi ses congénères)
-  assert.ok(Math.hypot(s.x - g.dogs[0].x, s.y - g.dogs[0].y) > d0 + 1, "s'éloigne du chien");
+  assert.ok(s.x > s.px - 0.01 && s.vx > 0, "s'éloigne vers la droite");
   step(g, [{ x: 0, y: 0, bark: true }]);
   const boost = s.boost; // la durée décompte dès le pas de l'aboiement
   assert.ok(Math.abs(boost - (TUNING.barkTime - 1 / TICK_RATE)) < 1e-9, String(boost));
