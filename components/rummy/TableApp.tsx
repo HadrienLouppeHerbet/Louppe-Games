@@ -449,7 +449,7 @@ export function RummyTableApp({ room, act }: { room: RoomView; act: Act }) {
   }, [freeHand, free.perRow, mine]);
 
   // largeur réelle de chaque rangée (cadres des combinaisons, espaces) : si ça déborde, les cartes rapetissent
-  const cw = useMemo(() => {
+  const baseCw = useMemo(() => {
     if (!box.w) return free.cw;
     let c = free.cw;
     for (const row of rows) {
@@ -461,6 +461,26 @@ export function RummyTableApp({ room, act }: { room: RoomView; act: Act }) {
     }
     return Math.max(16, Math.floor(c));
   }, [rows, free.cw, box.w]);
+
+  // sécurité : on mesure la largeur réellement affichée de chaque rangée (polices agrandies par le téléphone,
+  // navigateur qui arrondit autrement…) ; si une rangée dépasse encore, les cartes rapetissent jusqu'à tenir
+  const layoutKey = `${baseCw}|${box.w}|${rows.map((r) => r.map((p) => `${p.cards.length}${p.block === null ? "l" : "b"}`).join(",")).join("/")}`;
+  const [shrink, setShrink] = useState({ key: "", px: 0 });
+  const cw = Math.max(16, baseCw - (shrink.key === layoutKey ? shrink.px : 0));
+  useLayoutEffect(() => {
+    const el = handRef.current;
+    if (!el || !box.w || cw <= 16) return;
+    let extra = 0;
+    for (const row of Array.from(el.children) as HTMLElement[]) {
+      const first = row.firstElementChild as HTMLElement | null, last = row.lastElementChild as HTMLElement | null;
+      const n = row.querySelectorAll(".rm-slot").length;
+      if (!first || !last || !n) continue;
+      const width = last.offsetLeft + last.offsetWidth - first.offsetLeft;
+      const over = width - (el.clientWidth - 4);
+      if (over > 0) extra = Math.max(extra, Math.ceil(over / n));
+    }
+    if (extra > 0) setShrink((s) => ({ key: layoutKey, px: (s.key === layoutKey ? s.px : 0) + extra }));
+  }, [layoutKey, cw, box.w]);
 
   const wildName = lang === "fr" ? (wild === 11 ? "Valet" : wild === 12 ? "Dame" : wild === 13 ? "Roi" : String(wild)) : wild === 11 ? "Jack" : wild === 12 ? "Queen" : wild === 13 ? "King" : String(wild);
   const selName = selected === null ? "" : (() => { const c = card(selected); return c.joker ? "joker" : `${rankOf(c.rank, lang)} ${SUITS[c.suit].symbol}`; })();

@@ -67,7 +67,9 @@ body:has(.rm-app) .chat-panel { top: calc(60px + env(safe-area-inset-top, 0px));
 .rm-row { display: flex; justify-content: center; gap: 8px; }
 .rm-tray { display: block; flex: none; background: var(--rm-cream); border: 3px solid var(--tc); border-radius: 14px; padding: 5px; box-shadow: 0 3px 0 rgba(0, 0, 0, .15); }
 .rm-tray.loose { border-style: dashed; background: #fff4e6; }
-.rm-tray-h { height: 20px; line-height: 18px; margin: 0 auto; font-size: .82rem; font-weight: 800; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* width 0 + min-width 100 % : le titre ne compte pas dans la largeur du bac (sinon, texte agrandi par le téléphone
+   ou titre long, le bac s'élargit et la rangée déborde à droite de l'écran) */
+.rm-tray-h { width: 0; min-width: 100%; height: 20px; line-height: 18px; margin: 0 auto; font-size: .82rem; font-weight: 800; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rm-tray.loose .rm-tray-h { color: #b35400; }
 .rm-tray-c { display: flex; padding-top: 4px; }
 
