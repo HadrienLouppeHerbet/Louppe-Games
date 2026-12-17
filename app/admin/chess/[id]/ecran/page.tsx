@@ -41,7 +41,7 @@ export default function ChessScreen() {
   if (!room) return <div className="screen"><p className="muted pulse center">Chargement…</p></div>;
 
   return (
-    <div className="screen">
+    <div className="screen ch-screen-page">
       <header className="screen-head">
         <h1>♟ {short(room.name)}</h1>
         <div className="row">

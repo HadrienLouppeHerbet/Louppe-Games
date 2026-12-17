@@ -126,6 +126,8 @@ export default function Board({room, act, screen}: {room: RoomView; act?: Act; s
       </span>}
     </div>}
     {!screen && player(flip ? 0 : 1)}
+    {/* écran de classe : l'échiquier prend toute la place qui reste (components/chess/board.css, .ch-fit) */}
+    <Fit on={!!screen}>
     <div className="ch-board" aria-label="Échiquier">
       {order.map((s,i) => {
         const p = pos.get(s);
@@ -152,6 +154,7 @@ export default function Board({room, act, screen}: {room: RoomView; act?: Act; s
         <button type="button" onClick={()=>promote([])}>Annuler</button>
       </div>}
     </div>
+    </Fit>
     {!screen && player(flip ? 1 : 0)}
     {party && trophy && <div className="ch-win" role="dialog" aria-label="Victoire" onClick={()=>setParty(false)}>
       <figure>
@@ -185,4 +188,8 @@ function TimeLine({t, live}: {t: Time | null; live: boolean}) {
     ⏱ {fmt(t.total)}{t.away >= 1000 && <> · dont {fmt(t.away)} hors de la page</>}
     {live && <em className={t.on ? "on" : "off"}>{t.on ? "sur la page" : "pas sur la page"}</em>}
   </small>;
+}
+
+function Fit({on, children}: {on: boolean; children: React.ReactNode}) {
+  return on ? <div className="ch-fit">{children}</div> : <>{children}</>;
 }
