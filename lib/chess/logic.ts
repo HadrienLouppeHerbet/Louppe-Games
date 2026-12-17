@@ -1,5 +1,6 @@
 import { Chess, type Move, type PieceSymbol } from "chess.js";
 import { GameError, randomId } from "../imposter/logic.ts";
+import type { Clock } from "./clock.ts";
 
 export const levels = ["Débutant", "Facile", "Difficile"] as const;
 type Player = { id: string; token: string; name: string; bot?: boolean; staff?: boolean; look?: unknown };
@@ -16,6 +17,9 @@ export type Room = {
   drawOffer?: string | null;
   /** proposition refusée : ce joueur doit jouer un coup avant d'en refaire une */
   drawNo?: { id: string; ply: number } | null;
+  /** heure du début de la partie et de chaque coup (temps de réflexion, lib/chess/clock.ts) */
+  startedAt?: number;
+  at?: (number | null)[];
 };
 
 /** le robot attend un peu avant de jouer, pour qu'on voie son coup */
@@ -38,6 +42,7 @@ export function reset(r: Room) {
   r.elo = null;
   r.drawOffer = null;
   r.drawNo = null;
+  r.at = [];
 }
 
 export function start(r: Room) {
@@ -46,6 +51,7 @@ export function start(r: Room) {
   if (r.gamesPlayed && !r.solo) r.players.reverse();
   r.gamesPlayed++;
   r.phase = "play";
+  r.startedAt = Date.now();
 }
 
 export function join(r: Room, name: string) {
@@ -106,6 +112,10 @@ export function robot(c: Chess, level: number, rng = Math.random) {
 
 function record(r: Room, c: Chess, move: Move) {
   r.moves.push(move.san);
+  // parties commencées avant le suivi du temps : heures inconnues des premiers coups
+  const at = (r.at ??= []);
+  while (at.length < r.moves.length - 1) at.push(null);
+  at.push(Date.now());
   r.last = [move.from, move.to];
   r.fen = c.fen();
   if (!c.isGameOver()) return;
@@ -183,7 +193,9 @@ export function view(r: Room, id: string | null) {
     phase: r.phase, maxPlayers: 2, autoStart: r.autoStart, solo: r.solo, host: r.host,
     moves: r.moves, last: r.last, fen: r.fen, winner: r.winner, reason: r.reason, gamesPlayed: r.gamesPlayed,
     botIn: r.botAt && r.phase === "play" ? Math.max(0, r.botAt - Date.now()) : null, elo: r.elo ?? null,
-    drawOffer: r.phase === "play" ? r.drawOffer ?? null : null };
+    drawOffer: r.phase === "play" ? r.drawOffer ?? null : null,
+    /** temps de chaque joueur, ajouté par la route (lib/chess/clock.ts) */
+    clock: null as Clock | null };
 }
 export type RoomView = ReturnType<typeof view>;
 

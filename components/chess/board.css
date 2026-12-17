@@ -109,4 +109,13 @@
 .ch-draw{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin:6px 0;padding:8px 12px;border-radius:14px;background:#ffdb91;color:#2a1a05;font-weight:700}
 .ch-draw span{display:flex;gap:6px}
 .ch-draw .btn.ghost{color:#2a1a05;border-color:#2a1a0566}
+/* temps de réflexion (sur la page / ailleurs) */
+.ch-player:has(.ch-time){flex-wrap:wrap;row-gap:2px}
+.ch-player .ch-time{display:flex;flex-wrap:wrap;align-items:center;gap:6px;width:100%;white-space:normal;color:#fff3dccc;font-size:.85em;font-variant-numeric:tabular-nums}
+.ch-time em,.ch-side-time em{font-style:normal;font-size:.85em;font-weight:800;padding:1px 8px;border-radius:999px}
+.ch-time em.on,.ch-side-time em.on{background:#3fbf7a;color:#062615}
+.ch-time em.off,.ch-side-time em.off{background:#ff8f7d;color:#2b0904}
+.ch-side-time{display:flex;align-items:baseline;flex-wrap:wrap;gap:10px}
+.ch-side-time b{font-size:1.6em;line-height:1;color:#fff;font-variant-numeric:tabular-nums}
+.ch-side-split{font-size:.85em;opacity:.85;font-variant-numeric:tabular-nums}
 .ch-screen .ch-draw{justify-content:center;font-size:1.1em}

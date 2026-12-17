@@ -9,6 +9,7 @@ import type { RoomView } from "@/lib/chess/logic";
 import { VALUES } from "@/lib/chess/material";
 import Piece from "./Piece";
 import { withoutSurname as short } from "@/lib/firstName";
+import { fmt, type Time } from "./useClock";
 
 /** coups montrés dans le panneau (les plus récents) */
 const LAST_MOVES = 8;
@@ -22,9 +23,11 @@ type Props = {
   turn: boolean;
   check: boolean;
   rating?: number | null;
+  /** temps de réflexion (lib/chess/clock.ts) */
+  time?: Time | null;
 };
 
-export default function ScreenSide({ room, i, m, turn, check, rating }: Props) {
+export default function ScreenSide({ room, i, m, turn, check, rating, time }: Props) {
   const p = room.players[i];
   const color = i ? "b" : "w";
   const mine = i ? m.b : m.w;
@@ -54,6 +57,17 @@ export default function ScreenSide({ room, i, m, turn, check, rating }: Props) {
         <div className="ch-side-level">niveau {rating}</div>
       ) : null}
       {result && <div className={`ch-side-result ${room.winner === p?.id ? "win" : ""}`}>{result}</div>}
+
+      {time && (
+        <div className="ch-side-block">
+          <small>Temps de réflexion</small>
+          <div className="ch-side-time">
+            <b>{fmt(time.total)}</b>
+            {room.phase === "play" && <em className={time.on ? "on" : "off"}>{time.on ? "sur la page" : "pas sur la page"}</em>}
+          </div>
+          <span className="ch-side-split">sur la page {fmt(time.here)} · ailleurs {fmt(time.away)}</span>
+        </div>
+      )}
 
       <div className="ch-side-block">
         <small>Score</small>

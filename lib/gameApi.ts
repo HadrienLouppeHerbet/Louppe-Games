@@ -32,6 +32,10 @@ export type GameDef<R extends BaseRoom & { name: string; players: P[] }> = {
   defaultName: string;
   /** clé du signal « écran de classe ouvert » : la vue reçoit alors `screenOn` */
   screenKey?: (id: string) => string;
+  /** passage d'un joueur (son écran interroge la salle) */
+  seen?: (r: R, playerId: string) => Promise<void>;
+  /** champs de la vue calculés avec le stockage (ex. temps des joueurs aux échecs) */
+  extra?: (r: R) => Promise<object>;
 };
 
 /** Durée pendant laquelle l'écran de classe est considéré ouvert après son dernier appel (il interroge toutes les 2 s, voir POLL.screen). */
@@ -41,7 +45,7 @@ const hostOf = (r: unknown) => (r as Hostable).host ?? null;
 
 async function viewOf<R extends BaseRoom & { name: string; players: P[] }>(g: GameDef<R>, r: R, viewerId: string | null, admin: boolean) {
   // tchat de la salle : les joueurs et le formateur
-  const v = { ...(g.view(r, viewerId, admin) as object), host: hostOf(r), chat: chatFor(r as R & WithChat, !!viewerId || admin) };
+  const v = { ...(g.view(r, viewerId, admin) as object), ...(g.extra ? await g.extra(r) : {}), host: hostOf(r), chat: chatFor(r as R & WithChat, !!viewerId || admin) };
   if (!g.screenKey) return v;
   return { ...v, screenOn: !!(await kv.get(g.screenKey(r.id))) };
 }
@@ -105,6 +109,7 @@ export function roomRoutes<R extends BaseRoom & { name: string; players: P[] }>(
       const admin = u.searchParams.get("admin") === "1" && (await isStaff());
       // salle active : un joueur l'a ouverte (lib/presence.ts)
       if (me) await markSeen(g.repo.prefix, id);
+      if (me && g.seen) await g.seen(room, me.id);
       // l'écran de classe se signale à chaque appel
       if (g.screenKey && u.searchParams.get("screen") === "1" && (await isStaff())) await kv.set(g.screenKey(id), 1, SCREEN_TTL);
       return ok({ room: await viewOf(g, room, me?.id ?? null, admin) });

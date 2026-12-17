@@ -144,3 +144,26 @@ test("Échecs : match nul proposé, refusé, accepté",()=>{
   const {room,me}=createSolo("Léa",0);
   assert.throws(()=>offerDraw(room,me.id),/robot/);
 });
+
+test("Échecs : temps de chaque joueur, sur la page ou ailleurs",async()=>{
+  const {addPoll,clockOf,GAP}=await import("../lib/chess/clock.ts");
+  const r=duel();
+  const [a,b]=r.players.map(p=>p.id);
+  const t0=r.startedAt!;
+  const A={seen:0,plies:{}}, B={seen:0,plies:{}};
+  // Alice (blancs) : page ouverte de 0 à 10 s (passages toutes les 2,5 s), partie 30 s, revient à 38 s, joue à 40 s
+  for (let s=0;s<=10;s+=2.5) addPoll(A,r,a,t0+s*1000);
+  addPoll(A,r,a,t0+38_000);
+  // Bob passe aussi, mais ce n'est pas son tour
+  addPoll(B,r,b,t0+5000);
+  r.at=[t0+40_000]; r.moves=["e4"]; r.fen="rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1";
+  // Bob : sur la page tout son tour (20 s), on regarde à 60 s
+  for (let s=40;s<=60;s+=2.5) addPoll(B,r,b,t0+s*1000);
+  const c=clockOf(r as never,{[a]:A,[b]:B},t0+60_000);
+  assert.equal(c[a].total,40_000);
+  assert.equal(c[a].here,12_000); // 0→10 s, puis 38→40 s
+  assert.equal(c[b].total,20_000);
+  assert.equal(c[b].here,20_000);
+  assert.ok(c[b].on);
+  assert.ok(!clockOf(r as never,{[a]:A,[b]:B},t0+60_000+GAP+1)[b].on);
+});

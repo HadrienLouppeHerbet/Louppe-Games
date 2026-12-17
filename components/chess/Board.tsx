@@ -10,6 +10,7 @@ import Material from "./Material";
 import ScreenSide from "./ScreenSide";
 import { material } from "@/lib/chess/material";
 import { withoutSurname as short } from "@/lib/firstName";
+import { fmt, useClock, type Time } from "./useClock";
 import "./board.css";
 
 type Act = (b: Record<string, unknown>) => Promise<void>;
@@ -43,6 +44,8 @@ export default function Board({room, act, screen}: {room: RoomView; act?: Act; s
   const winner = room.players.find(p => p.id === room.winner);
   const drawBy = room.players.find(p => p.id === room.drawOffer);
   const opponent = room.players.find(p => p.id !== room.me?.id);
+  // temps de réflexion de chaque joueur, sur la page ou ailleurs (lib/chess/clock.ts)
+  const timeOf = useClock(room, active?.id);
   const thinking = room.botIn !== null && room.phase === "play";
   // fin de partie gagnée : écran de victoire et feu d'artifice 2 s après « Échec et mat »
   const trophy = room.phase === "end" ? victoryImage(room.players, room.winner) : null;
@@ -104,6 +107,7 @@ export default function Board({room, act, screen}: {room: RoomView; act?: Act; s
     return <div className="ch-player">
       <span><i data-black={i===1}/> {p && short(p.name)}{!e && typeof level === "number" && <small> · niveau {level}</small>}</span>
       <small>{e ? `niveau ${e.before} → ${e.after} · +${e.points} pts` : <>{i ? "Noirs" : "Blancs"} {room.phase==="play" && p===active ? " •" : ""}</>}</small>
+      {p && <TimeLine t={timeOf(p.id)} live={room.phase === "play"}/>}
     </div>;
   }
   const table = <section className={"ch-table" + (screen ? " ch-screen" : "")}>
@@ -169,8 +173,16 @@ export default function Board({room, act, screen}: {room: RoomView; act?: Act; s
     </div>}
   </section>;
   if (!screen) return table;
-  const side = (i: 0 | 1) => <ScreenSide room={room} i={i} m={score} rating={room.players[i] && ratings[room.players[i].id]}
+  const side = (i: 0 | 1) => <ScreenSide room={room} i={i} m={score} rating={room.players[i] && ratings[room.players[i].id]} time={timeOf(room.players[i]?.id)}
     turn={room.phase === "play" && active === room.players[i]} check={checked}/>;
   return <div className="ch-stage">{side(0)}{table}{side(1)}</div>;
 }
 
+/** Temps d'un joueur sous son nom : total, part passée ailleurs que sur la page, et s'il est sur la page en ce moment. */
+function TimeLine({t, live}: {t: Time | null; live: boolean}) {
+  if (!t) return null;
+  return <small className="ch-time" title="Temps de réflexion sur ses coups">
+    ⏱ {fmt(t.total)}{t.away >= 1000 && <> · dont {fmt(t.away)} hors de la page</>}
+    {live && <em className={t.on ? "on" : "off"}>{t.on ? "sur la page" : "pas sur la page"}</em>}
+  </small>;
+}
