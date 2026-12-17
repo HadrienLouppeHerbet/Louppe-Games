@@ -30,11 +30,12 @@ export async function getPoints(studentId: string): Promise<Points> {
 
 /**
  * Ajoute une partie terminée ; renvoie les points gagnés (0 contre les robots, et la partie n'est pas comptée).
- * `fixed` : points imposés par le jeu (Tag-Tag : seul le vainqueur marque, selon le nombre de manches).
+ * `fixed` : points de base imposés par le jeu (Tag-Tag : seul le vainqueur marque, selon le nombre de manches ;
+ * Échecs : selon l'écart de niveau), multipliés eux aussi par le coefficient du jeu.
  */
 export function applyGame(p: Points, game: string, result: GameResult, vsBots: boolean, place?: number, fixed?: number): number {
   if (vsBots) return 0;
-  const pts = fixed ?? POINTS[result] * coefOf(game);
+  const pts = Math.round((fixed ?? POINTS[result]) * coefOf(game));
   const g = (p.games[game] ??= { pts: 0, games: 0, wins: 0 });
   g.pts += pts;
   g.games += 1;
@@ -57,7 +58,7 @@ export async function addGame(studentId: string, game: string, result: GameResul
   });
 }
 
-/** Partie dont le jeu fixe lui-même les points (Tag-Tag) ; comptée même à 0 point. */
+/** Partie dont le jeu fixe lui-même les points de base (Tag-Tag, Échecs), × coefficient ; comptée même à 0 point. */
 export async function addFixedGame(studentId: string, game: string, result: GameResult, points: number, place?: number) {
   return withLock(key(studentId), async () => {
     const p = await getPoints(studentId);

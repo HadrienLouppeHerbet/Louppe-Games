@@ -8,9 +8,10 @@ import { kv } from "./store.ts";
 
 export type GameResult = "win" | "lose" | "draw";
 /** `place` : rang du joueur à la fin de la partie (1 = premier ; jeux en équipes : 1 gagnants, 2 perdants) */
-/** `points` : points imposés par le jeu (Échecs : selon le niveau des deux joueurs) */
+/** `points` : points de base imposés par le jeu (Échecs : selon le niveau des deux joueurs), avant le coefficient du jeu */
 export type Outcome = { name: string; result: GameResult; detail?: string; detailEn?: string; place?: number; points?: number };
-export type HistoryEntry = { game: string; room: string; at: number; result: GameResult; players: number; detail?: string; detailEn?: string; points?: number; place?: number };
+/** `base` : jeux qui fixent leurs points (Tag-Tag, Échecs) : points avant le coefficient du jeu, pour les recalculer si le coefficient change */
+export type HistoryEntry = { game: string; room: string; at: number; result: GameResult; players: number; detail?: string; detailEn?: string; points?: number; base?: number; place?: number };
 
 /** Rangs « de compétition » (ex æquo au même rang) d'après un score ; `lowWins` : le plus petit score gagne. */
 export function placesBy<T>(list: T[], score: (x: T) => number, lowWins = false): number[] {
@@ -66,12 +67,12 @@ export async function logIfEnded<R extends Endable>(game: string, room: R, outco
         const id = byName.get(o.name.toLowerCase());
         if (!id) return; // invité : pas d'historique
         // exception : au Rami, les formateurs gagnent des points même seuls contre les robots
-        const points =
-          typeof o.points === "number" && !vsBots
-            ? await addFixedGame(id, game, o.result, o.points, o.place)
-            : await addGame(id, game, o.result, vsBots && !(game === "rummy" && staff.has(id)), o.place);
+        const fixed = typeof o.points === "number" && !vsBots;
+        const points = fixed
+          ? await addFixedGame(id, game, o.result, o.points!, o.place)
+          : await addGame(id, game, o.result, vsBots && !(game === "rummy" && staff.has(id)), o.place);
         const h = await getHistory(id);
-        h.unshift({ game, room: room.name, at, result: o.result, players: list.length, detail: o.detail, detailEn: o.detailEn, points, place: o.place });
+        h.unshift({ game, room: room.name, at, result: o.result, players: list.length, detail: o.detail, detailEn: o.detailEn, points, ...(fixed ? { base: o.points } : {}), place: o.place });
         await kv.set(key(id), h.slice(0, MAX));
       }),
     );
@@ -98,9 +99,11 @@ export async function rebuildPoints() {
       const p: Points = { total: 0, games: {} };
       // du plus ancien au plus récent
       for (const e of [...h].reverse()) {
-        // Tag-Tag (vainqueur seulement) et Échecs (selon le niveau) : le jeu fixe les points ; on garde ceux enregistrés
+        // Tag-Tag (vainqueur seulement) et Échecs (selon le niveau) : le jeu fixe les points de base ; on garde ceux
+        // enregistrés (`base`, ou `points` pour les parties d'avant le coefficient, alors ×1) et on applique le coefficient
         if (e.game === "tag-tag" || (e.game === "chess" && !SOLO_ROOM.test(e.room) && typeof e.points === "number")) {
-          e.points = applyGame(p, e.game, e.result, false, placeOfEntry(e), e.points ?? 0);
+          e.base = e.base ?? e.points ?? 0;
+          e.points = applyGame(p, e.game, e.result, false, placeOfEntry(e), e.base);
           games++;
           continue;
         }
@@ -119,7 +122,8 @@ export async function rebuildPoints() {
 // v2 : recalcul avec la place de chaque partie (classement moyen)
 // v3 : recalcul avec les coefficients par jeu (GAME_COEF, lib/points.ts)
 // v4 : Rami ×8 → ×4
-const BACKFILL = "points:backfill:v4";
+// v5 : Échecs ×3 et Tag-Tag ×2 (points de base gardés dans `base`)
+const BACKFILL = "points:backfill:v5";
 
 /** Classement rétroactif : fait une seule fois, à la première ouverture du classement. */
 export async function backfillPointsOnce() {

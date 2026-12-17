@@ -7,10 +7,15 @@ import { victoryImage } from "@/lib/chess/victory";
 import Piece, { names } from "./Piece";
 import Fireworks from "./Fireworks";
 import Material from "./Material";
+import ScreenSide from "./ScreenSide";
+import { material } from "@/lib/chess/material";
 import "./board.css";
 
 type Act = (b: Record<string, unknown>) => Promise<void>;
-/** `screen` : écran de classe, l'échiquier en grand à projeter (vue spectateur, sans la liste des coups). */
+/**
+ * `screen` : écran de classe, l'échiquier en grand à projeter (vue spectateur) ; les infos des joueurs (niveau, score,
+ * pièces prises, coups joués) sont sur les côtés, blancs à gauche et noirs à droite (ScreenSide).
+ */
 export default function Board({room, act, screen}: {room: RoomView; act?: Act; screen?: boolean}) {
   const pos = useMemo(() => new Chess(room.fen), [room.fen]);
   const [picked, pick] = useState<Square | null>(null);
@@ -33,6 +38,7 @@ export default function Board({room, act, screen}: {room: RoomView; act?: Act; s
     return [(king ? "h" : "a") + row, (king ? "f" : "d") + row] as [Square, Square];
   };
   const checked = pos.inCheck();
+  const score = useMemo(() => material(room.fen), [room.fen]);
   const winner = room.players.find(p => p.id === room.winner);
   const thinking = room.botIn !== null && room.phase === "play";
   // fin de partie gagnée : écran de victoire et feu d'artifice 2 s après « Échec et mat »
@@ -97,12 +103,12 @@ export default function Board({room, act, screen}: {room: RoomView; act?: Act; s
       <small>{e ? `niveau ${e.before} → ${e.after} · +${e.points} pts` : <>{i ? "Noirs" : "Blancs"} {room.phase==="play" && p===active ? " •" : ""}</>}</small>
     </div>;
   }
-  return <section className={"ch-table" + (screen ? " ch-screen" : "")}>
+  const table = <section className={"ch-table" + (screen ? " ch-screen" : "")}>
     <div className="ch-status" role="status">{room.phase === "end" ? (winner ? winner.name + " gagne · " : "Partie nulle · ") + room.reason :
       busy ? "Coup en cours…" : (checked ? "Échec ! " : "") + (mine ? "À toi de jouer" : thinking ? "Le robot réfléchit…" : "Au tour de " + active?.name)}</div>
     {/* score en direct : valeur des pièces de chaque camp */}
-    {room.phase !== "lobby" && <Material room={room}/>}
-    {player(flip ? 0 : 1)}
+    {room.phase !== "lobby" && !screen && <Material room={room}/>}
+    {!screen && player(flip ? 0 : 1)}
     <div className="ch-board" aria-label="Échiquier">
       {order.map((s,i) => {
         const p = pos.get(s);
@@ -129,7 +135,7 @@ export default function Board({room, act, screen}: {room: RoomView; act?: Act; s
         <button type="button" onClick={()=>promote([])}>Annuler</button>
       </div>}
     </div>
-    {player(flip ? 1 : 0)}
+    {!screen && player(flip ? 1 : 0)}
     {party && trophy && <div className="ch-win" role="dialog" aria-label="Victoire" onClick={()=>setParty(false)}>
       <figure>
         <img src={trophy} alt={(winner?.name ?? "") + " gagne"}/>
@@ -148,5 +154,9 @@ export default function Board({room, act, screen}: {room: RoomView; act?: Act; s
       {room.me && act && room.phase==="end" && room.solo && <button className="btn" disabled={busy} onClick={()=>send({action:"replay"})}>Rejouer</button>}
     </div>}
   </section>;
+  if (!screen) return table;
+  const side = (i: 0 | 1) => <ScreenSide room={room} i={i} m={score} rating={room.players[i] && ratings[room.players[i].id]}
+    turn={room.phase === "play" && active === room.players[i]} check={checked}/>;
+  return <div className="ch-stage">{side(0)}{table}{side(1)}</div>;
 }
 

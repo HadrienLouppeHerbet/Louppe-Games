@@ -9,7 +9,8 @@ import { useLang } from "@/lib/i18n";
 import { Modal } from "@/components/common";
 import DogTimes from "@/components/dogshepherd/Times";
 import { ALL, avgPlace, classRanking, placeOf, studentRanking, type Place, type Stats } from "@/lib/leaderView";
-import { GAME_COEF } from "@/lib/gameCoef";
+import { GAME_COEF, coefOf } from "@/lib/gameCoef";
+import { POINTS_PER_ROUND } from "@/lib/tagtag/rules";
 import type { LeaderRow } from "@/lib/points";
 
 type Data = { rows: LeaderRow[]; me: string | null; registered: boolean };
@@ -199,7 +200,8 @@ export default function Classement() {
                   {t("Les jeux longs rapportent plus, pour qu'une heure de jeu vaille à peu près autant partout : ", "Longer games are worth more, so an hour of play is worth about the same everywhere: ")}
                   {GAMES.filter((g) => GAME_COEF[g.slug]).map((g) => `${gameName(g.slug)} ×${GAME_COEF[g.slug]}`).join(", ")}.
                 </li>
-                <li>{t("Tag-Tag : seul le vainqueur de la partie marque, 3 pts par manche jouée (5 manches = 15 pts).", "Tag-Tag: only the game winner scores, 3 pts per round played (5 rounds = 15 pts).")}</li>
+                <li>{t("Échecs à deux : les points de base dépendent de l'écart de niveau (battre plus fort rapporte jusqu'au double, battre plus faible presque rien), puis ×" + coefOf("chess") + ".", "Chess (two players): base points depend on the level gap (beating a stronger player earns up to double, a weaker one almost nothing), then ×" + coefOf("chess") + ".")}</li>
+                <li>{(() => { const r = POINTS_PER_ROUND * coefOf("tag-tag"); return t(`Tag-Tag : seul le vainqueur de la partie marque, ${r} pts par manche jouée (5 manches = ${5 * r} pts).`, `Tag-Tag: only the game winner scores, ${r} pts per round played (5 rounds = ${5 * r} pts).`); })()}</li>
                 <li>
                   {t(
                     "Dog Shepherd (solo) : classement par temps dans chaque mode, seulement les parties sans brebis perdue. Les 10 premiers de chaque mode gagnent des points selon leur place (normal 500 → 50, facile la moitié, difficile × 1,5), et les perdent s'ils sont dépassés.",

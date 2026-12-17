@@ -8,12 +8,15 @@ import { LIVE_PATH, LIVE_PORT } from "@/lib/dogshepherd/live/protocol";
 import type { View } from "@/lib/tagtag/game";
 import { DEFAULT_MAP, mapById, playableMaps } from "@/lib/tagtag/maps";
 import { POINTS_PER_ROUND, PTS_PER_SECOND, SEEN_BONUS, VISION } from "@/lib/tagtag/rules";
+import { coefOf } from "@/lib/gameCoef";
 import { renderer } from "./draw";
 import { CAT_PORTRAIT, portrait, saveModel, savedModel } from "./persos";
 import { mfrRenderer, zoneRenderer } from "./drawMfr";
 import "./tag.css";
 /** rayon du joystick flottant (px), le même que Dog Shepherd */
 const JOY_R = 55;
+/** points au classement du vainqueur par manche (× coefficient de Tag-Tag, lib/gameCoef.ts) */
+const PER_ROUND = POINTS_PER_ROUND * coefOf("tag-tag");
 
 type Frame = { room: View; me: number; now: number; stamp: number };
 type Summary = { code: string; map: string; host: string; count: number; cap: number };
@@ -158,10 +161,10 @@ export default function Tag() {
                 {r.players.some((p) => p.bot)
                   ? t("🤖 Partie avec des robots (test) : pas de points au classement.", "🤖 Game with robots (test): no leaderboard points.")
                   : end && r.players.some((p) => p.pts !== r.players[0].pts)
-                  ? t(`🏆 +${POINTS_PER_ROUND * r.rounds} pts au classement pour le vainqueur (élèves inscrits)`, `🏆 +${POINTS_PER_ROUND * r.rounds} leaderboard pts for the winner (registered students)`)
+                  ? t(`🏆 +${PER_ROUND * r.rounds} pts au classement pour le vainqueur (élèves inscrits)`, `🏆 +${PER_ROUND * r.rounds} leaderboard pts for the winner (registered students)`)
                   : end
                     ? t("Égalité parfaite : pas de points au classement.", "Perfect tie: no leaderboard points.")
-                    : t(`Le vainqueur gagne ${POINTS_PER_ROUND * r.rounds} pts au classement (${POINTS_PER_ROUND} par manche).`, `The winner earns ${POINTS_PER_ROUND * r.rounds} leaderboard pts (${POINTS_PER_ROUND} per round).`)}
+                    : t(`Le vainqueur gagne ${PER_ROUND * r.rounds} pts au classement (${PER_ROUND} par manche).`, `The winner earns ${PER_ROUND * r.rounds} leaderboard pts (${PER_ROUND} per round).`)}
               </p>
               <ModelChoice mine={r.players.find((p) => p.n === me)} pick={(g) => (saveModel(g), send({ t: "look", g }))} />
               {[...r.players]
@@ -275,7 +278,7 @@ function Launch({ session, list, message, failed, create, join }: { session: Ret
                 <p>{t("Un joueur est le chat : il doit toucher un autre joueur pour lui passer le rôle. Le nouveau chat est ralenti un court instant.", "One player is the cat: touch another player to pass the role. The new cat is slowed down for a moment.")}</p>
                 <p>{t(`Tant que tu n'es pas le chat, tu gagnes ${PTS_PER_SECOND} points par seconde, ×${SEEN_BONUS} quand le chat est dans ton champ de vision.`, `While you're not the cat, you earn ${PTS_PER_SECOND} points per second, ×${SEEN_BONUS} when the cat is in sight.`)}</p>
                 <p>{t("On peut entrer dans les bâtiments par les portes ouvertes et se cacher derrière le décor. Le chat a une boussole qui montre le joueur le plus proche.", "You can enter buildings through the open doors and hide behind the scenery. The cat has a compass pointing to the nearest player.")}</p>
-                <p>{t(`Le vainqueur gagne ${POINTS_PER_ROUND} pts au classement par manche jouée (pas contre les robots).`, `The winner earns ${POINTS_PER_ROUND} leaderboard pts per round played (not against robots).`)}</p>
+                <p>{t(`Le vainqueur gagne ${PER_ROUND} pts au classement par manche jouée (pas contre les robots).`, `The winner earns ${PER_ROUND} leaderboard pts per round played (not against robots).`)}</p>
               </RulesButton>
             </div>
           </div>

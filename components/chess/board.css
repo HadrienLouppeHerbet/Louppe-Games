@@ -46,6 +46,40 @@
 
 /* écran de classe : l'échiquier aussi grand que l'écran le permet, textes lisibles du fond de la salle */
 .ch-table.ch-screen{width:min(100%,calc(100svh - 250px));font-size:clamp(1rem,2.3svh,1.7rem)}
+/* écran de classe : panneaux des joueurs de chaque côté de l'échiquier (components/chess/ScreenSide.tsx) */
+.ch-stage{--side:clamp(220px,22vw,400px);flex:1;display:grid;grid-template-columns:var(--side) auto var(--side);justify-content:center;align-items:stretch;gap:clamp(12px,2vw,36px)}
+.ch-stage .ch-table.ch-screen{width:min(calc(100svh - 190px),calc(100vw - 2 * var(--side) - 4 * clamp(12px,2vw,36px)));margin:0;align-self:start}
+.ch-side{display:flex;flex-direction:column;gap:clamp(8px,1.6svh,18px);min-width:0;padding:clamp(12px,1.6vw,22px);color:#fff3dc;background:linear-gradient(145deg,#313955,#15172e);border:2px solid #ba854b;border-radius:22px;box-sizing:border-box;font-size:clamp(.95rem,2svh,1.5rem);transition:box-shadow .3s,border-color .3s}
+.ch-side.turn{border-color:#ffdb91;box-shadow:0 0 0 3px #ffdb91,0 0 34px #ffdb9166}
+.ch-side.won{border-color:#3fbf7a;box-shadow:0 0 0 3px #3fbf7a,0 0 34px #3fbf7a55}
+.ch-side-head{display:flex;align-items:center;gap:8px;font-weight:800;color:#ffdc97;flex-wrap:wrap}
+.ch-side-head i{display:inline-block;width:.9em;height:.9em;border:2px solid #ffdf97;background:#fff2d6;border-radius:50%}
+.ch-side-head i[data-black=true]{background:#293251;border-color:#94cfff}
+.ch-side-head em{margin-left:auto;font-style:normal;font-size:.8em;padding:3px 10px;border-radius:999px;background:#ffdb91;color:#2a1a05;animation:ch-pulse 1.6s ease-in-out infinite}
+@keyframes ch-pulse{50%{opacity:.65}}
+@media (prefers-reduced-motion:reduce){.ch-side-head em{animation:none}}
+.ch-side-name{font-size:1.45em;line-height:1.15;overflow-wrap:anywhere}
+.ch-side-level{color:#ffdc97;font-weight:700}
+.ch-side-result{font-weight:900;font-size:1.2em;color:#ffb3a8}
+.ch-side-result.win{color:#7ee2a8}
+.ch-side-block{display:flex;flex-direction:column;gap:6px;padding-top:clamp(6px,1.2svh,14px);border-top:1px solid #ffdb9133}
+.ch-side-block small{font-size:.75em;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:#94cfff}
+.ch-side-score{display:flex;align-items:baseline;gap:10px}
+.ch-side-score b{font-size:2.2em;line-height:1;color:#fff;font-variant-numeric:tabular-nums}
+.ch-side-score em{font-style:normal;font-weight:900;padding:2px 10px;border-radius:999px;background:#3fbf7a;color:#062615}
+.ch-side-taken{display:flex;flex-wrap:wrap;gap:2px}
+.ch-side-taken .ch-piece{width:clamp(28px,4.4svh,52px);filter:drop-shadow(0 2px 1px #0006)}
+.ch-side-none{color:#fff3dc88;font-style:italic}
+.ch-side-moves{flex:1;min-height:0}
+.ch-side-moves ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px;font-weight:700;font-variant-numeric:tabular-nums}
+.ch-side-moves li{display:flex;align-items:center;gap:6px;padding:1px 6px;border-radius:8px;opacity:.8}
+.ch-side-moves li.last{opacity:1;background:#ffc21a33;color:#ffdb91}
+.ch-side-moves .n{min-width:2.2em;color:#94cfff;font-size:.85em}
+.ch-side-moves .ch-piece{flex:none;width:1.5em}
+@media (max-width:1000px){
+  .ch-stage{grid-template-columns:1fr 1fr}
+  .ch-stage .ch-table.ch-screen{grid-column:1 / -1;grid-row:1;width:min(100%,calc(100svh - 190px));justify-self:center}
+}
 .ch-screen .ch-status{font-size:1.5em;margin-bottom:4px}
 .ch-screen .ch-tip{font-size:1.1em;margin:10px 0 2px}
 .ch-screen .ch-player{padding:8px 4px}

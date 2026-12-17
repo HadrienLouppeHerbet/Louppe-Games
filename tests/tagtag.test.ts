@@ -344,7 +344,7 @@ test("MFR 13 · fin de manche après un changement de zone : tout le monde repar
 /* ------------------------------- points de fin de partie ------------------------------- */
 
 test("Fin de partie : seul le vainqueur marque, selon le nombre de manches", async () => {
-  const { outcomes, winnerPoints } = await import("../lib/tagtag/record.ts");
+  const { outcomes, basePoints, winnerPoints } = await import("../lib/tagtag/record.ts");
   const r = room(3);
   r.rounds = 5;
   r.players[0].pts = 4;
@@ -352,7 +352,8 @@ test("Fin de partie : seul le vainqueur marque, selon le nombre de manches", asy
   r.players[2].pts = 4;
   const o = outcomes(r);
   assert.deepEqual(o.map((x) => x.result), ["win", "lose", "win"]);
-  assert.deepEqual(o.map((x) => x.points), [winnerPoints(5), 0, winnerPoints(5)]);
+  assert.deepEqual(o.map((x) => x.points), [basePoints(5), 0, basePoints(5)]); // points de base, × coefficient à l'enregistrement
+  assert.equal(winnerPoints(5), basePoints(5) * 2);
   assert.deepEqual(o.map((x) => x.place), [1, 3, 1]);
   assert.ok(winnerPoints(7) > winnerPoints(1));
   for (const p of r.players) p.pts = 2; // tout le monde à égalité : personne ne gagne

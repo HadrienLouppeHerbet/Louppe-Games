@@ -4,12 +4,14 @@ import { createRepo } from "../rooms.ts";
 import { getSchool } from "../school.ts";
 import { GameError } from "../imposter/logic.ts";
 import { rankingPoints, ratingAfter, START } from "./elo.ts";
+import { coefOf } from "../gameCoef.ts";
 import { getRating, setRating } from "./rating.ts";
 import { createRoom, join, play, reset, resign, robotTurn, start, view, type Room } from "./logic.ts";
 
 /**
  * Fin de partie : historique des élèves. À deux, le niveau de chacun change (Elo) et les points
- * du classement dépendent de l'écart de niveau (lib/chess/elo.ts). Contre le robot : ni niveau ni points.
+ * de base du classement dépendent de l'écart de niveau (lib/chess/elo.ts), × le coefficient des échecs (lib/gameCoef.ts).
+ * Contre le robot : ni niveau ni points.
  */
 async function outcomes(r: Room): Promise<Outcome[]> {
   const humans = r.players.filter(p => !p.bot);
@@ -27,7 +29,8 @@ async function outcomes(r: Room): Promise<Outcome[]> {
     const opp = before[1 - i];
     const after = ratingAfter(before[i], opp, o.result);
     const points = rankingPoints(before[i], opp, o.result);
-    r.elo![humans[i].id] = { before: before[i], after, points };
+    // affiché aux joueurs : les points vraiment gagnés au classement (× coefficient des échecs)
+    r.elo![humans[i].id] = { before: before[i], after, points: Math.round(points * coefOf("chess")) };
     return { ...o, points, detail: `${r.reason} · niveau ${before[i]} → ${after}` };
   });
   await Promise.all(ids.map((id, i) => id ? setRating(id, r.elo![humans[i].id].after) : null));

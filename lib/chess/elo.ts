@@ -3,6 +3,7 @@
  * Chaque élève commence à 1000. Gagner contre plus fort fait beaucoup monter, contre plus faible très peu.
  * Points du classement : la base habituelle (victoire 10, nulle 6, défaite 3) multipliée par 2 × (1 − chance de gagner),
  * donc la base exacte à niveau égal, presque le double pour l'outsider, presque rien pour le favori (1 au minimum).
+ * Ces points de base sont ensuite multipliés par le coefficient des échecs (lib/gameCoef.ts).
  */
 import type { GameResult } from "../history.ts";
 

@@ -2,12 +2,13 @@
  * Tag-Tag : fin de partie → points au classement et historique des élèves inscrits.
  *
  * Règle (choix de l'utilisateur, 2026-12-12) : seul le vainqueur (le plus de points de manche, ex æquo compris)
- * gagne des points au classement, selon le nombre de manches : POINTS_PER_ROUND par manche.
+ * gagne des points au classement, selon le nombre de manches : POINTS_PER_ROUND par manche, × le coefficient du jeu (lib/gameCoef.ts).
  * Les autres joueurs ont la partie dans leur historique, sans point. Si tout le monde est à égalité, personne ne gagne.
  * Les invités n'ont ni points ni historique. Appelé par le serveur en direct (ds-live), jamais par Next.js.
  */
 import { addHistory, placesBy } from "../history.ts";
 import { addFixedGame } from "../points.ts";
+import { coefOf } from "../gameCoef.ts";
 import type { Room } from "./game.ts";
 import { POINTS_PER_ROUND } from "./rules.ts";
 
@@ -15,9 +16,12 @@ export { POINTS_PER_ROUND };
 
 export const TAG_GAME = "tag-tag";
 
+/** Points de base du vainqueur d'une partie de `rounds` manches (avant le coefficient du jeu). */
+export const basePoints = (rounds: number) => POINTS_PER_ROUND * rounds;
 /** Points au classement du vainqueur d'une partie de `rounds` manches. */
-export const winnerPoints = (rounds: number) => POINTS_PER_ROUND * rounds;
+export const winnerPoints = (rounds: number) => basePoints(rounds) * coefOf(TAG_GAME);
 
+/** `points` : points de base (le coefficient est appliqué à l'enregistrement) */
 export type TagOutcome = { n: number; result: "win" | "lose" | "draw"; place: number; points: number };
 
 /** Résultat de chaque joueur (sans rien enregistrer). */
@@ -28,7 +32,7 @@ export function outcomes(r: Room): TagOutcome[] {
   const places = placesBy(ps, (p) => p.pts);
   return ps.map((p, i) => {
     const result = allTied ? "draw" : p.pts === best ? "win" : "lose";
-    return { n: p.n, result, place: places[i], points: result === "win" ? winnerPoints(r.rounds) : 0 };
+    return { n: p.n, result, place: places[i], points: result === "win" ? basePoints(r.rounds) : 0 };
   });
 }
 
@@ -47,7 +51,7 @@ export async function recordTagGame(r: Room, ids: Map<number, string>) {
       const entry = { game: TAG_GAME, room: `Salle ${r.code}`, at, result: o.result, players: r.players.length, detail, detailEn, place: o.place };
       try {
         const points = await addFixedGame(id, TAG_GAME, o.result, o.points, o.place);
-        await addHistory(id, { ...entry, points });
+        await addHistory(id, { ...entry, points, base: o.points });
       } catch (e) {
         console.error("tag-tag historique", e); // ne jamais bloquer la partie pour ça
       }
