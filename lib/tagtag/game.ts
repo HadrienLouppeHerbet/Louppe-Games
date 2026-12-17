@@ -76,7 +76,10 @@ export type Room = {
   /** salle du formateur : il la lance depuis son espace (aucun joueur n'est l'hôte), et un absent ne met pas la partie en pause */
   teacher?: true;
 };
-export type Input = { x: number; y: number; at: number };
+/** `i` : heure du navigateur à l'envoi, renvoyée avec les états pour la prédiction (motion.ts) */
+export type Input = { x: number; y: number; at: number; i?: number };
+/** une commande sans nouvelle du navigateur reste valable ce temps (ms) : un trou du wifi n'arrête pas le coureur */
+export const HOLD = 800;
 export const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(v, b));
 export const mapOf = (r: Pick<Room, "map">) => mapById(r.map);
 
@@ -223,7 +226,7 @@ export function step(r: Room, inputs: Map<number, Input>, now: number, dt: numbe
   const cat = r.players.find((p) => p.n === r.cat)!;
   for (const p of r.players) {
     const v = inputs.get(p.n);
-    if (!v || p.away || now - v.at > 400) continue;
+    if (!v || p.away || now - v.at > HOLD) continue;
     const d = (dt * (p === cat ? (now < r.lock ? m.slow : m.catSpeed) : m.speed)) / Math.max(1, Math.hypot(v.x, v.y));
     move(m, p, d * v.x, d * v.y);
   }
@@ -282,6 +285,27 @@ export function nearest(m: TagMap, r: Room): number | undefined {
 
 /** position au centième : moitié moins d'octets envoyés */
 const round = (v: number) => Math.round(v * 100) / 100;
+
+/**
+ * État court envoyé pendant une manche (~0,5 Ko au lieu de 4 pour 30 joueurs) : c chat, l protection, u fin de manche, p mes points,
+ * d boussole, z ma zone (tous ceux que je vois y sont), s les joueurs vus par groupes de 4 : numéro, x × 10, y × 10, passages.
+ */
+export type Short = { c: number; l: number; u: number; p: number; d?: number; z: string; s: number[] };
+export function shorten(v: View): Short {
+  const me = v.players.find((p) => p.n === v.me);
+  return {
+    c: v.cat, l: v.lock, u: v.until, p: me?.pts ?? 0,
+    ...(v.near === undefined ? {} : { d: Math.round(v.near * 100) / 100 }),
+    z: v.seen.find((p) => p.n === v.me)?.z ?? "",
+    s: v.seen.flatMap((p) => [p.n, Math.round(p.x * 10), Math.round(p.y * 10), p.j]),
+  };
+}
+/** État court → vue complète, avec la dernière liste de joueurs reçue. */
+export function expand(old: View, f: Short): View {
+  const seen: Seen[] = [];
+  for (let i = 0; i + 3 < f.s.length; i += 4) seen.push({ n: f.s[i], x: f.s[i + 1] / 10, y: f.s[i + 2] / 10, z: f.z, j: f.s[i + 3] });
+  return { ...old, phase: "play", cat: f.c, lock: f.l, until: f.u, near: f.d, seen, players: old.players.map((p) => (p.n === old.me ? { ...p, pts: f.p } : p)) };
+}
 
 /** Ce que reçoit le joueur `n` : la liste publique (noms, points) et les seuls joueurs qu'il voit (lui compris). */
 export function view(r: Room, n: number): View {

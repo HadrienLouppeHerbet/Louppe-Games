@@ -5,7 +5,8 @@ import { useSession, useAdminAway, api } from "@/lib/client";
 import StudentBar from "@/components/StudentBar";
 import { RulesButton } from "@/components/common";
 import { LIVE_PATH, LIVE_PORT } from "@/lib/dogshepherd/live/protocol";
-import type { View } from "@/lib/tagtag/game";
+import { expand, type View } from "@/lib/tagtag/game";
+import { motion } from "@/lib/tagtag/motion";
 import { DEFAULT_MAP, mapById, playableMaps } from "@/lib/tagtag/maps";
 import { POINTS_PER_ROUND, PTS_PER_SECOND, SEEN_BONUS, VISION } from "@/lib/tagtag/rules";
 import { coefOf } from "@/lib/gameCoef";
@@ -18,7 +19,8 @@ const JOY_R = 55;
 /** points au classement du vainqueur par manche (× coefficient de Tag-Tag, lib/gameCoef.ts) */
 const PER_ROUND = POINTS_PER_ROUND * coefOf("tag-tag");
 
-type Frame = { room: View; me: number; now: number; stamp: number };
+/** `ack`, `age` : dernière commande prise en compte par le serveur (lib/tagtag/motion.ts) */
+type Frame = { room: View; me: number; now: number; stamp: number; ack?: number; age?: number };
 type Summary = { code: string; map: string; host: string; teacher?: boolean; count: number; cap: number };
 /** Choix du personnage dans le salon : garçon ou fille, dans la couleur de maillot donnée par le serveur. */
 function ModelChoice({ mine, pick }: { mine?: { g: 0 | 1; c: number }; pick: (g: 0 | 1) => void }) {
@@ -63,7 +65,7 @@ export default function Tag() {
             LIVE_PATH +
             "/tag-tag",
         ));
-        ws.onopen = () => ws.send(JSON.stringify({ ticket, v: 2 }));
+        ws.onopen = () => ws.send(JSON.stringify({ ticket, v: 3 }));
         ws.onmessage = (e) => {
           const m = JSON.parse(e.data);
           if (m.ok) info("ok");
@@ -73,13 +75,13 @@ export default function Tag() {
             set(null);
           }
           if (m.room) {
-            // grande salle : la liste des joueurs n'est pas dans chaque envoi, on garde la dernière reçue
-            const stamp = performance.now();
-            set((old) => {
-              const players = m.room.players ?? (old?.room.code === m.room.code ? old?.room.players : undefined);
-              return players ? { ...m, room: { ...m.room, players }, stamp } : old;
-            });
+            set({ ...m, stamp: performance.now() });
             error(false);
+          }
+          // état court pendant la manche : complété avec le dernier état complet
+          if (m.f) {
+            const stamp = performance.now();
+            set((old) => old && { room: expand(old.room, m.f), me: old.me, now: m.now, ack: m.ack, age: m.age, stamp });
           }
         };
         ws.onclose = (e) => {
@@ -356,6 +358,13 @@ function Arena({ frame, send, message }: { frame: Frame; send: (m: object) => vo
     stick = useRef({ x: 0, y: 0 }),
     [joy, setJoy] = useState<{ id: number; ox: number; oy: number; dx: number; dy: number } | null>(null);
   latest.current = frame;
+  // son personnage prédit, les autres lissés (lib/tagtag/motion.ts)
+  const moves = useRef<{ m: ReturnType<typeof motion>; key: string } | null>(null);
+  const key = frame.room.code + frame.room.map + frame.room.round;
+  useEffect(() => {
+    if (moves.current?.key !== key) moves.current = { key, m: motion(mapById(frame.room.map)) };
+    moves.current.m.push({ now: frame.now, stamp: frame.stamp, seen: frame.room.seen, ack: frame.ack, age: frame.age }, frame.me);
+  }, [frame, key]);
   // écran tactile : joystick sous le doigt ; PC : clavier seulement, comme Dog Shepherd
   const [touch, setTouch] = useState(true);
   useEffect(() => setTouch(window.matchMedia("(pointer: coarse)").matches), []);
@@ -371,9 +380,19 @@ function Arena({ frame, send, message }: { frame: Frame; send: (m: object) => vo
     const draw = ({ mfr: mfrRenderer, zone: zoneRenderer }[latest.current.room.map] ?? renderer)(canvas.current!),
       keys = new Set<string>();
     let raf = 0;
+    /** dernière commande envoyée (et prédite) */
+    let sent = { x: 0, y: 0, at: 0 };
     function paint(time: number) {
-      const f = latest.current;
-      draw(f.room, f.me, time, f.now + time - f.stamp, lang === "en");
+      const f = latest.current,
+        g = f.room;
+      const now = f.now + time - f.stamp;
+      const m = mapById(g.map);
+      const steer =
+        g.phase === "play" && now < g.until && (g.teacher || !g.players.some((p) => p.away))
+          ? { x: sent.x, y: sent.y, speed: f.me !== g.cat ? m.speed : now < g.lock ? m.slow : m.catSpeed }
+          : null;
+      const seen = moves.current?.m.at(time, f.me, steer);
+      draw(seen?.length ? { ...g, seen } : g, f.me, time, now, lang === "en");
       raf = requestAnimationFrame(paint);
     }
     raf = requestAnimationFrame(paint);
@@ -388,7 +407,8 @@ function Arena({ frame, send, message }: { frame: Frame; send: (m: object) => vo
       keys.clear();
       stick.current = { x: 0, y: 0 };
       setJoy(null);
-      send({ t: "move", x: 0, y: 0 });
+      sent = { x: 0, y: 0, at: performance.now() };
+      send({ t: "move", x: 0, y: 0, i: Math.round(sent.at), r: latest.current.now });
     };
     window.addEventListener("keydown", down);
     window.addEventListener("keyup", up);
@@ -398,8 +418,15 @@ function Arena({ frame, send, message }: { frame: Frame; send: (m: object) => vo
       const x = has("arrowright", "d") - has("arrowleft", "q", "a"),
         y = has("arrowdown", "s") - has("arrowup", "z", "w");
       const v = x || y ? { x, y } : stick.current;
-      send({ t: "move", ...v });
-    }, 40);
+      // à chaque changement, sinon 7 fois par seconde : beaucoup moins de petits messages sur le wifi
+      const t = performance.now();
+      const x1 = Math.round(v.x * 100) / 100,
+        y1 = Math.round(v.y * 100) / 100;
+      const changed = Math.abs(x1 - sent.x) + Math.abs(y1 - sent.y) > 0.06 || (!x1 && !y1 && (sent.x || sent.y));
+      if (t - sent.at < (changed ? 50 : 150)) return;
+      sent = { x: x1, y: y1, at: t };
+      send({ t: "move", x: x1, y: y1, i: Math.round(t), r: latest.current.now });
+    }, 20);
     return () => {
       cancelAnimationFrame(raf);
       clearInterval(id);

@@ -1,14 +1,21 @@
 import { WebSocketServer, type WebSocket } from "ws";
 import { randomInt } from "node:crypto";
 import { readTicket, type TicketUser } from "../dogshepherd/live/ticket.ts";
-import { dress, LOCK, ready, step, view, type Input, type Model, type Room, type Player, animals } from "./game.ts";
+import { dress, LOCK, ready, shorten, step, view, type Input, type Model, type Room, type Player, animals } from "./game.ts";
 import { DEFAULT_MAP, MAPS } from "./maps/index.ts";
 import { botInput } from "./bots.ts";
 import { recordTagGame } from "./record.ts";
 import { TEACHER_CAP } from "./rules.ts";
 
-/** `slim` : le navigateur sait garder la liste des joueurs d'un envoi à l'autre (grandes salles, voir SLIM_FROM) */
-type Session = { user: TicketUser; ws: WebSocket; room?: Room; p?: Player; slim?: boolean };
+/**
+ * `v` : version du navigateur (2 : garde la liste des joueurs d'un envoi à l'autre ; 3 : états courts, voir `feed`) ;
+ * `got` : heure du dernier état qu'il dit avoir reçu ; `sent` : dernier envoi ; `full` : dernier état complet (`key` : pour quelle manche).
+ */
+type Session = { user: TicketUser; ws: WebSocket; room?: Room; p?: Player; v?: number; got?: number; sent?: number; full?: number; key?: string };
+/** états complets pendant une manche (points de tous) : un par seconde, des états courts entre deux */
+const FULL_MS = 1000;
+/** appareil en retard de plus de LATE_MS sur les états envoyés (wifi saturé) : un envoi toutes les SLOW_MS, pour ne pas empiler */
+const LATE_MS = 700, SLOW_MS = 400;
 /** à partir de ce nombre de joueurs, la liste (noms, points) n'est envoyée que 4 fois par seconde ; les positions, 20 fois */
 const SLIM_FROM = 13;
 /** joueur déconnecté : sa place est gardée 20 s (la partie attend), 2 min dans une salle du formateur (la partie continue) */
@@ -198,7 +205,8 @@ export function tagServer() {
           s = { user, ws };
           users.set(user.id, s);
         }
-        s.slim = m.v === 2;
+        s.v = m.v === 2 || m.v === 3 ? m.v : 1;
+        s.got = s.key = undefined;
         send(ws, { ok: true });
         return;
       }
@@ -206,7 +214,8 @@ export function tagServer() {
       const r = s.room;
       if (m.t === "move") {
         if (r && s.p && Number.isFinite(m.x) && Number.isFinite(m.y) && Math.abs(m.x) <= 1 && Math.abs(m.y) <= 1)
-          controls.get(r)!.set(s.p.n, { x: m.x, y: m.y, at: now });
+          controls.get(r)!.set(s.p.n, { x: m.x, y: m.y, at: now, i: Number.isFinite(m.i) ? m.i : undefined });
+        if (Number.isFinite(m.r) && m.r <= now) s.got = m.r;
         return;
       }
       if (now - lastAction < 100 && m.t !== "leave") return;
@@ -272,6 +281,26 @@ export function tagServer() {
       else users.delete(s.user.id);
     });
   });
+  /**
+   * Envois à un navigateur récent (v 3) : états courts pendant la manche, 20 par seconde, 13 dans une grande salle ;
+   * les élèves ne sont pas tous servis au même instant, pour étaler la charge du wifi.
+   */
+  function feed(s: Session, r: Room, n: number, now: number, tick: number) {
+    const input = controls.get(r)?.get(n);
+    const echo = input?.i === undefined ? {} : { ack: input.i, age: now - input.at };
+    const key = r.code + r.phase + r.round;
+    const play = r.phase === "play";
+    const complete = s.key !== key || now - (s.full ?? 0) >= (play ? FULL_MS : 200);
+    if (!complete && (!play || (tick + n) % (r.players.length >= SLIM_FROM ? 3 : 2))) return;
+    if (play && s.got !== undefined && now - s.got > LATE_MS && now - (s.sent ?? 0) < SLOW_MS) return;
+    s.sent = now;
+    const v = view(r, n);
+    if (complete) {
+      s.full = now;
+      s.key = key;
+      send(s.ws, { room: v, me: n, now, ...echo });
+    } else send(s.ws, { f: shorten(v), now, ...echo });
+  }
   let last = Date.now(),
     tick = 0;
   const loop = setInterval(() => {
@@ -309,6 +338,7 @@ export function tagServer() {
       // partie terminée : points du vainqueur au classement, historique des inscrits ; avec des robots, la partie ne compte pas
       if (before !== "end" && r.phase === "end" && !r.players.some((p) => p.bot)) void recordTagGame(r, new Map(accounts.get(r))).catch((e) => console.error("tag-tag", e));
     }
+    for (const s of users.values()) if (s.v === 3 && s.room) feed(s, s.room, s.p!.n, now, tick);
     if (tick % 2) return;
     const list = [...rooms.values()]
       .filter((r) => r.phase === "wait" && r.players.length < r.cap)
@@ -316,10 +346,11 @@ export function tagServer() {
       .map((r) => ({ code: r.code, map: r.map, teacher: !!r.teacher, host: r.players[0]?.name.split(" ")[0] ?? "", count: r.players.length, cap: r.cap }));
     for (const s of users.values()) {
       if (s.room) {
+        if (s.v === 3) continue;
         // chacun ne reçoit que les positions des joueurs qu'il voit
         if (s.room.phase !== "play" && tick % 8) continue;
         const { players, ...rest } = view(s.room, s.p!.n);
-        const slim = s.slim && s.room.phase === "play" && players.length >= SLIM_FROM && tick % 10 !== 0;
+        const slim = s.v === 2 && s.room.phase === "play" && players.length >= SLIM_FROM && tick % 10 !== 0;
         send(s.ws, { room: slim ? rest : { ...rest, players }, me: s.p!.n, now });
       } else if (tick % 12 === 0) send(s.ws, { list });
     }
@@ -335,7 +366,7 @@ export function tagServer() {
       }
       // joueur suivi parti : le premier joueur présent
       if (!r.players.some((p) => p.n === v.follow)) v.follow = (r.players.find((p) => !p.away) ?? r.players[0]).n;
-      if (r.phase === "play" || tick % 8 === 0) send(v.ws, { room: view(r, v.follow), me: v.follow, now, watch: roomSummary(r) });
+      if (tick % (r.phase === "play" ? 4 : 8) === 0) send(v.ws, { room: view(r, v.follow), me: v.follow, now, watch: roomSummary(r) });
     }
   }, 25);
   const alive = new WeakSet<WebSocket>();

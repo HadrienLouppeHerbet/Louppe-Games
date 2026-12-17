@@ -9,6 +9,7 @@ import { Suspense, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import AdminGate from "@/components/AdminGate";
 import { mapById } from "@/lib/tagtag/maps";
+import { motion } from "@/lib/tagtag/motion";
 import { renderer } from "@/app/tag-tag/draw";
 import { mfrRenderer, zoneRenderer } from "@/app/tag-tag/drawMfr";
 import { CAT_PORTRAIT, portrait } from "@/app/tag-tag/persos";
@@ -141,12 +142,20 @@ function Arena({ frame }: { frame: WatchFrame }) {
   const latest = useRef(frame);
   latest.current = frame;
   const map = frame.room.map;
+  // tous les joueurs glissent d'un état reçu au suivant (lib/tagtag/motion.ts)
+  const moves = useRef<{ m: ReturnType<typeof motion>; key: string } | null>(null);
+  const key = map + frame.room.round + "/" + frame.me;
+  useEffect(() => {
+    if (moves.current?.key !== key) moves.current = { key, m: motion(mapById(map)) };
+    moves.current.m.push({ now: frame.now, stamp: frame.stamp, seen: frame.room.seen }, frame.me);
+  }, [frame, key, map]);
   useEffect(() => {
     const draw = ({ mfr: mfrRenderer, zone: zoneRenderer }[map] ?? renderer)(canvas.current!);
     let raf = 0;
     const paint = (time: number) => {
       const f = latest.current;
-      draw(f.room, f.me, time, f.now + time - f.stamp, false, true);
+      const seen = moves.current?.m.at(time, f.me, null);
+      draw(seen?.some((p) => p.n === f.me) ? { ...f.room, seen } : f.room, f.me, time, f.now + time - f.stamp, false, true);
       raf = requestAnimationFrame(paint);
     };
     raf = requestAnimationFrame(paint);

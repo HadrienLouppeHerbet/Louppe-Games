@@ -600,7 +600,7 @@ test("Tag-Tag : salle du formateur pour 30 élèves (créée, lancée et fermée
     prof.send({ t: "start", code });
     await until(() => prof.msgs.some((m) => m.error)); // personne dans la salle
 
-    const kids = await Promise.all(Array.from({ length: 31 }, (_, i) => open({ id: `invite:k${i}`, name: `Élève ${i}`, staff: false }, i ? 2 : undefined)));
+    const kids = await Promise.all(Array.from({ length: 31 }, (_, i) => open({ id: `invite:k${i}`, name: `Élève ${i}`, staff: false }, i === 1 ? 2 : i ? 3 : undefined)));
     clients.push(...kids);
     await until(() => kids.every((k) => k.last("list")?.some((r: any) => r.code === code && r.teacher)));
     for (const k of kids.slice(0, 30)) k.send({ t: "join", code });
@@ -622,10 +622,17 @@ test("Tag-Tag : salle du formateur pour 30 élèves (créée, lancée et fermée
     assert.ok(frames.some((m) => m.room.players?.length === 30) && frames.some((m) => !m.room.players), "liste des joueurs envoyée de temps en temps");
     assert.ok(kids[0].msgs.filter((m) => m.room).every((m) => m.room.players), "ancien navigateur : toujours la liste");
 
+    // navigateur récent : états courts, dix fois plus légers, avec l'écho de sa dernière commande
+    kids[4].send({ t: "move", x: 1, y: 0, i: 1234, r: 0 });
+    await until(() => kids[4].msgs.some((m) => m.f && m.ack === 1234));
+    const bytes = (m: unknown) => JSON.stringify(m).length;
+    const short = kids[4].msgs.filter((m) => m.f), full = kids[4].msgs.filter((m) => m.room?.phase === "play");
+    assert.ok(short.length > full.length * 2 && bytes(short.at(-1)) < 1000 && bytes(short.at(-1)) * 3 < bytes(full.at(-1)), `${bytes(short.at(-1))} / ${bytes(full.at(-1))}`);
+
     // le chat décroche : la partie continue et un joueur présent devient chat ; il retrouve sa place en revenant
     const cat = kids[1].last("room").cat;
-    const gone = kids.slice(0, 30).findIndex((k) => k.last("me") === cat);
-    const other = kids[gone === 2 ? 3 : 2];
+    const gone = kids.slice(0, 30).findIndex((k) => k.last("room").me === cat);
+    const other = kids[gone === 1 ? 0 : 1];
     const left = () => other.last("room").until;
     const t0 = left();
     kids[gone].ws.close();
@@ -647,5 +654,61 @@ test("Tag-Tag : salle du formateur pour 30 élèves (créée, lancée et fermée
     for (const c of clients) c.ws.close();
     wss.close();
     http.close();
+  }
+});
+
+test("Tag-Tag : réseau à 100 ms avec des trous : son personnage part tout de suite et reste d'accord avec le serveur", async () => {
+  const { motion } = await import("../lib/tagtag/motion.ts");
+  const { expand, shorten } = await import("../lib/tagtag/game.ts");
+  for (const map of ["mfr", "zone", "ferme"]) {
+    let seed = 11;
+    const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const r = room(3, map);
+    r.seconds = 120;
+    const T = 1_000_000; // horloge du serveur − horloge du navigateur
+    ready(r, T);
+    const m = mapOf(r);
+    const me = r.players.find((p) => p.n !== r.cat)!;
+    const inputs = new Map();
+    const eye = motion(m);
+    const up: { at: number; x: number; y: number; i: number }[] = [],
+      down: { at: number; s: any }[] = [];
+    let cmd = { x: 0, y: 0 }, free = 0, freeUp = 0, worst = 0, sum = 0, count = 0, jump = 0;
+    let base = view(r, me.n);
+    const path: { t: number; x: number; y: number; z: string }[] = [];
+    let shown: { x: number; y: number; j: number } | null = null;
+    let started = 0;
+    for (let t = 0; t < 40_000; t += 5) {
+      const now = T + t;
+      // le réseau garde l'ordre (TCP) : une perte (5 %) retarde tout ce qui suit de 200 ms
+      const trip = (last: number) => Math.max(last, t + 46 + rand() * 12 + (rand() < 0.05 ? 200 : 0));
+      if (t % 700 === 0) { const a = rand() * 7; cmd = rand() < 0.2 ? { x: 0, y: 0 } : { x: Math.cos(a), y: Math.sin(a) }; }
+      if (t % 700 === 0 || t % 150 === 0) up.push({ at: (freeUp = trip(freeUp)), ...cmd, i: t });
+      while (up.length && up[0].at <= t) { const c = up.shift()!; inputs.set(me.n, { x: c.x, y: c.y, at: now, i: c.i }); }
+      if (t % 25 === 0) { step(r, inputs, now, 0.025); path.push({ t, x: me.x, y: me.y, z: me.z }); }
+      if (t % 75 === 0) {
+        const c = inputs.get(me.n);
+        base = view(r, me.n);
+        down.push({ at: (free = trip(free)), s: { now, seen: expand(base, JSON.parse(JSON.stringify(shorten(base)))).seen, ack: c?.i, age: c && now - c.at } });
+      }
+      while (down.length && down[0].at <= t) eye.push({ ...down.shift()!.s, stamp: t }, me.n);
+      if (t % 16 < 5 && r.phase === "play") {
+        started ||= t;
+        const p = eye.at(t, me.n, { ...cmd, speed: m.speed }).find((q) => q.n === me.n)!;
+        if (shown && shown.j === p.j) jump = Math.max(jump, Math.hypot(p.x - shown.x, p.y - shown.y));
+        shown = p;
+        // le serveur passe au même endroit ~52 ms plus tard (aller simple)
+        count++;
+        const late = path[path.length - 1];
+        const d = late.z === p.z ? Math.hypot(late.x - p.x, late.y - p.y) : 0;
+        worst = Math.max(worst, d);
+        sum += d;
+      }
+    }
+    // retard d'un aller simple (~52 ms de course) et des trous : jamais loin, aucun saut visible
+    assert.ok(sum / count < m.speed * 0.12, `${map} écart moyen ${sum / count}`);
+    assert.ok(worst < m.speed * 0.75, `${map} écart max ${worst}`);
+    assert.ok(jump < 45, `${map} saut ${jump}`);
+    console.log(map, "écart moyen", (sum / count).toFixed(1), "max", worst.toFixed(1), "saut max", jump.toFixed(1), "vitesse", m.speed);
   }
 });
