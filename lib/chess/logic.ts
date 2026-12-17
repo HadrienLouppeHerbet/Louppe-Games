@@ -20,6 +20,8 @@ export type Room = {
   /** heure du début de la partie et de chaque coup (temps de réflexion, lib/chess/clock.ts) */
   startedAt?: number;
   at?: (number | null)[];
+  /** salle d'élève : couleur choisie par l'hôte pour la 1re partie (puis les couleurs s'échangent à chaque partie) */
+  hostColor?: "w" | "b";
 };
 
 /** le robot attend un peu avant de jouer, pour qu'on voie son coup */
@@ -30,6 +32,11 @@ export function createRoom(name: string, autoStart = true): Room {
     phase: "lobby", autoStart, maxPlayers: 2, players: [], solo: false, level: 0,
     moves: [], fen: new Chess().fen(), last: [], winner: null, reason: "" };
 }
+
+const isHost = (r: Room, p: Player) => !!r.host && p.name.trim().toLowerCase() === r.host.trim().toLowerCase();
+
+/** Couleur de l'hôte à la prochaine partie, s'il l'a choisie en créant la salle. */
+export const nextHostColor = (r: Room) => !r.hostColor ? null : r.gamesPlayed % 2 ? (r.hostColor === "w" ? "b" : "w") : r.hostColor;
 
 export function reset(r: Room) {
   r.phase = "lobby";
@@ -48,7 +55,10 @@ export function reset(r: Room) {
 export function start(r: Room) {
   if (r.phase === "play" || r.players.length !== 2) throw new GameError("Il faut deux joueurs disponibles.");
   reset(r);
-  if (r.gamesPlayed && !r.solo) r.players.reverse();
+  // blancs en premier : la couleur choisie par l'hôte, sinon l'ordre d'arrivée ; échange à chaque nouvelle partie
+  const color = nextHostColor(r), host = r.players.findIndex(p => isHost(r, p));
+  if (color && host >= 0) { if (host !== (color === "w" ? 0 : 1)) r.players.reverse(); }
+  else if (r.gamesPlayed && !r.solo) r.players.reverse();
   r.gamesPlayed++;
   r.phase = "play";
   r.startedAt = Date.now();
@@ -191,6 +201,7 @@ export function view(r: Room, id: string | null) {
   const players = r.players.map(p => ({ id: p.id, name: p.name, bot: p.bot, staff: p.staff }));
   return { id: r.id, name: r.name, players, me: players.find(p => p.id === id) ?? null,
     phase: r.phase, maxPlayers: 2, autoStart: r.autoStart, solo: r.solo, host: r.host,
+    hostColor: nextHostColor(r),
     moves: r.moves, last: r.last, fen: r.fen, winner: r.winner, reason: r.reason, gamesPlayed: r.gamesPlayed,
     botIn: r.botAt && r.phase === "play" ? Math.max(0, r.botAt - Date.now()) : null, elo: r.elo ?? null,
     drawOffer: r.phase === "play" ? r.drawOffer ?? null : null,

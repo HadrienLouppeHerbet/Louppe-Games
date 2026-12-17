@@ -50,7 +50,7 @@ function remove(r: Room, id: string) {
 }
 
 export const chessGame: GameDef<Room> = {
-  repo, defaultName: "Échiquier", create: (b, name) => createRoom(name, b.autoStart !== false),
+  repo, defaultName: "Échiquier", create: (b, name) => ({ ...createRoom(name, b.autoStart !== false), ...(b.hostColor === "w" || b.hostColor === "b" ? { hostColor: b.hostColor } : {}) }),
   summarize: r => ({ id: r.id, name: r.name, players: r.players.length, maxPlayers: 2, phase: r.phase, solo: r.solo }),
   view, join, leave: remove,
   seen: (r, pid) => recordPoll(r, pid),

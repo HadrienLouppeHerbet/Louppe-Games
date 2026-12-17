@@ -213,3 +213,25 @@ test("Échecs : partie à deux gardée pour être revue, historique, suppression
   assert.equal((await listGames()).length,0);
   assert.equal((await withOpponents(await getHistory(lea.id),lea.id))[0].replay,undefined);
 });
+
+test("Échecs : l'hôte choisit sa couleur, échangée à chaque nouvelle partie",()=>{
+  const names=(r:ReturnType<typeof createRoom>)=>r.players.map(p=>p.name);
+  for (const order of [["Léa","Tom"],["Tom","Léa"]]) for (const color of ["w","b"] as const) {
+    const r=createRoom("Salle",false);
+    r.host="léa"; r.hostColor=color;
+    for (const n of order) join(r,n);
+    assert.equal(view(r,null).hostColor,color);
+    start(r);
+    const first=color==="w" ? ["Léa","Tom"] : ["Tom","Léa"];
+    assert.deepEqual(names(r),first); // blancs en premier
+    play(r,r.players[0].id,{ply:0,from:"e2",to:"e4"});
+    resign(r,r.players[0].id);
+    start(r);
+    assert.deepEqual(names(r),[...first].reverse());
+    // l'adversaire change : l'hôte garde la couleur prévue
+    resign(r,r.players[0].id);
+    r.players=r.players.filter(p=>p.name==="Léa"); r.phase="lobby"; join(r,"Zoé");
+    start(r);
+    assert.deepEqual(names(r),first.map(n=>n==="Tom" ? "Zoé" : n));
+  }
+});

@@ -10,7 +10,18 @@ import type { PieceSymbol } from "chess.js";
 
 export default function Menu() {
   const { t } = useLang();
-  return <RoomList slug="chess" title={t("Échecs", "Chess")} hosting={{min:2,max:2,def:2}} solo={<Solo/>}
+  // couleur de celui qui crée la salle (1re partie ; ensuite les couleurs s'échangent)
+  const [color, setColor] = useState<"w" | "b">("w");
+  const extra = () => ({ body: { hostColor: color }, node: <>
+    <div className="rl-label">{t("Ta couleur","Your color")}</div>
+    <div className="rl-chips" role="radiogroup" aria-label={t("Ta couleur","Your color")}>
+      {(["w","b"] as const).map(c => <button key={c} type="button" role="radio" aria-checked={color===c} className={color===c ? "active" : ""} onClick={()=>setColor(c)}>
+        <span style={{display:"inline-block",width:40,verticalAlign:"middle",marginRight:8}}><Piece type="k" color={c}/></span>{c==="w" ? t("Blancs","White") : t("Noirs","Black")}
+      </button>)}
+    </div>
+    <div className="small muted">{t("Les blancs commencent. Si vous rejouez, les couleurs s'échangent.","White moves first. If you play again, colors swap.")}</div>
+  </> });
+  return <RoomList slug="chess" title={t("Échecs", "Chess")} hosting={{min:2,max:2,def:2,extra}} solo={<Solo/>}
     tools={<><RulesButton><Rules/></RulesButton><Link className="btn ghost small" href="/chess/parties">🎬 {t("Revoir une partie", "Watch a game")}</Link></>}/>;
 }
 

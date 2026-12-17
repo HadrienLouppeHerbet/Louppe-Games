@@ -288,6 +288,11 @@ table.tally td { padding: 4px 6px; border-bottom: 1px solid var(--glass-line); }
 .avatar-empty { width: 40px; height: 40px; display: inline-grid; place-items: center; border-radius: 50%; background: rgba(4, 14, 38, .45); }
 .part { position: relative; }
 .part-grid { row-gap: 12px; }
+/* profil, Mes parties : un onglet par jeu joué */
+.pf-games { display: flex; flex-wrap: wrap; gap: 6px; }
+.pf-games button { appearance: none; cursor: pointer; padding: 7px 12px; border-radius: 999px; border: 1px solid var(--glass-line); background: rgba(4, 14, 38, .5); color: var(--snow); font: 700 .85rem var(--text); }
+.pf-games button small { opacity: .7; font-weight: 800; }
+.pf-games button.active { background: var(--glow); border-color: var(--glow); color: #2a1a05; }
 .history-row { padding: 6px 0; border-top: 1px solid rgba(255,255,255,.08); flex-wrap: wrap; gap: 6px; }
 .who-av { display: inline-flex; align-items: center; gap: 5px; vertical-align: middle; }
 .head-mini { border-radius: 50%; background: rgba(255, 213, 107, .22); flex: none; }

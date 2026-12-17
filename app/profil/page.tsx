@@ -322,7 +322,13 @@ function History() {
   useEffect(() => {
     api<{ history: Played[] }>("/api/profil").then(setData, setError);
   }, []);
-  const list = data?.history ?? [];
+  // un onglet par jeu déjà joué (dans l'ordre du site), plus « Tous »
+  const [tab, setTab] = useState<string>(ALL);
+  const all = data?.history ?? [];
+  const played = [...new Set([...GAMES.map((g) => g.slug), ...all.map((h) => h.game)])]
+    .map((slug) => ({ slug, n: all.filter((h) => h.game === slug).length }))
+    .filter((g) => g.n > 0);
+  const list = tab === ALL ? all : all.filter((h) => h.game === tab);
   const wins = list.filter((h) => h.result === "win").length;
   const gameName = (slug: string) => {
     const g = GAMES.find((x) => x.slug === slug);
@@ -338,6 +344,15 @@ function History() {
           </span>
         )}
       </div>
+      {played.length > 0 && (
+        <div className="pf-games" role="tablist" aria-label={t("Historique par jeu", "History by game")}>
+          {[{ slug: ALL, n: all.length }, ...played].map((g) => (
+            <button key={g.slug} role="tab" aria-selected={tab === g.slug} className={tab === g.slug ? "active" : ""} onClick={() => setTab(g.slug)}>
+              {g.slug === ALL ? t("Tous", "All") : <>{GAMES.find((x) => x.slug === g.slug)?.emoji} {gameName(g.slug)}</>} <small>{g.n}</small>
+            </button>
+          ))}
+        </div>
+      )}
       {error && <div className="error">{error.message}</div>}
       {!data && !error && <p className="muted pulse">{t("Chargement…", "Loading…")}</p>}
       {data && list.length === 0 && <p className="muted" style={{ margin: 0 }}>{t("Aucune partie terminée pour l'instant. À toi de jouer !", "No finished game yet. Go play!")}</p>}

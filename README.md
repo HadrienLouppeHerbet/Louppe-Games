@@ -70,6 +70,7 @@ du temps, sauf si l'hôte la passe : ~9 min par année au rythme normal, ~6 min 
 
 ### ♟️ Échecs
 - Échecs classiques : les blancs sont des chiens, les noirs des chats.
+- Celui qui crée la salle choisit les blancs ou les noirs ; les couleurs s'échangent si on rejoue.
 - Touche une pièce, puis une case verte (déplacer) ou rouge (prendre). Mets le roi adverse **échec et mat**.
 - Contre un camarade : le niveau (Elo, 1000 au départ) monte ou baisse ; battre plus fort rapporte plus de points.
 - Contre un robot (débutant, facile, difficile) : pour s'entraîner, sans points.
