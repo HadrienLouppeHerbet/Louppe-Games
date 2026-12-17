@@ -12,6 +12,10 @@ export type Room = {
   botAt?: number | null;
   /** fin de partie à deux : niveau avant / après et points du classement de chaque joueur (lib/chess/elo.ts) */
   elo?: Record<string, { before: number; after: number; points: number }> | null;
+  /** match nul proposé par ce joueur, en attente de la réponse de l'autre */
+  drawOffer?: string | null;
+  /** proposition refusée : ce joueur doit jouer un coup avant d'en refaire une */
+  drawNo?: { id: string; ply: number } | null;
 };
 
 /** le robot attend un peu avant de jouer, pour qu'on voie son coup */
@@ -32,6 +36,8 @@ export function reset(r: Room) {
   r.reason = "";
   r.botAt = null;
   r.elo = null;
+  r.drawOffer = null;
+  r.drawNo = null;
 }
 
 export function start(r: Room) {
@@ -119,6 +125,8 @@ export function play(r: Room, id: string, b: Record<string, unknown>) {
   for (const san of r.moves) c.move(san);
   const move = c.moves({ verbose: true }).find(m => m.from === b.from && m.to === b.to && m.promotion === b.promotion);
   if (!move) throw new GameError("Déplacement impossible.");
+  // jouer sans répondre à la proposition de l'adversaire : elle est refusée
+  if (r.drawOffer && r.drawOffer !== id) r.drawOffer = null;
   record(r, c, c.move(move));
   if (r.solo && r.phase === "play") r.botAt = Date.now() + ROBOT_DELAY;
 }
@@ -141,12 +149,41 @@ export function resign(r: Room, id: string) {
   r.reason = "Abandon";
 }
 
+/** Match nul proposé à l'adversaire (parties à deux) ; si l'adversaire l'avait déjà proposé, c'est accepté. */
+export function offerDraw(r: Room, id: string) {
+  if (r.phase !== "play" || !r.players.some(p => p.id === id)) throw new GameError("Partie inactive.");
+  if (r.solo) throw new GameError("Pas de match nul contre le robot.");
+  if (r.drawOffer === id) throw new GameError("Tu as déjà proposé le match nul.");
+  if (r.drawOffer) return acceptDraw(r, id);
+  // après un refus, il faut avoir rejoué (son prochain coup est à l'indice `next` de r.moves)
+  const me = r.players.findIndex(p => p.id === id);
+  const next = r.drawNo ? r.drawNo.ply + ((me - r.drawNo.ply % 2 + 2) % 2) : 0;
+  if (r.drawNo?.id === id && r.moves.length <= next) throw new GameError("Ton adversaire a refusé : joue un coup avant de reproposer le match nul.");
+  r.drawOffer = id;
+}
+
+export function acceptDraw(r: Room, id: string) {
+  if (r.phase !== "play" || !r.drawOffer || r.drawOffer === id || !r.players.some(p => p.id === id)) throw new GameError("Aucun match nul proposé.");
+  r.phase = "end";
+  r.winner = null;
+  r.reason = "Match nul accepté";
+  r.drawOffer = null;
+}
+
+/** L'adversaire refuse, ou celui qui l'a proposé retire sa proposition. */
+export function refuseDraw(r: Room, id: string) {
+  if (r.phase !== "play" || !r.drawOffer || !r.players.some(p => p.id === id)) throw new GameError("Aucun match nul proposé.");
+  if (r.drawOffer !== id) r.drawNo = { id: r.drawOffer, ply: r.moves.length };
+  r.drawOffer = null;
+}
+
 export function view(r: Room, id: string | null) {
   const players = r.players.map(p => ({ id: p.id, name: p.name, bot: p.bot, staff: p.staff }));
   return { id: r.id, name: r.name, players, me: players.find(p => p.id === id) ?? null,
     phase: r.phase, maxPlayers: 2, autoStart: r.autoStart, solo: r.solo, host: r.host,
     moves: r.moves, last: r.last, fen: r.fen, winner: r.winner, reason: r.reason, gamesPlayed: r.gamesPlayed,
-    botIn: r.botAt && r.phase === "play" ? Math.max(0, r.botAt - Date.now()) : null, elo: r.elo ?? null };
+    botIn: r.botAt && r.phase === "play" ? Math.max(0, r.botAt - Date.now()) : null, elo: r.elo ?? null,
+    drawOffer: r.phase === "play" ? r.drawOffer ?? null : null };
 }
 export type RoomView = ReturnType<typeof view>;
 

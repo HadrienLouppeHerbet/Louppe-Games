@@ -41,6 +41,8 @@ export default function Board({room, act, screen}: {room: RoomView; act?: Act; s
   const checked = pos.inCheck();
   const score = useMemo(() => material(room.fen), [room.fen]);
   const winner = room.players.find(p => p.id === room.winner);
+  const drawBy = room.players.find(p => p.id === room.drawOffer);
+  const opponent = room.players.find(p => p.id !== room.me?.id);
   const thinking = room.botIn !== null && room.phase === "play";
   // fin de partie gagnée : écran de victoire et feu d'artifice 2 s après « Échec et mat »
   const trophy = room.phase === "end" ? victoryImage(room.players, room.winner) : null;
@@ -107,8 +109,18 @@ export default function Board({room, act, screen}: {room: RoomView; act?: Act; s
   const table = <section className={"ch-table" + (screen ? " ch-screen" : "")}>
     <div className="ch-status" role="status">{room.phase === "end" ? (winner ? short(winner.name) + " gagne · " : "Partie nulle · ") + room.reason :
       busy ? "Coup en cours…" : (checked ? "Échec ! " : "") + (mine ? "À toi de jouer" : thinking ? "Le robot réfléchit…" : "Au tour de " + short(active?.name ?? ""))}</div>
-    {/* score en direct : valeur des pièces de chaque camp */}
-    {room.phase !== "lobby" && !screen && <Material room={room}/>}
+    {/* score en direct : valeur des pièces de chaque camp (sur l'écran de classe, les pièces prises sont dans les panneaux) */}
+    {room.phase !== "lobby" && <Material room={room} compact={screen}/>}
+    {/* match nul proposé : l'adversaire répond, celui qui l'a proposé peut le retirer, l'écran de classe l'affiche */}
+    {drawBy && <div className="ch-draw" role="status">
+      {room.me?.id === drawBy.id ? <>Tu as proposé le match nul · en attente de {short(opponent?.name ?? "")}</>
+        : <><b>🤝 {short(drawBy.name)} propose le match nul</b>{!room.me && " · en attente de la réponse"}</>}
+      {act && room.me && <span>
+        {room.me.id === drawBy.id ? <button className="btn small ghost" disabled={busy} onClick={()=>send({action:"drawRefuse"})}>Retirer</button>
+          : <><button className="btn small" disabled={busy} onClick={()=>send({action:"drawAccept"})}>Accepter</button>
+            <button className="btn small ghost" disabled={busy} onClick={()=>send({action:"drawRefuse"})}>Refuser</button></>}
+      </span>}
+    </div>}
     {!screen && player(flip ? 0 : 1)}
     <div className="ch-board" aria-label="Échiquier">
       {order.map((s,i) => {
@@ -151,6 +163,7 @@ export default function Board({room, act, screen}: {room: RoomView; act?: Act; s
     {!screen && <div className="row">
       {room.moves.length>0 && <details><summary>Coups ({room.moves.length})</summary>
         <p>{room.moves.map((m,i)=>(i%2===0 ? (1+i/2)+". " : "")+m).join(" ")}</p></details>}
+      {room.me && act && room.phase === "play" && !room.solo && !drawBy && <button className="btn small ghost" disabled={busy} onClick={()=>{if(confirm("Proposer le match nul à ton adversaire ?")) void send({action:"drawOffer"});}}>Match nul</button>}
       {room.me && act && room.phase === "play" && <button className="btn small ghost" disabled={busy} onClick={()=>{if(confirm("Abandonner la partie et donner la victoire à ton adversaire ?")) void send({action:"resign"});}}>Abandonner</button>}
       {room.me && act && room.phase==="end" && room.solo && <button className="btn" disabled={busy} onClick={()=>send({action:"replay"})}>Rejouer</button>}
     </div>}

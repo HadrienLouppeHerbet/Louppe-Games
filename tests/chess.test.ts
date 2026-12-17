@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Chess } from "chess.js";
-import {createRoom,createSolo,join,play,resign,robot,robotTurn,ROBOT_DELAY,start,view} from "../lib/chess/logic.ts";
+import {acceptDraw,createRoom,createSolo,join,offerDraw,play,refuseDraw,resign,robot,robotTurn,ROBOT_DELAY,start,view} from "../lib/chess/logic.ts";
 import {victoryImage} from "../lib/chess/victory.ts";
 import {expected,rankingPoints,ratingAfter} from "../lib/chess/elo.ts";
 
@@ -114,4 +114,33 @@ test("Échecs : noms affichés sans le nom de famille", async () => {
   assert.equal(withoutSurname("Robot · Facile"), "Robot · Facile");
   assert.equal(withoutSurname("Salle de Hadrien"), "Salle de Hadrien");
   assert.equal(withoutSurname("LÉA"), "LÉA"); // un seul mot : gardé
+});
+
+test("Échecs : match nul proposé, refusé, accepté",()=>{
+  const r=duel();
+  const [a,b]=r.players.map(p=>p.id);
+  // l'auteur ne peut pas accepter sa propre proposition
+  offerDraw(r,a);
+  assert.equal(view(r,b).drawOffer,a);
+  assert.throws(()=>offerDraw(r,a),/déjà proposé/);
+  assert.throws(()=>acceptDraw(r,a));
+  // refus : Alice doit jouer un coup avant de reproposer
+  refuseDraw(r,b);
+  assert.equal(r.drawOffer,null);
+  assert.throws(()=>offerDraw(r,a),/refusé/);
+  play(r,a,{ply:0,from:"e2",to:"e4"});
+  // l'adversaire joue sans répondre : la proposition tombe
+  offerDraw(r,a);
+  play(r,b,{ply:1,from:"e7",to:"e5"});
+  assert.equal(r.drawOffer,null);
+  // Bob propose, Alice accepte : partie nulle
+  offerDraw(r,b);
+  acceptDraw(r,a);
+  assert.equal(r.phase,"end");
+  assert.equal(r.winner,null);
+  assert.equal(r.reason,"Match nul accepté");
+  assert.equal(view(r,a).drawOffer,null);
+  // jamais contre le robot
+  const {room,me}=createSolo("Léa",0);
+  assert.throws(()=>offerDraw(room,me.id),/robot/);
 });

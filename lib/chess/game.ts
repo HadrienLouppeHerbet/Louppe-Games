@@ -6,7 +6,7 @@ import { GameError } from "../imposter/logic.ts";
 import { rankingPoints, ratingAfter, START } from "./elo.ts";
 import { coefOf } from "../gameCoef.ts";
 import { getRating, setRating } from "./rating.ts";
-import { createRoom, join, play, reset, resign, robotTurn, start, view, type Room } from "./logic.ts";
+import { acceptDraw, createRoom, join, offerDraw, play, refuseDraw, reset, resign, robotTurn, start, view, type Room } from "./logic.ts";
 
 /**
  * Fin de partie : historique des élèves. À deux, le niveau de chacun change (Elo) et les points
@@ -50,7 +50,7 @@ export const chessGame: GameDef<Room> = {
   summarize: r => ({ id: r.id, name: r.name, players: r.players.length, maxPlayers: 2, phase: r.phase, solo: r.solo }),
   view, join, leave: remove,
   playerActions: {
-    move: play, resign,
+    move: play, resign, drawOffer: offerDraw, drawAccept: acceptDraw, drawRefuse: refuseDraw,
     // contre le robot : le client redemande la salle à l'heure prévue, le coup est joué à la lecture (robotTurn)
     robot: () => {},
     replay: r => {

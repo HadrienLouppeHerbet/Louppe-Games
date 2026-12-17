@@ -10,7 +10,8 @@ import { material } from "@/lib/chess/material";
 import { withoutSurname } from "@/lib/firstName";
 import Piece from "./Piece";
 
-export default function Material({ room }: { room: RoomView }) {
+/** `compact` : sans la ligne des pièces perdues (écran de classe : elles sont dans les panneaux des joueurs). */
+export default function Material({ room, compact }: { room: RoomView; compact?: boolean }) {
   const m = useMemo(() => material(room.fen), [room.fen]);
   const total = m.w + m.b || 1;
   const lead = m.w - m.b;
@@ -32,7 +33,7 @@ export default function Material({ room }: { room: RoomView }) {
         <div style={{ width: `${(m.w / total) * 100}%` }} />
       </div>
       {/* pièces perdues par chaque camp */}
-      {(m.lostW.length > 0 || m.lostB.length > 0) && (
+      {!compact && (m.lostW.length > 0 || m.lostB.length > 0) && (
         <div className="ch-score-row ch-lost" aria-hidden="true">
           <span>{m.lostW.map((k, i) => <Piece key={i} type={k} color="w" />)}</span>
           <span className="right">{m.lostB.map((k, i) => <Piece key={i} type={k} color="b" />)}</span>
