@@ -1,8 +1,8 @@
 /**
  * Salles créées par les élèves (« salles d'élèves ») :
- *  - au plus MAX_HOSTED en même temps dans chaque jeu (les salles avec des joueurs virtuels ne comptent pas),
+ *  - au plus maxHosted(jeu) en même temps dans chaque jeu (MAX_HOSTED, 10 aux échecs) (les salles avec des joueurs virtuels ne comptent pas),
  *    et une seule par élève ;
- *  - temporaires : supprimées après IDLE_S sans action d'un élève dans la partie ;
+ *  - temporaires : supprimées après idleS(jeu) sans action d'un élève dans la partie (IDLE_S, 24 h aux échecs) ;
  *  - l'élève qui l'a créée en est l'hôte : il la lance, la règle et la ferme, sans aucun droit sur les autres salles.
  * Les salles du formateur (et de la classe Formateur) ne sont pas concernées.
  */
@@ -12,6 +12,11 @@ import { endedLongAgo } from "./roomExpiry.ts";
 
 export const MAX_HOSTED = 5;
 export const IDLE_S = 2 * 60 * 60;
+/** Réglages propres à un jeu (les échecs : parties longues, jouées sur plusieurs séances). */
+const MAX_BY_GAME: Record<string, number> = { chess: 10 };
+const IDLE_BY_GAME: Record<string, number> = { chess: 24 * 60 * 60 };
+export const maxHosted = (slug: string) => MAX_BY_GAME[slug] ?? MAX_HOSTED;
+export const idleS = (slug: string) => IDLE_BY_GAME[slug] ?? IDLE_S;
 
 /** Membres « jeu:id:nom de l'hôte » (le nom peut contenir « : », il est donc en dernier). */
 const SET = "hosted:rooms";
@@ -32,9 +37,9 @@ const GAME_NAMES: Record<string, string> = { imposter: "L'Imposteur", werewolf: 
 export const isHost = (room: { host?: string | null }, studentName: string | null | undefined) =>
   !!room.host && !!studentName && sameName(room.host, studentName);
 
-/** Une action d'élève dans la salle : elle reste ouverte IDLE_S de plus. */
+/** Une action d'élève dans la salle : elle reste ouverte idleS(jeu) de plus. */
 export async function touchHosted(slug: string, room: { id: string; host?: string | null }) {
-  if (room.host) await kv.set(alive(slug, room.id), Date.now(), IDLE_S);
+  if (room.host) await kv.set(alive(slug, room.id), Date.now(), idleS(slug));
 }
 
 /** Retire la salle du registre (fermée par l'hôte ou le formateur). */
@@ -46,7 +51,7 @@ export async function unregisterHosted(slug: string, id: string) {
   await kv.del(alive(slug, id));
 }
 
-/** Supprime les salles d'élèves inactives depuis IDLE_S ; renvoie celles qui restent (`bots` : avec des joueurs virtuels). */
+/** Supprime les salles d'élèves inactives depuis idleS(jeu) ; renvoie celles qui restent (`bots` : avec des joueurs virtuels). */
 async function purgeNow(): Promise<(Hosted & { bots: boolean })[]> {
   const live: (Hosted & { bots: boolean })[] = [];
   for (const m of await kv.smembers(SET)) {
@@ -79,11 +84,12 @@ export async function createHosted<R extends { id: string; name: string }>(slug:
     const mine = live.find((h) => sameName(h.host, studentName));
     if (mine)
       throw new GameError(`Tu as déjà une salle ouverte (${GAME_NAMES[mine.slug] ?? mine.slug}). Ferme-la avant d'en créer une autre.`);
-    if (live.filter((h) => h.slug === slug && !h.bots).length >= MAX_HOSTED)
-      throw new GameError(`Il y a déjà ${MAX_HOSTED} salles d'élèves ouvertes dans ${GAME_NAMES[slug] ?? "ce jeu"}. Rejoins l'une d'elles ou attends qu'une se libère.`);
+    const max = maxHosted(slug);
+    if (live.filter((h) => h.slug === slug && !h.bots).length >= max)
+      throw new GameError(`Il y a déjà ${max} salles d'élèves ouvertes dans ${GAME_NAMES[slug] ?? "ce jeu"}. Rejoins l'une d'elles ou attends qu'une se libère.`);
     const room = await make();
     await kv.sadd(SET, `${slug}:${room.id}:${studentName}`);
-    await kv.set(alive(slug, room.id), Date.now(), IDLE_S);
+    await kv.set(alive(slug, room.id), Date.now(), idleS(slug));
     return room;
   });
 }

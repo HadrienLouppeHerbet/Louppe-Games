@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createHosted, hostedName, isHost, MAX_HOSTED, purgeHosted, touchHosted, unregisterHosted } from "../lib/hosted.ts";
+import { createHosted, hostedName, idleS, isHost, MAX_HOSTED, maxHosted, purgeHosted, touchHosted, unregisterHosted } from "../lib/hosted.ts";
 import { createRepo } from "../lib/rooms.ts";
 import { kv } from "../lib/store.ts";
 
@@ -57,6 +57,19 @@ test("student rooms: deleted after 2 h without student action", async () => {
   // la place est libérée
   await createHosted("testgame", "Léa Martin", make("Léa Martin"));
   await reset();
+});
+
+test("student rooms: chess allows 10 rooms kept 24 h", async () => {
+  assert.equal(maxHosted("chess"), 10);
+  assert.equal(idleS("chess"), 24 * 60 * 60);
+  assert.equal(maxHosted("imposter"), MAX_HOSTED);
+  assert.equal(idleS("imposter"), 2 * 60 * 60);
+  const chess = createRepo<Room>("chess");
+  for (const r of await chess.listRooms()) { await chess.deleteRoom(r.id); await unregisterHosted("chess", r.id); }
+  const made: string[] = [];
+  for (let i = 0; i < 10; i++) made.push((await createHosted("chess", `Joueur ${i}`, make(`Joueur ${i}`, chess))).id);
+  await assert.rejects(createHosted("chess", "Tom Petit", make("Tom Petit", chess)), /déjà 10 salles/);
+  for (const id of made) { await chess.deleteRoom(id); await unregisterHosted("chess", id); }
 });
 
 test("student rooms: host check and default name", () => {

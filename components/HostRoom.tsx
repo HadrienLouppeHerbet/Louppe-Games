@@ -11,9 +11,9 @@ import { useLang } from "@/lib/i18n";
 import type { Speed } from "@/lib/timer";
 import { SpeedSelect } from "@/components/StepTimer";
 
-/** Mêmes valeurs que lib/hosted.ts (le client ne charge pas le module serveur). */
-const MAX_HOSTED = 5;
-const IDLE_H = 2;
+/** Mêmes valeurs que lib/hosted.ts (le client ne charge pas le module serveur) : 10 salles et 24 h aux échecs. */
+const maxHosted = (slug: string) => slug === "chess" ? 10 : 5;
+const idleH = (slug: string) => slug === "chess" ? 24 : 2;
 
 const sameName = (a?: string | null, b?: string | null) => !!a && !!b && a.trim().toLowerCase() === b.trim().toLowerCase();
 
@@ -94,8 +94,8 @@ export function HostCreate({ slug, session, min, max, def, timed, teams: teamsOp
       </div>
       <p className="small muted" style={{ margin: 0 }}>
         {t(
-          `Tu deviens l'hôte : c'est toi qui lances la partie. ${MAX_HOSTED} salles d'élèves au plus par jeu (sans compter celles avec des joueurs virtuels), une par élève ; elle est fermée après ${IDLE_H} h sans activité.`,
-          `You become the host: you start the game. At most ${MAX_HOSTED} student rooms per game (rooms with virtual players don't count), one per student; it closes after ${IDLE_H} h without activity.`,
+          `Tu deviens l'hôte : c'est toi qui lances la partie. ${maxHosted(slug)} salles d'élèves au plus dans ce jeu (sans compter celles avec des joueurs virtuels), une par élève ; elle est fermée après ${idleH(slug)} h sans activité.`,
+          `You become the host: you start the game. At most ${maxHosted(slug)} student rooms in this game (rooms with virtual players don't count), one per student; it closes after ${idleH(slug)} h without activity.`,
         )}
       </p>
       {open && (
@@ -165,7 +165,7 @@ export function HostBar({ slug, room, session, act, buttons = [], minPlayers = 1
     <div className="card stack host-bar" style={{ padding: 12 }}>
       <div className="row between">
         <b>🏠 {t("Tu es l'hôte de cette salle", "You host this room")}</b>
-        <span className="small muted">{t(`Fermée après ${IDLE_H} h sans activité`, `Closes after ${IDLE_H} h without activity`)}</span>
+        <span className="small muted">{t(`Fermée après ${idleH(slug)} h sans activité`, `Closes after ${idleH(slug)} h without activity`)}</span>
       </div>
       <div className="row">
         {waiting && (
