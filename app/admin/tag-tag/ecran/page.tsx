@@ -30,7 +30,7 @@ export default function TagScreenPage() {
 
 function TagScreen() {
   const code = useSearchParams().get("salle");
-  const { frame, status, gone, send } = useTagWatch(code);
+  const { frame, status, gone, error, send } = useTagWatch(code);
   /** « auto » : changement toutes les 5 s ; un nombre : le joueur suivi en fixe */
   const [mode, setMode] = useState<"auto" | number>("auto");
   const [full, setFull] = useState(false);
@@ -77,11 +77,15 @@ function TagScreen() {
   return (
     <div className="screen tt-screen">
       <header className="screen-head">
-        <h1>🐈 Salle de {host?.name.split(" ")[0] ?? "?"}</h1>
+        <h1>🐈 {info.teacher ? "Salle du formateur" : `Salle de ${host?.name.split(" ")[0] ?? "?"}`}</h1>
         <div className="row">
           <span className="badge">{mapById(r.map).name.fr}</span>
           <span className="badge gold">{PHASE[r.phase]}{r.round > 0 && ` · manche ${r.round}/${r.rounds}`}</span>
           {r.phase === "play" && <span className="badge tt-clock">⏱ {Math.floor(left / 60)}:{String(left % 60).padStart(2, "0")}</span>}
+          {error && <span className="badge red">{error}</span>}
+          {info.teacher && lobby && (
+            <button className="btn small" disabled={info.players.filter((p) => !p.away).length < 2} onClick={() => send({ t: "start", code })}>▶ {r.phase === "end" ? "Rejouer" : "Lancer la partie"}</button>
+          )}
           <button className="btn secondary small" onClick={toggleFull}>{full ? "↙ Quitter le plein écran" : "⛶ Plein écran"}</button>
         </div>
       </header>
@@ -118,7 +122,7 @@ function TagScreen() {
         )}
         {lobby && (
           <div className="screen-banner tt-lobby">
-            <div className="screen-big">{r.phase === "end" ? `🏆 ${info.players.filter((p) => p.pts === best).map((p) => p.name).join(" · ")}` : "📱 En attente du lancement par l'hôte"}</div>
+            <div className="screen-big">{r.phase === "end" ? `🏆 ${info.players.filter((p) => p.pts === best).map((p) => p.name).join(" · ")}` : info.teacher ? "📱 Rejoignez la salle du formateur" : "📱 En attente du lancement par l'hôte"}</div>
             <div className="screen-sub">
               {info.players.length}/{info.cap} joueurs · {r.rounds} manche{r.rounds > 1 ? "s" : ""} de {r.seconds} s
             </div>

@@ -73,6 +73,8 @@ export type Room = {
   lock: number;
   players: Player[];
   first: number;
+  /** salle du formateur : il la lance depuis son espace (aucun joueur n'est l'hôte), et un absent ne met pas la partie en pause */
+  teacher?: true;
 };
 export type Input = { x: number; y: number; at: number };
 export const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(v, b));
@@ -278,6 +280,9 @@ export function nearest(m: TagMap, r: Room): number | undefined {
   return best && Math.atan2(best.y - cat.y, best.x - cat.x);
 }
 
+/** position au centième : moitié moins d'octets envoyés */
+const round = (v: number) => Math.round(v * 100) / 100;
+
 /** Ce que reçoit le joueur `n` : la liste publique (noms, points) et les seuls joueurs qu'il voit (lui compris). */
 export function view(r: Room, n: number): View {
   const m = mapOf(r);
@@ -287,7 +292,7 @@ export function view(r: Room, n: number): View {
   return {
     ...rest,
     players: players.map(({ n, name, pts, away, g, c, bot }) => ({ n, name, pts, away, g: g ?? defaultModel(n), c: c ?? n % COLOR_COUNT, ...(bot ? { bot: true as const } : {}) })),
-    seen: me && r.phase !== "wait" && r.phase !== "end" ? players.filter((p) => sees(m, me, p)).map(({ n, x, y, z, j }) => ({ n, x, y, z, j })) : [],
+    seen: me && r.phase !== "wait" && r.phase !== "end" ? players.filter((p) => sees(m, me, p)).map(({ n, x, y, z, j }) => ({ n, x: round(x), y: round(y), z, j })) : [],
     me: n,
     ...(n === r.cat && r.phase === "play" ? { near: nearest(m, r) } : {}),
   };

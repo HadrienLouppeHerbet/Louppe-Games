@@ -1,4 +1,6 @@
 /** Tag-Tag : règles chiffrées (fichier sans code serveur, importable par la page). */
+/** places d'une salle créée par le formateur (une classe entière) */
+export const TEACHER_CAP = 30;
 /** points au classement du vainqueur, par manche jouée */
 export const POINTS_PER_ROUND = 3;
 /** points de partie gagnés chaque seconde de jeu par un fuyard (pas le chat) */

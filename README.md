@@ -86,6 +86,7 @@ du temps, sauf si l'hôte la passe : ~9 min par année au rythme normal, ~6 min 
 - À plusieurs : **coop** (rentrer les brebis ensemble) ou **duel** (chaque équipe son enclos, 5 min max).
 
 ### 🐈 Tag-Tag
+- Le formateur peut ouvrir une salle pour la classe (30 élèves) : **Espace formateur → Tag-Tag → Créer la salle**, puis la lancer sans attendre qu'elle soit pleine.
 - Un joueur est le chat : il touche quelqu'un pour lui passer le rôle.
 - Tant que tu n'es pas le chat, tu gagnes des points chaque seconde (plus si le chat te voit).
 - Cache-toi dans les bâtiments et derrière le décor. Le plus de points à la fin gagne.

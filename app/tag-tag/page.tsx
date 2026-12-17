@@ -19,7 +19,7 @@ const JOY_R = 55;
 const PER_ROUND = POINTS_PER_ROUND * coefOf("tag-tag");
 
 type Frame = { room: View; me: number; now: number; stamp: number };
-type Summary = { code: string; map: string; host: string; count: number; cap: number };
+type Summary = { code: string; map: string; host: string; teacher?: boolean; count: number; cap: number };
 /** Choix du personnage dans le salon : garçon ou fille, dans la couleur de maillot donnée par le serveur. */
 function ModelChoice({ mine, pick }: { mine?: { g: 0 | 1; c: number }; pick: (g: 0 | 1) => void }) {
   const { t } = useLang();
@@ -63,7 +63,7 @@ export default function Tag() {
             LIVE_PATH +
             "/tag-tag",
         ));
-        ws.onopen = () => ws.send(JSON.stringify({ ticket }));
+        ws.onopen = () => ws.send(JSON.stringify({ ticket, v: 2 }));
         ws.onmessage = (e) => {
           const m = JSON.parse(e.data);
           if (m.ok) info("ok");
@@ -73,7 +73,12 @@ export default function Tag() {
             set(null);
           }
           if (m.room) {
-            set({ ...m, stamp: performance.now() });
+            // grande salle : la liste des joueurs n'est pas dans chaque envoi, on garde la dernière reçue
+            const stamp = performance.now();
+            set((old) => {
+              const players = m.room.players ?? (old?.room.code === m.room.code ? old?.room.players : undefined);
+              return players ? { ...m, room: { ...m.room, players }, stamp } : old;
+            });
             error(false);
           }
         };
@@ -103,7 +108,7 @@ export default function Tag() {
   }, []);
   const r = state?.room,
     me = state?.me,
-    host = r?.players[0]?.n === me;
+    host = !r?.teacher && r?.players[0]?.n === me;
   const message =
     status === "ok"
       ? ""
@@ -144,7 +149,7 @@ export default function Tag() {
         {r && (
           <>
             <section>
-              <small>{end ? t("CLASSEMENT FINAL", "FINAL SCORES") : t("SALLE DE", "ROOM OF")}</small>
+              <small>{end ? t("CLASSEMENT FINAL", "FINAL SCORES") : r.teacher ? t("SALLE DU", "ROOM OF THE") : t("SALLE DE", "ROOM OF")}</small>
               <h2>
                 {end
                   ? "🏆 " +
@@ -152,7 +157,7 @@ export default function Tag() {
                       .filter((p) => p.pts === Math.max(...r.players.map((q) => q.pts)))
                       .map((p) => p.name)
                       .join(" · ")
-                  : r.players[0]?.name.split(" ")[0]}
+                  : r.teacher ? t("Formateur", "Teacher") : r.players[0]?.name.split(" ")[0]}
               </h2>
               <p>
                 {mapById(r.map).name[lang]} · {r.players.length}/{r.cap} {t("joueurs", "players")} · {r.rounds} × {r.seconds} s
@@ -176,7 +181,7 @@ export default function Tag() {
                       {p.name}
                       {p.n === me ? t(" (toi)", " (you)") : ""}
                     </b>
-                    {p.away ? "…" : end ? p.pts + " pt" : p === r.players[0] ? t("Hôte", "Host") : p.bot ? "🤖" : "✓"}
+                    {p.away ? "…" : end ? p.pts + " pt" : !r.teacher && p === r.players[0] ? t("Hôte", "Host") : p.bot ? "🤖" : "✓"}
                   </div>
                 ))}
               {host && (r.phase === "wait" || r.players.some((p) => p.bot)) && (
@@ -201,7 +206,7 @@ export default function Tag() {
                   {end ? t("Rejouer", "Play again") : t("Lancer la partie", "Start game")}
                 </button>
               ) : (
-                <p>{t("En attente de l’hôte…", "Waiting for host…")}</p>
+                <p>{r.teacher ? t("Le formateur lance la partie…", "Your teacher starts the game…") : t("En attente de l’hôte…", "Waiting for host…")}</p>
               )}
               <button className="ttAlt" onClick={() => send({ t: "leave" })}>
                 {t("Quitter la salle", "Leave room")}
@@ -307,7 +312,7 @@ function Launch({ session, list, message, failed, create, join }: { session: Ret
                   <div style={{ fontWeight: 800 }}>
                     {mapById(s.map).name[lang]}
                     <span className="badge" style={{ marginLeft: 6 }}>
-                      🏠 {t("hôte", "host")} : {s.host}
+                      {s.teacher ? <>🎓 {t("Salle du formateur", "Teacher's room")}</> : <>🏠 {t("hôte", "host")} : {s.host}</>}
                     </span>
                   </div>
                   <div className="small muted">
@@ -433,7 +438,7 @@ function Arena({ frame, send, message }: { frame: Frame; send: (m: object) => vo
     setJoy(null);
   };
   const paused =
-    message || (r.players.some((p) => p.away) ? t("Pause · reconnexion…", "Paused · reconnecting…") : "");
+    message || (!r.teacher && r.players.some((p) => p.away) ? t("Pause · reconnexion…", "Paused · reconnecting…") : "");
   return (
     <div className={"ttFull" + (touch ? "" : " ttPc")}>
       <div className="ttArena">

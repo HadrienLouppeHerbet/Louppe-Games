@@ -16,6 +16,8 @@ export type RoomInfo = {
   rounds: number;
   seconds: number;
   cap: number;
+  /** salle créée par le formateur : c'est lui qui la lance */
+  teacher: boolean;
   players: { n: number; name: string; pts: number; bot: boolean; away: boolean }[];
 };
 /** Étape de la partie, en clair. */
@@ -34,10 +36,12 @@ export function useTagWatch(code: string | null) {
   const [frame, setFrame] = useState<WatchFrame | null>(null);
   const [status, setStatus] = useState<"connecting" | "ok" | "offline" | "denied">("connecting");
   const [gone, setGone] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const codeRef = useRef(code);
   codeRef.current = code;
 
   const send = useCallback((m: object) => {
+    setError(null);
     if (socket.current?.readyState === 1) socket.current.send(JSON.stringify(m));
   }, []);
 
@@ -59,6 +63,7 @@ export function useTagWatch(code: string | null) {
             setStatus("ok");
             if (codeRef.current) ws.send(JSON.stringify({ t: "watch", code: codeRef.current }));
           }
+          if (m.error) setError(m.error);
           if (m.rooms) {
             setRooms(m.rooms);
             setFrame(null);
@@ -98,5 +103,5 @@ export function useTagWatch(code: string | null) {
     send({ t: "watch", code });
   }, [code, send]);
 
-  return { rooms, frame, status, gone, send };
+  return { rooms, frame, status, gone, error, send };
 }

@@ -1,12 +1,21 @@
 import { WebSocketServer, type WebSocket } from "ws";
 import { randomInt } from "node:crypto";
 import { readTicket, type TicketUser } from "../dogshepherd/live/ticket.ts";
-import { dress, ready, step, view, type Input, type Model, type Room, type Player, animals } from "./game.ts";
+import { dress, LOCK, ready, step, view, type Input, type Model, type Room, type Player, animals } from "./game.ts";
 import { DEFAULT_MAP, MAPS } from "./maps/index.ts";
 import { botInput } from "./bots.ts";
 import { recordTagGame } from "./record.ts";
+import { TEACHER_CAP } from "./rules.ts";
 
-type Session = { user: TicketUser; ws: WebSocket; room?: Room; p?: Player };
+/** `slim` : le navigateur sait garder la liste des joueurs d'un envoi à l'autre (grandes salles, voir SLIM_FROM) */
+type Session = { user: TicketUser; ws: WebSocket; room?: Room; p?: Player; slim?: boolean };
+/** à partir de ce nombre de joueurs, la liste (noms, points) n'est envoyée que 4 fois par seconde ; les positions, 20 fois */
+const SLIM_FROM = 13;
+/** joueur déconnecté : sa place est gardée 20 s (la partie attend), 2 min dans une salle du formateur (la partie continue) */
+const AWAY_MS = 20_000, AWAY_TEACHER_MS = 120_000;
+/** salle du formateur : le chat déconnecté passe son rôle après ce délai ; sans aucun joueur, la salle ferme après 30 min */
+const CAT_AWAY_MS = 3000, EMPTY_MS = 30 * 60_000;
+const MAX_TEACHER_ROOMS = 10;
 /**
  * Formateur spectateur (espace formateur, écran de classe) : il ne joue pas et ne prend pas de place.
  * Sans salle : il reçoit la liste de toutes les salles ; avec une salle, la vue du joueur suivi (`follow`),
@@ -25,12 +34,22 @@ export const roomSummary = (r: Room) => ({
   rounds: r.rounds,
   seconds: r.seconds,
   cap: r.cap,
+  teacher: !!r.teacher,
   players: r.players.map((p) => ({ n: p.n, name: p.name, pts: p.pts, bot: !!p.bot, away: !!p.away })),
 });
 
+/** Première place libre (0, 1, 2…). */
+const freeSeat = (r: Room) => {
+  let n = 0;
+  while (r.players.some((p) => p.n === n)) n++;
+  return n;
+};
+const validGame = (m: { rounds?: unknown; seconds?: unknown; map?: unknown }) =>
+  [1, 3, 5, 7].includes(m.rounds as number) && [30, 60, 90, 120].includes(m.seconds as number) && (m.map === undefined || !!MAPS.get(m.map as string)?.playable);
+
 /** Ajoute un robot à la première place libre (salon de test ou onglet « Robots »). */
 function addBot(r: Room) {
-  const n = animals.findIndex((_, i) => !r.players.some((p) => p.n === i));
+  const n = freeSeat(r);
   const k = r.players.filter((p) => p.bot).length + 1;
   const bot: Player = { n, name: "Robot " + k, x: 0, y: 0, z: "", j: 0, pts: 0, away: 0, bot: true };
   r.players.push(bot);
@@ -43,7 +62,9 @@ export function tagServer() {
     watchers = new Set<Watcher>(),
     controls = new WeakMap<Room, Map<number, Input>>(),
     /** place du joueur → identifiant de compte, pour les points de fin de partie (jamais envoyé aux navigateurs) */
-    accounts = new WeakMap<Room, Map<number, string>>();
+    accounts = new WeakMap<Room, Map<number, string>>(),
+    /** salle du formateur sans joueur : depuis quand */
+    empty = new WeakMap<Room, number>();
   const send = (ws: WebSocket, data: unknown) => {
     if (ws.readyState === 1 && ws.bufferedAmount < 64000) ws.send(JSON.stringify(data));
   };
@@ -55,12 +76,12 @@ export function tagServer() {
     r.players = r.players.filter((q) => q !== p);
     // l'hôte est toujours un humain (le premier de la liste) ; plus d'humain : la salle ferme
     r.players.sort((a, b) => Number(!!a.bot) - Number(!!b.bot));
-    if (!r.players.length || r.players[0].bot) rooms.delete(r.code);
+    if (!r.teacher && (!r.players.length || r.players[0].bot)) rooms.delete(r.code);
     else if (r.phase !== "wait" && r.phase !== "end") {
       if (r.players.length < 2) {
         r.phase = "wait";
         r.round = 0;
-        r.players[0].pts = 0;
+        for (const q of r.players) q.pts = 0;
       } else if (r.cat === p.n) {
         r.cat = r.players.find((q) => !q.away)?.n ?? r.players[0].n;
         r.lock = Date.now() + 1450;
@@ -69,10 +90,54 @@ export function tagServer() {
     s.room = undefined;
     s.p = undefined;
   }
+  /** nouvelle salle vide, avec un code libre */
+  function open(m: { cap: number; rounds: number; seconds: number; map?: string }): Room {
+    let code;
+    do {
+      code = String(randomInt(10000, 100000));
+    } while (rooms.has(code));
+    const room: Room = { code, map: m.map ?? DEFAULT_MAP, cap: m.cap, rounds: m.rounds, seconds: m.seconds, players: [], phase: "wait", round: 0, cat: -1, until: 0, lock: 0, first: 0 };
+    rooms.set(code, room);
+    controls.set(room, new Map());
+    return room;
+  }
+  function toLobby(r: Room) {
+    r.phase = "wait";
+    r.round = 0;
+    for (const p of r.players) p.pts = 0;
+  }
+  /** Salles du formateur : il les crée, les lance, les remet en attente et les ferme depuis son espace. */
+  function teach(w: Watcher, m: { t?: unknown; code?: unknown; cap?: unknown; rounds?: unknown; seconds?: unknown; map?: unknown }, now: number) {
+    if (m.t === "create") {
+      if (!Number.isInteger(m.cap) || (m.cap as number) < 2 || (m.cap as number) > TEACHER_CAP || !validGame(m)) return;
+      if ([...rooms.values()].filter((r) => r.teacher).length >= MAX_TEACHER_ROOMS) return send(w.ws, { error: `Déjà ${MAX_TEACHER_ROOMS} salles de formateur ouvertes : ferme-en une.` });
+      const room = open(m as { cap: number; rounds: number; seconds: number; map?: string });
+      room.teacher = true;
+      return;
+    }
+    const r = typeof m.code === "string" ? rooms.get(m.code) : undefined;
+    if (!r?.teacher) return;
+    if (m.t === "start" && (r.phase === "wait" || r.phase === "end")) {
+      const here = r.players.filter((p) => !p.away);
+      if (here.length < 2) return send(w.ws, { error: "Il faut au moins 2 joueurs connectés." });
+      toLobby(r);
+      // `ready` prend (first + manche − 1) : le premier chat est un joueur présent
+      r.first = r.players.indexOf(here[randomInt(here.length)]);
+      ready(r, now);
+    } else if (m.t === "reset") toLobby(r);
+    else if (m.t === "close") {
+      for (const s of users.values())
+        if (s.room === r) {
+          s.room = undefined;
+          s.p = undefined;
+        }
+      rooms.delete(r.code);
+    }
+  }
   /** modèle demandé par le navigateur (0 garçon, 1 fille), sinon celui de la place */
   const model = (g: unknown): Model | undefined => (g === 0 || g === 1 ? g : undefined);
   function join(s: Session, r: Room, g?: Model) {
-    const n = animals.findIndex((_, i) => !r.players.some((p) => p.n === i));
+    const n = freeSeat(r);
     s.p = { n, name: s.user.name, x: 0, y: 0, z: "", j: 0, pts: 0, away: 0 };
     r.players.push(s.p);
     dress(r.players, s.p, g);
@@ -111,6 +176,7 @@ export function tagServer() {
           w.follow = -1;
           if (m.code && !w.code) send(ws, { gone: true });
         } else if (m.t === "follow" && Number.isInteger(m.n)) w.follow = m.n;
+        else teach(w, m, now);
         return;
       }
       if (!s) {
@@ -132,6 +198,7 @@ export function tagServer() {
           s = { user, ws };
           users.set(user.id, s);
         }
+        s.slim = m.v === 2;
         send(ws, { ok: true });
         return;
       }
@@ -154,30 +221,9 @@ export function tagServer() {
           Number.isInteger(m.cap) &&
           m.cap >= 2 &&
           m.cap <= animals.length &&
-          [1, 3, 5, 7].includes(m.rounds) &&
-          [30, 60, 90, 120].includes(m.seconds) &&
-          (m.map === undefined || MAPS.get(m.map)?.playable)
+          validGame(m)
         ) {
-          let code;
-          do {
-            code = String(randomInt(10000, 100000));
-          } while (rooms.has(code));
-          const room: Room = {
-            code,
-            map: m.map ?? DEFAULT_MAP,
-            cap: m.cap,
-            rounds: m.rounds,
-            seconds: m.seconds,
-            players: [],
-            phase: "wait",
-            round: 0,
-            cat: -1,
-            until: 0,
-            lock: 0,
-            first: 0,
-          };
-          rooms.set(code, room);
-          controls.set(room, new Map());
+          const room = open(m);
           join(s, room, model(m.g));
           // onglet « Robots » : l'élève contre des robots, la partie démarre tout de suite (ni points ni historique)
           if (m.bots === m.cap - 1) {
@@ -193,7 +239,7 @@ export function tagServer() {
       } else if (m.t === "look" && s.p && (r.phase === "wait" || r.phase === "end") && model(m.g) !== undefined) {
         // choix du personnage dans le salon (pas pendant la partie)
         dress(r.players, s.p, model(m.g));
-      } else if (s.p === r.players[0]) {
+      } else if (!r.teacher && s.p === r.players[0]) {
         if (
           m.t === "start" &&
           r.phase === "wait" &&
@@ -214,9 +260,7 @@ export function tagServer() {
           }
         }
         if (m.t === "reset" && r.phase === "end") {
-          r.phase = "wait";
-          r.round = 0;
-          for (const p of r.players) p.pts = 0;
+          toLobby(r);
         }
       }
     });
@@ -236,12 +280,24 @@ export function tagServer() {
     last = now;
     tick++;
     for (const [id, s] of users)
-      if (s.p?.away && now - s.p.away > 20000) {
+      if (s.p?.away && now - s.p.away > (s.room?.teacher ? AWAY_TEACHER_MS : AWAY_MS)) {
         leave(s);
         users.delete(id);
       }
     for (const r of rooms.values()) {
-      if (r.players.some((p) => p.away)) {
+      if (r.teacher) {
+        if (r.players.length) empty.delete(r);
+        else if (!empty.has(r)) empty.set(r, now);
+        else if (now - empty.get(r)! > EMPTY_MS) rooms.delete(r.code);
+        // le chat a décroché : un joueur présent prend le rôle
+        const cat = r.players.find((p) => p.n === r.cat);
+        const here = r.players.filter((p) => !p.away);
+        if (r.phase === "play" && here.length && cat?.away && now - cat.away > CAT_AWAY_MS) {
+          r.cat = here[randomInt(here.length)].n;
+          r.lock = now + LOCK;
+        }
+      }
+      if (r.teacher ? r.players.every((p) => p.away) : r.players.some((p) => p.away)) {
         r.until += ms;
         r.lock += ms;
         continue;
@@ -256,11 +312,15 @@ export function tagServer() {
     if (tick % 2) return;
     const list = [...rooms.values()]
       .filter((r) => r.phase === "wait" && r.players.length < r.cap)
-      .map((r) => ({ code: r.code, map: r.map, host: r.players[0].name.split(" ")[0], count: r.players.length, cap: r.cap }));
+      .sort((a, b) => Number(!!b.teacher) - Number(!!a.teacher))
+      .map((r) => ({ code: r.code, map: r.map, teacher: !!r.teacher, host: r.players[0]?.name.split(" ")[0] ?? "", count: r.players.length, cap: r.cap }));
     for (const s of users.values()) {
       if (s.room) {
         // chacun ne reçoit que les positions des joueurs qu'il voit
-        if (s.room.phase === "play" || tick % 8 === 0) send(s.ws, { room: view(s.room, s.p!.n), me: s.p!.n, now });
+        if (s.room.phase !== "play" && tick % 8) continue;
+        const { players, ...rest } = view(s.room, s.p!.n);
+        const slim = s.slim && s.room.phase === "play" && players.length >= SLIM_FROM && tick % 10 !== 0;
+        send(s.ws, { room: slim ? rest : { ...rest, players }, me: s.p!.n, now });
       } else if (tick % 12 === 0) send(s.ws, { list });
     }
     for (const v of watchers) {

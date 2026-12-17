@@ -563,3 +563,89 @@ test("Tag-Tag : le formateur suit une salle en spectateur (liste, vue du joueur 
     http.close();
   }
 });
+
+test("Tag-Tag : salle du formateur pour 30 élèves (créée, lancée et fermée par lui, un absent ne bloque pas)", async () => {
+  const { createServer } = await import("node:http");
+  const { WebSocket } = await import("ws");
+  const { tagServer } = await import("../lib/tagtag/server.ts");
+  const { makeTicket } = await import("../lib/dogshepherd/live/ticket.ts");
+  const wss = tagServer();
+  const http = createServer();
+  http.on("upgrade", (req, sock, head) => wss.handleUpgrade(req, sock, head, (ws) => wss.emit("connection", ws, req)));
+  await new Promise<void>((ok) => http.listen(0, ok));
+  const url = `ws://127.0.0.1:${(http.address() as { port: number }).port}`;
+  const open = async (u: { id: string; name: string; staff: boolean }, v?: number) => {
+    const ws = new WebSocket(url);
+    const msgs: any[] = [];
+    ws.on("message", (d) => msgs.push(JSON.parse(String(d))));
+    await new Promise((ok) => ws.on("open", ok));
+    ws.send(JSON.stringify({ ticket: makeTicket(u), v }));
+    return { ws, msgs, send: (m: object) => ws.send(JSON.stringify(m)), last: (k: string) => [...msgs].reverse().find((m) => m[k])?.[k] };
+  };
+  const until = async (f: () => unknown, ms = 8000) => {
+    for (const end = Date.now() + ms; Date.now() < end; await new Promise((r) => setTimeout(r, 20))) if (f()) return;
+    throw new Error("délai dépassé : " + f);
+  };
+  const clients: { ws: { close(): void } }[] = [];
+  try {
+    const prof = await open({ id: "watch:p", name: "Formateur", staff: true });
+    clients.push(prof);
+    await until(() => prof.msgs.some((m) => m.watch === true));
+    prof.send({ t: "create", cap: 31, rounds: 1, seconds: 30 }); // trop de places : refusé
+    prof.send({ t: "create", cap: 30, rounds: 1, seconds: 30, map: "zone" });
+    await until(() => prof.last("rooms")?.length);
+    assert.equal(prof.last("rooms").length, 1);
+    const { code, teacher, cap } = prof.last("rooms")[0];
+    assert.deepEqual([teacher, cap], [true, 30]);
+    prof.send({ t: "start", code });
+    await until(() => prof.msgs.some((m) => m.error)); // personne dans la salle
+
+    const kids = await Promise.all(Array.from({ length: 31 }, (_, i) => open({ id: `invite:k${i}`, name: `Élève ${i}`, staff: false }, i ? 2 : undefined)));
+    clients.push(...kids);
+    await until(() => kids.every((k) => k.last("list")?.some((r: any) => r.code === code && r.teacher)));
+    for (const k of kids.slice(0, 30)) k.send({ t: "join", code });
+    await until(() => kids.slice(0, 30).every((k) => k.last("room")?.players.length === 30));
+    assert.equal(new Set(kids.slice(0, 30).map((k) => k.last("me"))).size, 29 + 1);
+    kids[30].send({ t: "join", code }); // complète
+    await until(() => kids[30].msgs.some((m) => m.error));
+    // le premier élève n'est pas l'hôte
+    await new Promise((r) => setTimeout(r, 150));
+    kids[0].send({ t: "start" });
+    await new Promise((r) => setTimeout(r, 300));
+    assert.equal(kids[0].last("room").phase, "wait");
+
+    prof.send({ t: "start", code });
+    await until(() => kids[1].last("room").phase === "play");
+    const n = kids[1].msgs.length;
+    await until(() => kids[1].msgs.length > n + 20);
+    const frames = kids[1].msgs.slice(n);
+    assert.ok(frames.some((m) => m.room.players?.length === 30) && frames.some((m) => !m.room.players), "liste des joueurs envoyée de temps en temps");
+    assert.ok(kids[0].msgs.filter((m) => m.room).every((m) => m.room.players), "ancien navigateur : toujours la liste");
+
+    // le chat décroche : la partie continue et un joueur présent devient chat ; il retrouve sa place en revenant
+    const cat = kids[1].last("room").cat;
+    const gone = kids.slice(0, 30).findIndex((k) => k.last("me") === cat);
+    const other = kids[gone === 2 ? 3 : 2];
+    const left = () => other.last("room").until;
+    const t0 = left();
+    kids[gone].ws.close();
+    await until(() => other.last("room").cat !== cat);
+    assert.equal(left(), t0, "pas de pause");
+    const back = await open({ id: `invite:k${gone}`, name: `Élève ${gone}`, staff: false }, 2);
+    clients.push(back);
+    await until(() => back.last("me") === cat);
+
+    // un élève ne peut pas fermer la salle ; le formateur oui
+    other.send({ t: "close", code });
+    await new Promise((r) => setTimeout(r, 200));
+    prof.send({ t: "reset", code });
+    await until(() => other.last("room").phase === "wait");
+    prof.send({ t: "close", code });
+    const m = other.msgs.length;
+    await until(() => other.msgs.slice(m).some((x) => x.list && !x.list.length));
+  } finally {
+    for (const c of clients) c.ws.close();
+    wss.close();
+    http.close();
+  }
+});
