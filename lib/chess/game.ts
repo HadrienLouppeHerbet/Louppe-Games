@@ -6,6 +6,7 @@ import { GameError } from "../imposter/logic.ts";
 import { rankingPoints, ratingAfter, START } from "./elo.ts";
 import { coefOf } from "../gameCoef.ts";
 import { getRating, setRating } from "./rating.ts";
+import { saveGame } from "./replays.ts";
 import { readClock, recordPoll } from "./clock.ts";
 import { acceptDraw, createRoom, join, offerDraw, play, refuseDraw, reset, resign, robotTurn, start, view, type Room } from "./logic.ts";
 
@@ -24,6 +25,8 @@ async function outcomes(r: Room): Promise<Outcome[]> {
   if (r.solo || humans.length !== 2) return base;
   const school = await getSchool();
   const ids = humans.map(p => school.students.find(s => s.name.toLowerCase() === p.name.toLowerCase())?.id);
+  // les coups sont gardés pour revoir la partie ; un échec ici ne doit pas faire perdre l'historique ni les points
+  const replay = await saveGame(r, ids).catch(e => { console.error("partie à revoir", e); return undefined; });
   const before = await Promise.all(ids.map(id => id ? getRating(id) : START));
   r.elo = {};
   const list = base.map((o, i) => {
@@ -32,7 +35,7 @@ async function outcomes(r: Room): Promise<Outcome[]> {
     const points = rankingPoints(before[i], opp, o.result);
     // affiché aux joueurs : les points vraiment gagnés au classement (× coefficient des échecs)
     r.elo![humans[i].id] = { before: before[i], after, points: Math.round(points * coefOf("chess")) };
-    return { ...o, points, detail: `${r.reason} · niveau ${before[i]} → ${after}` };
+    return { ...o, points, replay, detail: `${r.reason} · niveau ${before[i]} → ${after}` };
   });
   await Promise.all(ids.map((id, i) => id ? setRating(id, r.elo![humans[i].id].after) : null));
   return list;

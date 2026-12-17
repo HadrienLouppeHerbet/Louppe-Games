@@ -73,6 +73,7 @@ du temps, sauf si l'hôte la passe : ~9 min par année au rythme normal, ~6 min 
 - Touche une pièce, puis une case verte (déplacer) ou rouge (prendre). Mets le roi adverse **échec et mat**.
 - Contre un camarade : le niveau (Elo, 1000 au départ) monte ou baisse ; battre plus fort rapporte plus de points.
 - Contre un robot (débutant, facile, difficile) : pour s'entraîner, sans points.
+- **Revoir une partie** : les 500 dernières parties à deux, en lecture automatique (un coup toutes les 5 s, en boucle) ou coup par coup ; aussi depuis Profil → Mes parties.
 
 ### 🐕 Dog Shepherd
 - Tu es un chien de berger : place-toi derrière les brebis pour les pousser dans l'enclos.

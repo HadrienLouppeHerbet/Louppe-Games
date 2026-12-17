@@ -17,8 +17,9 @@ type Act = (b: Record<string, unknown>) => Promise<void>;
 /**
  * `screen` : écran de classe, l'échiquier en grand à projeter (vue spectateur) ; les infos des joueurs (niveau, score,
  * pièces prises, coups joués) sont sur les côtés, blancs à gauche et noirs à droite (ScreenSide).
+ * `replay` : partie revue coup par coup (ReplayPlayer) ; la pièce glisse (« glide ») ou non quand on recule (« still »).
  */
-export default function Board({room, act, screen}: {room: RoomView; act?: Act; screen?: boolean}) {
+export default function Board({room, act, screen, replay}: {room: RoomView; act?: Act; screen?: boolean; replay?: "glide" | "still"}) {
   const pos = useMemo(() => new Chess(room.fen), [room.fen]);
   const [picked, pick] = useState<Square | null>(null);
   const [promo, promote] = useState<Move[]>([]);
@@ -48,7 +49,7 @@ export default function Board({room, act, screen}: {room: RoomView; act?: Act; s
   const timeOf = useClock(room, active?.id);
   const thinking = room.botIn !== null && room.phase === "play";
   // fin de partie gagnée : écran de victoire et feu d'artifice 2 s après « Échec et mat »
-  const trophy = room.phase === "end" ? victoryImage(room.players, room.winner) : null;
+  const trophy = room.phase === "end" && !replay ? victoryImage(room.players, room.winner) : null;
   const [party, setParty] = useState(false);
   useEffect(() => {
     if (!trophy) return setParty(false);
@@ -65,13 +66,13 @@ export default function Board({room, act, screen}: {room: RoomView; act?: Act; s
   // niveau aux échecs des joueurs (parties à deux)
   const [ratings, setRatings] = useState<Record<string, number | null>>({});
   useEffect(() => {
-    if (room.solo) return;
+    if (room.solo || replay) return;
     api<{ratings: Record<string, number | null>}>("/api/chess/rating?room=" + room.id).then(d => setRatings(d.ratings)).catch(() => {});
-  }, [room.id, room.solo, room.players.map(p => p.id).join(), room.phase]);
+  }, [room.id, room.solo, replay, room.players.map(p => p.id).join(), room.phase]);
   // dernier coup : la pièce glisse de sa case de départ à sa case d'arrivée
   const [from, to] = room.last;
   const at = (s?: string) => order.indexOf(s as Square);
-  const slide = from && to && glided !== room.moves.length ? { dx: at(from) % 8 - at(to) % 8, dy: Math.floor(at(from) / 8) - Math.floor(at(to) / 8) } : null;
+  const slide = from && to && replay !== "still" && glided !== room.moves.length ? { dx: at(from) % 8 - at(to) % 8, dy: Math.floor(at(from) / 8) - Math.floor(at(to) / 8) } : null;
   const moved = to ? pos.get(to as Square) : undefined;
   const mover = room.moves.length ? room.players[(room.moves.length - 1) % 2] : undefined;
   const san = room.moves[room.moves.length - 1] ?? "";
@@ -167,7 +168,7 @@ export default function Board({room, act, screen}: {room: RoomView; act?: Act; s
     {error && <div className="error">{error}</div>}
     <div className="ch-tip">{picked ? names[pos.get(picked)!.type] + " · " + (options.length ? castles.length ? "Choisis une case marquée, ou touche ta tour pour roquer" : "Choisis une case marquée" : "Aucun déplacement possible") :
       lastText ? "Dernier coup · " + lastText : room.phase==="play" && mine ? "Touche une pièce pour voir ses déplacements." : ""}</div>
-    {!screen && <div className="row">
+    {!screen && !replay && <div className="row">
       {room.moves.length>0 && <details><summary>Coups ({room.moves.length})</summary>
         <p>{room.moves.map((m,i)=>(i%2===0 ? (1+i/2)+". " : "")+m).join(" ")}</p></details>}
       {room.me && act && room.phase === "play" && !room.solo && !drawBy && <button className="btn small ghost" disabled={busy} onClick={()=>{if(confirm("Proposer le match nul à ton adversaire ?")) void send({action:"drawOffer"});}}>Match nul</button>}

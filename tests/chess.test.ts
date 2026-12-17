@@ -167,3 +167,49 @@ test("Échecs : temps de chaque joueur, sur la page ou ailleurs",async()=>{
   assert.ok(c[b].on);
   assert.ok(!clockOf(r as never,{[a]:A,[b]:B},t0+60_000+GAP+1)[b].on);
 });
+
+test("Échecs : partie à deux gardée pour être revue, historique, suppression du compte",async()=>{
+  const {createClass,register}=await import("../lib/school.ts");
+  const {repo}=await import("../lib/chess/game.ts");
+  const {getHistory}=await import("../lib/history.ts");
+  const {listGames,getGame,withOpponents,forgetInGames}=await import("../lib/chess/replays.ts");
+  const {positions,nextPly}=await import("../lib/chess/positions.ts");
+  const c=await createClass("Échecs A");
+  const lea=await register({prenom:"Léa",nom:"Martin",name:"Léa MARTIN"},c.id,"soleil");
+  const tom=await register({prenom:"Tom",nom:"Petit",name:"Tom PETIT"},c.id,"soleil");
+  const mate=["e2e4","e7e5","d1h5","b8c6","f1c4","g8f6","h5f7"];
+  const playAll=async(white:string,black:string)=>{
+    const r=createRoom("Revue"); join(r,white); join(r,black);
+    for (const [ply,m] of mate.entries()) play(r,r.players[ply%2].id,{ply,from:m.slice(0,2),to:m.slice(2,4)});
+    await repo.saveRoom(r); await repo.saveRoom(r); // enregistrée une seule fois
+    return r;
+  };
+  const r=await playAll("Léa MARTIN","Tom PETIT");
+  const [g,...rest]=await listGames(tom.id);
+  assert.equal(rest.length,0);
+  assert.deepEqual([g.white,g.black,g.winner,g.mine,g.plies],[{name:"Léa",classe:"Échecs A"},{name:"Tom",classe:"Échecs A"},"w","b",7]);
+  const full=(await getGame(g.id))!;
+  assert.deepEqual(full.moves,r.moves);
+  const pos=positions(full.moves);
+  assert.equal(pos.length,8);
+  assert.equal(pos[7].fen,r.fen);
+  assert.deepEqual(pos[7].last,["h5","f7"]);
+  assert.deepEqual([nextPly(0,7),nextPly(6,7),nextPly(7,7)],[1,7,0]); // en boucle
+  const h=await withOpponents(await getHistory(lea.id),lea.id);
+  assert.deepEqual([h[0].replay,h[0].opponent],[g.id,"Tom"]);
+  // contre un invité : sans son nom ; entre invités : rien n'est gardé
+  await playAll("Zoé INVITEE","Tom PETIT");
+  await playAll("Zoé INVITEE","Max INVITE");
+  const two=await listGames();
+  assert.equal(two.length,2);
+  assert.equal(two[0].white.name,null);
+  assert.equal((await withOpponents(await getHistory(tom.id),tom.id))[0].opponent,null);
+  // compte supprimé : retiré de ses parties, effacées s'il n'y reste aucun inscrit
+  await forgetInGames(tom.id);
+  const left=await listGames();
+  assert.deepEqual(left.map(x=>[x.id,x.black.name]),[[g.id,null]]);
+  assert.equal(await getGame(two[0].id),null);
+  await forgetInGames(lea.id);
+  assert.equal((await listGames()).length,0);
+  assert.equal((await withOpponents(await getHistory(lea.id),lea.id))[0].replay,undefined);
+});

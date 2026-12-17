@@ -8,10 +8,11 @@ import { kv } from "./store.ts";
 
 export type GameResult = "win" | "lose" | "draw";
 /** `place` : rang du joueur à la fin de la partie (1 = premier ; jeux en équipes : 1 gagnants, 2 perdants) */
+/** `replay` : partie gardée pour être revue (Échecs à deux, lib/chess/replays.ts) */
 /** `points` : points de base imposés par le jeu (Échecs : selon le niveau des deux joueurs), avant le coefficient du jeu */
-export type Outcome = { name: string; result: GameResult; detail?: string; detailEn?: string; place?: number; points?: number };
+export type Outcome = { name: string; result: GameResult; detail?: string; detailEn?: string; place?: number; points?: number; replay?: string };
 /** `base` : jeux qui fixent leurs points (Tag-Tag, Échecs) : points avant le coefficient du jeu, pour les recalculer si le coefficient change */
-export type HistoryEntry = { game: string; room: string; at: number; result: GameResult; players: number; detail?: string; detailEn?: string; points?: number; base?: number; place?: number };
+export type HistoryEntry = { game: string; room: string; at: number; result: GameResult; players: number; detail?: string; detailEn?: string; points?: number; base?: number; place?: number; replay?: string };
 
 /** Rangs « de compétition » (ex æquo au même rang) d'après un score ; `lowWins` : le plus petit score gagne. */
 export function placesBy<T>(list: T[], score: (x: T) => number, lowWins = false): number[] {
@@ -72,7 +73,7 @@ export async function logIfEnded<R extends Endable>(game: string, room: R, outco
           ? await addFixedGame(id, game, o.result, o.points!, o.place)
           : await addGame(id, game, o.result, vsBots && !(game === "rummy" && staff.has(id)), o.place);
         const h = await getHistory(id);
-        h.unshift({ game, room: room.name, at, result: o.result, players: list.length, detail: o.detail, detailEn: o.detailEn, points, ...(fixed ? { base: o.points } : {}), place: o.place });
+        h.unshift({ game, room: room.name, at, result: o.result, players: list.length, detail: o.detail, detailEn: o.detailEn, points, ...(fixed ? { base: o.points } : {}), place: o.place, ...(o.replay ? { replay: o.replay } : {}) });
         await kv.set(key(id), h.slice(0, MAX));
       }),
     );

@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import AvatarView from "@/components/AvatarView";
 import Piece from "@/components/chess/Piece";
@@ -311,12 +312,15 @@ function Editor({ initial, onCancel, onSaved }: { initial: AvatarConfig | null; 
   );
 }
 
+/** `opponent` : adversaire d'une partie d'échecs à revoir (null : un invité) */
+type Played = HistoryEntry & { opponent?: string | null };
+
 function History() {
   const { t, lang } = useLang();
-  const [data, setData] = useState<{ history: HistoryEntry[] } | null>(null);
+  const [data, setData] = useState<{ history: Played[] } | null>(null);
   const [error, setError] = useState<Error | null>(null);
   useEffect(() => {
-    api<{ history: HistoryEntry[] }>("/api/profil").then(setData, setError);
+    api<{ history: Played[] }>("/api/profil").then(setData, setError);
   }, []);
   const list = data?.history ?? [];
   const wins = list.filter((h) => h.result === "win").length;
@@ -341,6 +345,7 @@ function History() {
         <div key={i} className="row between history-row">
           <span>
             <b>{gameName(h.game)}</b>{" "}
+            {h.replay && <>{t("contre", "vs")} <b>{h.opponent ?? t("un invité", "a guest")}</b>{" "}</>}
             <span className="muted small">
               · {h.room} · {new Date(h.at).toLocaleString(lang === "fr" ? "fr-FR" : "en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
             </span>
@@ -351,6 +356,7 @@ function History() {
             <span className={`badge ${h.result === "win" ? "gold" : ""}`}>
               {h.result === "win" ? `🏆 ${t("Gagné", "Won")}` : h.result === "draw" ? `🤝 ${t("Égalité", "Draw")}` : t("Perdu", "Lost")}
             </span>
+            {h.replay && <Link className="btn small" href={`/chess/parties/${h.replay}`}>▶ {t("Revoir", "Watch")}</Link>}
           </span>
         </div>
       ))}

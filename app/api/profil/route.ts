@@ -1,4 +1,5 @@
 import { currentStudent } from "@/lib/auth";
+import { withOpponents } from "@/lib/chess/replays";
 import { body, fail, handle, ok } from "@/lib/http";
 import { getHistory } from "@/lib/history";
 import { changePassword, setAvatar, setChessSet, setNewPassword } from "@/lib/school";
@@ -10,7 +11,7 @@ export async function GET() {
   return handle(async () => {
     const me = await currentStudent();
     if (!me?.id) return fail("Réservé aux élèves inscrits.", 401);
-    return ok({ history: await getHistory(me.id) });
+    return ok({ history: await withOpponents(await getHistory(me.id), me.id) });
   });
 }
 

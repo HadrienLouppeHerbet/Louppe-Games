@@ -1,7 +1,8 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { RoomList } from "@/components/common";
+import Link from "next/link";
+import { RoomList, RulesButton } from "@/components/common";
 import { api, saveCreds, useSession } from "@/lib/client";
 import { useLang } from "@/lib/i18n";
 import Piece, { names } from "@/components/chess/Piece";
@@ -10,7 +11,12 @@ import type { PieceSymbol } from "chess.js";
 export default function Menu() {
   const { t } = useLang();
   return <RoomList slug="chess" title={t("Échecs", "Chess")} hosting={{min:2,max:2,def:2}} solo={<Solo/>}
-    rules={<div className="stack">
+    tools={<><RulesButton><Rules/></RulesButton><Link className="btn ghost small" href="/chess/parties">🎬 {t("Revoir une partie", "Watch a game")}</Link></>}/>;
+}
+
+function Rules() {
+  const { t } = useLang();
+  return <div className="stack">
       <h2>{t("Les échecs", "Chess")}</h2>
       <p>{t("Les blancs sont les chiens, les noirs sont les chats.", "White are the dogs, black are the cats.")}</p>
       <p>{t("Les blancs commencent. Touche une pièce puis un point vert pour la déplacer ou un cercle rouge pour capturer. Pour gagner, attaque le roi sans lui laisser de défense.", "White starts. Tap a piece, then a green dot to move or a red ring to capture. Checkmate the king to win.")}</p>
@@ -24,7 +30,7 @@ export default function Menu() {
       <h3>{t("Niveau et points", "Rating and points")}</h3>
       <p>{t("Ton niveau commence à 1000 : il monte quand tu gagnes, baisse quand tu perds. Battre plus fort que toi rapporte jusqu'à 20 points, battre plus faible très peu ; le perdant gagne aussi quelques points. Contre le robot : ni niveau ni points.",
         "Your rating starts at 1000: it goes up when you win, down when you lose. Beating a stronger player earns up to 20 points, a weaker one very little; the loser also earns a few points. Against the computer: no rating or points.")}</p>
-    </div>}/>;
+    </div>;
 }
 
 function Solo() {

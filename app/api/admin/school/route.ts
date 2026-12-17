@@ -3,6 +3,7 @@ import { deleteHistory } from "@/lib/history";
 import { deletePoints } from "@/lib/points";
 import { deleteDogRecords } from "@/lib/dogshepherd/records";
 import { deleteRating } from "@/lib/chess/rating";
+import { forgetInGames } from "@/lib/chess/replays";
 import { body, fail, handle, ok } from "@/lib/http";
 import { adminList, createClass, deleteClass, deleteStudent, moveStudent, renameClass, renameStudent, resetPassword } from "@/lib/school";
 
@@ -48,6 +49,7 @@ export async function POST(req: Request) {
         await deletePoints(id);
         await deleteDogRecords(id);
         await deleteRating(id);
+        await forgetInGames(id);
         break;
       default:
         return fail("Action inconnue.");

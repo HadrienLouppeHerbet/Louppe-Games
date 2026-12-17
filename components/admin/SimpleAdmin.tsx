@@ -12,6 +12,8 @@ type BaseView = { id: string; name: string; phase: string; maxPlayers: number; p
 export type AdminDef<V extends BaseView, S> = {
   slug: string;
   title: string;
+  /** lien ou bouton à côté du titre */
+  tools?: React.ReactNode;
   roomWord: string; // « salle », « table »…
   minPlayers: number;
   maxPlayers: number;
@@ -39,7 +41,7 @@ function Manager<V extends BaseView, S extends Record<string, unknown>>({ def }:
   const [selected, setSelected] = useState<string | null>(null);
   return (
     <>
-      <h1 style={{ margin: 0 }}>{def.title}</h1>
+      <div className="row between"><h1 style={{ margin: 0 }}>{def.title}</h1>{def.tools}</div>
       <div className="split">
         <CreateForm def={def} onCreated={rooms.refresh} />
         <div className="stack">
