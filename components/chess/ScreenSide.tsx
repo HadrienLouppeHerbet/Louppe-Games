@@ -8,6 +8,7 @@ import type { PieceSymbol } from "chess.js";
 import type { RoomView } from "@/lib/chess/logic";
 import { VALUES } from "@/lib/chess/material";
 import Piece from "./Piece";
+import { withoutSurname as short } from "@/lib/firstName";
 
 /** coups montrés dans le panneau (les plus récents) */
 const LAST_MOVES = 8;
@@ -38,13 +39,13 @@ export default function ScreenSide({ room, i, m, turn, check, rating }: Props) {
   const last = room.moves.length - 1;
 
   return (
-    <aside className={`ch-side ${i ? "black" : "white"} ${turn ? "turn" : ""} ${end && room.winner === p?.id ? "won" : ""}`} aria-label={`${i ? "Noirs" : "Blancs"} : ${p?.name ?? "en attente"}`}>
+    <aside className={`ch-side ${i ? "black" : "white"} ${turn ? "turn" : ""} ${end && room.winner === p?.id ? "won" : ""}`} aria-label={`${i ? "Noirs" : "Blancs"} : ${p ? short(p.name) : "en attente"}`}>
       <div className="ch-side-head">
         <i data-black={i === 1} />
         <span>{i ? "Noirs" : "Blancs"}</span>
         {turn && <em>{check ? "Échec ! À lui" : "À lui de jouer"}</em>}
       </div>
-      <b className="ch-side-name">{p?.bot ? "🤖 " : ""}{p?.name ?? "En attente…"}</b>
+      <b className="ch-side-name">{p?.bot ? "🤖 " : ""}{p ? short(p.name) : "En attente…"}</b>
       {e ? (
         <div className="ch-side-level">
           niveau {e.before} → <b>{e.after}</b> · +{e.points} pts

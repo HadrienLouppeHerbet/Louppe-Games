@@ -9,6 +9,7 @@ import Fireworks from "./Fireworks";
 import Material from "./Material";
 import ScreenSide from "./ScreenSide";
 import { material } from "@/lib/chess/material";
+import { withoutSurname as short } from "@/lib/firstName";
 import "./board.css";
 
 type Act = (b: Record<string, unknown>) => Promise<void>;
@@ -73,7 +74,7 @@ export default function Board({room, act, screen}: {room: RoomView; act?: Act; s
   // au roque, la tour glisse aussi
   const lastRook = castled && from ? rookOf({from, flags: castled === "Petit roque" ? "k" : "q"}) : null;
   const rookSlide = lastRook && slide ? { dx: at(lastRook[0]) % 8 - at(lastRook[1]) % 8, dy: 0 } : null;
-  const lastText = moved && mover ? `${mover.bot ? "Le robot" : mover.name} : ${castled || `${names[moved.type]} ${from} → ${to}`}` : "";
+  const lastText = moved && mover ? `${mover.bot ? "Le robot" : short(mover.name)} : ${castled || `${names[moved.type]} ${from} → ${to}`}` : "";
   async function send(body: Record<string,unknown>) {
     if (!act || busy) return;
     wait(true); report(""); pick(null); promote([]);
@@ -99,13 +100,13 @@ export default function Board({room, act, screen}: {room: RoomView; act?: Act; s
     const e = p && room.elo?.[p.id];
     const level = p && ratings[p.id];
     return <div className="ch-player">
-      <span><i data-black={i===1}/> {p?.name}{!e && typeof level === "number" && <small> · niveau {level}</small>}</span>
+      <span><i data-black={i===1}/> {p && short(p.name)}{!e && typeof level === "number" && <small> · niveau {level}</small>}</span>
       <small>{e ? `niveau ${e.before} → ${e.after} · +${e.points} pts` : <>{i ? "Noirs" : "Blancs"} {room.phase==="play" && p===active ? " •" : ""}</>}</small>
     </div>;
   }
   const table = <section className={"ch-table" + (screen ? " ch-screen" : "")}>
-    <div className="ch-status" role="status">{room.phase === "end" ? (winner ? winner.name + " gagne · " : "Partie nulle · ") + room.reason :
-      busy ? "Coup en cours…" : (checked ? "Échec ! " : "") + (mine ? "À toi de jouer" : thinking ? "Le robot réfléchit…" : "Au tour de " + active?.name)}</div>
+    <div className="ch-status" role="status">{room.phase === "end" ? (winner ? short(winner.name) + " gagne · " : "Partie nulle · ") + room.reason :
+      busy ? "Coup en cours…" : (checked ? "Échec ! " : "") + (mine ? "À toi de jouer" : thinking ? "Le robot réfléchit…" : "Au tour de " + short(active?.name ?? ""))}</div>
     {/* score en direct : valeur des pièces de chaque camp */}
     {room.phase !== "lobby" && !screen && <Material room={room}/>}
     {!screen && player(flip ? 0 : 1)}
@@ -138,8 +139,8 @@ export default function Board({room, act, screen}: {room: RoomView; act?: Act; s
     {!screen && player(flip ? 1 : 0)}
     {party && trophy && <div className="ch-win" role="dialog" aria-label="Victoire" onClick={()=>setParty(false)}>
       <figure>
-        <img src={trophy} alt={(winner?.name ?? "") + " gagne"}/>
-        <figcaption>{winner?.name} gagne · {room.reason}</figcaption>
+        <img src={trophy} alt={short(winner?.name ?? "") + " gagne"}/>
+        <figcaption>{short(winner?.name ?? "")} gagne · {room.reason}</figcaption>
         <button type="button" className="btn" onClick={()=>setParty(false)}>Voir l'échiquier</button>
       </figure>
       <Fireworks/>

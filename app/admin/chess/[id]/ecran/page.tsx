@@ -12,6 +12,7 @@ import { rememberChessSet, useChessSet } from "@/components/chess/chessSet";
 import { CHESS_SETS, isChessSet } from "@/lib/chess/sets";
 import { api, usePoll, useSession, POLL } from "@/lib/client";
 import type { RoomView } from "@/lib/chess/logic";
+import { withoutSurname as short } from "@/lib/firstName";
 
 export default function ChessScreen() {
   const { id } = useParams<{ id: string }>();
@@ -42,9 +43,9 @@ export default function ChessScreen() {
   return (
     <div className="screen">
       <header className="screen-head">
-        <h1>♟ {room.name}</h1>
+        <h1>♟ {short(room.name)}</h1>
         <div className="row">
-          {room.phase !== "lobby" && <span className="badge gold">{room.players.map((p) => p.name).join(" contre ")}</span>}
+          {room.phase !== "lobby" && <span className="badge gold">{room.players.map((p) => short(p.name)).join(" contre ")}</span>}
           <label className="screen-set">
             Pièces{" "}
             <select value={set} onChange={(e) => chooseSet(e.target.value)}>
@@ -57,8 +58,8 @@ export default function ChessScreen() {
 
       {room.phase === "lobby" ? (
         <section className="screen-banner">
-          <div className="screen-big">📱 Rejoignez la salle « {room.name} » sur votre appareil</div>
-          <div className="screen-sub">{room.players.length} / 2 joueurs{room.players.length ? " · " + room.players.map((p) => p.name).join(", ") : ""}</div>
+          <div className="screen-big">📱 Rejoignez la salle « {short(room.name)} » sur votre appareil</div>
+          <div className="screen-sub">{room.players.length} / 2 joueurs{room.players.length ? " · " + room.players.map((p) => short(p.name)).join(", ") : ""}</div>
         </section>
       ) : (
         <Board key={room.gamesPlayed} room={room} screen />

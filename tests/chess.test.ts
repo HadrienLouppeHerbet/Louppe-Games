@@ -103,3 +103,15 @@ test("Échecs : score en direct (valeur des pièces de chaque camp, pièces perd
   assert.equal(promo.w, 18);
   assert.equal(promo.lostW.filter((k) => k === "q").length, 0);
 });
+
+test("Échecs : noms affichés sans le nom de famille", async () => {
+  const { withoutSurname } = await import("../lib/firstName.ts");
+  assert.equal(withoutSurname("Hadrien LOUPPE HERBET"), "Hadrien");
+  assert.equal(withoutSurname("Chloe OUVIER"), "Chloe");
+  assert.equal(withoutSurname("Jean-Pierre DE LA FONTAINE"), "Jean-Pierre");
+  assert.equal(withoutSurname("Anne Marie DUPONT-MARTIN"), "Anne Marie");
+  assert.equal(withoutSurname("Solo · Léa MARTIN"), "Solo · Léa");
+  assert.equal(withoutSurname("Robot · Facile"), "Robot · Facile");
+  assert.equal(withoutSurname("Salle de Hadrien"), "Salle de Hadrien");
+  assert.equal(withoutSurname("LÉA"), "LÉA"); // un seul mot : gardé
+});

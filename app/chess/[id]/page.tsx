@@ -7,6 +7,7 @@ import RoomChat from "@/components/RoomChat";
 import Board from "@/components/chess/Board";
 import type { RoomView } from "@/lib/chess/logic";
 import { useSession } from "@/lib/client";
+import { withoutSurname } from "@/lib/firstName";
 
 export default function ChessRoom() {
   const {id} = useParams<{id:string}>();
@@ -21,7 +22,7 @@ export default function ChessRoom() {
       {room && <>
         {!room.solo && room.phase !== "play" && <HostBar slug="chess" room={room} session={session} act={act} minPlayers={2}/>}
         {room.phase==="lobby" ? <>
-          <h1>{room.name}</h1>
+          <h1>{withoutSurname(room.name)}</h1>
           <Lobby game="chess" players={room.players} host={room.host} meId={room.me?.id ?? null}
             maxPlayers={2} autoStart={room.autoStart} canJoin={!!session?.student} onJoin={join}
             onLeave={async()=>{await act({action:"leave"}); forget(); router.push("/chess");}}/>

@@ -7,6 +7,7 @@
 import { useMemo } from "react";
 import type { RoomView } from "@/lib/chess/logic";
 import { material } from "@/lib/chess/material";
+import { withoutSurname } from "@/lib/firstName";
 import Piece from "./Piece";
 
 export default function Material({ room }: { room: RoomView }) {
@@ -14,7 +15,7 @@ export default function Material({ room }: { room: RoomView }) {
   const total = m.w + m.b || 1;
   const lead = m.w - m.b;
   const [white, black] = room.players;
-  const first = (s?: string) => s?.split(" ")[0] ?? "";
+  const first = (s?: string) => (s ? withoutSurname(s) : "");
   return (
     <div className="ch-score" aria-label={`Score : blancs ${m.w} points, noirs ${m.b} points`}>
       <div className="ch-score-row">
