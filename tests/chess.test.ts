@@ -197,6 +197,10 @@ test("Échecs : partie à deux gardée pour être revue, historique, suppression
   assert.deepEqual([nextPly(0,7),nextPly(6,7),nextPly(7,7)],[1,7,0]); // en boucle
   const h=await withOpponents(await getHistory(lea.id),lea.id);
   assert.deepEqual([h[0].replay,h[0].opponent],[g.id,"Tom"]);
+  assert.equal(h[0].points,30);
+  const {getRating}=await import("../lib/chess/rating.ts");
+  const {getPoints}=await import("../lib/points.ts");
+  const before=[await getRating(tom.id),(await getPoints(tom.id)).total];
   // contre un invité : sans son nom ; entre invités : rien n'est gardé
   await playAll("Zoé INVITEE","Tom PETIT");
   await playAll("Zoé INVITEE","Max INVITE");
@@ -204,6 +208,9 @@ test("Échecs : partie à deux gardée pour être revue, historique, suppression
   assert.equal(two.length,2);
   assert.equal(two[0].white.name,null);
   assert.equal((await withOpponents(await getHistory(tom.id),tom.id))[0].opponent,null);
+  // … et ni niveau ni points
+  assert.deepEqual([await getRating(tom.id),(await getPoints(tom.id)).total],before);
+  assert.equal((await getHistory(tom.id))[0].guests,true);
   // compte supprimé : retiré de ses parties, effacées s'il n'y reste aucun inscrit
   await forgetInGames(tom.id);
   const left=await listGames();

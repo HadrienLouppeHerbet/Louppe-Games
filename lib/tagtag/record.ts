@@ -4,7 +4,7 @@
  * Règle (choix de l'utilisateur, 2026-12-12) : seul le vainqueur (le plus de points de manche, ex æquo compris)
  * gagne des points au classement, selon le nombre de manches : POINTS_PER_ROUND par manche, × le coefficient du jeu (lib/gameCoef.ts).
  * Les autres joueurs ont la partie dans leur historique, sans point. Si tout le monde est à égalité, personne ne gagne.
- * Les invités n'ont ni points ni historique. Appelé par le serveur en direct (ds-live), jamais par Next.js.
+ * Les invités n'ont ni points ni historique, et une partie avec un invité ne compte au classement pour personne. Appelé par le serveur en direct (ds-live), jamais par Next.js.
  */
 import { addHistory, placesBy } from "../history.ts";
 import { addFixedGame } from "../points.ts";
@@ -40,16 +40,19 @@ export function outcomes(r: Room): TagOutcome[] {
 export async function recordTagGame(r: Room, ids: Map<number, string>) {
   const at = Date.now();
   const res = outcomes(r);
+  const registered = (n: number) => { const id = ids.get(n); return !!id && !id.startsWith("invite:"); };
+  const guests = !r.players.every((p) => registered(p.n));
   await Promise.all(
     res.map(async (o) => {
       const id = ids.get(o.n);
       const p = r.players.find((x) => x.n === o.n)!;
-      if (!id || id.startsWith("invite:")) return;
+      if (!id || !registered(o.n)) return;
       // tout est lu avant la première attente : l'hôte peut relancer la salle (scores remis à 0) entre-temps
       const detail = `🐈 ${p.pts} pt${p.pts > 1 ? "s" : ""} · ${o.place}${o.place === 1 ? "er" : "e"} · ${r.rounds} manche${r.rounds > 1 ? "s" : ""}`;
       const detailEn = `🐈 ${p.pts} pt${p.pts > 1 ? "s" : ""} · #${o.place} · ${r.rounds} round${r.rounds > 1 ? "s" : ""}`;
       const entry = { game: TAG_GAME, room: `Salle ${r.code}`, at, result: o.result, players: r.players.length, detail, detailEn, place: o.place };
       try {
+        if (guests) return await addHistory(id, { ...entry, points: 0, guests });
         const points = await addFixedGame(id, TAG_GAME, o.result, o.points, o.place);
         await addHistory(id, { ...entry, points, base: o.points });
       } catch (e) {

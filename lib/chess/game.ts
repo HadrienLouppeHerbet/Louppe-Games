@@ -3,7 +3,7 @@ import type { GameResult, Outcome } from "../history.ts";
 import { createRepo } from "../rooms.ts";
 import { getSchool } from "../school.ts";
 import { GameError } from "../imposter/logic.ts";
-import { rankingPoints, ratingAfter, START } from "./elo.ts";
+import { rankingPoints, ratingAfter } from "./elo.ts";
 import { coefOf } from "../gameCoef.ts";
 import { getRating, setRating } from "./rating.ts";
 import { saveGame } from "./replays.ts";
@@ -13,7 +13,7 @@ import { acceptDraw, createRoom, join, offerDraw, play, refuseDraw, reset, resig
 /**
  * Fin de partie : historique des élèves. À deux, le niveau de chacun change (Elo) et les points
  * de base du classement dépendent de l'écart de niveau (lib/chess/elo.ts), × le coefficient des échecs (lib/gameCoef.ts).
- * Contre le robot : ni niveau ni points.
+ * Contre le robot ou un invité : ni niveau ni points.
  */
 async function outcomes(r: Room): Promise<Outcome[]> {
   const humans = r.players.filter(p => !p.bot);
@@ -27,7 +27,9 @@ async function outcomes(r: Room): Promise<Outcome[]> {
   const ids = humans.map(p => school.students.find(s => s.name.toLowerCase() === p.name.toLowerCase())?.id);
   // les coups sont gardés pour revoir la partie ; un échec ici ne doit pas faire perdre l'historique ni les points
   const replay = await saveGame(r, ids).catch(e => { console.error("partie à revoir", e); return undefined; });
-  const before = await Promise.all(ids.map(id => id ? getRating(id) : START));
+  // contre un invité : la partie reste dans l'historique, mais ni le niveau ni le classement ne bougent
+  if (!ids[0] || !ids[1]) return base.map(o => ({ ...o, replay }));
+  const before = await Promise.all(ids.map(id => getRating(id!)));
   r.elo = {};
   const list = base.map((o, i) => {
     const opp = before[1 - i];
@@ -37,7 +39,7 @@ async function outcomes(r: Room): Promise<Outcome[]> {
     r.elo![humans[i].id] = { before: before[i], after, points: Math.round(points * coefOf("chess")) };
     return { ...o, points, replay, detail: `${r.reason} · niveau ${before[i]} → ${after}` };
   });
-  await Promise.all(ids.map((id, i) => id ? setRating(id, r.elo![humans[i].id].after) : null));
+  await Promise.all(ids.map((id, i) => setRating(id!, r.elo![humans[i].id].after)));
   return list;
 }
 

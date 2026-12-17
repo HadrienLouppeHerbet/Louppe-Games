@@ -39,8 +39,8 @@ function Rules() {
       </div>)}
       <p>{t("Pour roquer, déplace le roi de deux cases. La prise en passant et la promotion sont possibles.", "Move the king two squares to castle. En passant and promotion are supported.")}</p>
       <h3>{t("Niveau et points", "Rating and points")}</h3>
-      <p>{t("Ton niveau commence à 1000 : il monte quand tu gagnes, baisse quand tu perds. Battre plus fort que toi rapporte jusqu'à 20 points, battre plus faible très peu ; le perdant gagne aussi quelques points. Contre le robot : ni niveau ni points.",
-        "Your rating starts at 1000: it goes up when you win, down when you lose. Beating a stronger player earns up to 20 points, a weaker one very little; the loser also earns a few points. Against the computer: no rating or points.")}</p>
+      <p>{t("Ton niveau commence à 1000 : il monte quand tu gagnes, baisse quand tu perds. Battre plus fort que toi rapporte jusqu'à 20 points, battre plus faible très peu ; le perdant gagne aussi quelques points. Contre le robot ou un invité : ni niveau ni points.",
+        "Your rating starts at 1000: it goes up when you win, down when you lose. Beating a stronger player earns up to 20 points, a weaker one very little; the loser also earns a few points. Against the computer or a guest: no rating or points.")}</p>
     </div>;
 }
 

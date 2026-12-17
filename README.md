@@ -11,6 +11,7 @@ Jeux de classe en ligne, sur téléphone, tablette ou ordinateur : **https://lou
   **Espace formateur → Sécurité**). Il crée les salles, suit les parties, gère les classes et voit le tableau de bord.
 
 Chaque partie rapporte des points au **classement** général (plus le jeu est long, plus il rapporte).
+Seules comptent les parties **entre inscrits** : avec un invité parmi les joueurs, personne ne gagne de points.
 
 ## Les jeux
 

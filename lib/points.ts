@@ -5,7 +5,8 @@
  * du formateur comme dans celles créées par les élèves : victoire 10, égalité 6, défaite 3, multipliés par le
  * coefficient du jeu (GAME_COEF), pour qu'une heure de jeu rapporte à peu près autant de points dans chaque jeu.
  * Les parties seul contre les robots ne rapportent rien et ne comptent pas au classement (sauf pour les formateurs au Rami : lib/history.ts).
- * Les invités ne gagnent pas de points et n'apparaissent pas au classement. La classe Formateur y figure comme les autres.
+ * Seules comptent les parties entre inscrits : avec un invité parmi les joueurs, la partie ne rapporte rien à personne (lib/history.ts).
+ * Les invités n'apparaissent pas au classement. La classe Formateur y figure comme les autres.
  */
 import type { GameResult } from "./history.ts";
 import { getSchool } from "./school.ts";

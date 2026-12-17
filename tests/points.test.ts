@@ -27,7 +27,7 @@ test("points : donnés en fin de partie aux seuls inscrits, classement avec la c
   const prof = await register({ prenom: "Prof", nom: "Point", name: "Prof POINT" }, f.id, "motdepasse1");
   const room = {
     name: "Table 1", phase: "end", gamesPlayed: 1,
-    players: [{ name: "Ana POINT" }, { name: "Bob POINT" }, { name: "Invité X" }, { name: "Prof POINT" }],
+    players: [{ name: "Ana POINT" }, { name: "Bob POINT" }, { name: "Robot", bot: true }, { name: "Prof POINT" }],
   };
   const outcomes = () => room.players.map((p, i) => ({ name: p.name, result: i === 0 ? "win" as const : "lose" as const }));
   await logIfEnded("rummy", room, outcomes);
@@ -35,6 +35,14 @@ test("points : donnés en fin de partie aux seuls inscrits, classement avec la c
   assert.equal((await getPoints(ana.id)).total, 40);
   assert.equal((await getPoints(bob.id)).total, 12);
   assert.equal((await getHistory(ana.id))[0].points, 40);
+
+  // un invité parmi les joueurs : dans l'historique, mais la partie ne compte pour personne
+  const withGuest = { ...room, name: "Table 2", historyLogged: undefined, players: [...room.players, { name: "Invité X" }] };
+  await logIfEnded("rummy", withGuest, (r) => r.players.map((p, i) => ({ name: p.name, result: i === 0 ? "win" as const : "lose" as const })));
+  assert.deepEqual((await getPoints(ana.id)).games.rummy, { pts: 40, games: 1, wins: 1 });
+  assert.equal((await getPoints(bob.id)).total, 12);
+  const [g] = await getHistory(ana.id);
+  assert.deepEqual([g.room, g.result, g.points, g.guests], ["Table 2", "win", 0, true]);
 
   // seul contre les robots
   const solo = { name: "Solo", phase: "end", gamesPlayed: 1, solo: true, players: [{ name: "Bob POINT" }, { name: "Robot", bot: true }] };
@@ -93,9 +101,10 @@ test("points : Échecs ×3 et Tag-Tag ×2 sur les points fixés par le jeu, reca
     { game: "chess", room: "Échiquier", at: 3, result: "win", players: 2, points: 54, base: 18 },
     { game: "tag-tag", room: "Salle 12", at: 2, result: "win", players: 4, points: 9 },
     { game: "chess", room: "Échiquier", at: 1, result: "lose", players: 2, points: 3 },
+    { game: "chess", room: "Échiquier", at: 0, result: "win", players: 2, points: 30, base: 10, guests: true }, // avec un invité : hors classement
   ]);
   await rebuildPoints();
-  assert.deepEqual((await getHistory(lou.id)).map((e) => [e.base, e.points]), [[18, 54], [9, 18], [3, 9]]);
+  assert.deepEqual((await getHistory(lou.id)).map((e) => [e.base, e.points]), [[18, 54], [9, 18], [3, 9], [10, 0]]);
   assert.equal((await getPoints(lou.id)).total, 81);
   await rebuildPoints(); // relancer ne multiplie pas une deuxième fois
   assert.equal((await getPoints(lou.id)).total, 81);
