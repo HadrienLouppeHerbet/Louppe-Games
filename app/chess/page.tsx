@@ -38,9 +38,9 @@ function Rules() {
           ["One square in any direction.","Straight lines and diagonals.","Horizontal and vertical lines.","Diagonals.","An L shape, jumping over pieces.","Forward one square, two on its first move. Captures diagonally."][i])}</div>
       </div>)}
       <p>{t("Pour roquer, déplace le roi de deux cases. La prise en passant et la promotion sont possibles.", "Move the king two squares to castle. En passant and promotion are supported.")}</p>
-      <h3>{t("Niveau et points", "Rating and points")}</h3>
-      <p>{t("Ton niveau commence à 1000 : il monte quand tu gagnes, baisse quand tu perds. Battre plus fort que toi rapporte jusqu'à 20 points, battre plus faible très peu ; le perdant gagne aussi quelques points. Contre le robot ou un invité : ni niveau ni points.",
-        "Your rating starts at 1000: it goes up when you win, down when you lose. Beating a stronger player earns up to 20 points, a weaker one very little; the loser also earns a few points. Against the computer or a guest: no rating or points.")}</p>
+      <h3>{t("Cote et classement", "Rating and ranking")}</h3>
+      <p>{t("Ta cote commence à 1000 : elle monte quand tu gagnes, baisse quand tu perds. Battre plus fort que toi rapporte beaucoup de points (jusqu'à 32), battre plus faible très peu ; perdre contre plus faible en fait perdre beaucoup. Le classement des échecs se fait à la cote ; le classement « tous les jeux » compte ce que ta cote a gagné au-dessus de 1000. Contre le robot ou un invité : la cote ne bouge pas.",
+        "Your rating starts at 1000: it goes up when you win, down when you lose. Beating a stronger player earns many points (up to 32), a weaker one very few; losing to a weaker player costs a lot. The chess ranking is by rating; the all-games ranking counts what your rating has gained above 1000. Against the computer or a guest: your rating doesn't change.")}</p>
     </div>;
 }
 
@@ -61,7 +61,7 @@ function Solo() {
     } catch(e) { setError((e as Error).message); setBusy(false); }
   }
   return <div className="card stack">
-    {rating !== null && <p style={{margin:0}}>♟️ {t("Ton niveau aux échecs","Your chess rating")} : <b>{rating}</b></p>}
+    {rating !== null && <p style={{margin:0}}>♟️ {t("Ta cote aux échecs","Your chess rating")} : <b>{rating}</b></p>}
     <h2>{t("Choisis ton adversaire","Choose your opponent")}</h2>
     {!session?.student && <p>{t("Connecte-toi pour jouer.","Sign in to play.")}</p>}
     {error && <div className="error">{error}</div>}

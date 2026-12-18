@@ -2,8 +2,11 @@
  * Calculs de la page Classement (côté client, testables) : classements par jeu,
  * podium, place de l'élève connecté (ou de sa classe) et écart avec la place au-dessus.
  */
-/** `placeSum` / `placed` : pour le classement moyen par partie */
-export type Stats = { pts: number; games: number; wins: number; placeSum?: number; placed?: number };
+/**
+ * `placeSum` / `placed` : pour le classement moyen par partie.
+ * `score` : points du classement de ce jeu s'ils diffèrent de ceux comptés dans « tous les jeux » (Échecs : la cote).
+ */
+export type Stats = { pts: number; games: number; wins: number; placeSum?: number; placed?: number; score?: number };
 export type Ranked<T> = T & Stats & { rank: number };
 /** élève tel que renvoyé par /api/classement (points par jeu) */
 export type RowLike<A = unknown> = { id: string; name: string; classe: string; avatar?: A; games: Record<string, Stats> };
@@ -24,7 +27,8 @@ export const avgPlace = (s: Stats): number | null => (s.placed ? (s.placeSum ?? 
 /** points d'un élève pour un jeu, ou pour tous les jeux */
 export function statsFor(r: RowLike, game: string): Stats {
   if (game === ALL) return Object.values(r.games).reduce(add, zero());
-  return add(zero(), r.games[game] ?? zero());
+  const s = r.games[game] ?? zero();
+  return add(zero(), { ...s, pts: s.score ?? s.pts });
 }
 
 /** Tri par points puis victoires ; les ex æquo ont le même rang. */

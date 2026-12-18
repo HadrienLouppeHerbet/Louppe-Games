@@ -7,8 +7,10 @@
  *  - Échecs : partie ~15 min à deux, ~6,5 pts de base par joueur → ~25 pts/h ; ×3 → ~75 pts/h, comme l'Imposteur ou Rural Empire.
  *  - Tag-Tag : partie ~5 min (3 manches de 60 s), seul le vainqueur marque (9 pts de base) → ~27 pts/h en moyenne à 4 ;
  *    ×2 → ~55 pts/h : un peu moins que les autres, car le vainqueur prend tout et un très bon joueur gagnerait trop.
+ * Échecs retirés le 18/12/2026 : le classement des échecs se fait à la cote (lib/chess/elo.ts), sans coefficient ;
+ * « tous les jeux » compte ce qu'elle a gagné au-dessus de 1000 (lib/points.ts, à la lecture).
  * Un jeu absent de la liste compte ×1. Fichier sans code serveur : importable par la page Classement.
  * Pour changer un coefficient, monter aussi la version de BACKFILL (lib/history.ts) pour recalculer les points.
  */
-export const GAME_COEF: Record<string, number> = { imposter: 1, rural: 2, train: 2, werewolf: 3, rummy: 4, chess: 3, "tag-tag": 2 };
+export const GAME_COEF: Record<string, number> = { imposter: 1, rural: 2, train: 2, werewolf: 3, rummy: 4, "tag-tag": 2 };
 export const coefOf = (game: string) => GAME_COEF[game] ?? 1;

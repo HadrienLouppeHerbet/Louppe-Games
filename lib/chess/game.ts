@@ -3,16 +3,15 @@ import type { GameResult, Outcome } from "../history.ts";
 import { createRepo } from "../rooms.ts";
 import { getSchool } from "../school.ts";
 import { GameError } from "../imposter/logic.ts";
-import { rankingPoints, ratingAfter } from "./elo.ts";
-import { coefOf } from "../gameCoef.ts";
+import { ratingAfter } from "./elo.ts";
 import { getRating, setRating } from "./rating.ts";
 import { saveGame } from "./replays.ts";
 import { readClock, recordPoll } from "./clock.ts";
 import { acceptDraw, createRoom, join, offerDraw, play, refuseDraw, reset, resign, robotTurn, start, view, type Room } from "./logic.ts";
 
 /**
- * Fin de partie : historique des élèves. À deux, le niveau de chacun change (Elo) et les points
- * de base du classement dépendent de l'écart de niveau (lib/chess/elo.ts), × le coefficient des échecs (lib/gameCoef.ts).
+ * Fin de partie : historique des élèves. À deux, la cote de chacun change (Elo, lib/chess/elo.ts) : c'est elle
+ * qui fait le classement des échecs ; les points notés pour la partie sont ce que la cote a gagné ou perdu.
  * Contre le robot ou un invité : ni niveau ni points.
  */
 async function outcomes(r: Room): Promise<Outcome[]> {
@@ -32,12 +31,11 @@ async function outcomes(r: Room): Promise<Outcome[]> {
   const before = await Promise.all(ids.map(id => getRating(id!)));
   r.elo = {};
   const list = base.map((o, i) => {
-    const opp = before[1 - i];
-    const after = ratingAfter(before[i], opp, o.result);
-    const points = rankingPoints(before[i], opp, o.result);
-    // affiché aux joueurs : les points vraiment gagnés au classement (× coefficient des échecs)
-    r.elo![humans[i].id] = { before: before[i], after, points: Math.round(points * coefOf("chess")) };
-    return { ...o, points, replay, detail: `${r.reason} · niveau ${before[i]} → ${after}` };
+    const after = ratingAfter(before[i], before[1 - i], o.result);
+    // points de la partie : ce que la cote gagne ou perd (le classement des échecs se fait à la cote, lib/points.ts)
+    const points = after - before[i];
+    r.elo![humans[i].id] = { before: before[i], after, points };
+    return { ...o, points, replay, detail: `${r.reason} · cote ${before[i]} → ${after}` };
   });
   await Promise.all(ids.map((id, i) => setRating(id!, r.elo![humans[i].id].after)));
   return list;

@@ -368,7 +368,7 @@ function History() {
           <span className="row" style={{ gap: 8 }}>
             {h.detail && <span className="small muted">{lang === "en" ? (h.detailEn ?? h.detail) : h.detail}</span>}
             {h.guests && <span className="small muted">{t("hors classement (invité)", "unranked (guest)")}</span>}
-            {typeof h.points === "number" && !h.guests && <span className="small gold"><b>+{h.points} pts</b></span>}
+            {typeof h.points === "number" && !h.guests && <span className="small gold"><b>{h.points < 0 ? "−" + -h.points : "+" + h.points} pts</b></span>}
             <span className={`badge ${h.result === "win" ? "gold" : ""}`}>
               {h.result === "win" ? `🏆 ${t("Gagné", "Won")}` : h.result === "draw" ? `🤝 ${t("Égalité", "Draw")}` : t("Perdu", "Lost")}
             </span>

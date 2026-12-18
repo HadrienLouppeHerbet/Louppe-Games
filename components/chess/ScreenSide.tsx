@@ -51,10 +51,10 @@ export default function ScreenSide({ room, i, m, turn, check, rating, time }: Pr
       <b className="ch-side-name">{p?.bot ? "🤖 " : ""}{p ? short(p.name) : "En attente…"}</b>
       {e ? (
         <div className="ch-side-level">
-          niveau {e.before} → <b>{e.after}</b> · +{e.points} pts
+          cote {e.before} → <b>{e.after}</b> ({e.after >= e.before ? "+" : "−"}{Math.abs(e.after - e.before)})
         </div>
       ) : typeof rating === "number" ? (
-        <div className="ch-side-level">niveau {rating}</div>
+        <div className="ch-side-level">cote {rating}</div>
       ) : null}
       {result && <div className={`ch-side-result ${room.winner === p?.id ? "win" : ""}`}>{result}</div>}
 

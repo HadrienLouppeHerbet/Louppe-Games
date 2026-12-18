@@ -87,9 +87,9 @@ test("points : classement rétroactif à partir de l'historique", async () => {
   assert.equal((await getPoints(zoe.id)).total, 15);
 });
 
-test("points : Échecs ×3 et Tag-Tag ×2 sur les points fixés par le jeu, recalcul rétroactif sans double coefficient", async () => {
+test("points : Échecs ×1 (cote) et Tag-Tag ×2 sur les points fixés par le jeu, recalcul rétroactif sans double coefficient", async () => {
   const p: Points = { total: 0, games: {} };
-  assert.equal(applyGame(p, "chess", "win", false, 1, 10), 30); // base 10 (niveau égal) × 3
+  assert.equal(applyGame(p, "chess", "win", false, 1, 16), 16); // cote +16, sans coefficient
   assert.equal(applyGame(p, "tag-tag", "win", false, 1, 9), 18); // 3 manches × 3 pts × 2
   assert.equal(applyGame(p, "tag-tag", "lose", false, 2, 0), 0);
   assert.equal(p.games["tag-tag"].games, 2);
@@ -104,8 +104,8 @@ test("points : Échecs ×3 et Tag-Tag ×2 sur les points fixés par le jeu, reca
     { game: "chess", room: "Échiquier", at: 0, result: "win", players: 2, points: 30, base: 10, guests: true }, // avec un invité : hors classement
   ]);
   await rebuildPoints();
-  assert.deepEqual((await getHistory(lou.id)).map((e) => [e.base, e.points]), [[18, 54], [9, 18], [3, 9], [10, 0]]);
-  assert.equal((await getPoints(lou.id)).total, 81);
+  assert.deepEqual((await getHistory(lou.id)).map((e) => [e.base, e.points]), [[18, 18], [9, 18], [3, 3], [10, 0]]);
+  assert.equal((await getPoints(lou.id)).total, 39);
   await rebuildPoints(); // relancer ne multiplie pas une deuxième fois
-  assert.equal((await getPoints(lou.id)).total, 81);
+  assert.equal((await getPoints(lou.id)).total, 39);
 });

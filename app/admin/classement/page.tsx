@@ -105,7 +105,7 @@ function Ranking() {
                 {[{ slug: ALL, name: "Tous les jeux" }, ...GAMES].map((g) => (
                   <button key={g.slug} role="radio" aria-checked={game === g.slug} className={game === g.slug ? "on" : ""} onClick={() => setGame(g.slug)}>
                     {g.name}
-                    {g.slug !== ALL && <small>×{coefOf(g.slug)}</small>}
+                    {g.slug !== ALL && <small>{g.slug === "chess" ? "cote" : `×${coefOf(g.slug)}`}</small>}
                   </button>
                 ))}
               </div>
@@ -187,7 +187,7 @@ function Ranking() {
               <div className="st-head"><h2>Calcul des points</h2></div>
               <ul>
                 <li>Partie à plusieurs : victoire 10, égalité 6, défaite 3, multipliés par le coefficient du jeu (pour qu&apos;une heure de jeu rapporte à peu près autant partout).</li>
-                <li>Échecs : points de base selon l&apos;écart de niveau (battre plus fort rapporte jusqu&apos;au double), puis ×{coefOf("chess")}.</li>
+                <li>Échecs : classement à la cote (départ 1000, Elo : plus ou moins de points selon l&apos;écart de niveau). Dans « tous les jeux », seule la cote gagnée au-dessus de 1000 compte.</li>
                 <li>Tag-Tag : seul le vainqueur marque, 3 points de base par manche, puis ×{coefOf("tag-tag")}.</li>
                 <li>Dog Shepherd : points selon la place dans le classement des temps de chaque mode.</li>
                 <li>Seul contre les robots : pas de points (sauf les formateurs au Rami). Les invités n&apos;apparaissent pas.</li>

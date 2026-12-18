@@ -106,8 +106,8 @@ export default function Board({room, act, screen, replay}: {room: RoomView; act?
     const e = p && room.elo?.[p.id];
     const level = p && ratings[p.id];
     return <div className="ch-player">
-      <span><i data-black={i===1}/> {p && short(p.name)}{!e && typeof level === "number" && <small> · niveau {level}</small>}</span>
-      <small>{e ? `niveau ${e.before} → ${e.after} · +${e.points} pts` : <>{i ? "Noirs" : "Blancs"} {room.phase==="play" && p===active ? " •" : ""}</>}</small>
+      <span><i data-black={i===1}/> {p && short(p.name)}{!e && typeof level === "number" && <small> · cote {level}</small>}</span>
+      <small>{e ? `cote ${e.before} → ${e.after} (${e.after >= e.before ? "+" : "−"}${Math.abs(e.after - e.before)})` : <>{i ? "Noirs" : "Blancs"} {room.phase==="play" && p===active ? " •" : ""}</>}</small>
       {p && <TimeLine t={timeOf(p.id)} live={room.phase === "play"}/>}
     </div>;
   }

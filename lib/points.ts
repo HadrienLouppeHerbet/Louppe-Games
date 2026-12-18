@@ -14,13 +14,21 @@ import { kv, withLock } from "./store.ts";
 import type { AvatarConfig } from "./avatar/avatar.ts";
 import { coefOf } from "./gameCoef.ts";
 import { dogStats, GAME as DOG_GAME } from "./dogshepherd/records.ts";
+import { getRating } from "./chess/rating.ts";
+import { chessPoints } from "./chess/elo.ts";
+
+const CHESS = "chess";
 
 export { GAME_COEF, coefOf } from "./gameCoef.ts";
 
 export const POINTS: Record<GameResult, number> = { win: 10, draw: 6, lose: 3 };
 
-/** `placeSum` / `placed` : somme des places et nombre de parties dont la place est connue (classement moyen) */
-export type GameStats = { pts: number; games: number; wins: number; placeSum?: number; placed?: number };
+/**
+ * `placeSum` / `placed` : somme des places et nombre de parties dont la place est connue (classement moyen).
+ * `score` : points affichés dans le classement de ce jeu quand ils diffèrent de ceux comptés dans « tous les jeux »
+ * (Échecs : la cote ; « tous les jeux » ne compte que ce qu'elle a gagné au-dessus de 1000).
+ */
+export type GameStats = { pts: number; games: number; wins: number; placeSum?: number; placed?: number; score?: number };
 export type Points = { total: number; games: Record<string, GameStats> };
 
 const key = (studentId: string) => `points:${studentId}`;
@@ -79,15 +87,23 @@ export type LeaderRow = { id: string; name: string; classe: string; avatar: Avat
 /**
  * Tous les inscrits (classe Formateur comprise) qui ont au moins une partie.
  * Dog Shepherd (classement par temps) : ses points suivent la place de l'élève et sont ajoutés ici, à la lecture.
+ * Échecs : classement à la cote (lib/chess/elo.ts), lue ici ; seul son gain au-dessus de 1000 compte dans « tous les jeux ».
  */
 export async function leaderboard(): Promise<LeaderRow[]> {
   const school = await getSchool();
   const classes = new Map(school.classes.map((c) => [c.id, c.name]));
   const [all, dog] = await Promise.all([Promise.all(school.students.map(async (s) => [s, await kv.get<Points>(key(s.id))] as const)), dogStats()]);
+  const ratings = new Map(await Promise.all(all.filter(([, p]) => p?.games[CHESS]?.games).map(async ([s]) => [s.id, await getRating(s.id)] as const)));
   return all
     .map(([s, p]) => {
       const games = { ...(p?.games ?? {}) };
       let total = p?.total ?? 0;
+      const rating = ratings.get(s.id);
+      if (rating !== undefined) {
+        const pts = chessPoints(rating);
+        total += pts - games[CHESS].pts;
+        games[CHESS] = { ...games[CHESS], pts, score: rating };
+      }
       const d = dog.get(s.id);
       if (d) {
         games[DOG_GAME] = d;

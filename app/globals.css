@@ -594,6 +594,14 @@ table.tally td { padding: 4px 6px; border-bottom: 1px solid var(--glass-line); }
 .lbx-tile.best { border: 2px solid var(--glow); background: rgba(255, 213, 107, .12); }
 .lbx-tile.best .lbx-tile-name { color: var(--glow); font-weight: 800; }
 .lbx-tile.active { box-shadow: 0 0 0 3px rgba(156, 195, 255, .55); }
+/* liste complète (Échecs, classé à la cote) */
+.lbx-list { width: 100%; border-collapse: collapse; font-size: .82rem; }
+.lbx-list th { text-align: left; font-size: .7rem; font-weight: 700; color: var(--muted); padding: 4px 6px; border-bottom: 1px solid var(--glass-line); }
+.lbx-list td { padding: 6px; border-bottom: 1px solid rgba(255, 255, 255, .06); }
+.lbx-list .num { text-align: right; font-variant-numeric: tabular-nums; }
+.lbx-list .lbx-list-pts { font-weight: 800; color: var(--glow); }
+.lbx-list tr.me td { background: rgba(255, 213, 107, .12); }
+.lbx-list .lbx-list-classe { color: var(--muted); }
 .lbx-how { padding: 0 4px; color: var(--muted); }
 .lbx-how ul { margin: 8px 0 0; padding-left: 20px; line-height: 1.6; }
 @media (max-width: 640px) { .lbx { padding-bottom: 16px; } }

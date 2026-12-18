@@ -4,7 +4,7 @@ import { Chess } from "chess.js";
 import {acceptDraw,createRoom,createSolo,join,offerDraw,play,refuseDraw,resign,robot,robotTurn,ROBOT_DELAY,start,view} from "../lib/chess/logic.ts";
 import {victoryImage} from "../lib/chess/victory.ts";
 import {Position} from "../lib/chess/engine.ts";
-import {expected,rankingPoints,ratingAfter} from "../lib/chess/elo.ts";
+import {chessPoints,expected,ratingAfter} from "../lib/chess/elo.ts";
 
 function duel(){
   const r=createRoom("Duel");
@@ -78,14 +78,13 @@ test("les robots normal et difficile prennent une dame laissée en prise",()=>{
   assert.equal(robot(c,1).san,"Nxe5");
   assert.equal(robot(c,2).san,"Nxe5");
 });
-test("niveau Elo et points du classement selon l'écart de niveau",()=>{
+test("cote Elo selon l'écart de niveau, et points « tous les jeux » au-dessus de 1000",()=>{
   assert.equal(expected(1000,1000),.5);
-  assert.equal(rankingPoints(1000,1000,"win"),10);
-  assert.equal(rankingPoints(1000,1000,"lose"),3);
-  assert.equal(rankingPoints(1000,1000,"draw"),6);
-  assert.ok(rankingPoints(900,1300,"win")>=18);
-  assert.ok(rankingPoints(1300,900,"win")<=2);
-  assert.ok(rankingPoints(900,1300,"lose")>rankingPoints(1300,900,"lose"));
+  assert.equal(chessPoints(1000),0);
+  assert.equal(chessPoints(1086),86);
+  assert.equal(chessPoints(940),0);
+  // perdre contre plus faible coûte plus que contre plus fort
+  assert.ok(1300-ratingAfter(1300,900,"lose")>900-ratingAfter(900,1300,"lose"));
   assert.equal(ratingAfter(1000,1000,"win"),1016);
   assert.equal(ratingAfter(1000,1000,"lose"),984);
   assert.ok(ratingAfter(900,1300,"win")-900>ratingAfter(1300,900,"win")-1300);
@@ -210,7 +209,12 @@ test("Échecs : partie à deux gardée pour être revue, historique, suppression
   assert.deepEqual([nextPly(0,7),nextPly(6,7),nextPly(7,7)],[1,7,0]); // en boucle
   const h=await withOpponents(await getHistory(lea.id),lea.id);
   assert.deepEqual([h[0].replay,h[0].opponent],[g.id,"Tom"]);
-  assert.equal(h[0].points,30);
+  assert.equal(h[0].points,16); // la cote passe de 1000 à 1016
+  // classement Échecs à la cote ; « tous les jeux » : seulement le gain au-dessus de 1000
+  const {leaderboard}=await import("../lib/points.ts");
+  const rows=await leaderboard();
+  const leaC=rows.find(x=>x.id===lea.id)!.games.chess, tomC=rows.find(x=>x.id===tom.id)!.games.chess;
+  assert.deepEqual([leaC.score,leaC.pts,tomC.score,tomC.pts],[1016,16,984,0]);
   const {getRating}=await import("../lib/chess/rating.ts");
   const {getPoints}=await import("../lib/points.ts");
   const before=[await getRating(tom.id),(await getPoints(tom.id)).total];

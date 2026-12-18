@@ -8,7 +8,7 @@ import { PLAYED_GAMES as GAMES } from "@/lib/games";
 import { useLang } from "@/lib/i18n";
 import { Modal } from "@/components/common";
 import DogTimes from "@/components/dogshepherd/Times";
-import { ALL, avgPlace, classRanking, placeOf, studentRanking, type Place, type Stats } from "@/lib/leaderView";
+import { ALL, avgPlace, CLASS_TOP, classRanking, placeOf, studentRanking, type Place, type Stats } from "@/lib/leaderView";
 import { GAME_COEF, coefOf } from "@/lib/gameCoef";
 import { POINTS_PER_ROUND } from "@/lib/tagtag/rules";
 import type { LeaderRow } from "@/lib/points";
@@ -137,6 +137,38 @@ export default function Classement() {
               )}
             </section>
 
+            {/* Échecs : la liste complète, classée à la cote */}
+            {game === "chess" && rankingFor(game).length > 0 && (
+              <section aria-label={t("Classement complet", "Full ranking")}>
+                <div className="lbx-sub">
+                  <b>{t("Classement complet", "Full ranking")}</b>
+                  <span>{view === "eleves" ? t("classé à la cote (départ 1000)", "by rating (starts at 1000)") : t(`cote moyenne de leurs ${CLASS_TOP} meilleurs`, `average rating of their top ${CLASS_TOP}`)}</span>
+                </div>
+                <table className="lbx-list">
+                  <thead>
+                    <tr>
+                      <th className="num">{t("Place", "Rank")}</th>
+                      <th>{view === "eleves" ? t("Joueur", "Player") : t("Classe", "Class")}</th>
+                      {view === "eleves" ? <th>{t("Classe", "Class")}</th> : <th className="num">{t("Élèves", "Students")}</th>}
+                      <th className="num">{t("Parties", "Games")}</th>
+                      <th className="num">{t("Points", "Points")}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rankingFor(game).map((s) => (
+                      <tr key={s.id} className={s.id === myId ? "me" : ""}>
+                        <td className="num">{s.rank}</td>
+                        <td>{s.name || t("(sans classe)", "(no class)")}</td>
+                        {view === "eleves" ? <td className="lbx-list-classe">{s.classe || "—"}</td> : <td className="num">{s.students}</td>}
+                        <td className="num">{s.games}</td>
+                        <td className="num lbx-list-pts">{s.pts}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </section>
+            )}
+
             {/* Dog Shepherd : ses classements par temps (un par mode) */}
             {game === "dog-shepherd" && view === "eleves" && <DogTimes />}
 
@@ -200,7 +232,7 @@ export default function Classement() {
                   {t("Les jeux longs rapportent plus, pour qu'une heure de jeu vaille à peu près autant partout : ", "Longer games are worth more, so an hour of play is worth about the same everywhere: ")}
                   {GAMES.filter((g) => GAME_COEF[g.slug]).map((g) => `${gameName(g.slug)} ×${GAME_COEF[g.slug]}`).join(", ")}.
                 </li>
-                <li>{t("Échecs à deux : les points de base dépendent de l'écart de niveau (battre plus fort rapporte jusqu'au double, battre plus faible presque rien), puis ×" + coefOf("chess") + ".", "Chess (two players): base points depend on the level gap (beating a stronger player earns up to double, a weaker one almost nothing), then ×" + coefOf("chess") + ".")}</li>
+                <li>{t("Échecs : classement à la cote. Chacun commence à 1000 ; une partie à deux en fait gagner ou perdre selon l'écart de niveau (battre plus fort rapporte beaucoup, battre plus faible très peu, perdre contre plus faible coûte cher). Dans « tous les jeux », les échecs comptent ce que la cote a gagné au-dessus de 1000.", "Chess: ranked by rating. Everyone starts at 1000; a two-player game raises or lowers it depending on the level gap (beating a stronger player earns a lot, a weaker one very little, losing to a weaker one costs a lot). In “all games”, chess counts what the rating has gained above 1000.")}</li>
                 <li>{(() => { const r = POINTS_PER_ROUND * coefOf("tag-tag"); return t(`Tag-Tag : seul le vainqueur de la partie marque, ${r} pts par manche jouée (5 manches = ${5 * r} pts).`, `Tag-Tag: only the game winner scores, ${r} pts per round played (5 rounds = ${5 * r} pts).`); })()}</li>
                 <li>
                   {t(
