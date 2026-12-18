@@ -1,8 +1,9 @@
-import { Chess, type Move, type PieceSymbol } from "chess.js";
+import { Chess, type Move } from "chess.js";
 import { GameError, randomId } from "../imposter/logic.ts";
 import type { Clock } from "./clock.ts";
+import { engineMove, levelSettings } from "./engine.ts";
 
-export const levels = ["Débutant", "Facile", "Difficile"] as const;
+export const levels = ["Facile", "Normal", "Difficile"] as const;
 type Player = { id: string; token: string; name: string; bot?: boolean; staff?: boolean; look?: unknown };
 export type Room = {
   id: string; name: string; createdAt: number; updatedAt: number; gamesPlayed: number;
@@ -84,40 +85,15 @@ export function createSolo(name: string, level: unknown) {
   return { room, me };
 }
 
-const value: Record<PieceSymbol, number> = { p: 100, n: 320, b: 330, r: 500, q: 900, k: 0 };
-function gain(m: Move) {
-  return (m.captured ? value[m.captured] : 0) + (m.promotion ? value[m.promotion] - 100 : 0);
-}
-function priority(m: Move) {
-  if (m.san.endsWith("#")) return 100000;
-  const center = 7 - Math.abs(m.to.charCodeAt(0) - 100.5) - Math.abs(Number(m.to[1]) - 4.5);
-  return gain(m) + center + (m.san.startsWith("O-O") ? 15 : 0) + (m.san.endsWith("+") ? 8 : 0);
-}
-
-// Pour le niveau difficile, chaque candidat est évalué après la meilleure réponse adverse.
+// Robot : facile ≈ 400 Elo, normal ≈ 1200, difficile ≈ 1600 (moteur et réglages dans lib/chess/engine.ts).
 export function robot(c: Chess, level: number, rng = Math.random) {
   const moves = c.moves({ verbose: true });
-  if (!level || (level === 1 && rng() < .38)) return moves[Math.floor(rng() * moves.length)];
-  let best = -Infinity, choice = moves[0];
-  for (const move of moves) {
-    let score = priority(move) + rng() * 3;
-    if (level === 2 && score < 100000) {
-      c.move(move);
-      const replies = c.moves({ verbose: true });
-      if (c.isDraw()) score = 0;
-      else {
-        const danger = Math.max(0, ...replies.map(reply => {
-          if (reply.san.endsWith("#")) return 50000;
-          const defended = reply.captured && c.isAttacked(reply.to, move.color);
-          return gain(reply) - (defended ? value[reply.piece] * .8 : 0) + priority(reply) * .015;
-        }));
-        score -= danger;
-      }
-      c.undo();
-    }
-    if (score > best) { best = score; choice = move; }
-  }
-  return choice;
+  const settings = levelSettings(level, rng);
+  if (!settings) return moves[Math.floor(rng() * moves.length)];
+  // positions déjà vues : le robot évite de répéter quand il gagne
+  const history = c.history({ verbose: true }).map(m => m.before);
+  const m = engineMove(c.fen(), history, settings, rng);
+  return moves.find(x => m && x.from === m.from && x.to === m.to && x.promotion === m.promotion) ?? moves[0];
 }
 
 function record(r: Room, c: Chess, move: Move) {

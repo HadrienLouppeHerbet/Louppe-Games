@@ -65,7 +65,7 @@ function Solo() {
     <h2>{t("Choisis ton adversaire","Choose your opponent")}</h2>
     {!session?.student && <p>{t("Connecte-toi pour jouer.","Sign in to play.")}</p>}
     {error && <div className="error">{error}</div>}
-    {[t("Débutant","Beginner"),t("Facile","Easy"),t("Difficile","Hard")].map((label,i)=>
+    {[t("Facile","Easy")+" · ≈ 400",t("Normal","Normal")+" · ≈ 1200",t("Difficile","Hard")+" · ≈ 1600"].map((label,i)=>
       <button key={i} className="btn secondary" disabled={busy || !session?.student} onClick={()=>launch(i)}>
         <span style={{display:"inline-block",width:48,flexShrink:0}}><Piece type={i===0?"p":i===1?"n":"k"} color="b"/></span>{label}
       </button>)}

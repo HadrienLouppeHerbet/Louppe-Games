@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { Chess } from "chess.js";
 import {acceptDraw,createRoom,createSolo,join,offerDraw,play,refuseDraw,resign,robot,robotTurn,ROBOT_DELAY,start,view} from "../lib/chess/logic.ts";
 import {victoryImage} from "../lib/chess/victory.ts";
+import {Position} from "../lib/chess/engine.ts";
 import {expected,rankingPoints,ratingAfter} from "../lib/chess/elo.ts";
 
 function duel(){
@@ -65,6 +66,18 @@ test("le robot difficile trouve le mat et conserve la position analysée",()=>{
   assert.equal(c.fen(),before);
 });
 
+test("moteur du robot : tous les coups légaux (roques, prise en passant, promotions)",()=>{
+  const perft=(p:Position,d:number):number=>{ if(!d) return 1; let n=0; for(const m of p.moves()){ if(!p.make(m)) continue; n+=perft(p,d-1); p.unmake(m);} return n; };
+  assert.equal(perft(new Position("r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1"),3),97862);
+  assert.equal(perft(new Position("8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8 w - - 0 1"),4),43238);
+  assert.equal(perft(new Position("r3k2r/Pppp1ppp/1b3nbN/nP6/BBP1P3/q4N2/Pp1P2PP/R2Q1RK1 w kq - 0 1"),3),9467);
+});
+test("les robots normal et difficile prennent une dame laissée en prise",()=>{
+  // 1.e4 e5 2.Qh5 Nc6 3.Qxe5+?? : le cavalier c6 prend la dame
+  const c=new Chess(sequence(["e2e4","e7e5","d1h5","b8c6","h5e5"]).fen);
+  assert.equal(robot(c,1).san,"Nxe5");
+  assert.equal(robot(c,2).san,"Nxe5");
+});
 test("niveau Elo et points du classement selon l'écart de niveau",()=>{
   assert.equal(expected(1000,1000),.5);
   assert.equal(rankingPoints(1000,1000,"win"),10);
