@@ -23,6 +23,18 @@ ROOT=/srv/louppe-games
 SERVICE=louppe-games
 UNIT=/etc/systemd/system/$SERVICE.service
 as_louppe() { sudo -u louppe -H "$@"; }
+# Depuis le VPS (OVH Canada), GitHub refuse la connexion au hasard environ une fois sur deux (constaté le
+# 18/12/2026, pas le pare-feu du VPS) : on relance l'accès à GitHub jusqu'à 8 fois avant d'abandonner.
+retry_github() {
+  local n
+  for n in 1 2 3 4 5 6 7 8; do
+    "$@" && return 0
+    echo "GitHub injoignable (essai $n/8), nouvel essai dans $((n * 2)) s…"
+    sleep $((n * 2))
+  done
+  echo "GitHub reste injoignable : le site en ligne n'a pas été touché, relancer plus tard."
+  return 1
+}
 cd /tmp
 
 # --- installation, une seule fois : le service démarre dans current ---
@@ -64,9 +76,9 @@ fi
 
 # --- 1. construction dans l'autre dossier ---
 if [ ! -d "$OTHER/.git" ]; then
-  as_louppe git clone -q "$(as_louppe git -C "$LIVE" remote get-url origin)" "$OTHER"
+  retry_github as_louppe git clone -q "$(as_louppe git -C "$LIVE" remote get-url origin)" "$OTHER"
 fi
-as_louppe git -C "$OTHER" fetch -q origin main
+retry_github as_louppe git -C "$OTHER" fetch -q origin main
 as_louppe git -C "$OTHER" reset -q --hard origin/main
 echo "Construction dans $OTHER de : $(as_louppe git -C "$OTHER" log --oneline -1)"
 LOG=$(mktemp /tmp/louppe-build.XXXXXX.log)
