@@ -10,7 +10,7 @@ import { mapById } from "@/lib/dogshepherd/maps";
 import { createGame, DOGS, formatTime, MODE_INFO, step, TICK_RATE, type ClassicMode, type DogKind, type Game, type Input, type InputLog } from "@/lib/dogshepherd/sim";
 import { drawScene, loadSprites, PLAYER_COLORS, type Sprites } from "./render";
 
-export type ReplayData = { map: string; mode: ClassicMode | "concours"; dog: DogKind; seed: number; ticks: number; points?: number; at: number; log: InputLog; name: string; classe: string };
+export type ReplayData = { map: string; mode: ClassicMode | "concours"; dog: DogKind; seed: number; tight?: boolean; ticks: number; points?: number; at: number; log: InputLog; name: string; classe: string };
 
 const SPEEDS = [1, 2, 4];
 const NO_INPUT: Input = { x: 0, y: 0, bark: false };
@@ -40,7 +40,7 @@ export default function ReplayPlayer({ data, onClose }: { data: ReplayData; onCl
     if (!sprites) return;
     const cv = canvas.current!;
     const ctx = cv.getContext("2d")!;
-    const fresh = (): Cursor => ({ g: createGame({ mapId: data.map, mode: data.mode, seed: data.seed, dogs: [data.dog] }), k: 0, cur: NO_INPUT });
+    const fresh = (): Cursor => ({ g: createGame({ mapId: data.map, mode: data.mode, seed: data.seed, dogs: [data.dog], tight: data.tight }), k: 0, cur: NO_INPUT });
     let c = fresh();
     const advance = () => {
       const { log } = data;

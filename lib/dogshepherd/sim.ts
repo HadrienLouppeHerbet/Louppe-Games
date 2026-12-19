@@ -72,6 +72,8 @@ export const TUNING = {
   dogRadius: 8,
   sheepRadius: 8,
   sheepSpeed: 72,
+  /** départ groupé (`tight`) : écart maximal entre deux brebis, en part de la largeur de la carte (plus petit = plus groupées) */
+  tightSpread: 0.45,
   /** rayon d'influence du chien sur les brebis */
   fleeRadius: 105,
   barkRadius: 150,
@@ -568,8 +570,10 @@ const newDog = (id: number, x: number, y: number, kind: DogKind, team: number): 
 /**
  * Nouvelle partie. `dogs` : un chien par joueur (1 en solo, 2 à 4 en multijoueur) ;
  * `teams` (Duel) : équipe de chaque chien, 0 ou 1 (= l'enclos de cette équipe).
+ * `tight` : brebis un peu plus proches les unes des autres au départ (parties solo depuis le 19/12/2026). Les parties
+ * enregistrées avant n'ont pas ce réglage : sans lui, la même graine doit toujours redonner les mêmes places.
  */
-export function createGame(opts: { mapId: string; mode: Mode; seed: number; dogs: DogKind[]; teams?: number[] }): Game {
+export function createGame(opts: { mapId: string; mode: Mode; seed: number; dogs: DogKind[]; teams?: number[]; tight?: boolean }): Game {
   const def = mapById(opts.mapId);
   if (!def) throw new Error("Carte inconnue.");
   const info = MODE_INFO[opts.mode];
@@ -615,7 +619,9 @@ export function createGame(opts: { mapId: string; mode: Mode; seed: number; dogs
   const fair = (x: number, y: number) => !duel || Math.abs(len(x - gates[0].x, y - gates[0].y) - len(x - gates[1].x, y - gates[1].y)) < 60;
   // brebis : loin des enclos et des chiens, écartées les unes des autres
   for (let n = 0; n < count; n++) {
-    let p = randomFreeCell(g, (x, y) => fair(x, y) && gates.every((gt) => far(x, y, gt, 150)) && !insideAnyPen(world, x, y) && g.dogs.every((d) => far(x, y, d, 120)) && g.sheep.every((s) => far(x, y, s, 30)));
+    const good = (x: number, y: number) => fair(x, y) && gates.every((gt) => far(x, y, gt, 150)) && !insideAnyPen(world, x, y) && g.dogs.every((d) => far(x, y, d, 120)) && g.sheep.every((s) => far(x, y, s, 30));
+    let p = opts.tight ? randomFreeCell(g, (x, y) => g.sheep.every((s) => !far(x, y, s, TUNING.tightSpread * def.w)) && good(x, y)) : null;
+    p ??= randomFreeCell(g, good);
     p ??= randomFreeCell(g, (x, y) => !insideAnyPen(world, x, y) && g.sheep.every((s) => far(x, y, s, 20)));
     if (!p) break;
     g.sheep.push(newSheep(g.nextId++, p));
@@ -1127,8 +1133,8 @@ function stepWolf(g: Game, wf: Wolf, ev: GameEvent[]) {
 export type InputLog = [number, number, number, 0 | 1][];
 
 /** Rejoue une partie entière à partir des commandes (serveur : vérification du temps). */
-export function replay(opts: { mapId: string; mode: Mode; seed: number; dog: DogKind }, log: InputLog, maxTicks = MAX_TICKS): Game {
-  const g = createGame({ mapId: opts.mapId, mode: opts.mode, seed: opts.seed, dogs: [opts.dog] });
+export function replay(opts: { mapId: string; mode: Mode; seed: number; dog: DogKind; tight?: boolean }, log: InputLog, maxTicks = MAX_TICKS): Game {
+  const g = createGame({ mapId: opts.mapId, mode: opts.mode, seed: opts.seed, dogs: [opts.dog], tight: opts.tight });
   let k = 0;
   let cur: Input = NO_INPUT;
   while (!g.over && g.tick < maxTicks) {

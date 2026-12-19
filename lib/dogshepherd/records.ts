@@ -20,11 +20,12 @@ export class DogError extends Error {}
 
 /* ------------------------------ parties lancées ------------------------------ */
 
-type Run = { sid: string | null; name: string | null; map: string; mode: Mode; dog: DogKind; seed: number; at: number };
+/** `tight` : brebis plus proches au départ (absent des parties d'avant le 19/12/2026, rejouées avec leurs anciennes places) */
+type Run = { sid: string | null; name: string | null; map: string; mode: Mode; dog: DogKind; seed: number; at: number; tight?: boolean };
 const runKey = (id: string) => `ds:run:${id}`;
 const RUN_TTL = 2 * 60 * 60;
 
-export async function startRun(input: { map?: unknown; mode?: unknown; dog?: unknown }, who: { id?: string; name: string } | null) {
+export async function startRun(input: { map?: unknown; mode?: unknown; dog?: unknown; tight?: unknown }, who: { id?: string; name: string } | null) {
   const map = mapById(String(input.map ?? ""));
   if (!map) throw new DogError("Carte inconnue.");
   const mode = ALL_MODES.find((m) => m === input.mode);
@@ -34,9 +35,11 @@ export async function startRun(input: { map?: unknown; mode?: unknown; dog?: unk
   if (!dog) throw new DogError("Chien inconnu.");
   const id = randomBytes(9).toString("hex");
   const seed = randomBytes(4).readUInt32BE(0);
-  const run: Run = { sid: who?.id ?? null, name: who?.name ?? null, map: map.id, mode, dog, seed, at: Date.now() };
+  // demandé par la page : une page restée ouverte sur l'ancienne version garde l'ancien placement des deux côtés
+  const tight = input.tight === true;
+  const run: Run = { sid: who?.id ?? null, name: who?.name ?? null, map: map.id, mode, dog, seed, at: Date.now(), tight };
   await kv.set(runKey(id), run, RUN_TTL);
-  return { runId: id, seed, map: map.id, mode, dog };
+  return { runId: id, seed, map: map.id, mode, dog, tight };
 }
 
 /* --------------------------------- classement --------------------------------- */
@@ -127,7 +130,7 @@ export async function inProgress(mode: ClassicMode): Promise<{ id: string; done:
  */
 export type ReplayMode = ClassicMode | "concours";
 export const REPLAY_MODES: ReplayMode[] = [...MODES, "concours"];
-export type Replay = { sid: string; map: string; mode: ReplayMode; dog: DogKind; seed: number; ticks: number; points?: number; at: number; log: InputLog };
+export type Replay = { sid: string; map: string; mode: ReplayMode; dog: DogKind; seed: number; ticks: number; points?: number; at: number; log: InputLog; tight?: boolean };
 const replayKey = (mode: ReplayMode, map: string) => `ds:replay:${mode}:${map}`;
 const replayMaps = (mode: ReplayMode) => (mode === "concours" ? CONTEST_MAPS.map((m) => m.id) : MAP_IDS);
 
@@ -164,7 +167,7 @@ async function keepReplay(mode: ReplayMode, run: Run, sid: string, ticks: number
   const old = await kv.get<Replay>(replayKey(mode, run.map));
   // à égalité avec une partie d'un autre élève déjà gardée : le premier arrivé reste
   if (old && old.sid !== sid && valid(old, list) && old.ticks === ticks && (old.points ?? 0) === points) return;
-  const r: Replay = { sid, map: run.map, mode, dog: run.dog, seed: run.seed, ticks, points, at: Date.now(), log };
+  const r: Replay = { sid, map: run.map, mode, dog: run.dog, seed: run.seed, ticks, points, at: Date.now(), log, tight: run.tight };
   await kv.set(replayKey(mode, run.map), r);
 }
 
@@ -290,7 +293,7 @@ export async function finishRun(runId: string, rawLog: unknown, who: { id?: stri
   if (run.sid && run.sid !== (who?.id ?? null)) throw new DogError("Cette partie n'est pas la tienne.");
   await kv.del(key);
   const log = cleanLog(rawLog);
-  const g = replay({ mapId: run.map, mode: run.mode, seed: run.seed, dog: run.dog }, log);
+  const g = replay({ mapId: run.map, mode: run.mode, seed: run.seed, dog: run.dog, tight: run.tight }, log);
   if (!g.over) throw new DogError("Partie pas terminée.");
   const elapsed = (Date.now() - run.at) / 1000;
   if (g.over.tick / TICK_RATE > elapsed + 5) throw new DogError("Partie invalide.");

@@ -24,7 +24,7 @@ export async function GET(req: Request) {
       const r = mode ? await getReplay(mode, String(q.get("map"))) : null;
       const w = r && who(r.sid);
       if (!r || !w) return fail("Pas de partie enregistrée pour ce record.", 404);
-      return ok({ map: r.map, mode: r.mode, dog: r.dog, seed: r.seed, ticks: r.ticks, points: r.points ?? 0, at: r.at, log: r.log, ...w });
+      return ok({ map: r.map, mode: r.mode, dog: r.dog, seed: r.seed, tight: r.tight, ticks: r.ticks, points: r.points ?? 0, at: r.at, log: r.log, ...w });
     }
     const all = await mapRecords();
     const records = Object.fromEntries(

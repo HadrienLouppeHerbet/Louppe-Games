@@ -18,7 +18,7 @@ import { ALL_MODES, CONTEST, DOGS, formatTime, isClassic, MODE_INFO, mapsFor, ty
 
 const PREFS = "lg:dog-shepherd";
 
-type Run = { runId: string; seed: number; map: string; mode: Mode; dog: DogKind };
+type Run = { runId: string; seed: number; map: string; mode: Mode; dog: DogKind; tight?: boolean };
 type Result = {
   perfect: boolean; saved: number; lost: number; total: number; ticks: number; mode: Mode;
   mapBest: number | null; newBest: boolean; done: number; maps: number; rank: number | null; avg: number | null; points: number; registered: boolean;
@@ -79,7 +79,7 @@ export default function DogShepherd() {
     setResult(null);
     landscape(true); // dans le clic, avant toute attente : le navigateur ne l'accepte que pendant un geste du joueur
     try {
-      setRun(await api<Run>("/api/dog-shepherd/start", { body: { map, mode, dog } }));
+      setRun(await api<Run>("/api/dog-shepherd/start", { body: { map, mode, dog, tight: true } }));
     } catch (e) {
       setRun(null); // relance refusée en pleine partie : retour au menu pour montrer l'erreur
       landscape(false);

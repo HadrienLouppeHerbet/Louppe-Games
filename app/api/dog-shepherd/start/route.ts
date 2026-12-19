@@ -12,7 +12,7 @@ export async function POST(req: Request) {
     if (!me) return fail("Connecte-toi d'abord avec ton prénom et ton nom.", 401);
     // au plus 120 parties lancées par heure et par joueur
     if ((await kv.incr(`rl:ds:${me.id ?? me.name}`, 3600)) > 120) return fail("Trop de parties d'un coup. Réessaie plus tard.", 429);
-    const b = await body<{ map?: string; mode?: string; dog?: string }>(req);
+    const b = await body<{ map?: string; mode?: string; dog?: string; tight?: boolean }>(req);
     try {
       return ok(await startRun(b, me.id ? { id: me.id, name: me.name } : { name: me.name }));
     } catch (e) {

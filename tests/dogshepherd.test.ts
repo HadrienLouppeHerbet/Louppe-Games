@@ -593,3 +593,48 @@ test("Dog Shepherd duel : au bout du temps, la mieux placée gagne, sinon égali
   run(h, 1, [idle[0], idle[0]]);
   assert.equal(h.over?.winner, 1);
 });
+
+test("Dog Shepherd : départ groupé (tight), et anciennes parties inchangées", () => {
+  // places d'une partie d'avant ce réglage : ne doivent jamais bouger (sinon les vidéos des records sont fausses)
+  const old = createGame({ mapId: "07-lande", mode: "facile", seed: 3, dogs: ["border_collie"] });
+  assert.deepEqual(old.sheep.map((s) => [s.x, s.y]), [[363,381],[135,405],[327,255],[225,87],[159,141],[597,291]]);
+  const mean = (g: ReturnType<typeof createGame>) => {
+    const d = g.sheep.flatMap((a, i) => g.sheep.slice(i + 1).map((b) => Math.hypot(a.x - b.x, a.y - b.y)));
+    return d.reduce((x, y) => x + y, 0) / d.length;
+  };
+  for (const m of MAPS)
+    for (const mode of ["facile", "normal", "difficile"] as const) {
+      let wide = 0, tight = 0;
+      for (let seed = 1; seed <= 20; seed++) {
+        const o = { mapId: m.id, mode, seed, dogs: ["border_collie" as const] };
+        const g = createGame({ ...o, tight: true });
+        assert.equal(g.sheep.length, MODE_INFO[mode].sheep);
+        wide += mean(createGame(o));
+        tight += mean(g);
+      }
+      assert.ok(tight < wide * 0.95, `${m.id} ${mode} : ${tight / 20} contre ${wide / 20}`);
+    }
+});
+
+test("Dog Shepherd serveur : le départ groupé est gardé pour la vérification et le visionnage", async () => {
+  const { startRun, finishRun, getReplay } = await import("../lib/dogshepherd/records.ts");
+  const { kv } = await import("../lib/store.ts");
+  assert.equal((await startRun({ map: "07-lande", mode: "facile", dog: "labrador_noir" }, null)).tight, false);
+  let won = false;
+  for (let seed = 1; seed <= 10 && !won; seed++) {
+    const r = await startRun({ map: "07-lande", mode: "facile", dog: "labrador_noir", tight: true }, { id: "eleve-tight", name: "T" });
+    assert.equal(r.tight, true);
+    const run = (await kv.get<Record<string, unknown>>(`ds:run:${r.runId}`))!;
+    await kv.set(`ds:run:${r.runId}`, { ...run, seed, at: Date.now() - 600_000 });
+    const g = createGame({ mapId: r.map, mode: r.mode, seed, dogs: [r.dog], tight: true });
+    const log = playBot(g, step, 8 * 60 * TICK_RATE);
+    if (!g.over?.perfect) continue;
+    won = true;
+    const res = await finishRun(r.runId, log, { id: "eleve-tight" });
+    assert.equal(res.ticks, g.over.tick);
+    const rep = (await getReplay("facile", "07-lande"))!;
+    assert.equal(rep.tight, true);
+    assert.equal(replay({ ...rep, mapId: rep.map }, rep.log).over!.tick, res.ticks);
+  }
+  assert.ok(won, "aucune partie gagnée");
+});

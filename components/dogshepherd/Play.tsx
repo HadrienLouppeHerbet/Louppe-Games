@@ -14,8 +14,8 @@ import { useHand } from "./hand";
 
 export type PlayResult = { log: InputLog; game: Game };
 
-export default function Play({ runId, seed, mapId, mode, dog, onEnd, onQuit, onRestart }: {
-  runId: string; seed: number; mapId: string; mode: Mode; dog: DogKind;
+export default function Play({ runId, seed, mapId, mode, dog, tight, onEnd, onQuit, onRestart }: {
+  runId: string; seed: number; mapId: string; mode: Mode; dog: DogKind; tight?: boolean;
   onEnd: (r: PlayResult) => void; onQuit: () => void; onRestart: () => void;
 }) {
   const { t } = useLang();
@@ -100,7 +100,7 @@ export default function Play({ runId, seed, mapId, mode, dog, onEnd, onQuit, onR
     if (!sprites || countdown > 0) return;
     const cv = canvas.current!;
     const ctx = cv.getContext("2d")!;
-    const g = createGame({ mapId, mode, seed, dogs: [dog] });
+    const g = createGame({ mapId, mode, seed, dogs: [dog], tight });
     const log: InputLog = [];
     let lastKey = "";
     let acc = 0;
