@@ -602,6 +602,8 @@ test("Dog Shepherd : départ groupé (tight), et anciennes parties inchangées",
   assert.deepEqual(first.sheep.map((s) => [s.x, s.y]), [[363,381],[135,405],[327,255],[225,87],[159,141],[147,105]]);
   const second = createGame({ mapId: "07-lande", mode: "facile", seed: 3, dogs: ["border_collie"], tight: 2 });
   assert.deepEqual(second.sheep.map((s) => [s.x, s.y]), [[363,381],[399,465],[309,279],[357,195],[399,309],[327,219]]);
+  const third = createGame({ mapId: "07-lande", mode: "facile", seed: 3, dogs: ["border_collie"], tight: 3 });
+  assert.deepEqual(third.sheep.map((s) => [s.x, s.y]), [[57,387],[99,411],[45,453],[87,447],[885,63],[909,141]]);
   const mean = (g: ReturnType<typeof createGame>) => {
     const d = g.sheep.flatMap((a, i) => g.sheep.slice(i + 1).map((b) => Math.hypot(a.x - b.x, a.y - b.y)));
     return d.reduce((x, y) => x + y, 0) / d.length;
@@ -634,9 +636,10 @@ test("Dog Shepherd serveur : le départ groupé est gardé pour la vérification
   const { startRun, finishRun, getReplay } = await import("../lib/dogshepherd/records.ts");
   const { kv } = await import("../lib/store.ts");
   assert.equal((await startRun({ map: "07-lande", mode: "facile", dog: "labrador_noir" }, null)).tight, false);
-  for (const tight of [true, 2, 3] as const) {
+  for (const tight of [true, 2, 3, 4] as const) {
+  await kv.set("ds:times:facile", {}); // temps posés par les autres tests : la partie du robot doit être le record
   let won = false;
-  const sid = `eleve-tight-${tight}`, map = tight === 3 ? "02-alpage" : tight === 2 ? "01-prairie-normande" : "07-lande";
+  const sid = `eleve-tight-${tight}`, map = tight === 4 ? "05-verger" : tight === 3 ? "02-alpage" : tight === 2 ? "01-prairie-normande" : "07-lande";
   for (let seed = 1; seed <= 10 && !won; seed++) {
     const r = await startRun({ map, mode: "facile", dog: "labrador_noir", tight }, { id: sid, name: "T" });
     assert.equal(r.tight, tight);
@@ -656,22 +659,23 @@ test("Dog Shepherd serveur : le départ groupé est gardé pour la vérification
   }
 });
 
-test("Dog Shepherd : petits groupes très éloignés (niveau 3)", () => {
+test("Dog Shepherd : petits groupes très éloignés, brebis pas collées (niveau 4)", () => {
   assert.deepEqual(GROUPS, { facile: [4, 2], normal: [4, 4, 2], difficile: [4, 4, 2, 2] });
   const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
   for (const m of MAPS)
     for (const mode of ["facile", "normal", "difficile"] as const) {
       let between = 0;
       for (let seed = 1; seed <= 15; seed++) {
-        const g = createGame({ mapId: m.id, mode, seed, dogs: ["border_collie"], tight: 3 });
+        const g = createGame({ mapId: m.id, mode, seed, dogs: ["border_collie"], tight: 4 });
         assert.equal(g.sheep.length, MODE_INFO[mode].sheep);
         assert.equal(g.mines.length, MODE_INFO[mode].mines);
+        for (const p of g.sheep) for (const q of g.sheep) assert.ok(p === q || dist(p, q) >= 55, `${m.id} ${mode} graine ${seed} : brebis collées`);
         let i = 0;
         const groups = GROUPS[mode]!.map((n) => g.sheep.slice(i, (i += n)));
         assert.equal(i, g.sheep.length);
-        for (const a of groups) for (const p of a) for (const q of a) assert.ok(dist(p, q) < m.w * 0.22, `${m.id} ${mode} graine ${seed} : groupe étalé`);
+        for (const a of groups) for (const p of a) for (const q of a) assert.ok(dist(p, q) < m.w * 0.28, `${m.id} ${mode} graine ${seed} : groupe étalé`);
         between += Math.min(...groups.flatMap((a, k) => groups.slice(k + 1).flatMap((b) => a.flatMap((p) => b.map((q) => dist(p, q))))));
       }
-      assert.ok(between / 15 > m.w * { facile: 0.55, normal: 0.25, difficile: 0.18 }[mode], `${m.id} ${mode} : groupes trop proches (${between / 15})`);
+      assert.ok(between / 15 > m.w * { facile: 0.55, normal: 0.22, difficile: 0.14 }[mode], `${m.id} ${mode} : groupes trop proches (${between / 15})`);
     }
 });

@@ -114,21 +114,21 @@ export const TUNING = {
  * Départ groupé : écart maximal entre deux brebis, en part de la largeur de la carte (plus petit = plus groupées).
  * Ne jamais modifier un niveau déjà en ligne (les vidéos des records seraient fausses) : en ajouter un.
  * Absent ou false : places au hasard sur toute la carte ; true : premier essai (19/12/2026) ; 2 : plus serré, personne à l'écart (trop facile) ;
- * 3 : petits groupes très éloignés les uns des autres (GROUPS).
+ * 3 : petits groupes très éloignés les uns des autres (GROUPS) ; 4 : pareil, brebis moins collées dans chaque groupe.
  */
-export type Tight = boolean | 2 | 3;
+export type Tight = boolean | 2 | 3 | 4;
 const TIGHT_1 = 0.45;
 const TIGHT_2 = 0.3;
 /** niveau 2 : chaque brebis a aussi une voisine à moins de cette distance (part de la largeur de la carte) */
 const TIGHT_2_NEXT = 0.13;
-/** niveau 3 : taille des groupes de brebis dans chaque mode (total = nombre de brebis du mode en solo) */
+/** niveaux 3 et 4 : taille des groupes de brebis dans chaque mode (total = nombre de brebis du mode en solo) */
 export const GROUPS: Partial<Record<Mode, number[]>> = { facile: [4, 2], normal: [4, 4, 2], difficile: [4, 4, 2, 2] };
-/** niveau 3 : distance maximale d'une brebis au centre de son groupe (part de la largeur de la carte) */
-const GROUP_RADIUS = 0.055;
-/** niveau 3 : essais pour déplacer un groupe au hasard, gardés seulement s'ils éloignent davantage les groupes */
+/** niveaux 3 et 4 : distance maximale d'une brebis au centre de son groupe (part de la largeur de la carte), et écart minimal entre deux brebis (px) */
+const GROUP_SHAPE = { 3: { radius: 0.055, gap: 30 }, 4: { radius: 0.075, gap: 55 } };
+/** niveaux 3 et 4 : essais pour déplacer un groupe au hasard, gardés seulement s'ils éloignent davantage les groupes */
 const GROUP_DRAWS = 150;
 /** niveau des nouvelles parties solo */
-export const TIGHT_NOW: Tight = 3;
+export const TIGHT_NOW: Tight = 4;
 
 /* --------------------------------- hasard --------------------------------- */
 
@@ -636,9 +636,10 @@ export function createGame(opts: { mapId: string; mode: Mode; seed: number; dogs
   // duel : brebis à égale distance des enclos (à 60 px près), pour qu'aucune équipe ne soit avantagée
   const fair = (x: number, y: number) => !duel || Math.abs(len(x - gates[0].x, y - gates[0].y) - len(x - gates[1].x, y - gates[1].y)) < 60;
   // brebis : loin des enclos et des chiens, écartées les unes des autres
-  // niveau 3 : centre du groupe de chaque brebis
+  // niveaux 3 et 4 : centre du groupe de chaque brebis
   const centers: V[] = [];
-  const groups = opts.tight === 3 ? GROUPS[opts.mode] : undefined;
+  const shape = opts.tight === 3 || opts.tight === 4 ? GROUP_SHAPE[opts.tight] : null;
+  const groups = shape ? GROUPS[opts.mode] : undefined;
   if (groups) {
     const open = (x: number, y: number) => gates.every((gt) => far(x, y, gt, 150)) && !insideAnyPen(world, x, y) && g.dogs.every((d) => far(x, y, d, 120));
     const gapOf = (set: V[]) => Math.min(...set.flatMap((a, j) => set.slice(j + 1).map((b) => len(a.x - b.x, a.y - b.y))));
@@ -659,7 +660,7 @@ export function createGame(opts: { mapId: string; mode: Mode; seed: number; dogs
     if (opts.tight === true) p = near(TIGHT_1);
     // pas de place : on élargit petit à petit, au lieu de poser une brebis n'importe où
     else if (opts.tight === 2) for (let k = TIGHT_2; !p && k < 1; k += 0.05) p = near(k, k - TIGHT_2 + TIGHT_2_NEXT);
-    else if (centers[n]) for (let k = GROUP_RADIUS; !p && k < 1; k += 0.02) p = randomFreeCell(g, (x, y) => !far(x, y, centers[n], k * def.w) && good(x, y));
+    else if (shape && centers[n]) for (let k = shape.radius; !p && k < 1; k += 0.02) p = randomFreeCell(g, (x, y) => !far(x, y, centers[n], k * def.w) && g.sheep.every((s) => far(x, y, s, shape.gap)) && good(x, y));
     p ??= randomFreeCell(g, good);
     p ??= randomFreeCell(g, (x, y) => !insideAnyPen(world, x, y) && g.sheep.every((s) => far(x, y, s, 20)));
     if (!p) break;
