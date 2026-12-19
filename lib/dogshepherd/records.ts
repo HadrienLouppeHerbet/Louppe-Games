@@ -12,7 +12,7 @@ import { randomBytes } from "node:crypto";
 import { kv, withLock } from "../store.ts";
 import { CONTEST_MAPS, mapById, MAPS } from "./maps.ts";
 import { pointsFor } from "./pointsTable.ts";
-import { ALL_MODES, DOGS, isClassic, MAX_TICKS, MODES, replay, TICK_RATE, type ClassicMode, type DogKind, type InputLog, type Mode } from "./sim.ts";
+import { ALL_MODES, DOGS, isClassic, MAX_TICKS, MODES, replay, TICK_RATE, type ClassicMode, type DogKind, type InputLog, type Mode, type Tight } from "./sim.ts";
 
 export const GAME = "dog-shepherd";
 
@@ -21,7 +21,7 @@ export class DogError extends Error {}
 /* ------------------------------ parties lancées ------------------------------ */
 
 /** `tight` : brebis plus proches au départ (absent des parties d'avant le 19/12/2026, rejouées avec leurs anciennes places) */
-type Run = { sid: string | null; name: string | null; map: string; mode: Mode; dog: DogKind; seed: number; at: number; tight?: boolean };
+type Run = { sid: string | null; name: string | null; map: string; mode: Mode; dog: DogKind; seed: number; at: number; tight?: Tight };
 const runKey = (id: string) => `ds:run:${id}`;
 const RUN_TTL = 2 * 60 * 60;
 
@@ -36,7 +36,7 @@ export async function startRun(input: { map?: unknown; mode?: unknown; dog?: unk
   const id = randomBytes(9).toString("hex");
   const seed = randomBytes(4).readUInt32BE(0);
   // demandé par la page : une page restée ouverte sur l'ancienne version garde l'ancien placement des deux côtés
-  const tight = input.tight === true;
+  const tight: Tight = input.tight === 2 || input.tight === true ? input.tight : false;
   const run: Run = { sid: who?.id ?? null, name: who?.name ?? null, map: map.id, mode, dog, seed, at: Date.now(), tight };
   await kv.set(runKey(id), run, RUN_TTL);
   return { runId: id, seed, map: map.id, mode, dog, tight };
@@ -130,7 +130,7 @@ export async function inProgress(mode: ClassicMode): Promise<{ id: string; done:
  */
 export type ReplayMode = ClassicMode | "concours";
 export const REPLAY_MODES: ReplayMode[] = [...MODES, "concours"];
-export type Replay = { sid: string; map: string; mode: ReplayMode; dog: DogKind; seed: number; ticks: number; points?: number; at: number; log: InputLog; tight?: boolean };
+export type Replay = { sid: string; map: string; mode: ReplayMode; dog: DogKind; seed: number; ticks: number; points?: number; at: number; log: InputLog; tight?: Tight };
 const replayKey = (mode: ReplayMode, map: string) => `ds:replay:${mode}:${map}`;
 const replayMaps = (mode: ReplayMode) => (mode === "concours" ? CONTEST_MAPS.map((m) => m.id) : MAP_IDS);
 

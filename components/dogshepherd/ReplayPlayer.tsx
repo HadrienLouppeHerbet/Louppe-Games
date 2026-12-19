@@ -7,10 +7,10 @@
 import { useEffect, useRef, useState } from "react";
 import { useLang } from "@/lib/i18n";
 import { mapById } from "@/lib/dogshepherd/maps";
-import { createGame, DOGS, formatTime, MODE_INFO, step, TICK_RATE, type ClassicMode, type DogKind, type Game, type Input, type InputLog } from "@/lib/dogshepherd/sim";
+import { createGame, DOGS, formatTime, MODE_INFO, step, TICK_RATE, type ClassicMode, type DogKind, type Game, type Input, type InputLog, type Tight } from "@/lib/dogshepherd/sim";
 import { drawScene, loadSprites, PLAYER_COLORS, type Sprites } from "./render";
 
-export type ReplayData = { map: string; mode: ClassicMode | "concours"; dog: DogKind; seed: number; tight?: boolean; ticks: number; points?: number; at: number; log: InputLog; name: string; classe: string };
+export type ReplayData = { map: string; mode: ClassicMode | "concours"; dog: DogKind; seed: number; tight?: Tight; ticks: number; points?: number; at: number; log: InputLog; name: string; classe: string };
 
 const SPEEDS = [1, 2, 4];
 const NO_INPUT: Input = { x: 0, y: 0, bark: false };

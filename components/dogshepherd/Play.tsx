@@ -7,7 +7,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useLang } from "@/lib/i18n";
 import { mapById } from "@/lib/dogshepherd/maps";
-import { CONTEST, createGame, formatTime, step, TICK_RATE, TUNING, type DogKind, type Game, type Input, type InputLog, type Mode } from "@/lib/dogshepherd/sim";
+import { CONTEST, createGame, formatTime, step, TICK_RATE, TUNING, type DogKind, type Game, type Input, type InputLog, type Mode, type Tight } from "@/lib/dogshepherd/sim";
 import { drawScene, loadSprites, type Sprites } from "./render";
 import { useHand } from "./hand";
 
@@ -15,7 +15,7 @@ import { useHand } from "./hand";
 export type PlayResult = { log: InputLog; game: Game };
 
 export default function Play({ runId, seed, mapId, mode, dog, tight, onEnd, onQuit, onRestart }: {
-  runId: string; seed: number; mapId: string; mode: Mode; dog: DogKind; tight?: boolean;
+  runId: string; seed: number; mapId: string; mode: Mode; dog: DogKind; tight?: Tight;
   onEnd: (r: PlayResult) => void; onQuit: () => void; onRestart: () => void;
 }) {
   const { t } = useLang();

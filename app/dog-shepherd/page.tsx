@@ -14,11 +14,11 @@ import { landscape } from "@/components/dogshepherd/landscape";
 import { api, useAdminAway, useSession } from "@/lib/client";
 import { useLang } from "@/lib/i18n";
 import { MAPS } from "@/lib/dogshepherd/maps";
-import { ALL_MODES, CONTEST, DOGS, formatTime, isClassic, MODE_INFO, mapsFor, type ClassicMode, type DogKind, type Mode } from "@/lib/dogshepherd/sim";
+import { ALL_MODES, CONTEST, DOGS, formatTime, isClassic, MODE_INFO, mapsFor, TIGHT_NOW, type ClassicMode, type DogKind, type Mode, type Tight } from "@/lib/dogshepherd/sim";
 
 const PREFS = "lg:dog-shepherd";
 
-type Run = { runId: string; seed: number; map: string; mode: Mode; dog: DogKind; tight?: boolean };
+type Run = { runId: string; seed: number; map: string; mode: Mode; dog: DogKind; tight?: Tight };
 type Result = {
   perfect: boolean; saved: number; lost: number; total: number; ticks: number; mode: Mode;
   mapBest: number | null; newBest: boolean; done: number; maps: number; rank: number | null; avg: number | null; points: number; registered: boolean;
@@ -79,7 +79,7 @@ export default function DogShepherd() {
     setResult(null);
     landscape(true); // dans le clic, avant toute attente : le navigateur ne l'accepte que pendant un geste du joueur
     try {
-      setRun(await api<Run>("/api/dog-shepherd/start", { body: { map, mode, dog, tight: true } }));
+      setRun(await api<Run>("/api/dog-shepherd/start", { body: { map, mode, dog, tight: TIGHT_NOW } }));
     } catch (e) {
       setRun(null); // relance refusée en pleine partie : retour au menu pour montrer l'erreur
       landscape(false);
