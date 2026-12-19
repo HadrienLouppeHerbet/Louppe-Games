@@ -14,9 +14,9 @@ import { useHand } from "./hand";
 
 export type PlayResult = { log: InputLog; game: Game };
 
-export default function Play({ runId, seed, mapId, mode, dog, onEnd, onQuit }: {
+export default function Play({ runId, seed, mapId, mode, dog, onEnd, onQuit, onRestart }: {
   runId: string; seed: number; mapId: string; mode: Mode; dog: DogKind;
-  onEnd: (r: PlayResult) => void; onQuit: () => void;
+  onEnd: (r: PlayResult) => void; onQuit: () => void; onRestart: () => void;
 }) {
   const { t } = useLang();
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -82,6 +82,19 @@ export default function Play({ runId, seed, mapId, mode, dog, onEnd, onQuit }: {
     };
   }, []);
 
+  // Entrée : relance tout de suite une partie (sauf si elle vient de finir : le résultat part au serveur)
+  const over = useRef(false);
+  useEffect(() => {
+    const enter = (e: KeyboardEvent) => {
+      if (e.key !== "Enter" || e.repeat || over.current) return;
+      if ((e.target as Element | null)?.closest?.("button, a")) return; // bouton choisi au clavier (Quitter)
+      e.preventDefault();
+      onRestart();
+    };
+    window.addEventListener("keydown", enter);
+    return () => window.removeEventListener("keydown", enter);
+  }, [onRestart]);
+
   // boucle de jeu
   useEffect(() => {
     if (!sprites || countdown > 0) return;
@@ -94,6 +107,7 @@ export default function Play({ runId, seed, mapId, mode, dog, onEnd, onQuit }: {
     let prev = performance.now();
     let raf = 0;
     let ended = false;
+    let endTimer: ReturnType<typeof setTimeout> | undefined;
     let frame = 0;
     /** Concours : « +1 » qui monte au-dessus de la brebis qui vient de passer un obstacle */
     const pops: { x: number; y: number; t: number }[] = [];
@@ -171,13 +185,15 @@ export default function Play({ runId, seed, mapId, mode, dog, onEnd, onQuit }: {
       });
       if (g.over && !ended) {
         ended = true;
+        over.current = true;
         // laisse finir l'explosion ou la brebis qui rentre avant l'écran de fin
-        setTimeout(() => onEnd({ log, game: g }), 700);
+        endTimer = setTimeout(() => onEnd({ log, game: g }), 700);
       }
     };
     raf = requestAnimationFrame(loop);
     return () => {
       cancelAnimationFrame(raf);
+      clearTimeout(endTimer);
       ro.disconnect();
     };
     // la partie ne redémarre pas si les fonctions du parent changent
@@ -274,7 +290,7 @@ export default function Play({ runId, seed, mapId, mode, dog, onEnd, onQuit }: {
         </>
       ) : (
         <p className="small muted center ds-keys">
-          {t("Flèches ou ZQSD : déplacer le chien · Espace : aboyer", "Arrow keys or WASD: move the dog · Space: bark")}
+          {t("Flèches ou ZQSD : déplacer le chien · Espace : aboyer · Entrée : recommencer", "Arrow keys or WASD: move the dog · Space: bark · Enter: restart")}
           {hud.barkCd > 0 && <span> · 🐕 {t("aboiement dans", "bark in")} {hud.barkCd.toFixed(1)} s</span>}
         </p>
       )}

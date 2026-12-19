@@ -4,7 +4,7 @@
  * partie, puis résultat vérifié par le serveur. Les classements sont sur la page Classement.
  */
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import StudentBar from "@/components/StudentBar";
 import Play, { type PlayResult } from "@/components/dogshepherd/Play";
 import ReplayPlayer, { type ReplayData } from "@/components/dogshepherd/ReplayPlayer";
@@ -70,20 +70,27 @@ export default function DogShepherd() {
     } catch {}
   }, [dog, map, mode]);
 
+  /** une partie est en train d'être lancée : pas de double lancement, et la partie abandonnée n'envoie plus son résultat */
+  const starting = useRef(false);
   async function start() {
+    if (starting.current) return;
+    starting.current = true;
     setErr(null);
     setResult(null);
     landscape(true); // dans le clic, avant toute attente : le navigateur ne l'accepte que pendant un geste du joueur
     try {
       setRun(await api<Run>("/api/dog-shepherd/start", { body: { map, mode, dog } }));
     } catch (e) {
+      setRun(null); // relance refusée en pleine partie : retour au menu pour montrer l'erreur
       landscape(false);
       setErr((e as Error).message);
+    } finally {
+      starting.current = false;
     }
   }
 
   async function finish(r: PlayResult) {
-    if (!run) return;
+    if (!run || starting.current) return;
     setChecking(true);
     try {
       setResult(await api<Result>("/api/dog-shepherd/finish", { body: { runId: run.runId, log: r.log } }));
@@ -97,10 +104,23 @@ export default function DogShepherd() {
     }
   }
 
+  // écran de résultat : Entrée = Rejouer (sauf sur un bouton ou un lien choisi au clavier)
+  const canReplay = !!result && !run && !checking && !replay && !viewing;
+  useEffect(() => {
+    if (!canReplay) return;
+    const enter = (e: KeyboardEvent) => {
+      if (e.key !== "Enter" || e.repeat || (e.target as Element | null)?.closest?.("button, a, input, textarea, select")) return;
+      e.preventDefault();
+      start();
+    };
+    window.addEventListener("keydown", enter);
+    return () => window.removeEventListener("keydown", enter);
+  });
+
   if (run && !checking)
     return (
       <main className="ds-page ds-playing">
-        <Play {...run} mapId={run.map} onEnd={finish} onQuit={() => {
+        <Play key={run.runId} {...run} mapId={run.map} onRestart={start} onEnd={finish} onQuit={() => {
             setRun(null);
             landscape(false);
           }} />
