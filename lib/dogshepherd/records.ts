@@ -36,7 +36,7 @@ export async function startRun(input: { map?: unknown; mode?: unknown; dog?: unk
   const id = randomBytes(9).toString("hex");
   const seed = randomBytes(4).readUInt32BE(0);
   // demandé par la page : une page restée ouverte sur l'ancienne version garde l'ancien placement des deux côtés
-  const tight: Tight = input.tight === 2 || input.tight === true ? input.tight : false;
+  const tight: Tight = input.tight === 3 || input.tight === 2 || input.tight === true ? input.tight : false;
   const run: Run = { sid: who?.id ?? null, name: who?.name ?? null, map: map.id, mode, dog, seed, at: Date.now(), tight };
   await kv.set(runKey(id), run, RUN_TTL);
   return { runId: id, seed, map: map.id, mode, dog, tight };
