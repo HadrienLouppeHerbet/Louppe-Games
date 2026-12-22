@@ -13,6 +13,7 @@ import { api } from "@/lib/client";
 import { PLAYED_GAMES } from "@/lib/games";
 import type { HistoryEntry } from "@/lib/history";
 import type { PlayerListItem, PlayerStats } from "@/lib/playerStats";
+import { isSolo } from "@/lib/soloGame";
 import "../stats/stats.css";
 import "./joueurs.css";
 
@@ -170,10 +171,10 @@ function Player({ p }: { p: PlayerStats }) {
   const tiles = [
     { icon: "crown", label: "Points · tous les jeux", value: nb(p.total), sub: p.rank ? `${p.rank}${ord(p.rank)} sur ${p.of} · ${p.classRank}${ord(p.classRank ?? 0)} de sa classe` : "pas encore classé", gold: true },
     { icon: "icon-games", label: "Parties jouées", value: nb(s.total), sub: `dont ${p.counted} au classement` },
-    { icon: "medal-gold", label: "Victoires", value: s.winRate === null ? "—" : `${s.winRate} %`, sub: `${s.results.win} gagnées · ${s.results.draw} nulles · ${s.results.lose} perdues` },
+    { icon: "medal-gold", label: "Victoires à plusieurs", value: nb(s.multi.wins), sub: tallySub(s.multi), gold: s.multi.wins > 0 },
+    { icon: "medal-silver", label: "Victoires en solo", value: nb(s.solo.wins), sub: tallySub(s.solo) },
     { icon: "icon-time", label: "Temps moyen par jour", value: s.avgMinutes === null ? "—" : `${s.avgMinutes} min`, sub: s.totalMinutes ? `${hm(s.totalMinutes)} en 30 jours` : "30 derniers jours" },
     { icon: "icon-day", label: "Jours actifs", value: `${s.activeDays} / 30`, sub: "joué ou venu sur le site" },
-    { icon: "deco-sparkle", label: "Meilleure série", value: `${s.bestStreak} victoire${s.bestStreak > 1 ? "s" : ""}`, sub: s.streak > 1 ? `en cours : ${s.streak} d'affilée 🔥` : "d'affilée" },
   ];
   return (
     <>
@@ -236,6 +237,9 @@ function Player({ p }: { p: PlayerStats }) {
     </>
   );
 }
+
+const tallySub = (t: PlayerStats["summary"]["solo"]) =>
+  t.games ? `sur ${t.games} partie${t.games > 1 ? "s" : ""} · ${t.winRate} %` : "aucune partie";
 
 const hm = (m: number) => (m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")}` : `${m} min`);
 
@@ -322,7 +326,28 @@ function Results({ p }: { p: PlayerStats }) {
           </span>
         ))}
       </div>
+      <div className="pj-modes">
+        {([["👥 À plusieurs", s.multi], ["🤖 En solo", s.solo]] as const).map(([label, t]) => (
+          <div key={label}>
+            <small>{label}</small>
+            <b>
+              <span className="gold">{t.wins}</span> victoire{t.wins > 1 ? "s" : ""} <span className="muted">/ {t.games}</span>
+            </b>
+            <div className="st-track">
+              <div style={{ width: `${t.winRate ?? 0}%` }} />
+            </div>
+            <span>
+              {t.games ? `${t.winRate} % · ${t.draws} nulle${t.draws > 1 ? "s" : ""} · ${t.losses} perdue${t.losses > 1 ? "s" : ""}` : "aucune partie"}
+            </span>
+          </div>
+        ))}
+      </div>
       <div className="pj-facts">
+        <div>
+          <small>Meilleure série</small>
+          <b>{s.bestStreak} victoire{s.bestStreak > 1 ? "s" : ""}</b>
+          <span>{s.streak > 1 ? `en cours : ${s.streak} d'affilée 🔥` : "d'affilée, solo compris"}</span>
+        </div>
         {favInfo && (
           <div>
             <small>Jeu préféré</small>
@@ -533,7 +558,7 @@ function Recent({ list }: { list: HistoryEntry[] }) {
                     </span>
                   </td>
                   <td className="muted">{h.room}</td>
-                  <td className="num">{h.players}</td>
+                  <td className="num">{isSolo(h) ? <span className="muted">🤖 solo</span> : h.players}</td>
                   <td>
                     <span className={`pj-res ${h.result}`}>{RESULT[h.result]}</span>
                   </td>

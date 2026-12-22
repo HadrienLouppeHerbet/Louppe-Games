@@ -14,6 +14,9 @@ import { ALL, studentRanking } from "./leaderView.ts";
 import { leaderboard } from "./points.ts";
 import { getSchool } from "./school.ts";
 import type { AvatarConfig } from "./avatar/avatar.ts";
+import { isSolo } from "./soloGame.ts";
+
+export { isSolo };
 
 export type PlayerListItem = { id: string; name: string; classe: string; games: number };
 
@@ -33,6 +36,7 @@ export type GameLine = {
   rank: number | null;
   of: number;
 };
+export type Tally = { games: number; wins: number; draws: number; losses: number; winRate: number | null };
 export type Summary = {
   total: number;
   results: Record<GameResult, number>;
@@ -49,6 +53,9 @@ export type Summary = {
   hours: number[];
   bestStreak: number;
   streak: number;
+  /** seul (Dog Shepherd, contre les robots) ou à plusieurs */
+  solo: Tally;
+  multi: Tally;
   bestGame: HistoryEntry | null;
   first: number | null;
   last: number | null;
@@ -61,6 +68,12 @@ const HOUR = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Paris", hour: 
 const parisHour = (t: number) => Number(HOUR.formatToParts(t).find((x) => x.type === "hour")!.value);
 /** 0 = lundi … 6 = dimanche */
 const parisWeekday = (t: number) => (new Date(parisDay(t) + "T12:00:00Z").getUTCDay() + 6) % 7;
+
+function tally(list: HistoryEntry[]): Tally {
+  const wins = list.filter((e) => e.result === "win").length;
+  const draws = list.filter((e) => e.result === "draw").length;
+  return { games: list.length, wins, draws, losses: list.length - wins - draws, winRate: list.length ? Math.round((wins / list.length) * 100) : null };
+}
 
 /** Calcul pur (testé) : historique (le plus récent d'abord) et minutes par jour → statistiques. */
 export function summarize(history: HistoryEntry[], minutes: Map<string, number>, days: string[]): Summary {
@@ -112,6 +125,8 @@ export function summarize(history: HistoryEntry[], minutes: Map<string, number>,
     hours,
     bestStreak,
     streak: run,
+    solo: tally(history.filter(isSolo)),
+    multi: tally(history.filter((e) => !isSolo(e))),
     bestGame,
     first: history.length ? history.at(-1)!.at : null,
     last: history.length ? history[0].at : null,

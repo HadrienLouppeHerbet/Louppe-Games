@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { summarize } from "../lib/playerStats.ts";
+import { isSolo, summarize } from "../lib/playerStats.ts";
 import type { HistoryEntry } from "../lib/history.ts";
 
 const at = (iso: string) => Date.parse(iso);
@@ -11,7 +11,7 @@ test("Stats par joueur : résultats, jeux, jours, heures et séries", () => {
   const history = [
     e("rummy", "2026-12-14T15:10:00Z", "win", { points: 40, place: 1 }), // lundi 16 h à Paris
     e("rummy", "2026-12-14T14:00:00Z", "win", { points: 40, place: 1 }),
-    e("tag-tag", "2026-12-12T09:30:00Z", "lose", { points: 0, place: 3 }), // samedi 10 h
+    e("tag-tag", "2026-12-12T09:30:00Z", "lose", { points: 0, base: 0, place: 3 }), // samedi 10 h ; perdant : 0 point fixé par le jeu
     e("rummy", "2026-12-12T09:00:00Z", "draw", { points: 24 }),
     e("imposter", "2026-12-11T23:30:00Z", "win", { points: 10 }), // samedi 0 h 30 à Paris (encore vendredi en UTC)
     e("imposter", "2026-12-11T10:00:00Z", "win", { points: 10 }),
@@ -58,4 +58,22 @@ test("Stats par joueur : élève sans partie", () => {
   assert.equal(s.first, null);
   assert.equal(s.activeDays, 0);
   assert.deepEqual(s.games, []);
+});
+
+test("Stats par joueur : victoires en solo et à plusieurs", () => {
+  const history = [
+    e("dog-shepherd", "2026-12-14T15:00:00Z", "win", { points: 0, players: 1 }),
+    e("dog-shepherd", "2026-12-14T14:00:00Z", "lose", { points: 0, players: 1 }),
+    e("rummy", "2026-12-14T13:00:00Z", "win", { room: "Solo · Léa", points: 0 }), // contre les robots
+    e("werewolf", "2026-12-14T12:00:00Z", "win", { points: 0 }), // contre les robots (0 point, sans invité)
+    e("chess", "2026-12-14T11:00:00Z", "lose", { room: "Solo · Léa" }), // ancienne partie contre le robot
+    e("tag-tag", "2026-12-14T10:00:00Z", "lose", { points: 0, base: 0 }), // à plusieurs, perdant
+    e("imposter", "2026-12-14T09:00:00Z", "win", { points: 0, guests: true }), // à plusieurs, avec un invité
+    e("rummy", "2026-12-14T08:00:00Z", "draw", { points: 24 }),
+    e("train", "2026-12-14T07:00:00Z", "win"), // ancienne partie sans points notés
+  ];
+  assert.deepEqual(history.map(isSolo), [true, true, true, true, true, false, false, false, false]);
+  const s = summarize(history, new Map(), ["2026-12-14"]);
+  assert.deepEqual(s.solo, { games: 5, wins: 3, draws: 0, losses: 2, winRate: 60 });
+  assert.deepEqual(s.multi, { games: 4, wins: 2, draws: 1, losses: 1, winRate: 50 });
 });

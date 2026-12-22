@@ -52,6 +52,13 @@
 .pj-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-weight: 700; color: #cfe0ff; }
 .pj-legend i { display: inline-block; width: 12px; height: 12px; border-radius: 4px; vertical-align: -1px; }
 .pj-legend b { color: #f2f7ff; margin-left: 2px; }
+.pj-modes { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+.pj-modes > div { padding: 12px 14px; border-radius: 14px; background: rgba(255, 213, 107, .07); border: 1px solid rgba(255, 213, 107, .3); display: flex; flex-direction: column; gap: 5px; }
+.pj-modes small { font-weight: 800; color: #cfe0ff; }
+.pj-modes b { font-size: 1.15rem; font-weight: 900; }
+.pj-modes .gold { color: #ffd56b; font-size: 1.6rem; }
+.pj-modes .st-track div { background: linear-gradient(90deg, #ffb347, #ffe08a); }
+.pj-modes > div > span { font-size: .85rem; color: #b5c6e3; font-weight: 700; }
 .pj-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-top: 6px; }
 .pj-facts > div { padding: 12px 14px; border-radius: 14px; background: rgba(156, 195, 255, .07); border: 1px solid rgba(156, 195, 255, .2); display: flex; flex-direction: column; gap: 2px; }
 .pj-facts small { font-weight: 700; color: #9cc3ff; }
