@@ -34,7 +34,7 @@ export const LEGAL = {
     adresse: "2 rue Kellermann, 59100 Roubaix, France",
     site: "https://www.ovhcloud.com",
     /** Où se trouve physiquement le serveur (centre de données choisi à la commande). */
-    localisation: "Canada (centre de données OVHcloud de Beauharnois, Québec)",
+    localisation: "France (centre de données OVHcloud de Strasbourg)",
   },
 
   /** RGPD : responsable du traitement (l'éditeur du site). */

@@ -23,7 +23,7 @@ ROOT=/srv/louppe-games
 SERVICE=louppe-games
 UNIT=/etc/systemd/system/$SERVICE.service
 as_louppe() { sudo -u louppe -H "$@"; }
-# Depuis le VPS (OVH Canada), GitHub refuse la connexion au hasard environ une fois sur deux (constaté le
+# Depuis l'ancien VPS (OVH Canada), GitHub refusait la connexion au hasard environ une fois sur deux (constaté le
 # 18/12/2026, pas le pare-feu du VPS) : on relance l'accès à GitHub jusqu'à 8 fois avant d'abandonner.
 retry_github() {
   local n

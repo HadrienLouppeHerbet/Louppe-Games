@@ -32,7 +32,7 @@ export default function MentionsLegales() {
         Le site est hébergé par <b>{h.nom}</b>, {h.adresse} — <a href={h.site} target="_blank" rel="noreferrer">{h.site.replace("https://", "")}</a>.
       </p>
       <p>
-        Le serveur est situé au <V v={h.localisation} />. Les données des salles de jeu et des comptes élèves sont stockées sur ce même
+        Le serveur est situé en <V v={h.localisation} />. Les données des salles de jeu et des comptes élèves sont stockées sur ce même
         serveur, sans autre prestataire.
       </p>
 

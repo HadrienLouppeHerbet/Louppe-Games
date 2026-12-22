@@ -1,6 +1,23 @@
 # Hébergement : passage de Vercel à un VPS OVH
 
-État au 09/12/2026, à reprendre sur un autre PC.
+État au 09/12/2026, à reprendre sur un autre PC. **Depuis le 22/12/2026, le site est sur un nouveau VPS en France**
+(voir « Déménagement vers la France » ci-dessous) : l'adresse de l'alias `louppe-vps` change, le reste est identique.
+
+## Déménagement vers la France (22/12/2026)
+
+- Nouveau VPS OVH : `vps-115ca26e.vps.ovh.net`, IPv4 **51.77.145.123**, IPv6 `2001:41d0:404:200::acd4`, utilisateur
+  `ubuntu`, centre de données de **Strasbourg**. 4 vCores, 8 Go de RAM, Ubuntu 26.04.
+- Installé comme l'ancien : Node 22, Redis (127.0.0.1, appendonly), Caddy, ufw (22, 80, 443), utilisateur `louppe`,
+  `/srv/louppe-games/{app,build,current}`, services `louppe-games` et `ds-live`, même Caddyfile, `louppe-mot-de-passe`.
+  Connexion SSH par clé seulement (mot de passe coupé dans `/etc/ssh/sshd_config.d/10-louppe.conf`).
+- Secrets `/etc/louppe-games/env` recopiés de l'ancien serveur (mêmes `SESSION_SECRET`, `STUDENT_DATA_KEY`,
+  `ADMIN_PASSWORD` : sessions, noms chiffrés et mot de passe formateur inchangés), sans les lignes Upstash.
+- Données : copie de la base Redis entière (fichier RDB de l'ancien chargé sur le nouveau), pas l'export du site.
+  Attention : avec `appendonly yes`, Redis lit l'AOF et ignore le RDB au démarrage ; démarrer sans AOF, puis
+  `CONFIG SET appendonly yes` pour le reconstruire depuis les données chargées.
+- Mentions légales et confidentialité : serveur en France, plus de transfert hors de l'Union européenne.
+- Alias SSH sur le PC : `louppe-vps` = nouveau serveur, `louppe-vps-ca` = ancien (Canada), à supprimer quand il sera rendu.
+- Ancien VPS Canada (148.113.255.197) : gardé quelques jours en secours, puis à résilier dans le manager OVH.
 
 ## Reprendre sur un autre PC
 

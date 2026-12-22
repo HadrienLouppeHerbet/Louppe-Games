@@ -89,17 +89,16 @@ export default function Confidentialite() {
         <li>Les personnes connectées au site, pour revoir les parties d'échecs à deux : prénom et classe des élèves inscrits (jamais le nom de famille ; un invité apparaît comme « Invité »), coups joués et résultat.</li>
         <li>
           L'hébergeur, qui agit comme sous-traitant et n'utilise pas les données pour lui-même : <b>{h.nom}</b>, qui loue le serveur
-          sur lequel fonctionnent le site et sa base de données (serveur situé au <V v={h.localisation} />).
+          sur lequel fonctionnent le site et sa base de données (serveur situé en <V v={h.localisation} />).
         </li>
       </ul>
       <p>Les données ne sont ni vendues, ni louées, ni utilisées à des fins publicitaires.</p>
 
       <h2>5. Transferts hors de l'Union européenne</h2>
       <p>
-        {h.nom} est une société française, mais le serveur du site est situé au Canada : les données sont donc stockées hors de
-        l'Union européenne. Ce transfert est autorisé par le RGPD (article 45) : la Commission européenne reconnaît que le Canada assure
-        un niveau de protection adéquat des données personnelles (décision d'adéquation 2002/2/CE). Les données sont chiffrées pendant
-        leur transport (HTTPS), et les prénoms et noms des élèves sont en plus chiffrés dans la base de données.
+        Aucun : le serveur du site et sa base de données sont en France, chez {h.nom}, société française. Les données ne quittent
+        pas l'Union européenne. Elles sont chiffrées pendant leur transport (HTTPS), et les prénoms et noms des élèves sont en plus
+        chiffrés dans la base de données.
       </p>
 
       <h2>6. Durée de conservation</h2>

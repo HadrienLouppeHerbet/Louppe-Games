@@ -20,3 +20,6 @@ louppe-games-export*.json
 
 # serveur en direct de Dog Shepherd compilé (npm run build:live)
 .ds-live/
+
+# mots de passe et secrets locaux : jamais sur git
+.secrets/
