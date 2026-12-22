@@ -4,7 +4,7 @@
  * Sources (hors git) : asets/avatars-chiens/<planche>.png, rangées dans PLANCHES ci-dessous (ordre : haut gauche,
  * haut droite, bas gauche, bas droite ; null = case ignorée).
  * → public/avatar-animaux/animaux/<id>.webp, 512 px, fond transparent, calé comme les chiens existants :
- *   haut de HEIGHT px au plus (et WIDTH de large), pattes sur la ligne FEET, centré.
+ *   haut de HEIGHT px au plus (HAT_HEIGHT pour les races, qui portent des chapeaux ; WIDTH de large), pattes sur la ligne FEET, centré.
  * Fond : seul le blanc relié au bord de la case devient transparent (le pelage blanc reste), bord adouci.
  */
 const fs = require("node:fs");
@@ -16,6 +16,8 @@ const OUT = path.join(__dirname, "../public/avatar-animaux/animaux");
 const SIZE = 512;
 const FEET = 479;
 const HEIGHT = 465;
+/** races (avec chapeaux) : un peu plus petites, pour laisser de la place au-dessus de la tête aux grands chapeaux */
+const HAT_HEIGHT = 425;
 const WIDTH = 420;
 const BG = 236;
 const SOFT = 200;
@@ -93,7 +95,7 @@ async function main() {
       if (box.x1 < 0) throw new Error(`case vide : ${id}`);
       if (box.x0 <= 1 || box.y0 <= 1 || box.x1 >= w - 2 || box.y1 >= h - 2) console.warn(`attention : ${id} touche le bord de sa case`);
       const bw = box.x1 - box.x0 + 1, bh = box.y1 - box.y0 + 1;
-      const scale = Math.min(HEIGHT / bh, WIDTH / bw);
+      const scale = Math.min((file.startsWith("races") && !id.startsWith("chien-") ? HAT_HEIGHT : HEIGHT) / bh, WIDTH / bw);
       const sw = Math.round(bw * scale), sh = Math.round(bh * scale);
       const dog = await sharp(rgba, { raw: { width: w, height: h, channels: 4 } })
         .extract({ left: box.x0, top: box.y0, width: bw, height: bh })
