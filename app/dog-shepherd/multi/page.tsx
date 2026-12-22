@@ -197,7 +197,7 @@ function Lobby({ live, room, you }: { live: ReturnType<typeof useLive>; room: Li
 
       <section className="card stack">
         <h2 className="ds-step">{t("Ton chien", "Your dog")}</h2>
-        <div className="ds-choices">
+        <div className="ds-choices ds-modes4">
           {DOGS.map((d) => (
             <button key={d.id} className={`ds-choice ${me?.dog === d.id ? "active" : ""}`} aria-pressed={me?.dog === d.id} onClick={() => live.send({ t: "me", dog: d.id })}>
               {/* eslint-disable-next-line @next/next/no-img-element */}

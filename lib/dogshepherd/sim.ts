@@ -58,12 +58,14 @@ export const MODE_INFO: Record<Mode, { sheep: number; mines: number; wolves: boo
   duel: { sheep: DUEL.sheep, mines: 0, wolves: false, energy: false, fr: "Duel", en: "Duel" },
 };
 
-export type DogKind = "border_collie" | "labrador_noir" | "golden_border";
+export type DogKind = "border_collie" | "labrador_noir" | "golden_border" | "jack_russell";
 /** Les chiens jouables : leur nom, et leur race (l'identifiant reste celui des images). */
 export const DOGS: { id: DogKind; name: string; breed: { fr: string; en: string } }[] = [
   { id: "border_collie", name: "Ranger", breed: { fr: "Border collie", en: "Border collie" } },
   { id: "labrador_noir", name: "Athene", breed: { fr: "Labrador noir", en: "Black labrador" } },
   { id: "golden_border", name: "Ashe", breed: { fr: "Golden × border", en: "Golden × border" } },
+  // plus petit à l'écran seulement (dessiné plus petit dans ses images) : mêmes réglages que les autres chiens
+  { id: "jack_russell", name: "Albus", breed: { fr: "Jack Russell terrier", en: "Jack Russell terrier" } },
 ];
 
 /** Réglages (pixels de carte, secondes). */

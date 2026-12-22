@@ -185,7 +185,7 @@ export default function DogShepherd() {
         ) : stage === 1 ? (
         <section className="card stack">
           <h2 className="ds-step">2. {t("Ton chien", "Your dog")}</h2>
-          <div className="ds-choices">
+          <div className="ds-choices ds-modes4">
             {DOGS.map((d) => (
               <button key={d.id} className={`ds-choice ${dog === d.id ? "active" : ""}`} aria-pressed={dog === d.id} onClick={() => setDog(d.id)}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
