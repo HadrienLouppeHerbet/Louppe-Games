@@ -42,7 +42,7 @@ function Stats() {
             <div className="st-brand">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={IMG + "deco-sparkle.webp"} alt="" />
-              LOUPPE GAMES <span>|</span> <Link href="/admin">Espace formateur</Link>
+              LOUPPE GAMES <span>|</span> <Link href="/admin">Espace formateur</Link> <span>|</span> <Link href="/admin/joueurs">Stats par joueur</Link>
             </div>
             <h1>Tableau de bord</h1>
             {p && p.days.length > 0 && (
@@ -219,7 +219,7 @@ function Row({ s, i }: { s: StudentStat; i: number }) {
         {i < 3 ? <img src={IMG + MEDALS[i] + ".webp"} alt={`${i + 1}${i ? "e" : "er"}`} /> : <span>{i + 1}</span>}
       </td>
       <td className="st-name">
-        {s.name}
+        <Link href={`/admin/joueurs?id=${s.id}`} title="Voir ses statistiques">{s.name}</Link>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         {i === 0 && <img src={IMG + "crown.webp"} alt="" />}
       </td>

@@ -82,6 +82,8 @@
 .st-rk img { width: 40px; height: 40px; display: block; }
 .st-rk span { display: block; width: 40px; text-align: center; font-weight: 800; color: #cfe0ff; }
 .st-name { font-weight: 900; }
+.st-name a { color: inherit; text-decoration: none; }
+.st-name a:hover, .st-name a:focus-visible { text-decoration: underline; }
 .st-name img { width: 26px; height: 26px; vertical-align: -5px; margin-left: 8px; }
 .st-rank tr.first .st-name { color: #ffd56b; }
 .st-fav { display: inline-flex; align-items: center; gap: 8px; }

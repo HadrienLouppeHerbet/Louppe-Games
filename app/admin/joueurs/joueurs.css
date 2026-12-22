@@ -1,0 +1,90 @@
+/* Stats par joueur : complète stats.css (tableau de bord), même « hall des records ». */
+
+/* recherche dans le bandeau */
+.pj-search { position: relative; align-self: flex-start; width: min(380px, 100%); z-index: 5; }
+.pj-search input { width: 100%; box-sizing: border-box; min-height: 52px; padding: 0 20px; border-radius: 999px; font: 800 1.05rem var(--text); color: #f2f7ff; background: rgba(7, 20, 49, .88); border: 2px solid rgba(156, 195, 255, .5); box-shadow: 0 0 18px rgba(156, 195, 255, .25); outline: none; }
+.pj-search input::placeholder { color: #9cb3d8; font-weight: 700; }
+.pj-search input:focus { border-color: #ffd56b; box-shadow: 0 0 18px rgba(255, 213, 107, .45); }
+.pj-found { position: absolute; top: calc(100% + 8px); left: 0; right: 0; margin: 0; padding: 6px; list-style: none; border-radius: 18px; background: rgba(7, 20, 49, .97); border: 2px solid rgba(156, 195, 255, .45); box-shadow: 0 16px 40px rgba(0, 6, 25, .6); }
+.pj-found button { appearance: none; width: 100%; display: grid; grid-template-columns: 1fr auto; gap: 0 10px; text-align: left; padding: 10px 14px; border: 0; border-radius: 12px; background: transparent; color: #f2f7ff; cursor: pointer; font: 600 .95rem var(--text); }
+.pj-found button.on { background: rgba(255, 213, 107, .15); }
+.pj-found button.on b { color: #ffd56b; }
+.pj-found b { font-weight: 900; }
+.pj-found span { color: #9cc3ff; font-weight: 800; text-align: right; }
+.pj-found small { grid-column: 1 / -1; color: #b5c6e3; font-size: .8rem; }
+.pj-none { padding: 10px 14px; }
+
+.pj-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; max-width: 760px; }
+.pj-chips button { appearance: none; cursor: pointer; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid rgba(156, 195, 255, .45); background: rgba(156, 195, 255, .08); color: #f2f7ff; font: 800 .95rem var(--text); }
+.pj-chips button:hover, .pj-chips button:focus-visible { border-color: #ffd56b; color: #ffd56b; }
+.pj-chips small { color: #9cc3ff; font-weight: 700; margin-left: 4px; }
+
+/* identité */
+.pj-id { display: flex; flex-wrap: wrap; align-items: center; gap: 20px; }
+.pj-noav { width: 110px; height: 110px; border-radius: 50%; display: grid; place-items: center; font: 900 3rem var(--text); background: rgba(156, 195, 255, .15); border: 3px solid rgba(156, 195, 255, .45); }
+.pj-id-txt { flex: 1; min-width: 240px; }
+.pj-id h2 { font-size: 1.9rem; color: #ffd56b; text-shadow: 0 0 14px rgba(255, 213, 107, .4); }
+.pj-meta { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 8px; font-weight: 700; color: #cfe0ff; }
+.pj-badge { text-align: center; padding: 12px 20px; border-radius: 16px; border: 1px solid rgba(255, 213, 107, .5); background: rgba(255, 213, 107, .1); }
+.pj-badge small { display: block; font-weight: 700; color: #cfe0ff; }
+.pj-badge b { font-size: 2rem; font-weight: 900; color: #ffd56b; }
+
+/* tuiles */
+.pj-val { font-size: 2rem; }
+.pj-tile-sub { font-size: .85rem; font-weight: 700; color: #9cc3ff; margin-top: 2px; }
+
+/* graphiques */
+.pj-chip-line { min-height: 34px; margin-top: 10px; }
+.pj-chip-line + .st-bars { margin-top: 6px; }
+.pj-spread { flex: 1 1 380px; min-width: 0; display: flex; flex-direction: column; }
+.st-bars.pj-mini { min-height: 170px; gap: 8px; }
+.st-bars.pj-mini .st-bar { cursor: default; }
+.st-bars.pj-mini .st-fill { width: 70%; }
+.st-bars.pj-mini .st-num { font-size: .8rem; }
+.st-days.pj-mini-days { gap: 8px; }
+.st-days.pj-mini-days span { font-size: .75rem; }
+
+/* résultats */
+.pj-split { display: flex; height: 22px; border-radius: 11px; overflow: hidden; gap: 2px; background: rgba(156, 195, 255, .14); }
+.pj-win { background: linear-gradient(90deg, #ffb347, #ffe08a); }
+.pj-draw { background: linear-gradient(90deg, #3d7be0, #8fd0ff); }
+.pj-lose { background: rgba(200, 222, 255, .35); }
+.pj-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-weight: 700; color: #cfe0ff; }
+.pj-legend i { display: inline-block; width: 12px; height: 12px; border-radius: 4px; vertical-align: -1px; }
+.pj-legend b { color: #f2f7ff; margin-left: 2px; }
+.pj-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-top: 6px; }
+.pj-facts > div { padding: 12px 14px; border-radius: 14px; background: rgba(156, 195, 255, .07); border: 1px solid rgba(156, 195, 255, .2); display: flex; flex-direction: column; gap: 2px; }
+.pj-facts small { font-weight: 700; color: #9cc3ff; }
+.pj-facts b { font-size: 1.2rem; font-weight: 900; display: flex; align-items: center; gap: 6px; }
+.pj-facts b.gold { color: #ffd56b; }
+.pj-facts img { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; }
+.pj-facts span { font-size: .85rem; color: #b5c6e3; }
+
+/* tableaux */
+.pj-wdl .w { color: #ffd56b; font-weight: 900; }
+.pj-wdl .d { color: #8fd0ff; font-weight: 800; }
+.pj-wdl .l { color: #b5c6e3; font-weight: 700; }
+.pj-podium { font-weight: 900; color: #ffd56b; }
+.pj-legend-note { margin: 8px 0 0; }
+.pj-res { font-weight: 800; white-space: nowrap; }
+.pj-res.win { color: #ffd56b; }
+.pj-res.draw { color: #8fd0ff; }
+.pj-res.lose { color: #b5c6e3; }
+.pj-more { display: flex; justify-content: center; margin-top: 10px; }
+.st-rank td.muted { font-size: .92rem; }
+
+/* Dog Shepherd */
+.pj-round { border-radius: 50%; object-fit: cover; }
+.pj-dog { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin-top: 14px; }
+.pj-dog > div { padding: 14px 16px; border-radius: 14px; background: rgba(156, 195, 255, .07); border: 1px solid rgba(156, 195, 255, .2); display: flex; flex-direction: column; gap: 6px; }
+.pj-dog > div.first { border-color: rgba(255, 213, 107, .6); background: rgba(255, 213, 107, .1); }
+.pj-dog small { font-weight: 900; color: #cfe0ff; text-transform: uppercase; letter-spacing: .06em; }
+.pj-dog b { font-size: 1.15rem; font-weight: 900; }
+.pj-dog span { font-size: .88rem; color: #b5c6e3; font-weight: 700; }
+
+@media (max-width: 640px) {
+  .pj-search { width: 100%; }
+  .pj-id { justify-content: center; text-align: center; }
+  .pj-meta { justify-content: center; }
+  .st-bars.pj-mini, .st-days.pj-mini-days { gap: 3px; }
+}
