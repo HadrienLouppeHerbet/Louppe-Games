@@ -76,6 +76,9 @@ body:has(.af-app) .chat-panel { top: calc(58px + env(safe-area-inset-top, 0px));
 .rules .af-goal, .af-intro .af-goal { padding: 0; } .af-goal { counter-reset: g; list-style: none; margin: 6px 0; padding: 0; display: flex; flex-direction: column; gap: 6px; text-align: left; } .af-goal li { counter-increment: g; display: flex; gap: 8px; align-items: flex-start; line-height: 1.3; } .af-goal li::before { content: counter(g); flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #ffd043; color: #1d1a2b; font-weight: 900; font-size: .82rem; }
 .af-intro { display: flex; flex-direction: column; align-items: center; gap: 8px; } .af-intro > :first-child { width: 120px; height: 130px; object-fit: contain; font-size: 4rem; } .af-intro > b { font-size: 1.25rem; } .af-intro .af-goal { font-size: 1.05rem; } .af-intro .btn, .af-recap .btn { width: 100%; justify-content: center; }
 .af-recap { display: flex; flex-direction: column; gap: 12px; } .af-recap h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; } .af-recap .btn { position: sticky; bottom: 0; }
+.af-token.lost { border-color: #ff6b6b; animation: af-pulse .9s infinite; } .af-token.lost::after { content: "✕"; position: absolute; inset: 0; display: grid; place-items: center; border-radius: 7px; background: #c92a2a99; color: #fff; font-size: 1.5rem; font-weight: 900; }
+.af-help-box { width: 100%; box-sizing: border-box; padding: 9px 12px; border-radius: 12px; background: #ffffff17; text-align: left; } .af-help-box .af-goal { padding: 0; } .af-help-box .ok::before { background: #69db7c; } .af-help-box small { display: block; opacity: .9; }
+.af-zoom:has(.af-help-box) { gap: 8px; } .af-zoom:has(.af-help-box) .af-card { --w: min(104px, 20vh); }
 .af-why { color: #ffb3b3; font-weight: 700; }
 
 /* règles, loupe sur une carte */

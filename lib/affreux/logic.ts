@@ -229,7 +229,7 @@ function apply(p: Player, kindOfSlot: Slot, o: Opt, rng: Rng | null): Omit<Event
     p.spots[s].allies = p.spots[s].allies.filter((c) => !team.includes(c));
     p.trash.push(...team);
     p.spots[s].pests = p.spots[s].pests.filter((c) => c !== o.pest);
-    return { type: "fight", card: o.pest, spot: s };
+    return { type: "fight", card: o.pest, spot: s, count: team.length };
   }
   // jouer une carte
   if (!o.card || !p.hand.includes(o.card)) throw new GameError("Cette carte n'est pas dans ta main.");

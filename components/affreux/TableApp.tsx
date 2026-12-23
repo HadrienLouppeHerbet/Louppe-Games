@@ -5,15 +5,15 @@ import { useEffect, useRef, useState } from "react";
 import AvatarView from "@/components/AvatarView";
 import Confetti from "@/components/Confetti";
 import { Modal, RestartIn } from "@/components/common";
-import { AffreuxCard, AffreuxRules, Goal, Pic, picOf, SHORT, SlotIcon, SLOTS } from "@/components/affreux/Cards";
+import { AffreuxCard, AffreuxRules, Goal, PestHelp, Pic, picOf, SHORT, SlotIcon, SLOTS } from "@/components/affreux/Cards";
 import { inPlace, tell, toPlace, type Line } from "@/components/affreux/events";
-import { BROOM, cardOf, CONTROL, covered, DATA, kind, LIGHT, VILLAINS, type Event, type Hint, type Player as Raw, type RoomView, type VillainId } from "@/lib/affreux/logic";
+import { BROOM, cardOf, CONTROL, covered, DATA, hunters, kind, LIGHT, VILLAINS, type Event, type Hint, type Player as Raw, type RoomView, type VillainId } from "@/lib/affreux/logic";
 import { useLang } from "@/lib/i18n";
 
 type Act = (b: Record<string, unknown>) => Promise<void>;
 type Player = RoomView["players"][number];
 /** action commencée : son numéro dans le lieu, et ce qui est déjà choisi */
-type Doing = { slot: number; k: string; card?: string; ally?: string; cards?: string[] };
+type Doing = { slot: number; k: string; card?: string; ally?: string; cards?: string[]; pest?: string };
 const short = (p?: Player) => (!p ? "?" : p.bot ? p.name.replace(/^Robot /, "") : p.name.split(" ")[0]);
 
 function useLeft(at: number | null, serverNow: number) {
@@ -90,14 +90,32 @@ export function AffreuxTableApp({ room, act }: { room: RoomView; act: Act }) {
       {panel === "rules" && <Modal title={`📜 ${t("Règles du jeu", "Game rules")}`} onClose={() => setPanel(null)}><div className="rules"><AffreuxRules /></div></Modal>}
       {panel === "log" && <Modal title={`📖 ${t("Journal", "Log")}`} onClose={() => setPanel(null)}><ul className="af-log">{[...room.log].reverse().map((l, i) => <li key={i}>{l[L]}</li>)}</ul></Modal>}
       {panel === "aim" && <Modal title={`🎯 ${t("Les buts", "The goals")}`} onClose={() => setPanel(null)}><div className="rules">{room.players.map((p) => p.villain && <div key={p.id} className="af-rule"><Pic name={p.villain} e={DATA[p.villain].e} /><div><b>{nm(p.id)} · {DATA[p.villain].name[L]} ({p.progress}/4)</b><Goal v={p.villain} /></div></div>)}</div></Modal>}
-      {zoom && <Modal title={cardOf(zoom.v, zoom.c).name[L]} onClose={() => setZoom(null)}><div className="af-zoom"><AffreuxCard v={zoom.v} c={zoom.c} /><p>{explain(zoom.v, zoom.c)}</p>{zoom.why && <p className="af-why">{zoom.why}</p>}</div></Modal>}
+      {zoom && <Modal title={cardOf(zoom.v, zoom.c).name[L]} onClose={() => setZoom(null)}><div className="af-zoom"><AffreuxCard v={zoom.v} c={zoom.c} /><p>{explain(zoom.v, zoom.c)}</p>{zoom.why && <p className="af-why">{zoom.why}</p>}{cardOf(zoom.v, zoom.c).type === "hero" && (zoom.v === mine.villain ? pestPlan(zoom.c) : <PestHelp />)}</div></Modal>}
     </>
   );
+  /** un gêneur chez moi : ce qu'il manque pour le chasser, où aller, et les sbires que ça coûte */
+  function pestPlan(c: string) {
+    const mv = mine.villain!, i = mine.spots.findIndex((s) => s.pests.includes(c));
+    if (i < 0) return <PestHelp />;
+    const need = cardOf(mv, c).str, have = mine.spots[i].strength, team = hunters(mine as unknown as Raw, i, c);
+    const where = DATA[mv].spots.filter((s, k) => s.slots.some((x, n) => x === "fight" && !covered(mine as unknown as Raw, k, n))).map((s) => `« ${s.name[L]} »`).join(t(" ou ", " or "));
+    return (
+      <div className="af-help-box">
+        <b>🥾 {t("Pour le chasser", "To drive it away")}</b>
+        <ol className="af-goal">
+          <li className={team ? "ok" : ""}><span>{t(`Il faut ${need} de force de sbires ${inPlace(DATA[mv].spots[i].name, t)}. Tu as ${have}/${need}`, `You need ${need} minion strength ${inPlace(DATA[mv].spots[i].name, t)}. You have ${have}/${need}`)}{team ? " ✓" : "."}</span></li>
+          <li><span>{t("Va ici et fais « Chasser »", "Go here and pick “Drive away”")} : {where}.</span></li>
+          <li><span>{team ? <>{t("Tu perdras", "You will lose")} : <b>{team.map((x) => cardOf(mv, x).name[L]).join(", ")}</b>.</> : t("Les sbires utilisés seront perdus.", "The minions you use will be lost.")}</span></li>
+        </ol>
+        {need <= BROOM && <small>🧹 {t("Ou joue « Coup de balai » : tu ne perds aucun sbire.", "Or play “Clean sweep”: you lose no minion.")}</small>}
+      </div>
+    );
+  }
   /** ce que fait une carte */
   function explain(v: VillainId, c: string) {
     const d = cardOf(v, c);
     if (d.text) return d.text[L];
-    if (d.type === "hero") return t(`Gêneur de force ${d.str} : il cache les 2 premières actions du lieu.`, `Pest of strength ${d.str}: it hides the first 2 actions of its place.`);
+    if (d.type === "hero") return t(`Gêneur de force ${d.str} : il bloque les 2 premières actions du lieu.`, `Pest of strength ${d.str}: it blocks the first 2 actions of its place.`);
     if (d.type === "goal") return t(`À poser dans « ${DATA[v].spots[d.spot!].name[0]} » pour ton but.`, `Place it in “${DATA[v].spots[d.spot!].name[1]}” for your goal.`);
     return t(`Sbire de force ${d.str} : pose-le dans le lieu de ton choix.`, `Minion of strength ${d.str}: place it wherever you like.`);
   }
@@ -155,6 +173,8 @@ export function AffreuxTableApp({ room, act }: { room: RoomView; act: Act }) {
   const acting = myTurn && room.moved && !pending;
   const slots = mine.at === null ? [] : DATA[my].spots[mine.at].slots;
   const k = doing?.k;
+  /** sbires perdus si je chasse ce gêneur */
+  const team = k === "fight" && doing?.pest ? hunters(mine as unknown as Raw, mine.spots.findIndex((s) => s.pests.includes(doing.pest!)), doing.pest) : null;
   const picked = doing?.card ? cardOf(my, doing.card) : null;
   const pend = pending && chosen ? { d: cardOf(v, chosen), k: kind(chosen) } : null;
   const anyAlly = shown.spots.some((s) => s.allies.length);
@@ -172,7 +192,7 @@ export function AffreuxTableApp({ room, act }: { room: RoomView; act: Act }) {
   }
   function pestAct(c: string): (() => void) | null {
     if (busy || !own) return null;
-    if (k === "fight" && me.beatable.includes(c)) return () => run({ action: "act", slot: doing!.slot, pest: c });
+    if (k === "fight" && me.beatable.includes(c)) return () => setDoing({ ...doing!, pest: c });
     if (k === "play" && doing?.card && kind(doing.card) === "broom" && cardOf(my, c).str <= BROOM) return () => run({ action: "act", slot: doing.slot, card: doing.card, pest: c });
     return null;
   }
@@ -185,14 +205,16 @@ export function AffreuxTableApp({ room, act }: { room: RoomView; act: Act }) {
     return null;
   };
   /** pourquoi cette action ne sert à rien maintenant */
-  const idle = (s: string) => s === "fight" ? !me.beatable.length : s === "move" ? !mine.spots.some((x) => x.allies.length) : s === "pest" ? !me.targets.length : (s === "play" || s === "throw") && !me.hand.length;
+  const idle = (s: string) => s === "fight" ? !mine.spots.some((x) => x.pests.length) : s === "move" ? !mine.spots.some((x) => x.allies.length) : s === "pest" ? !me.targets.length : (s === "play" || s === "throw") && !me.hand.length;
   function start(slot: number) {
     const s = slots[slot];
     if (doing?.slot === slot) return setDoing(null);
     if (s[0] === "c") return void run({ action: "act", slot });
     if (s === "pest" && me.targets.length === 1) return void run({ action: "act", slot, target: me.targets[0] });
     setLook(null);
-    setDoing({ slot, k: s, cards: [] });
+    // trop faible : on explique quoi faire plutôt que de laisser un bouton mort
+    if (s === "fight" && !me.beatable.length) return setZoom({ v: my, c: mine.spots.flatMap((x) => x.pests)[0] });
+    setDoing({ slot, k: s, cards: [], pest: s === "fight" && me.beatable.length === 1 ? me.beatable[0] : undefined });
   }
   function tapCard(c: string) {
     if (k === "play") return setDoing({ ...doing!, card: doing!.card === c ? undefined : c });
@@ -208,12 +230,12 @@ export function AffreuxTableApp({ room, act }: { room: RoomView; act: Act }) {
   const about = (s: string) => s[0] === "c" ? t("à prendre", "to take")
     : s === "play" ? (n ? t(`${n} carte${n > 1 ? "s" : ""} possible${n > 1 ? "s" : ""}`, `${n} possible`) : t("trop chères ou bloquées", "too pricey or blocked"))
     : s === "pest" ? others || t("personne", "nobody")
-    : s === "fight" ? (me.beatable.length ? cardOf(my, me.beatable[0]).name[L] : mine.spots.some((x) => x.pests.length) ? t("sbires trop faibles", "minions too weak") : t("aucun gêneur", "no pest"))
+    : s === "fight" ? (me.beatable.length ? cardOf(my, me.beatable[0]).name[L] : mine.spots.some((x) => x.pests.length) ? t("sbires trop faibles : voir", "minions too weak: see") : t("aucun gêneur", "no pest"))
     : s === "move" ? (idle(s) ? t("aucun sbire", "no minion") : t("un sbire", "a minion"))
     : t("pour en changer", "to swap them");
   /** action « jouer une carte » encore libre dans ce lieu */
   const playSlot = acting ? slots.findIndex((s, i) => s === "play" && !room.done.includes(i) && !covered(mine as unknown as Raw, mine.at!, i)) : -1;
-  const left0 = acting ? slots.filter((s, i) => !room.done.includes(i) && !covered(mine as unknown as Raw, mine.at!, i) && !idle(s) && !(s === "play" && !n)).length : 0;
+  const left0 = acting ? slots.filter((s, i) => !room.done.includes(i) && !covered(mine as unknown as Raw, mine.at!, i) && !idle(s) && !(s === "play" && !n) && !(s === "fight" && !me.beatable.length)).length : 0;
 
   /* conseil du jeu */
   const hint = tips && myTurn ? me.hint : null;
@@ -223,7 +245,7 @@ export function AffreuxTableApp({ room, act }: { room: RoomView; act: Act }) {
   const cardName = (c?: string) => (c ? `« ${cardOf(my, c).name[L]} »` : "");
   const doName = (h: Hint, s: string) => s[0] === "c" ? t(`prends ${s[1]} pièce${s[1] > "1" ? "s" : ""}`, `take ${s[1]} coin${s[1] > "1" ? "s" : ""}`)
     : s === "play" ? t(`joue ${cardName(h.card)}`, `play ${cardName(h.card)}`) + (h.spot !== undefined && cardOf(my, h.card!).type === "ally" ? ` ${inPlace(DATA[my].spots[h.spot].name, t)}` : "")
-    : s === "fight" ? t(`chasse ${cardName(h.pest)}`, `drive away ${cardName(h.pest)}`)
+    : s === "fight" ? t(`chasse ${cardName(h.pest)} avec tes sbires`, `drive away ${cardName(h.pest)} with your minions`)
     : s === "move" ? t(`déplace ${cardName(h.ally)} ${toPlace(DATA[my].spots[h.spot!].name, t)}`, `move ${cardName(h.ally)} ${toPlace(DATA[my].spots[h.spot!].name, t)}`)
     : s === "throw" ? t(`jette ${h.cards!.map(cardName).join(", ")}`, `discard ${h.cards!.map(cardName).join(", ")}`)
     : t(`embête ${nm(h.target)}`, `pester ${nm(h.target)}`);
@@ -251,12 +273,13 @@ export function AffreuxTableApp({ room, act }: { room: RoomView; act: Act }) {
     : !myTurn ? t(`Regarde ce que fait ${nm(room.current)}.`, `Watch what ${nm(room.current)} does.`)
     : !room.moved ? (own ? t("Touche le lieu où tu veux aller.", "Tap the place you want to go to.") : t("Reviens chez toi pour jouer.", "Go back to your domain to play."))
     : k === "pest" ? t("Qui veux-tu embêter ?", "Who do you want to pester?")
-    : k === "fight" ? t("Touche le gêneur à chasser.", "Tap the pest to drive away.")
+    : k === "fight" ? (team ? t(`Tu perds : ${team.map((x) => cardOf(my, x).name[0]).join(", ")}.`, `You lose: ${team.map((x) => cardOf(my, x).name[1]).join(", ")}.`) : t("Touche le gêneur à chasser.", "Tap the pest to drive away."))
     : k === "move" ? (doing!.ally ? t("Touche le lieu où il va.", "Tap where it goes.") : t("Touche le sbire à déplacer.", "Tap the minion to move."))
     : k === "throw" ? t("Touche les cartes à jeter.", "Tap the cards to discard.")
     : k === "play" ? (!picked ? t("Touche la carte à jouer.", "Tap the card to play.") : why(doing!.card!) ?? (picked.type === "ally" ? t("Touche le lieu où la poser.", "Tap where to place it.") : kind(doing!.card!) === "broom" ? t("Touche le gêneur à chasser.", "Tap the pest to drive away.") : explain(my, doing!.card!)))
     : left0 ? t("Touche une action, ou une carte qui brille.", "Tap an action, or a glowing card.") : t("Plus rien à faire ici : finis ton tour.", "Nothing left to do here: end your turn.");
   const confirm = pend && !needSpot ? { label: t("Jouer cette carte", "Play this card"), go: () => run({ action: "choose", card: chosen }) }
+    : team ? { label: t(`Chasser et perdre ${team.length} sbire${team.length > 1 ? "s" : ""}`, `Drive away and lose ${team.length} minion${team.length > 1 ? "s" : ""}`), go: () => run({ action: "act", slot: doing!.slot, pest: doing!.pest }) }
     : k === "throw" ? { label: t(`Jeter (${doing!.cards!.length})`, `Discard (${doing!.cards!.length})`), off: !doing!.cards!.length, go: () => run({ action: "act", slot: doing!.slot, cards: doing!.cards }) }
     : k === "play" && picked && (picked.type === "goal" || (picked.type === "trick" && kind(doing!.card!) !== "broom")) ? { label: t("Jouer", "Play"), off: !!why(doing!.card!), go: () => run({ action: "act", slot: doing!.slot, card: doing!.card }) }
     : null;
@@ -303,12 +326,12 @@ export function AffreuxTableApp({ room, act }: { room: RoomView; act: Act }) {
               <h2>{go ? <button type="button" onClick={(e) => { e.stopPropagation(); go(); }}>{s.name[L]}</button> : <span>{s.name[L]}{own && myTurn && !room.moved && here && <i>{t(" · tu en viens", " · just been here")}</i>}</span>}{p.strength > 0 && <b title={t("Force des sbires", "Minion strength")}>💪 {p.strength}{v === "baron" && `/${CONTROL}`}</b>}</h2>
               {own && !pending && !room.moved && <div className="af-slots">{s.slots.map((x, n) => <span key={n} className={`${covered(shown as unknown as Raw, i, n) ? "hid" : ""} ${here && room.current === shown.id && room.done.includes(n) ? "done" : ""}`} title={SLOTS[x].name[L]}><SlotIcon k={x} /><em>{SHORT[x][L]}</em></span>)}</div>}
               <div className="af-tokens">
-                {p.pests.map((c) => token(c, "pest", own ? pestAct(c) : null))}
+                {p.pests.map((c) => token(c, "pest", own ? pestAct(c) : null, own && doing?.pest === c))}
                 {goals.filter(([, d]) => d.spot === i).map(([key, d]) => {
                   const got = p.goals.find((g) => kind(g) === key);
                   return got ? token(got, "goal", null) : <span key={key} className="af-token hole" title={d.name[L]}><Pic name={`${v}-${key}`} e={d.e} /></span>;
                 })}
-                {p.allies.map((c) => token(c, "ally", own && k === "move" && !busy ? () => setDoing({ ...doing!, ally: c }) : go, doing?.ally === c))}
+                {p.allies.map((c) => token(c, `ally ${own && team?.includes(c) ? "lost" : ""}`, own && k === "move" && !busy ? () => setDoing({ ...doing!, ally: c }) : go, doing?.ally === c))}
               </div>
               {here && <span className="af-pawn"><Pic name={v} e={DATA[v].e} /></span>}
             </section>
@@ -356,6 +379,7 @@ export function AffreuxTableApp({ room, act }: { room: RoomView; act: Act }) {
         <Modal title={t("Pendant ce temps…", "Meanwhile…")} onClose={() => setSeen(room.turns)}>
           <div className="af-recap">
             {groups.map((g, i) => <section key={i}><h3>{face(by(g.by)!)}{nm(g.by)}</h3><ul className="af-feed">{g.rows.map((x) => row(x))}</ul></section>)}
+            {lines.some((x) => x.l.bad && cardOf(my, x.e.card!).type === "hero") && <PestHelp />}
             <button className="btn" onClick={() => setSeen(room.turns)}>{t("À moi de jouer !", "My turn!")}</button>
           </div>
         </Modal>

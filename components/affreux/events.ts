@@ -20,7 +20,7 @@ export function tell(ev: Event, players: P[], meId: string, nm: (id?: string | n
     case "coins": return line("a-coin", "🪙", t(`gagne ${ev.count} pièce${s(ev.count)}`, `gets ${ev.count} coin${s(ev.count)}`));
     case "throw": return line("a-throw", "🗑️", t(`change ${ev.count} carte${s(ev.count)}`, `swaps ${ev.count} card${s(ev.count)}`));
     case "move": return line(picOf(a, ev.card!), "👣", t(`déplace ${name(a, ev.card)} ${toPlace(place(a), t)}`, `moves ${name(a, ev.card)} ${toPlace(place(a), t)}`));
-    case "fight": return line(picOf(a, ev.card!), "💨", t(`chasse ${name(a, ev.card)}`, `drives away ${name(a, ev.card)}`));
+    case "fight": return line(picOf(a, ev.card!), "💨", t(`chasse ${name(a, ev.card)}`, `drives away ${name(a, ev.card)}`) + (ev.count ? t(` et perd ${ev.count} sbire${s(ev.count)}`, ` and loses ${ev.count} minion${s(ev.count)}`) : ""));
     case "play": {
       const c = cardOf(a, ev.card!), k = kind(ev.card!), pic = picOf(a, ev.card!);
       if (c.type === "ally") return line(pic, c.e, t(`pose ${name(a, ev.card)} ${inPlace(place(a), t)} (force ${c.str})`, `places ${name(a, ev.card)} ${inPlace(place(a), t)} (strength ${c.str})`));

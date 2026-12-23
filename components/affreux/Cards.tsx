@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { cardOf, DATA, HAND, kind, VILLAINS, type Slot, type VillainId } from "@/lib/affreux/logic";
+import { BROOM, cardOf, DATA, HAND, kind, VILLAINS, type Slot, type VillainId } from "@/lib/affreux/logic";
 import { useLang } from "@/lib/i18n";
 
 /** Dessin public/affreux/<name>.webp (scripts/affreux-images.cjs) ; l'emoji le remplace s'il ne se charge pas. */
@@ -43,6 +43,22 @@ export function Goal({ v }: { v: VillainId }) {
   return <ol className="af-goal">{DATA[v].steps.map((x, i) => <li key={i}>{x[lang === "fr" ? 0 : 1]}</li>)}</ol>;
 }
 
+/** Comment chasser un gêneur, et ce que ça coûte. */
+export function PestHelp() {
+  const { t } = useLang();
+  return (
+    <div className="af-help-box">
+      <b>🥾 {t("Pour chasser un gêneur", "To drive a pest away")}</b>
+      <ol className="af-goal">
+        <li>{t("Pose des sbires dans SON lieu : ensemble, au moins aussi forts que lui.", "Place minions in ITS place: together, at least as strong as it.")}</li>
+        <li>{t("Va dans un lieu qui a l'action « Chasser ».", "Go to a place with the “Drive away” action.")}</li>
+        <li>{t("Le gêneur part pour toujours, mais les sbires utilisés sont perdus.", "The pest is gone for good, but the minions you used are lost.")}</li>
+      </ol>
+      <small>🧹 {t(`Le « Coup de balai » chasse un gêneur de force ${BROOM} ou moins sans perdre de sbire.`, `“Clean sweep” drives away a pest of strength ${BROOM} or less without losing a minion.`)}</small>
+    </div>
+  );
+}
+
 export function AffreuxRules() {
   const { t, lang } = useLang();
   const L = lang === "fr" ? 0 : 1;
@@ -50,7 +66,7 @@ export function AffreuxRules() {
     ["c2", t("Prends des pièces.", "Take coins.")],
     ["play", t("Joue une carte de ta main. Tu paies son prix (rond jaune).", "Play a card from your hand. You pay its price (yellow circle).")],
     ["pest", t("Envoie un gêneur chez un autre joueur.", "Send a pest to another player.")],
-    ["fight", t("Chasse un gêneur de chez toi. Il faut des sbires aussi forts que lui dans le même lieu ; ils partent avec lui.", "Drive a pest away. You need minions as strong as it in the same place; they leave with it.")],
+    ["fight", t("Chasse un gêneur de chez toi (voir plus bas).", "Drive a pest away (see below).")],
     ["move", t("Déplace un sbire.", "Move a minion.")],
     ["throw", t("Jette des cartes pour en avoir d'autres.", "Discard cards to get new ones.")],
   ];
@@ -68,6 +84,7 @@ export function AffreuxRules() {
       <ul className="af-actions">{acts.map(([k, x]) => <li key={k}><SlotIcon k={k} /> <span>{x}</span></li>)}</ul>
       <h3>🛡️ {t("Les gêneurs", "The pests")}</h3>
       <p>{t("Un gêneur bloque les 2 premières actions de son lieu, jusqu'à ce que tu le chasses.", "A pest blocks the first 2 actions of its place until you drive it away.")}</p>
+      <PestHelp />
       <p className="small muted">{t("Perdu ? Allume l'ampoule 💡 en haut de l'écran : le jeu te conseille.", "Lost? Turn on the 💡 at the top of the screen: the game gives you advice.")}</p>
     </>
   );
