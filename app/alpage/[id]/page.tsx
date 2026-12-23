@@ -43,7 +43,7 @@ export default function AlpageGame() {
             </div>
             <HostBar slug="alpage" room={room} session={session} act={act} minPlayers={MIN_PLAYERS} />
             {room.phase === "lobby" ? (
-              <Lobby
+              <Lobby speed={room.speed}
                 players={room.players}
                 maxPlayers={room.maxPlayers}
                 autoStart={room.autoStart}

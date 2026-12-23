@@ -5,6 +5,8 @@ import { api, usePoll, POLL } from "@/lib/client";
 import { Who } from "@/components/AvatarView";
 import { ChatLog } from "@/components/RoomChat";
 import Liveness, { ByLiveness, isAsleep } from "@/components/admin/Liveness";
+import { TempoPick } from "@/components/Tempo";
+import { TEMPO, tempoDef, type Speed } from "@/lib/timer";
 import type { ChatMessage } from "@/lib/chat";
 
 type BaseView = { id: string; name: string; phase: string; maxPlayers: number; players: { id: string; name: string }[] };
@@ -70,6 +72,9 @@ function CreateForm<V extends BaseView, S extends Record<string, unknown>>({ def
   const [maxPlayers, setMax] = useState(def.defaultPlayers);
   const [autoStart, setAuto] = useState(true);
   const [extra, setExtra] = useState<S>(def.defaults);
+  // Rural Empire garde le tempo dans ses propres réglages (il change la durée affichée)
+  const tempo = !!TEMPO[def.slug] && !("speed" in def.defaults);
+  const [speed, setSpeed] = useState<Speed>(tempoDef(def.slug));
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
@@ -80,7 +85,7 @@ function CreateForm<V extends BaseView, S extends Record<string, unknown>>({ def
     setDone(null);
     setBusy(true);
     try {
-      const res = await api<{ rooms: { name: string }[] }>(`/api/${def.slug}/rooms`, { body: { name, count, maxPlayers, autoStart, ...extra } });
+      const res = await api<{ rooms: { name: string }[] }>(`/api/${def.slug}/rooms`, { body: { name, count, maxPlayers, autoStart, ...(tempo ? { speed } : {}), ...extra } });
       setDone(`Créé : ${res.rooms.map((r) => r.name).join(", ")}`);
       setName("");
       onCreated();
@@ -107,6 +112,7 @@ function CreateForm<V extends BaseView, S extends Record<string, unknown>>({ def
         <input type="range" min={def.minPlayers} max={def.maxPlayers} value={maxPlayers} onChange={(e) => setMax(Number(e.target.value))} />
       </div>
       {def.fields(extra, setExtra)}
+      {tempo && <div className="field"><TempoPick slug={def.slug} value={speed} onChange={setSpeed} /></div>}
       <div className="field">
         <label className="check">
           <input type="checkbox" checked={autoStart} onChange={(e) => setAuto(e.target.checked)} /> Lancer quand la {def.roomWord} est complète

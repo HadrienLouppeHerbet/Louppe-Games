@@ -56,7 +56,7 @@ function Screen() {
       </header>
 
       {(room.phase === "planning" || room.phase === "resolving") && (
-        <StepTimer timer={room.timer} serverNow={room.serverNow} speed={room.speed} lobby={false} canManage={false} act={async () => {}} />
+        <StepTimer slug="train" timer={room.timer} serverNow={room.serverNow} speed={room.speed} lobby={false} canManage={false} act={async () => {}} />
       )}
 
       {room.phase !== "lobby" && (

@@ -23,7 +23,7 @@ export default function ChessRoom() {
         {!room.solo && room.phase !== "play" && <HostBar slug="chess" room={room} session={session} act={act} minPlayers={2}/>}
         {room.phase==="lobby" ? <>
           <h1>{withoutSurname(room.name)}</h1>
-          <Lobby game="chess" players={room.players} host={room.host} meId={room.me?.id ?? null}
+          <Lobby speed={room.speed} game="chess" players={room.players} host={room.host} meId={room.me?.id ?? null}
             maxPlayers={2} autoStart={room.autoStart} extra={room.host && room.hostColor && <div className="badge gold" style={{alignSelf:"center"}}>{withoutSurname(room.host)} aura les {room.hostColor==="w" ? "blancs" : "noirs"}, son adversaire les {room.hostColor==="w" ? "noirs" : "blancs"}.</div>}
             canJoin={!!session?.student} onJoin={join}
             onLeave={async()=>{await act({action:"leave"}); forget(); router.push("/chess");}}/>

@@ -43,7 +43,7 @@ export default function TrainGame() {
             <RoomChat game="train" room={room} act={act} />
             <HostBar slug="train" room={room} session={session} act={act} minPlayers={3} buttons={[{ action: "startBots", label: t("🤖 Compléter avec des robots et lancer", "🤖 Fill with robots and start"), show: room.phase === "lobby" }]} />
             {room.phase !== "end" && (
-              <StepTimer
+              <StepTimer slug="train"
                 timer={room.timer}
                 serverNow={room.serverNow}
                 speed={room.speed}

@@ -53,7 +53,7 @@ export function AlpageRules() {
         <li>{t("Le plus long sentier : au moins 5 chemins qui se suivent.", "The longest trail: at least 5 paths in a row.")}</li>
         <li>{t("La plus grande meute : au moins 3 chiens de berger joués.", "The biggest pack: at least 3 sheepdogs played.")}</li>
       </ul>
-      <p className="small muted">{t("Tu as 2 minutes par tour ; ensuite, le jeu passe au suivant.", "You have 2 minutes per turn; after that, the game moves on.")}</p>
+      <p className="small muted">{t("Le temps d'un tour dépend du tempo de la salle ; ensuite, le jeu passe au suivant. Contre les robots, il n'y a pas de limite.", "The time per turn depends on the room's pace; after that, the game moves on. Against robots there is no limit.")}</p>
     </>
   );
 }

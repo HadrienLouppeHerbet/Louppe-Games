@@ -23,7 +23,7 @@ const nums = (x: unknown) => (Array.isArray(x) ? x.map(Number) : []);
 export const presidentGame: GameDef<Room> = {
   repo,
   defaultName: "Table",
-  create: (b, name) => createRoom({ name, maxPlayers: Number(b.maxPlayers), autoStart: b.autoStart !== false, rounds: Number(b.rounds) || undefined, fill: b.fill === true }),
+  create: (b, name) => createRoom({ name, speed: b.speed, maxPlayers: Number(b.maxPlayers), autoStart: b.autoStart !== false, rounds: Number(b.rounds) || undefined, fill: b.fill === true }),
   summarize,
   view: viewFor,
   join: (r, name) => join(r, name),

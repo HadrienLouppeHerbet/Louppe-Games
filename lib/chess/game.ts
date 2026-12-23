@@ -7,7 +7,8 @@ import { ratingAfter } from "./elo.ts";
 import { getRating, setRating } from "./rating.ts";
 import { saveGame } from "./replays.ts";
 import { readClock, recordPoll } from "./clock.ts";
-import { acceptDraw, createRoom, join, offerDraw, play, refuseDraw, reset, resign, robotTurn, start, view, type Room } from "./logic.ts";
+import { speedOf } from "../timer.ts";
+import { acceptDraw, createRoom, flagFall, join, offerDraw, play, refuseDraw, reset, resign, robotTurn, start, view, type Room } from "./logic.ts";
 
 /**
  * Fin de partie : historique des élèves. À deux, la cote de chacun change (Elo, lib/chess/elo.ts) : c'est elle
@@ -41,7 +42,7 @@ async function outcomes(r: Room): Promise<Outcome[]> {
   return list;
 }
 
-export const repo = createRepo<Room>("chess", robotTurn, outcomes);
+export const repo = createRepo<Room>("chess", (r, now) => robotTurn(r, now) || flagFall(r, now), outcomes);
 
 function remove(r: Room, id: string) {
   if (r.phase === "play") throw new GameError("Abandonne la partie avant de quitter.");
@@ -50,7 +51,7 @@ function remove(r: Room, id: string) {
 }
 
 export const chessGame: GameDef<Room> = {
-  repo, defaultName: "Échiquier", create: (b, name) => ({ ...createRoom(name, b.autoStart !== false), ...(b.hostColor === "w" || b.hostColor === "b" ? { hostColor: b.hostColor } : {}) }),
+  repo, defaultName: "Échiquier", create: (b, name) => ({ ...createRoom(name, b.autoStart !== false), speed: b.speed === undefined ? "libre" : speedOf(b.speed), ...(b.hostColor === "w" || b.hostColor === "b" ? { hostColor: b.hostColor } : {}) }),
   summarize: r => ({ id: r.id, name: r.name, players: r.players.length, maxPlayers: 2, phase: r.phase, solo: r.solo }),
   view, join, leave: remove,
   seen: (r, pid) => recordPoll(r, pid),

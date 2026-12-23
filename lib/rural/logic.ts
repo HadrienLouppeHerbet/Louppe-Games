@@ -21,7 +21,7 @@
  */
 import { GameError, randomId, shuffle } from "../imposter/logic.ts";
 import type { AvatarConfig } from "../avatar/avatar.ts";
-import { addTime, retryLater, speedOf, stepMs, tickTimer, timerView, type Speed, type StepTimer } from "../timer.ts";
+import { addTime, alone, retryLater, speedOf, stepMs, tickTimer, timerView, type Speed, type StepTimer } from "../timer.ts";
 import {
   BOT, BUILDINGS, buildingsFor, COMMUNES, DEFAULT_ROUNDS, EVENTS, EVENT_IDS, FIRST_YEAR_EVENTS, INDICATORS, MAP_VARIANTS, MAX_PLAYERS, MAX_TEAMS, MIN_PLAYERS, MIN_TEAMS,
   PHASE_INFO, PHASE_SECONDS, PROFILE_HELP_UNTIL, PROFILE_IDS, PROFILES, PROFILES_PER_YEAR, RULES, grantFor, tiersFor, TERRITORIES, TERRITORY_IDS, YEAR_PHASES, phasesFor,
@@ -230,7 +230,7 @@ export function createRoom(opts: { name: string; maxPlayers: number; autoStart?:
     name,
     maxPlayers,
     autoStart: opts.autoStart ?? false,
-    settings: { teams, rounds: int(opts.rounds, DEFAULT_ROUNDS, MIN_ROUNDS, MAX_ROUNDS), maxPurchases: int(opts.maxPurchases, RULES.maxPurchases, 1, 3), speed: speedOf(opts.speed) },
+    settings: { teams, rounds: int(opts.rounds, DEFAULT_ROUNDS, MIN_ROUNDS, MAX_ROUNDS), maxPurchases: int(opts.maxPurchases, RULES.maxPurchases, 1, 3), speed: opts.speed === "libre" ? "normal" : speedOf(opts.speed) },
     phase: "lobby",
     round: 0,
     paused: false,
@@ -435,8 +435,7 @@ export function spreadTerritories(r: Room) {
 }
 
 /** Paramètres modifiables (nombre d'années pendant la partie, achats par an et choix des équipes avant). */
-export function setSettings(r: Room, b: { rounds?: unknown; maxPurchases?: unknown; teamChoice?: unknown; speed?: unknown }) {
-  if (b.speed !== undefined) r.settings.speed = speedOf(b.speed);
+export function setSettings(r: Room, b: { rounds?: unknown; maxPurchases?: unknown; teamChoice?: unknown }) {
   if (b.rounds !== undefined) r.settings.rounds = int(b.rounds, r.settings.rounds, Math.max(MIN_ROUNDS, r.round), MAX_ROUNDS);
   if (b.maxPurchases !== undefined) r.settings.maxPurchases = int(b.maxPurchases, r.settings.maxPurchases, 1, 3);
   if (b.teamChoice !== undefined) r.settings.teamChoice = b.teamChoice === true;
@@ -530,7 +529,8 @@ const soloPlayer = (r: Room, playerId: string) => {
 
 /** Partie de test : le joueur passe lui-même à la phase suivante. */
 export function soloNext(r: Room, playerId: string) {
-  soloPlayer(r, playerId);
+  // un élève seul avec des robots avance aussi à son rythme
+  if (!(inGame(r) && alone(r) && find(r, playerId))) soloPlayer(r, playerId);
   nextPhase(r);
 }
 
@@ -729,8 +729,8 @@ export function resume(r: Room) {
 
 /* ------------------------------ chrono des étapes ------------------------------ */
 
-/** Étape chronométrée : chaque phase de chaque année (pas dans les parties de test). */
-const timerKey = (r: Room) => (inGame(r) && !r.solo ? `${r.round}:${r.phase}` : null);
+/** Étape chronométrée : chaque phase de chaque année (pas dans les parties de test, ni pour un élève seul avec des robots : il avance lui-même). */
+const timerKey = (r: Room) => (inGame(r) && !alone(r) ? `${r.round}:${r.phase}` : null);
 const phaseMs = (r: Room) => stepMs(PHASE_SECONDS[r.phase as keyof typeof PHASE_SECONDS] ?? 60, r.settings.speed);
 
 /** Le chrono avance ; à la fin du temps, phase suivante. */
@@ -1239,6 +1239,8 @@ export function viewFor(r: Room, viewerId: string | null, admin: boolean) {
     maxPlayers: r.maxPlayers,
     autoStart: r.autoStart,
     solo: !!r.solo,
+    /** un seul vrai joueur : pas de chrono, il passe lui-même à l'étape suivante */
+    selfPaced: inGame(r) && alone(r),
     settings: r.settings,
     teamChoice: teamChoiceOpen(r),
     teamCap: teamCap(r),

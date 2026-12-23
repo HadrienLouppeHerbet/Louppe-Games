@@ -108,6 +108,7 @@ export default function Board({room, act, screen, replay}: {room: RoomView; act?
     return <div className="ch-player">
       <span><i data-black={i===1}/> {p && short(p.name)}{!e && typeof level === "number" && <small> · cote {level}</small>}</span>
       <small>{e ? `cote ${e.before} → ${e.after} (${e.after >= e.before ? "+" : "−"}${Math.abs(e.after - e.before)})` : <>{i ? "Noirs" : "Blancs"} {room.phase==="play" && p===active ? " •" : ""}</>}</small>
+      {p && room.left && <TimeLeft ms={room.left[i]} run={room.phase === "play" && p === active}/>}
       {p && <TimeLine t={timeOf(p.id)} live={room.phase === "play"}/>}
     </div>;
   }
@@ -183,6 +184,16 @@ export default function Board({room, act, screen, replay}: {room: RoomView; act?
 }
 
 /** Temps d'un joueur sous son nom : total, part passée ailleurs que sur la page, et s'il est sur la page en ce moment. */
+/** Partie avec un temps limité : ce qu'il lui reste (avance entre deux réponses du serveur). */
+export function TimeLeft({ms, run}: {ms: number; run: boolean}) {
+  const [got, setGot] = useState(() => Date.now());
+  const [, tick] = useState(0);
+  useEffect(() => setGot(Date.now()), [ms]);
+  useEffect(() => { if (!run) return; const t = setInterval(() => tick(n => n + 1), 250); return () => clearInterval(t); }, [run]);
+  const s = Math.ceil(Math.max(0, ms - (run ? Date.now() - got : 0)) / 1000);
+  return <b className={"ch-left" + (run ? " run" : "") + (s <= 30 ? " low" : "")} title="Temps restant">⏳ {Math.floor(s / 60)}:{String(s % 60).padStart(2, "0")}</b>;
+}
+
 function TimeLine({t, live}: {t: Time | null; live: boolean}) {
   if (!t) return null;
   return <small className="ch-time" title="Temps de réflexion sur ses coups">

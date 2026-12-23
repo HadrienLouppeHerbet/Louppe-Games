@@ -10,6 +10,7 @@ import { VALUES } from "@/lib/chess/material";
 import Piece from "./Piece";
 import { withoutSurname as short } from "@/lib/firstName";
 import { fmt, type Time } from "./useClock";
+import { TimeLeft } from "./Board";
 
 /** coups montrés dans le panneau (les plus récents) */
 const LAST_MOVES = 8;
@@ -58,6 +59,7 @@ export default function ScreenSide({ room, i, m, turn, check, rating, time }: Pr
       ) : null}
       {result && <div className={`ch-side-result ${room.winner === p?.id ? "win" : ""}`}>{result}</div>}
 
+      {room.left && <TimeLeft ms={room.left[i]} run={room.phase === "play" && turn} />}
       {time && (
         <div className="ch-side-block">
           <small>Temps de réflexion</small>

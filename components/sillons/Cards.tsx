@@ -40,10 +40,10 @@ export function SillonsRules() {
       <h3>⭐ {t("Les atouts", "The trumps")}</h3>
       <p>{t("Il y en a 4. Un atout te protège toute la partie contre son attaque, et tu rejoues tout de suite. Avec le convoi agricole, tu n'as plus besoin de chien.", "There are 4. A trump protects you all game against its attack, and you play again at once. With the farm convoy, you no longer need sheepdogs.")}</p>
       <h3>⚡ {t("La riposte éclair", "The lightning counter")}</h3>
-      <p>{t(`On t'attaque et tu as l'atout qui contre cette attaque ? Tu as ${RIPOSTE_MS / 1000} secondes pour toucher « Riposte ! » : l'attaque est annulée et c'est à toi de jouer.`, `Attacked while holding the trump that counters it? You have ${RIPOSTE_MS / 1000} seconds to tap “Counter!”: the attack is cancelled and it's your turn.`)}</p>
+      <p>{t(`On t'attaque et tu as l'atout qui contre cette attaque ? Tu as quelques secondes (${RIPOSTE_MS / 1000} au tempo normal) pour toucher « Riposte ! » : l'attaque est annulée et c'est à toi de jouer.`, `Attacked while holding the trump that counters it? You have a few seconds (${RIPOSTE_MS / 1000} at normal pace) to tap “Counter!”: the attack is cancelled and it's your turn.`)}</p>
       <h3>🏆 {t("Les points", "The points")}</h3>
       <p>{t(`1 point par sillon, ${PTS.safety} par atout posé, ${PTS.riposte} de plus par riposte éclair, ${PTS.finish} pour le premier à l'arrivée. La partie s'arrête à la première arrivée.`, `1 point per furrow, ${PTS.safety} per trump played, ${PTS.riposte} more per lightning counter, ${PTS.finish} for the first to finish. The game stops at the first finish.`)}</p>
-      <p className="small muted">{t("Quand la pioche est vide, les cartes jouées sont remélangées. À 5 ou 6 joueurs, il y a moins de cartes d'attaque. Tu as 30 secondes pour jouer.", "When the draw pile is empty, played cards are shuffled back in. With 5 or 6 players, there are fewer attack cards. You have 30 seconds to play.")}</p>
+      <p className="small muted">{t("Quand la pioche est vide, les cartes jouées sont remélangées. À 5 ou 6 joueurs, il y a moins de cartes d'attaque. Le temps pour jouer dépend du tempo de la salle ; contre les robots, il n'y a pas de limite.", "When the draw pile is empty, played cards are shuffled back in. With 5 or 6 players, there are fewer attack cards. Your time to play depends on the room's pace; against robots there is no limit.")}</p>
     </>
   );
 }

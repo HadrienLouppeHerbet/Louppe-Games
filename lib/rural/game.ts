@@ -39,7 +39,7 @@ export const ruralGame: GameDef<Room> = {
     soloNext: (r, pid) => soloNext(r, pid),
     soloReplay: (r, pid) => soloReplay(r, pid),
   },
-  hostActions: ["lobbyRules", "start", "startBots", "lobby", "kick", "next", "addTeam", "removeTeam", "timerPause", "timerResume", "timerAdd", "timerSkip", "speed"],
+  hostActions: ["lobbyRules", "start", "startBots", "lobby", "kick", "next", "addTeam", "removeTeam", "timerPause", "timerResume", "timerAdd", "timerSkip"],
   adminActions: {
     lobbyRules: (r, b) => lobbyRules(r, { rounds: b.rounds, maxPurchases: b.maxPurchases }),
     start: (r) => startGame(r),
@@ -64,6 +64,5 @@ export const ruralGame: GameDef<Room> = {
     timerResume: (r) => timerResume(r),
     timerAdd: (r) => timerAdd(r),
     timerSkip: (r) => nextPhase(r),
-    speed: (r, b) => setSettings(r, { speed: b.speed }),
   },
 };

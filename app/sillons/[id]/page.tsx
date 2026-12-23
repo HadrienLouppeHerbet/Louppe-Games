@@ -43,7 +43,7 @@ export default function SillonsGame() {
             </div>
             <HostBar slug="sillons" room={room} session={session} act={act} minPlayers={MIN_PLAYERS} />
             {room.phase === "lobby" ? (
-              <Lobby
+              <Lobby speed={room.speed}
                 players={room.players}
                 maxPlayers={room.maxPlayers}
                 autoStart={room.autoStart}

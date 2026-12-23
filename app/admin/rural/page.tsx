@@ -2,7 +2,8 @@
 import Link from "next/link";
 import { useState } from "react";
 import SimpleAdmin, { type AdminDef } from "@/components/admin/SimpleAdmin";
-import { SpeedSelect, StepTimer } from "@/components/StepTimer";
+import { StepTimer } from "@/components/StepTimer";
+import { TempoPick } from "@/components/Tempo";
 import type { Speed } from "@/lib/timer";
 import { Arrivals, Board, BuildingIcon, EventCard, kEuros, nextPhaseName, PhaseBar, ProfileCard, Ranking, TeamName, TerritoryComparison, YearReport } from "@/components/rural/Rural";
 import { BUILDINGS, DEFAULT_ROUNDS, EVENTS, EVENT_IDS, MAP_VARIANTS, mapName, PHASE_INFO, RULES, TERRITORIES, TERRITORY_IDS } from "@/lib/rural/config";
@@ -34,10 +35,10 @@ const def: AdminDef<RoomView, Settings> = {
         <input type="range" min={1} max={3} value={s.maxPurchases} onChange={(e) => set({ ...s, maxPurchases: Number(e.target.value) })} />
       </div>
       <div className="field">
-        <SpeedSelect value={s.speed} onChange={(v) => set({ ...s, speed: v })} />
+        <TempoPick slug="rural" value={s.speed} onChange={(v) => set({ ...s, speed: v })} />
       </div>
       <p className="small muted" style={{ margin: "6px 0 0" }}>
-        Chaque phase est chronométrée (environ 9 min par année au rythme normal, 6 en rapide, 14 en lent) et dure tout son chrono, même si tout le monde a fini ; à la fin du temps, la partie passe à la phase suivante.
+        Chaque phase est chronométrée (environ 9 min par année au tempo normal, 6 en rapide, 14 en tranquille) et dure tout son chrono, même si tout le monde a fini ; à la fin du temps, la partie passe à la phase suivante.
         Vous pouvez mettre le chrono en pause, ajouter 30 s ou passer la phase. Dans la salle d'attente, le nombre de communes va de 2 à la moitié des élèves, puis une commune par élève.
       </p>
     </>
@@ -53,7 +54,7 @@ function Panel({ r, act, busy }: { r: RoomView; act: Act; busy: boolean }) {
   return (
     <>
       {!r.solo && r.phase !== "end" && (
-        <StepTimer timer={r.timer} serverNow={r.serverNow} speed={r.settings.speed ?? "normal"} lobby={r.phase === "lobby"} canManage act={act} skipLabel="Phase suivante" />
+        <StepTimer slug="rural" timer={r.timer} serverNow={r.serverNow} speed={r.settings.speed ?? "normal"} lobby={r.phase === "lobby"} canManage act={act} skipLabel="Phase suivante" />
       )}
       <div className="card row between">
         <span className="small">Le plateau à projeter (événement, habitants, cartes des communes, bilans, classement) :</span>

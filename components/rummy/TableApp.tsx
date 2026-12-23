@@ -7,7 +7,7 @@
  */
 import Link from "next/link";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
-import { Modal } from "@/components/common";
+import { Countdown, Modal } from "@/components/common";
 import AvatarView from "@/components/AvatarView";
 import { nameOf, rankOf, RummyRules } from "@/components/rummy/Cards";
 import { card, isLinedUp, isWild, lineBlocks, penalty, roundName, SUITS, type RoomView } from "@/lib/rummy/logic";
@@ -291,6 +291,7 @@ function Mountain({ room, turnRef, children }: { room: RoomView; turnRef: RefObj
       <span className={`rm-hint ${room.current === room.me?.id ? "mine" : ""}`}>
         {room.current === room.me?.id ? t("À toi !", "Your turn!") : t(`${nameOf(room, room.current).split(" ")[0]} joue`, `${nameOf(room, room.current).split(" ")[0]} is playing`)}
         {room.outPlayer && <> · {t("dernier tour", "last turn")}</>}
+        {room.turnEndsAt !== null && <> · <Countdown endsAt={room.turnEndsAt} serverNow={room.serverNow} /></>}
       </span>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       {w > 0 && <img className="rm-flag" src="/rummy/drapeau-sommet.webp" alt="" style={{ left: fx + 6, top: fy }} />}

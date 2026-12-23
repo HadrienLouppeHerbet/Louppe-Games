@@ -11,6 +11,7 @@
  *    et celui qui a le plus de vies gagne. Un joueur qui ne joue pas en TURN_MS est joué automatiquement.
  *  - Si les derniers tombent dans la même manche, celui à qui il reste le plus de vies gagne (égalité : victoire partagée).
  */
+import { alone, speedOf, turnMs, untimed, type Speed } from "../timer.ts";
 import { GameError, randomId, shuffle } from "../imposter/logic.ts";
 import { restartAt, tryRestart } from "../roomOrder.ts";
 import type { AvatarConfig } from "../avatar/avatar.ts";
@@ -30,6 +31,8 @@ export const TRICK_END_MS = 3500;
 export const ROUND_END_MS = 8000;
 /** durée maximale d'une partie */
 export const GAME_MS = 10 * 60_000;
+/** au tempo « tranquille » */
+export const SLOW_GAME_MS = 15 * 60_000;
 /** temps pour annoncer ou jouer une carte ; ensuite le jeu joue à la place du joueur */
 export const TURN_MS = 20_000;
 /** temps moyen compté pour un coup, pour savoir si une manche a le temps de finir */
@@ -72,6 +75,8 @@ export type Room = {
   startLives: number;
   phase: Phase;
   players: Player[];
+  /** tempo choisi à la création (lib/timer.ts) */
+  speed?: Speed;
   /** joueurs encore en vie, dans l'ordre de la table */
   order: string[];
   dealerId: string | null;
@@ -107,7 +112,7 @@ export const maxCards = (players: number) => Math.min(START_CARDS, Math.floor(DE
 
 export const cardName = (c: number, lang: "fr" | "en" = "fr") => (c === EXCUSE ? (lang === "fr" ? "l'Excuse" : "the Fool") : String(c));
 
-export function createRoom(opts: { name: string; maxPlayers: number; autoStart?: boolean; lives?: number }): Room {
+export function createRoom(opts: { name: string; maxPlayers: number; autoStart?: boolean; speed?: unknown; lives?: number }): Room {
   const name = opts.name.trim().slice(0, 40);
   if (!name) throw new GameError("Donne un nom à la salle.");
   const maxPlayers = Math.floor(opts.maxPlayers);
@@ -117,7 +122,7 @@ export function createRoom(opts: { name: string; maxPlayers: number; autoStart?:
   const now = Date.now();
   return {
     id: randomId(8), name, maxPlayers, autoStart: opts.autoStart ?? true, startLives,
-    phase: "lobby", players: [], order: [], dealerId: null, round: 0, cards: 0, turnIdx: 0,
+    speed: speedOf(opts.speed), phase: "lobby", players: [], order: [], dealerId: null, round: 0, cards: 0, turnIdx: 0,
     trick: [], trickWinner: null, excuseFor: null, results: [], phaseEndsAt: null, deadline: null, log: [], winners: [],
     gamesPlayed: 0, createdAt: now, updatedAt: now,
   };
@@ -167,7 +172,7 @@ export function startGame(r: Room, rng: Rng = Math.random, now = Date.now()) {
   r.log = [];
   r.winners = [];
   r.gamesPlayed += 1;
-  r.deadline = now + GAME_MS;
+  r.deadline = untimed(r) ? null : now + (r.speed === "lent" ? SLOW_GAME_MS : GAME_MS);
   r.timeUp = false;
   deal(r, maxCards(r.order.length), rng, now);
 }
@@ -282,7 +287,7 @@ function scoreRound(r: Room, now: number) {
   // plus qu'un joueur en vie (ou aucun) ; en solo, la partie s'arrête aussi quand il ne reste que des robots
   if (alive.length <= 1 || alive.every((id) => find(r, id)!.bot)) return endGame(r);
   // pas le temps d'une manche de plus : on s'arrête là
-  if (r.deadline !== null && now + ROUND_END_MS + roundMs(alive.length, nextCards(r, alive.length)) > r.deadline) return endGame(r, true);
+  if (!alone(r) && r.deadline !== null && now + ROUND_END_MS + roundMs(alive.length, nextCards(r, alive.length)) > r.deadline) return endGame(r, true);
   r.phase = "roundEnd";
   r.phaseEndsAt = now + ROUND_END_MS;
   r.skipVotes = [];
@@ -323,7 +328,7 @@ export function advance(r: Room, now = Date.now(), rng: Rng = Math.random): bool
     return true;
   }
   // sécurité : 10 minutes passées en pleine manche, elle est annulée et on compte les vies
-  if (r.phase !== "lobby" && r.phase !== "end" && r.deadline !== null && now >= r.deadline) {
+  if (r.phase !== "lobby" && r.phase !== "end" && !alone(r) && r.deadline !== null && now >= r.deadline) {
     r.results = [];
     endGame(r, true);
     return true;
@@ -333,7 +338,7 @@ export function advance(r: Room, now = Date.now(), rng: Rng = Math.random): bool
     return true;
   }
   const cur = find(r, currentId(r));
-  if (cur && now >= (r.lastActionAt ?? 0) + (cur.bot ? BOT_DELAY_MS : TURN_MS)) {
+  if (cur && (cur.bot || !untimed(r)) && now >= (r.lastActionAt ?? 0) + (cur.bot ? BOT_DELAY_MS : turnMs(r, TURN_MS))) {
     if (!cur.bot) say(r, [`⏱️ ${cur.name} n'a pas joué à temps.`, `⏱️ ${cur.name} ran out of time.`]);
     botTurn(r, now);
     return true;
@@ -485,6 +490,7 @@ export function viewFor(r: Room, viewerId: string | null, admin: boolean) {
     autoStart: r.autoStart,
     startLives: r.startLives,
     solo: !!r.solo,
+    speed: speedOf(r.speed),
     phase: r.phase,
     round: r.round,
     cards: r.cards,
@@ -511,10 +517,10 @@ export function viewFor(r: Room, viewerId: string | null, admin: boolean) {
     })),
     results: r.phase === "roundEnd" || r.phase === "end" ? r.results : [],
     phaseEndsAt: r.phaseEndsAt,
-    deadline: r.deadline,
+    deadline: alone(r) ? null : r.deadline,
     timeUp: !!r.timeUp,
     /** heure à laquelle le jeu joue à la place du joueur dont c'est le tour */
-    turnEndsAt: currentId(r) ? (r.lastActionAt ?? 0) + TURN_MS : null,
+    turnEndsAt: currentId(r) && !untimed(r) ? (r.lastActionAt ?? 0) + turnMs(r, TURN_MS) : null,
     skipVotes: r.phase === "roundEnd" ? (r.skipVotes ?? []) : [],
     restartAt: restartAt(r as { phase?: unknown; endedAt?: number | null }),
     serverNow: Date.now(),

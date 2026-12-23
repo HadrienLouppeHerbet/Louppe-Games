@@ -8,8 +8,8 @@ import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { api, saveCreds, type Session } from "@/lib/client";
 import { useLang } from "@/lib/i18n";
-import type { Speed } from "@/lib/timer";
-import { SpeedSelect } from "@/components/StepTimer";
+import { TEMPO, tempoDef, type Speed } from "@/lib/timer";
+import { TempoPick } from "@/components/Tempo";
 
 /** Mêmes valeurs que lib/hosted.ts (le client ne charge pas le module serveur) : 10 salles et 24 h aux échecs. */
 const maxHosted = (slug: string) => slug === "chess" ? 10 : 5;
@@ -22,12 +22,10 @@ export const amHost = (room: object, session: Session | null) => sameName((room 
 
 export type HostedSummary = { id: string; name: string; host?: string | null };
 
-export function HostCreate({ slug, session, min, max, def, timed, teams: teamsOpt, extra, onCreated, inline }: {
+export function HostCreate({ slug, session, min, max, def, teams: teamsOpt, extra, onCreated, inline }: {
   slug: string; session: Session | null; min: number; max: number; def: number;
   /** jeu en équipes (Rural Empire : les communes) : choix du nombre d'équipes, jamais plus que de joueurs */
   teams?: { min: number; max: number; def: number };
-  /** jeu avec chrono des étapes : choix du rythme */
-  timed?: boolean;
   /** réglages propres au jeu (Imposteur : imposteurs, catégories), selon le nombre de joueurs choisi */
   extra?: (players: number) => { node: ReactNode; body: Record<string, unknown> };
   /** salle créée : la rejoindre (chaque jeu a sa façon de rejoindre) */
@@ -41,11 +39,12 @@ export function HostCreate({ slug, session, min, max, def, timed, teams: teamsOp
   const [teams, setTeams] = useState(teamsOpt?.def ?? 0);
   const teamsMax = teamsOpt ? Math.max(teamsOpt.min, Math.min(teamsOpt.max, players)) : 0;
   const teamCount = Math.min(teams, teamsMax);
-  const [speed, setSpeed] = useState<Speed>("normal");
+  const [speed, setSpeed] = useState<Speed>(tempoDef(slug));
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   if (!session?.student) return null;
   const more = extra?.(players);
+  const timed = !!TEMPO[slug];
 
   async function create(e: React.FormEvent) {
     e.preventDefault();
@@ -80,7 +79,7 @@ export function HostCreate({ slug, session, min, max, def, timed, teams: teamsOp
           </>
         )}
         {more?.node}
-        {timed && <SpeedSelect value={speed} onChange={setSpeed} />}
+        {timed && <TempoPick slug={slug} value={speed} onChange={setSpeed} />}
         {err && <div className="error">{err}</div>}
         <button className="btn" disabled={busy}>{busy ? "…" : t("Créer ma salle", "Create my room")}</button>
       </form>
@@ -104,7 +103,7 @@ export function HostCreate({ slug, session, min, max, def, timed, teams: teamsOp
             {t("Joueurs", "Players")} : <b>{players}</b>
             <input type="range" min={min} max={max} value={players} onChange={(e) => setPlayers(Number(e.target.value))} style={{ width: "100%" }} />
           </label>
-          {timed && <SpeedSelect value={speed} onChange={setSpeed} />}
+          {timed && <TempoPick slug={slug} value={speed} onChange={setSpeed} />}
           {err && <div className="error">{err}</div>}
           <div className="row">
             <button className="btn" disabled={busy}>{busy ? "…" : t("Créer et rejoindre", "Create and join")}</button>

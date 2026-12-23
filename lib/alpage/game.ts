@@ -41,7 +41,7 @@ const actions: Record<string, Act> = {
 export const alpageGame: GameDef<Room> = {
   repo,
   defaultName: "Table",
-  create: (b, name) => createRoom({ name, maxPlayers: Number(b.maxPlayers), autoStart: b.autoStart !== false, target: Number(b.target), minutes: b.minutes === undefined ? undefined : Number(b.minutes), fill: b.fill === true }),
+  create: (b, name) => createRoom({ name, speed: b.speed, maxPlayers: Number(b.maxPlayers), autoStart: b.autoStart !== false, target: Number(b.target), minutes: b.minutes === undefined ? undefined : Number(b.minutes), fill: b.fill === true }),
   summarize,
   view: viewFor,
   join: (r, name) => join(r, name),

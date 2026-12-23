@@ -24,7 +24,7 @@ export const repo = createRepo<Room>(
 export const tarotGame: GameDef<Room> = {
   repo,
   defaultName: "Table",
-  create: (b, name) => createRoom({ name, maxPlayers: Number(b.maxPlayers), autoStart: b.autoStart !== false, lives: Number(b.lives) || undefined }),
+  create: (b, name) => createRoom({ name, speed: b.speed, maxPlayers: Number(b.maxPlayers), autoStart: b.autoStart !== false, lives: Number(b.lives) || undefined }),
   summarize,
   view: viewFor,
   join: (r, name) => join(r, name),

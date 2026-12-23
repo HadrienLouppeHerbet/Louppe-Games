@@ -15,6 +15,7 @@
  *  - Il faut tomber juste sur l'arrivée (500, 700 ou 1000). Deux cartes 200 au plus. Points : 1 par sillon, 100 par atout,
  *    300 par riposte, 400 pour l'arrivée. Le plus de points gagne.
  */
+import { alone, speedOf, turnMs, untimed, type Speed } from "../timer.ts";
 import { GameError, randomId, shuffle } from "../imposter/logic.ts";
 import { restartAt, tryRestart } from "../roomOrder.ts";
 import type { AvatarConfig } from "../avatar/avatar.ts";
@@ -30,6 +31,9 @@ export const TURN_MS = 30_000;
 /** un joueur absent : le jeu joue vite pour lui jusqu'à son retour */
 export const AWAY_MS = 3000;
 export const RIPOSTE_MS = 6000;
+const RIPOSTE: Record<Speed, number> = { rapide: 5000, normal: RIPOSTE_MS, lent: 10_000, libre: 15_000 };
+/** seul contre des robots : la partie reprend vite quand l'élève n'a rien à décider */
+const SHORT_MS = 2500;
 export const BOT_DELAY_MS = 1800;
 export const PTS = { safety: 100, riposte: 300, finish: 400 };
 const BOT_NAMES = ["Robot Ada", "Robot Max", "Robot Lia", "Robot Tom", "Robot Zoé"];
@@ -105,6 +109,8 @@ export type Room = {
   fill: boolean;
   phase: Phase;
   players: Player[];
+  /** tempo choisi à la création (lib/timer.ts) */
+  speed?: Speed;
   order: string[];
   turnIdx: number;
   deck: number[];
@@ -130,7 +136,7 @@ export type Room = {
 };
 type Rng = () => number;
 
-export function createRoom(o: { name: string; maxPlayers: number; autoStart?: boolean; goal?: number; fill?: boolean }): Room {
+export function createRoom(o: { name: string; maxPlayers: number; autoStart?: boolean; speed?: unknown; goal?: number; fill?: boolean }): Room {
   const name = o.name.trim().slice(0, 40);
   if (!name) throw new GameError("Donne un nom à la salle.");
   const maxPlayers = Math.floor(o.maxPlayers);
@@ -138,7 +144,7 @@ export function createRoom(o: { name: string; maxPlayers: number; autoStart?: bo
   const now = Date.now();
   return {
     id: randomId(8), name, maxPlayers, autoStart: o.autoStart ?? true, goal: (GOALS as readonly number[]).includes(o.goal!) ? o.goal! : goalFor(maxPlayers), fill: !!o.fill,
-    phase: "lobby", players: [], order: [], turnIdx: 0, deck: [], trash: [], drawn: null, move: null, moves: 0, attack: null, phaseEndsAt: null, actBy: null, lastActionAt: now,
+    speed: speedOf(o.speed), phase: "lobby", players: [], order: [], turnIdx: 0, deck: [], trash: [], drawn: null, move: null, moves: 0, attack: null, phaseEndsAt: null, actBy: null, lastActionAt: now,
     finisher: null, log: [], winners: [], gamesPlayed: 0, createdAt: now, updatedAt: now,
   };
 }
@@ -205,7 +211,7 @@ function beginTurn(r: Room, idx: number, now: number, rng: Rng) {
     p.hand.push((r.drawn = r.deck.shift()!));
   }
   r.lastActionAt = now;
-  r.actBy = now + (p.away ? AWAY_MS : TURN_MS);
+  r.actBy = now + (p.away ? AWAY_MS : turnMs(r, TURN_MS));
 }
 const nextTurn = (r: Room, now: number, rng: Rng) => beginTurn(r, r.turnIdx + 1, now, rng);
 
@@ -267,7 +273,8 @@ export function play(r: Room, id: string, card: number, targetId?: string, now =
     r.phase = "riposte";
     r.actBy = null;
     r.lastActionAt = now;
-    r.phaseEndsAt = now + RIPOSTE_MS;
+    // seul contre des robots : s'il peut riposter, on l'attend (riposter ou laisser passer)
+    r.phaseEndsAt = !alone(r) ? now + RIPOSTE[speedOf(r.speed)] : !target.bot && counter(r, target.id) !== null ? null : now + SHORT_MS;
     return;
   }
   const why = blocked(r, p, k);
@@ -325,6 +332,12 @@ export function riposte(r: Room, id: string, now = Date.now(), rng: Rng = Math.r
   say(r, `⚡ Riposte éclair de ${p.name} : ${NAMES[k][0].toLowerCase()} !`, `⚡ Lightning counter by ${p.name}: ${NAMES[k][1].toLowerCase()}!`);
   // il prend la main, même si d'autres joueurs étaient avant lui
   beginTurn(r, r.order.indexOf(id), now, rng);
+}
+
+/** Seul contre des robots : il garde son atout et laisse passer l'attaque. */
+export function letPass(r: Room, id: string, now = Date.now(), rng: Rng = Math.random) {
+  if (r.phase !== "riposte" || r.attack?.target !== id || r.phaseEndsAt !== null) throw new GameError("Trop tard pour riposter.");
+  nextTurn(r, now, rng);
 }
 
 export const pointsOf = (r: Pick<Room, "finisher">, p: Player) => p.km + PTS.safety * p.safeties.length + PTS.riposte * p.ripostes + (r.finisher === p.id ? PTS.finish : 0);
@@ -388,12 +401,12 @@ export function advance(r: Room, now = Date.now(), rng: Rng = Math.random): bool
       riposte(r, t.id, now, rng);
       return true;
     }
-    if (now < r.phaseEndsAt!) return false;
+    if (r.phaseEndsAt === null || now < r.phaseEndsAt) return false;
     nextTurn(r, now, rng);
     return true;
   }
   const p = find(r, currentId(r));
-  if (!p || (p.bot ? now < r.lastActionAt + BOT_DELAY_MS : r.actBy === null || now < r.actBy)) return false;
+  if (!p || (p.bot ? now < r.lastActionAt + BOT_DELAY_MS : untimed(r) || r.actBy === null || now < r.actBy)) return false;
   if (!p.bot && !p.away) {
     p.away = true;
     say(r, `⏱️ ${p.name} n'a pas joué à temps.`, `⏱️ ${p.name} ran out of time.`);
@@ -408,7 +421,7 @@ export function back(r: Room, id: string, now = Date.now()) {
   const p = find(r, id);
   if (!p?.away) return;
   p.away = false;
-  if (currentId(r) === id) r.actBy = now + TURN_MS;
+  if (currentId(r) === id) r.actBy = now + turnMs(r, TURN_MS);
 }
 
 /* ------------------------------- pilotage ------------------------------- */
@@ -459,7 +472,7 @@ export function viewFor(r: Room, viewerId: string | null, admin: boolean) {
   const pts = r.players.map((p) => pointsOf(r, p));
   const mine = !!me && currentId(r) === me.id;
   return {
-    id: r.id, name: r.name, maxPlayers: r.maxPlayers, autoStart: r.autoStart, goal: r.goal, fill: r.fill, solo: !!r.solo,
+    id: r.id, name: r.name, maxPlayers: r.maxPlayers, autoStart: r.autoStart, goal: r.goal, fill: r.fill, solo: !!r.solo, speed: speedOf(r.speed),
     phase: r.phase, current: currentId(r), order: r.order, deck: r.deck.length, move: r.move, finisher: r.finisher,
     attack: r.attack ? { by: r.attack.by, target: r.attack.target, hazard: r.attack.hazard } : null,
     players: r.players.map((p, i) => ({
@@ -467,7 +480,7 @@ export function viewFor(r: Room, viewerId: string | null, admin: boolean) {
       cards: p.hand.length, points: pts[i], place: over ? 1 + pts.filter((x) => x > pts[i]).length : null,
       hand: admin ? p.hand : null,
     })),
-    phaseEndsAt: r.phaseEndsAt, actBy: r.actBy,
+    phaseEndsAt: r.phaseEndsAt, actBy: untimed(r) ? null : r.actBy,
     restartAt: restartAt(r as { phase?: unknown; endedAt?: number | null }),
     serverNow: Date.now(), log: r.log.slice(-15), winners: r.winners,
     me: me

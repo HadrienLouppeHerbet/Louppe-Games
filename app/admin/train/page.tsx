@@ -1,21 +1,20 @@
 "use client";
 import SimpleAdmin, { type AdminDef } from "@/components/admin/SimpleAdmin";
 import Link from "next/link";
-import { SpeedSelect, StepTimer } from "@/components/StepTimer";
-import type { Speed } from "@/lib/timer";
+import { StepTimer } from "@/components/StepTimer";
 import { nameOf, TrainBoard } from "@/components/train/Train";
 import { MAX_PLAYERS, MIN_PLAYERS, type RoomView } from "@/lib/train/logic";
 
 const PHASE: Record<string, string> = { lobby: "En attente", planning: "Programmation", resolving: "Révélation", roundEnd: "Fin de manche", end: "Terminée" };
 
-const def: AdminDef<RoomView, { reflex: boolean; horse: boolean; level: string; speed: Speed }> = {
+const def: AdminDef<RoomView, { reflex: boolean; horse: boolean; level: string }> = {
   slug: "train",
   title: "🤠 Le Dernier Wagon",
   roomWord: "salle",
   minPlayers: MIN_PLAYERS,
   maxPlayers: MAX_PLAYERS,
   defaultPlayers: 5,
-  defaults: { reflex: false, horse: false, level: "2nd", speed: "normal" },
+  defaults: { reflex: false, horse: false, level: "2nd" },
   fields: (s, set) => (
     <>
     <div className="field">
@@ -36,8 +35,7 @@ const def: AdminDef<RoomView, { reflex: boolean; horse: boolean; level: string; 
       {s.reflex && s.horse && <div className="small muted" style={{ marginTop: 4 }}>Avec les deux cartes bonus, chaque bandit programme 4 actions.</div>}
     </div>
     <div className="field">
-      <SpeedSelect value={s.speed} onChange={(v) => set({ ...s, speed: v })} />
-      <div className="small muted" style={{ marginTop: 4 }}>Rythme normal : 1 min pour programmer, 20 s pour révéler chaque carte (35 s en 4e). À la fin du temps, les cartes sont tirées au hasard ou révélées automatiquement.</div>
+      <div className="small muted" style={{ marginTop: 4 }}>Au tempo normal : 1 min pour programmer, 20 s pour révéler chaque carte (35 s en 4e). À la fin du temps, les cartes sont tirées au hasard ou révélées automatiquement.</div>
     </div>
     </>
   ),
@@ -50,7 +48,7 @@ const def: AdminDef<RoomView, { reflex: boolean; horse: boolean; level: string; 
         : `${r.players.filter((p) => p.status !== "eliminated").length} bandits à bord · ${r.cars.length - 1} wagons`,
   panel: (r, act, busy) => (
     <>
-      {r.phase !== "end" && <StepTimer timer={r.timer} serverNow={r.serverNow} speed={r.speed} lobby={r.phase === "lobby"} canManage act={act} />}
+      {r.phase !== "end" && <StepTimer slug="train" timer={r.timer} serverNow={r.serverNow} speed={r.speed} lobby={r.phase === "lobby"} canManage act={act} />}
       <div className="card row between">
         <span className="small">Pour projeter la partie au tableau pendant que les élèves jouent sur leur téléphone :</span>
         <Link className="btn" href={`/admin/train/${r.id}/ecran`} target="_blank">📺 Écran de classe</Link>

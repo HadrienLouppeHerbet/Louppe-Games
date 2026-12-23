@@ -171,7 +171,7 @@ function Timeline({ room, act }: { room: RoomView; act: Act }) {
           ))}
         </div>
       </div>
-      {room.solo ? (
+      {room.solo || room.selfPaced ? (
         <button type="button" className="ra-next" disabled={busy} onClick={() => run({ action: "soloNext" })} aria-label={`Passer à : ${nextPhaseName(room)}`}>Suivant ▸</button>
       ) : (
         <Chrono room={room} />
@@ -216,10 +216,10 @@ function AppMenu({ room, team, act, session, canManage, onClose }: { room: RoomV
           <div className="re-hint-tuto small">🎓 {info.tuto}</div>
         </div>
         {team.placerName && <div className="small">🏗️ Architecte de l'année : <b>{team.placer === room.me?.id ? "toi" : team.placerName}</b></div>}
-        {!room.solo && (
-          <StepTimer timer={room.timer} serverNow={room.serverNow} speed={room.settings.speed ?? "normal"} lobby={false} canManage={canManage} act={act} skipLabel="Étape suivante" />
+        {!room.solo && !room.selfPaced && (
+          <StepTimer slug="rural" timer={room.timer} serverNow={room.serverNow} speed={room.settings.speed ?? "normal"} lobby={false} canManage={canManage} act={act} skipLabel="Étape suivante" />
         )}
-        {room.solo && (
+        {(room.solo || room.selfPaced) && (
           <div className="row">
             <button className="btn" disabled={busy} onClick={() => run({ action: "soloNext" })}>⏭ Passer à : {nextPhaseName(room)}</button>
             <button className="btn ghost small" onClick={() => setAll(!all)}>🤖 {all ? "Cacher" : "Voir"} toutes les communes</button>

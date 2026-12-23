@@ -12,6 +12,7 @@
  *    (1 carte entre le vice-président et le vice-dernier, à partir de 4 joueurs). Le dernier commence.
  *  - Points d'une manche : le nombre de joueurs qu'on a battus. Le plus de points après `rounds` manches gagne.
  */
+import { speedOf, turnMs, untimed, type Speed } from "../timer.ts";
 import { GameError, randomId, shuffle } from "../imposter/logic.ts";
 import { restartAt, tryRestart } from "../roomOrder.ts";
 import type { AvatarConfig } from "../avatar/avatar.ts";
@@ -79,6 +80,8 @@ export type Room = {
   fill: boolean;
   phase: Phase;
   players: Player[];
+  /** tempo choisi à la création (lib/timer.ts) */
+  speed?: Speed;
   order: string[];
   round: number;
   turnIdx: number;
@@ -111,7 +114,7 @@ export type Room = {
 };
 type Rng = () => number;
 
-export function createRoom(o: { name: string; maxPlayers: number; autoStart?: boolean; rounds?: number; fill?: boolean }): Room {
+export function createRoom(o: { name: string; maxPlayers: number; autoStart?: boolean; speed?: unknown; rounds?: number; fill?: boolean }): Room {
   const name = o.name.trim().slice(0, 40);
   if (!name) throw new GameError("Donne un nom à la salle.");
   const maxPlayers = Math.floor(o.maxPlayers);
@@ -119,7 +122,7 @@ export function createRoom(o: { name: string; maxPlayers: number; autoStart?: bo
   const now = Date.now();
   return {
     id: randomId(8), name, maxPlayers, autoStart: o.autoStart ?? true, rounds: Math.min(12, Math.max(1, Math.floor(o.rounds || DEFAULT_ROUNDS))), fill: !!o.fill,
-    phase: "lobby", players: [], order: [], round: 0, turnIdx: 0, pile: [], passed: [], revolution: false, ranks: [], lastRanks: [], owe: {}, swaps: [],
+    speed: speedOf(o.speed), phase: "lobby", players: [], order: [], round: 0, turnIdx: 0, pile: [], passed: [], revolution: false, ranks: [], lastRanks: [], owe: {}, swaps: [],
     trickWinner: null, phaseEndsAt: null, actBy: null, lastActionAt: now, skipVotes: [], log: [], winners: [], gamesPlayed: 0, createdAt: now, updatedAt: now,
   };
 }
@@ -188,7 +191,7 @@ function deal(r: Room, rng: Rng, now: number) {
   }
   r.phase = "swap";
   r.lastActionAt = now;
-  r.actBy = now + (Object.keys(r.owe).every((id) => must(r, id).away) ? AWAY_MS : SWAP_MS);
+  r.actBy = now + (Object.keys(r.owe).every((id) => must(r, id).away) ? AWAY_MS : turnMs(r, SWAP_MS));
 }
 function move(r: Room, from: string, to: string, cards: number[]) {
   const a = must(r, from), b = must(r, to);
@@ -226,7 +229,7 @@ function begin(r: Room, idx: number, now: number) {
 function clock(r: Room, now: number) {
   const p = must(r, r.order[r.turnIdx]);
   r.lastActionAt = now;
-  r.actBy = now + (p.away ? AWAY_MS : r.pile.length && !options(r, p.hand).length ? STUCK_MS : TURN_MS);
+  r.actBy = now + (p.away ? AWAY_MS : r.pile.length && !options(r, p.hand).length ? STUCK_MS : turnMs(r, TURN_MS));
 }
 
 /** Nombre de cartes de même valeur posées à la suite sur le dessus du tas. */
@@ -383,7 +386,7 @@ export function advance(r: Room, now = Date.now(), rng: Rng = Math.random): bool
     deal(r, rng, now);
     return true;
   }
-  const late = r.actBy !== null && now >= r.actBy;
+  const late = !untimed(r) && r.actBy !== null && now >= r.actBy;
   if (r.phase === "swap") {
     const who = Object.keys(r.owe).find((id) => (must(r, id).bot ? now >= r.lastActionAt + BOT_DELAY_MS : late));
     if (!who) return false;
@@ -392,8 +395,10 @@ export function advance(r: Room, now = Date.now(), rng: Rng = Math.random): bool
     return true;
   }
   const p = find(r, currentId(r));
-  if (!p || (p.bot ? now < r.lastActionAt + BOT_DELAY_MS : !late)) return false;
+  if (!p) return false;
+  // rien à poser : il passe tout seul, même sans limite de temps
   const stuck = r.pile.length > 0 && !options(r, p.hand).length;
+  if (p.bot ? now < r.lastActionAt + BOT_DELAY_MS : !(late || (stuck && now >= r.lastActionAt + STUCK_MS))) return false;
   if (!p.bot && !p.away && !stuck) {
     p.away = true;
     say(r, `⏱️ ${p.name} n'a pas joué à temps.`, `⏱️ ${p.name} ran out of time.`);
@@ -409,7 +414,7 @@ export function back(r: Room, id: string, now = Date.now()) {
   const p = find(r, id);
   if (!p?.away) return;
   p.away = false;
-  if (currentId(r) === id) r.actBy = now + TURN_MS;
+  if (currentId(r) === id) r.actBy = now + turnMs(r, TURN_MS);
 }
 
 /* ------------------------------- pilotage ------------------------------- */
@@ -469,7 +474,7 @@ export function viewFor(r: Room, viewerId: string | null, admin: boolean) {
   const me = find(r, viewerId);
   const over = r.phase === "end";
   return {
-    id: r.id, name: r.name, maxPlayers: r.maxPlayers, autoStart: r.autoStart, rounds: r.rounds, fill: r.fill, solo: !!r.solo,
+    id: r.id, name: r.name, maxPlayers: r.maxPlayers, autoStart: r.autoStart, rounds: r.rounds, fill: r.fill, solo: !!r.solo, speed: speedOf(r.speed),
     phase: r.phase, round: r.round, current: currentId(r), order: r.order, pile: r.pile, passed: r.passed, revolution: r.revolution,
     skipped: r.skipped ?? null, magic: sameOnTop(r.pile) >= 4,
     trickWinner: r.trickWinner, ranks: r.ranks, owe: r.owe,
@@ -478,7 +483,7 @@ export function viewFor(r: Room, viewerId: string | null, admin: boolean) {
       place: over ? 1 + r.players.filter((o) => o.points > p.points).length : null,
       hand: admin || r.phase === "roundEnd" || over ? p.hand : null,
     })),
-    phaseEndsAt: r.phaseEndsAt, actBy: r.actBy, skipVotes: r.phase === "roundEnd" ? r.skipVotes : [],
+    phaseEndsAt: r.phaseEndsAt, actBy: untimed(r) ? null : r.actBy, skipVotes: r.phase === "roundEnd" ? r.skipVotes : [],
     restartAt: restartAt(r as { phase?: unknown; endedAt?: number | null }),
     serverNow: Date.now(), log: r.log.slice(-15), winners: r.winners,
     me: me

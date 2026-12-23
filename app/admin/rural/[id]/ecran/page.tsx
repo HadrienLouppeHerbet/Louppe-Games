@@ -48,7 +48,7 @@ export default function RuralScreen() {
         <>
           <div className="re-show-top">
             <PhaseBar room={room} />
-            <StepTimer timer={room.timer} serverNow={room.serverNow} speed={room.settings.speed ?? "normal"} lobby={false} canManage={false} act={async () => {}} />
+            <StepTimer slug="rural" timer={room.timer} serverNow={room.serverNow} speed={room.settings.speed ?? "normal"} lobby={false} canManage={false} act={async () => {}} />
           </div>
           {info && <div className="re-show-todo">{info.emoji} {info.name} — {info.todo}</div>}
           <PhaseScreen room={room} />

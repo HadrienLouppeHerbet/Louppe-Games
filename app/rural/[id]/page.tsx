@@ -107,7 +107,7 @@ export default function RuralGame() {
               { action: "startBots", label: "🤖 Compléter avec des IA et lancer", show: room.phase === "lobby" },
             ]} />
             {!room.solo && room.phase !== "end" && (
-              <StepTimer
+              <StepTimer slug="rural"
                 timer={room.timer}
                 serverNow={room.serverNow}
                 speed={room.settings.speed ?? "normal"}

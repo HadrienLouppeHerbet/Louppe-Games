@@ -9,6 +9,7 @@
  *  - Le premier qui atteint `target` points pendant son tour gagne. Limite de temps facultative : au bout de `minutes`,
  *    on finit le tour de table et le plus de points gagne.
  */
+import { alone, speedOf, turnMs, untimed, type Speed } from "../timer.ts";
 import { GameError, randomId, shuffle } from "../imposter/logic.ts";
 import { restartAt, tryRestart } from "../roomOrder.ts";
 import type { AvatarConfig } from "../avatar/avatar.ts";
@@ -89,6 +90,8 @@ export type Room = {
   fill: boolean;
   phase: Phase;
   players: Player[];
+  /** tempo choisi à la création (lib/timer.ts) */
+  speed?: Speed;
   order: string[];
   turnIdx: number;
   turn: number;
@@ -137,7 +140,7 @@ const zero = () => [0, 0, 0, 0, 0];
 export const sum = (a: number[]) => a.reduce((x, y) => x + y, 0);
 export const has = (res: number[], cost: number[]) => cost.every((n, i) => res[i] >= n);
 
-export function createRoom(o: { name: string; maxPlayers: number; autoStart?: boolean; target?: number; minutes?: number; fill?: boolean }): Room {
+export function createRoom(o: { name: string; maxPlayers: number; autoStart?: boolean; speed?: unknown; target?: number; minutes?: number; fill?: boolean }): Room {
   const name = o.name.trim().slice(0, 40);
   if (!name) throw new GameError("Donne un nom à la salle.");
   const maxPlayers = Math.floor(o.maxPlayers);
@@ -146,7 +149,7 @@ export function createRoom(o: { name: string; maxPlayers: number; autoStart?: bo
   const now = Date.now();
   return {
     id: randomId(8), name, maxPlayers, autoStart: o.autoStart ?? true, target: o.target === 8 ? 8 : DEFAULT_TARGET, minutes, fill: !!o.fill,
-    phase: "lobby", players: [], order: [], turnIdx: 0, turn: 0, setup: 0, tiles: [], ports: [], wolf: 0, bank: zero(), deck: [], dice: null,
+    speed: speedOf(o.speed), phase: "lobby", players: [], order: [], turnIdx: 0, turn: 0, setup: 0, tiles: [], ports: [], wolf: 0, bank: zero(), deck: [], dice: null,
     gains: {}, owe: {}, after: "main", freeRoads: 0, cardPlayed: false, offer: null, longest: null, pack: null, actBy: null, deadline: null,
     botSteps: 0, lastActionAt: now, log: [], winners: [], gamesPlayed: 0, createdAt: now, updatedAt: now,
   };
@@ -222,7 +225,7 @@ export function startGame(r: Room, rng: Rng = Math.random, now = Date.now()) {
 /** Un nouveau joueur doit agir : son temps repart. */
 function clock(r: Room, now: number) {
   const p = find(r, r.order[r.turnIdx]);
-  r.actBy = now + (p?.away ? AWAY_MS : TURN_MS);
+  r.actBy = now + (p?.away ? AWAY_MS : turnMs(r, TURN_MS));
   r.lastActionAt = now;
   r.botSteps = 0;
 }
@@ -625,7 +628,7 @@ export function endTurn(r: Room, id: string, now = Date.now()) {
   r.turnIdx = (r.turnIdx + 1) % r.order.length;
   r.turn += 1;
   // temps écoulé : on finit le tour de table, pour que chacun ait joué autant
-  if (r.turnIdx === 0 && r.deadline !== null && now >= r.deadline) {
+  if (r.turnIdx === 0 && !alone(r) && r.deadline !== null && now >= r.deadline) {
     const top = Math.max(...r.players.map((p) => points(r, p, true)));
     return endGame(r, r.players.filter((p) => points(r, p, true) === top).map((p) => p.id), true);
   }
@@ -738,7 +741,7 @@ function botMain(r: Room, p: Player, blocked: boolean, now: number) {
 export function advance(r: Room, now = Date.now(), rng: Rng = Math.random): boolean {
   if (tryRestart(r as Room & { endedAt?: number | null }, (x) => startGame(x, rng, now), now)) return true;
   if (!playing(r)) return false;
-  const late = r.actBy !== null && now >= r.actBy;
+  const late = !untimed(r) && r.actBy !== null && now >= r.actBy;
   if (r.phase === "discard") {
     if (!late) return false;
     for (const id of Object.keys(r.owe)) discard(r, id, autoDiscard(must(r, id), r.owe[id]), now);
@@ -759,7 +762,7 @@ export function back(r: Room, id: string, now = Date.now()) {
   const p = find(r, id);
   if (!p?.away) return;
   p.away = false;
-  if (currentId(r) === id) r.actBy = now + TURN_MS;
+  if (currentId(r) === id) r.actBy = now + turnMs(r, TURN_MS);
 }
 
 /* ------------------------------- pilotage ------------------------------- */
@@ -816,12 +819,12 @@ export function viewFor(r: Room, viewerId: string | null, admin: boolean) {
   const over = r.phase === "end";
   const pts = r.players.map((p) => points(r, p, true));
   return {
-    id: r.id, name: r.name, maxPlayers: r.maxPlayers, autoStart: r.autoStart, target: r.target, minutes: r.minutes, fill: r.fill, solo: !!r.solo,
+    id: r.id, name: r.name, maxPlayers: r.maxPlayers, autoStart: r.autoStart, target: r.target, minutes: r.minutes, fill: r.fill, solo: !!r.solo, speed: speedOf(r.speed),
     phase: r.phase, turn: r.turn, current: cur, order: r.order,
     /** n = 0 : pas de numéro, ou numéro encore caché */
     tiles: hiddenNumbers(r) ? r.tiles.map((x) => ({ t: x.t, n: 0 })) : r.tiles, ports: r.ports, wolf: r.wolf, bank: r.bank, deck: r.deck.length,
     dice: r.dice, rolls: r.rolls ?? 0, rolled: r.rolledTurn === r.turn, gains: r.gains, flows: r.flows ?? [], owe: r.phase === "discard" ? r.owe : {}, freeRoads: r.freeRoads, offer: r.offer, longest: r.longest, pack: r.pack,
-    actBy: r.actBy, deadline: r.deadline, timeUp: !!r.timeUp,
+    actBy: untimed(r) ? null : r.actBy, deadline: alone(r) ? null : r.deadline, timeUp: !!r.timeUp,
     players: r.players.map((p, i) => ({
       id: p.id, name: p.name, look: p.look ?? null, bot: !!p.bot, away: !!p.away, wins: p.wins,
       cards: sum(p.res), alpage: p.cards.length, dogs: p.dogs, trail: pathLength(r, p),

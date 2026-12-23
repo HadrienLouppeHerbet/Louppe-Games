@@ -70,7 +70,7 @@ export function TarotRules() {
         <h3>❤️ Les vies</h3>
         <p>Tu perds <b>l&apos;écart</b> entre ton annonce et tes plis. Annoncé 2, fait 0 : 2 vies en moins. À 0 vie, tu es éliminé.</p>
         <h3>⏱️ Le temps</h3>
-        <p>10 minutes au plus : à la fin du temps, <b>le plus de vies gagne</b>. Tu as 20 secondes pour jouer, sinon le jeu joue pour toi.</p>
+        <p>À plusieurs, 10 minutes au plus (15 au tempo tranquille) : à la fin du temps, <b>le plus de vies gagne</b>. Le temps de chaque tour dépend du tempo ; s'il est écoulé, le jeu joue pour toi. Contre les robots ou sans limite : pas de chrono.</p>
         <h3>🙈 La manche à 1 carte</h3>
         <p>On reçoit une carte de moins à chaque manche (5, 4, 3, 2, 1, puis on recommence). À 1 carte, tu vois la carte des autres… <b>mais pas la tienne !</b></p>
         <p className="small muted">À 5 joueurs ou plus, on commence avec moins de cartes, car il n&apos;y en a que 22.</p>
@@ -93,7 +93,7 @@ export function TarotRules() {
       <h3>❤️ Lives</h3>
       <p>You lose <b>the difference</b> between your bid and your tricks. Bid 2, won 0: 2 lives lost. At 0 lives, you are out.</p>
       <h3>⏱️ Time</h3>
-      <p>10 minutes at most: when time is up, <b>the most lives wins</b>. You have 20 seconds to play, or the game plays for you.</p>
+      <p>With other players, 10 minutes at most (15 at the relaxed pace): when time is up, <b>the most lives wins</b>. Your time per turn depends on the pace; when it runs out, the game plays for you. Against robots or with no limit: no timer.</p>
       <h3>🙈 The 1-card round</h3>
       <p>You get one card fewer each round (5, 4, 3, 2, 1, then again). With 1 card, you see everyone else&apos;s card… <b>but not yours!</b></p>
       <p className="small muted">With 5 players or more, you start with fewer cards, because there are only 22.</p>

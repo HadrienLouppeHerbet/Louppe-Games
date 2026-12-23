@@ -17,7 +17,7 @@ const def: AdminDef<RoomView, { lives: number }> = {
     <div className="field">
       <label>Vies de chacun au départ ({s.lives})</label>
       <input type="range" min={MIN_LIVES} max={MAX_LIVES} value={s.lives} onChange={(e) => set({ ...s, lives: Number(e.target.value) })} />
-      <p className="small muted" style={{ margin: "4px 0 0" }}>10 minutes au plus : le dernier en vie gagne, ou celui qui a le plus de vies à la fin du temps.</p>
+      <p className="small muted" style={{ margin: "4px 0 0" }}>10 minutes au plus (15 au tempo tranquille, aucune limite en « sans limite ») : le dernier en vie gagne, ou celui qui a le plus de vies à la fin du temps.</p>
     </div>
   ),
   phaseLabel: (r) => PHASE[r.phase] ?? `Manche ${r.round} (${r.cards} carte${r.cards > 1 ? "s" : ""})`,

@@ -15,7 +15,13 @@ Seules comptent les parties **entre inscrits** : avec un invité parmi les joueu
 
 ## Les jeux
 
-Les durées sont des ordres de grandeur, au rythme « normal » des chronos.
+Les durées sont des ordres de grandeur, au tempo « normal ».
+
+**Tempo** (`lib/timer.ts`) : choisi à la création de la salle (rapide, normal, tranquille, sans limite), puis verrouillé.
+Un seul vrai joueur contre des robots : jamais de limite de temps. Temps d'un tour (rapide / normal / tranquille) :
+Président 15 / 25 / 40 s, Mille Sillons 20 / 30 / 45 s, Tarot africain 10 / 20 / 30 s, Five Crowns 45 / 75 / 115 s,
+Terres d'Alpage 70 / 120 / 180 s ; Échecs 5 / 10 / 20 min par joueur (sans limite au départ) ; Le Dernier Wagon et
+Rural Empire : durée des étapes. L'Imposteur et Loup-Garou avancent avec l'hôte ou les joueurs, sans tempo.
 
 | Jeu | Matière | Joueurs | Durée d'une partie |
 |---|---|---|---|
@@ -23,7 +29,7 @@ Les durées sont des ordres de grandeur, au rythme « normal » des chronos.
 | 🐺 Loup-Garou | Jeu de rôle | 5 à 20 + 1 meneur | 20 à 40 min |
 | 🤠 Le Dernier Wagon | Stratégie | 3 à 7 (jusqu'à 20) | 15 à 30 min |
 | 👑 Five Crowns | Calcul | 2 à 7 | 15 min (5 manches) · 45 min (11 manches) |
-| 🃏 Tarot africain | Calcul | 2 à 7, ou seul contre des robots | 10 min au plus |
+| 🃏 Tarot africain | Calcul | 2 à 7, ou seul contre des robots | 10 min au plus à plusieurs |
 | 🎩 Président | Stratégie | 3 à 7, robots possibles, ou seul contre 3 robots | ~4 min par manche (3, 5 ou 8) |
 | 🚜 Mille Sillons | Stratégie | 2 à 6, robots possibles, ou seul contre 2 robots | ~15 min (estimé) |
 | 🏔️ Terres d'Alpage | Stratégie | 2 à 4, robots possibles, ou seul contre 2 robots | 45 min à 1 h (limite réglable) |
@@ -67,7 +73,7 @@ Le formateur peut le remplacer.
 ### 🃏 Tarot africain
 - 22 cartes : des animaux de 1 à 21, et l'Excuse (0 ou 22 au choix). La plus forte prend le pli.
 - Chacun annonce combien de plis il va faire ; le dernier à parler n'a pas le droit de faire tomber le total juste.
-- L'écart entre l'annonce et les plis faits = vies perdues. Le dernier en vie gagne, ou le plus de vies au bout de 10 minutes.
+- L'écart entre l'annonce et les plis faits = vies perdues. Le dernier en vie gagne, ou le plus de vies au bout de 10 minutes (15 au tempo tranquille ; pas de fin au temps contre les robots ou sans limite).
 - Une carte de moins à chaque manche ; à 1 carte, on voit celle des autres, pas la sienne.
 
 ### 🎩 Président
@@ -77,7 +83,7 @@ Le formateur peut le remplacer.
 - « Ta gueule ! » : poser la même valeur que le joueur d'avant fait passer son tour au suivant.
 - Quatre cartes identiques d'un coup : aussi une révolution, l'ordre s'inverse jusqu'à la fin de la manche.
 - Dès la 2e manche : le dernier donne ses 2 meilleures cartes au président, qui en rend 2 au choix (1 entre les « vice », à partir de 4 joueurs) ; le dernier commence.
-- 1 point par joueur battu à chaque manche ; le plus de points gagne. 25 s par coup.
+- 1 point par joueur battu à chaque manche ; le plus de points gagne.
 
 ### 🚜 Mille Sillons
 - Course de tracteurs à 106 cartes : distances, attaques, réparations, 4 atouts. 6 cartes en main, on en pioche une, on en joue ou on en jette une.
@@ -91,7 +97,7 @@ Le formateur peut le remplacer.
 - À son tour : lancer les dés (les terrains du numéro tiré produisent), échanger, construire chemins, hameaux, villages, ou acheter une carte.
 - Un 7 : plus de 7 ressources en main = on en rend la moitié ; on déplace le loup, qui bloque un terrain, et on vole une ressource.
 - Bonus de 2 points : le plus long sentier (5 chemins au moins) et la plus grande meute (3 chiens de berger au moins).
-- Le premier à 10 points (ou 8) gagne ; au bout du temps choisi, le plus de points gagne. 2 minutes par tour.
+- Le premier à 10 points (ou 8) gagne ; au bout du temps choisi, le plus de points gagne.
 
 ### 🚜 Rural Empire
 - Chaque équipe dirige une commune (campagne, montagne ou littoral).
@@ -100,7 +106,7 @@ Le formateur peut le remplacer.
 - Score = les 5 indicateurs + les nouveaux habitants. L'argent sert seulement à construire.
 
 Durée réglable : 4 à 12 ans (8 par défaut). Chaque phase est chronométrée et ne s'arrête pas avant la fin
-du temps, sauf si l'hôte la passe : ~9 min par année au rythme normal, ~6 min en rapide, ~14 min en lent.
+du temps, sauf si l'hôte la passe : ~9 min par année au tempo normal, ~6 min en rapide, ~14 min en tranquille.
 
 ### ♟️ Échecs
 - Échecs classiques : les blancs sont des chiens, les noirs des chats.

@@ -55,7 +55,7 @@ export default function RummyGame() {
             </div>
             <HostBar slug="rummy" room={room} session={session} act={act} minPlayers={2} />
             {room.phase === "lobby" ? (
-              <Lobby
+              <Lobby speed={room.speed}
                 players={room.players}
                 maxPlayers={room.maxPlayers}
                 autoStart={room.autoStart}

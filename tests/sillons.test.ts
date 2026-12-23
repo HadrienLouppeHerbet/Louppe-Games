@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { advance, back, createRoom, createSolo, currentId, DECK, deckFor, discard, goalFor, HAND, join, kick, kindOf, play, pointsOf, replaySolo, riposte, RIPOSTE_MS, startGame, TURN_MS, viewFor, type Kind, type Room } from "../lib/sillons/logic.ts";
+import { advance, back, createRoom, createSolo, currentId, DECK, deckFor, discard, goalFor, HAND, isSafety, join, kick, kindOf, letPass, play, pointsOf, replaySolo, riposte, RIPOSTE_MS, startGame, TURN_MS, viewFor, type Kind, type Room } from "../lib/sillons/logic.ts";
 
 function seeded(seed: number) {
   return () => {
@@ -240,7 +240,14 @@ test("solo : rejouer remet tout à zéro, seulement une fois la course finie", (
   const { room: r, me } = createSolo("Ana TEST", 500);
   assert.throws(() => replaySolo(r, me.id), /pas terminée/);
   let now = Date.now();
-  for (let i = 0; r.phase !== "end" && i < 2000; i++) advance(r, (now += 40_000));
+  for (let i = 0; r.phase !== "end" && i < 5000; i++) {
+    if (advance(r, (now += 40_000))) continue;
+    // pas de limite de temps : la partie attend l'élève, qui laisse passer les attaques et jette une carte (ou pose un atout)
+    if (r.phase === "riposte") { letPass(r, me.id, now); continue; }
+    const hand = r.players.find((p) => p.id === me.id)!.hand, c = hand.find((x) => !isSafety(kindOf(x)));
+    if (c === undefined) play(r, me.id, hand[0], undefined, now);
+    else discard(r, me.id, c, now);
+  }
   assert.equal(r.phase, "end");
   replaySolo(r, me.id);
   assert.equal(r.phase, "play");

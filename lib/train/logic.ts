@@ -15,7 +15,7 @@
  *  - Plus personne à bord : partie nulle.
  */
 import { GameError, randomId, shuffle } from "../imposter/logic.ts";
-import { addTime, retryLater, speedOf, stepMs, tickTimer, timerView, type Speed, type StepTimer } from "../timer.ts";
+import { untimed, addTime, retryLater, speedOf, stepMs, tickTimer, timerView, type Speed, type StepTimer } from "../timer.ts";
 import { CHARACTERS } from "./sprites.ts";
 import { phraseFor } from "./phrases.ts";
 import { restartAt, tryRestart } from "../roomOrder.ts";
@@ -714,7 +714,7 @@ export const REVEAL_SECONDS_4E = 35;
 
 /** Étape chronométrée en cours : programmation (tant qu'un vrai joueur n'a pas programmé), révélation d'un vrai joueur. */
 function timerKey(r: Room): string | null {
-  if (r.solo) return null; // partie solo : l'élève prend son temps
+  if (untimed(r)) return null; // seul contre des robots, ou tempo « sans limite » : chacun prend son temps
   if (r.phase === "planning" && inGame(r).some((p) => !p.bot && !p.plan)) return `${r.round}:plan`;
   if (r.phase === "resolving" && r.stepIndex < r.steps.length && r.nextAt === null && !find(r, r.steps[r.stepIndex].playerId)?.bot)
     return `${r.round}:step:${r.stepIndex}`;
@@ -744,9 +744,6 @@ export function timerResume(r: Room) {
 export function timerAdd(r: Room) {
   if (!r.timer) throw new GameError("Aucun chrono en cours.");
   addTime(r);
-}
-export function setSpeed(r: Room, v: unknown) {
-  r.speed = speedOf(v);
 }
 
 /** Le formateur retire / élimine un joueur. */

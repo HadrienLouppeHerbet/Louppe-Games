@@ -1,18 +1,59 @@
 /**
+ * Tempo d'une partie, choisi à la création de la salle puis verrouillé (personne ne peut plus le changer) :
+ * rapide, normal, tranquille ou sans limite. Jeux au tour par tour : temps de chaque tour (turnMs, untimed).
+ * Seul contre des robots : jamais de limite.
+ *
  * Chrono des étapes (Rural Empire, Le Dernier Wagon) : chaque étape a une durée ; à la fin du temps, le jeu passe
- * à l'étape suivante. L'hôte de la salle (ou le formateur) peut mettre en pause, ajouter du temps, passer l'étape
- * et choisir le rythme (lent, normal, rapide).
+ * à l'étape suivante. L'hôte de la salle (ou le formateur) peut mettre en pause, ajouter du temps et passer l'étape.
  */
-export type Speed = "lent" | "normal" | "rapide";
+export type Speed = "lent" | "normal" | "rapide" | "libre";
 export const SPEEDS: Record<Speed, { label: string; en: string; factor: number }> = {
-  lent: { label: "Lent", en: "Slow", factor: 1.5 },
-  normal: { label: "Normal", en: "Normal", factor: 1 },
   rapide: { label: "Rapide", en: "Fast", factor: 0.6 },
+  normal: { label: "Normal", en: "Normal", factor: 1 },
+  lent: { label: "Tranquille", en: "Relaxed", factor: 1.5 },
+  libre: { label: "Sans limite", en: "No limit", factor: 1 },
 };
 export const SPEED_IDS = Object.keys(SPEEDS) as Speed[];
 export const speedOf = (v: unknown): Speed => (SPEED_IDS.includes(v as Speed) ? (v as Speed) : "normal");
 /** Durée d'une étape au rythme choisi, arrondie à 5 s. */
 export const stepMs = (baseSeconds: number, speed: Speed | undefined) => Math.max(5, Math.round((baseSeconds * SPEEDS[speedOf(speed)].factor) / 5) * 5) * 1000;
+
+type Table = { solo?: boolean; speed?: Speed; players: { bot?: boolean }[] };
+/** Un seul vrai joueur (contre des robots) : il prend son temps. */
+export const alone = (r: Table) => !!r.solo || r.players.filter((p) => !p.bot).length < 2;
+/** Aucune limite de temps par tour. */
+export const untimed = (r: Table) => r.speed === "libre" || alone(r);
+/** Temps d'un tour (ms) au tempo de la salle. */
+export const turnMs = (r: Table, baseMs: number) => stepMs(baseMs / 1000, r.speed);
+
+/**
+ * Jeux où le tempo se choisit à la création. `base` : secondes au tempo normal ; `per` : ce que dure ce temps ;
+ * `def` : tempo proposé au départ ; `ids` : tempos possibles (tous par défaut).
+ */
+export const TEMPO: Record<string, { base: number; per: "turn" | "plan" | "phase" | "game"; def?: Speed; ids?: Speed[] }> = {
+  president: { base: 25, per: "turn" },
+  sillons: { base: 30, per: "turn" },
+  tarot: { base: 20, per: "turn" },
+  rummy: { base: 75, per: "turn" },
+  alpage: { base: 120, per: "turn" },
+  train: { base: 60, per: "plan" },
+  // chaque étape finit avec son chrono : pas de « sans limite »
+  rural: { base: 0, per: "phase", ids: ["rapide", "normal", "lent"] },
+  chess: { base: 0, per: "game", def: "libre" },
+};
+export const tempoIds = (slug: string) => TEMPO[slug]?.ids ?? SPEED_IDS;
+export const tempoDef = (slug: string): Speed => TEMPO[slug]?.def ?? "normal";
+/** Échecs : temps de chaque joueur pour toute la partie (minutes). */
+export const CHESS_MINUTES: Record<Speed, number | null> = { rapide: 5, normal: 10, lent: 20, libre: null };
+/** « 25 s par tour » */
+export function tempoText(slug: string, s: Speed): [string, string] {
+  const g = TEMPO[slug];
+  if (!g || s === "libre") return ["", ""];
+  if (g.per === "phase") return s === "normal" ? ["", ""] : s === "lent" ? ["temps × 1,5", "time × 1.5"] : ["temps × 0,6", "time × 0.6"];
+  if (g.per === "game") return [`${CHESS_MINUTES[s]} min chacun`, `${CHESS_MINUTES[s]} min each`];
+  const n = stepMs(g.base, s) / 1000, time = n < 90 ? `${n} s` : n % 60 ? `${Math.floor(n / 60)} min ${n % 60}` : `${n / 60} min`;
+  return g.per === "plan" ? [`${time} pour programmer`, `${time} to plan`] : [`${time} par tour`, `${time} per turn`];
+}
 
 /** Temps ajouté par le bouton « + 30 s ». */
 export const ADD_MS = 30_000;

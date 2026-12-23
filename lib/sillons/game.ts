@@ -1,7 +1,7 @@
 import type { GameDef } from "../gameApi.ts";
 import { placesBy } from "../history.ts";
 import { createRepo } from "../rooms.ts";
-import { advance, back, backToLobby, createRoom, discard, join, kick, leave, play, pointsOf, replaySolo, riposte, startGame, summarize, viewFor, type Room } from "./logic.ts";
+import { advance, back, backToLobby, createRoom, discard, join, kick, leave, letPass, play, pointsOf, replaySolo, riposte, startGame, summarize, viewFor, type Room } from "./logic.ts";
 
 export const repo = createRepo<Room>(
   "sillons",
@@ -22,7 +22,7 @@ const here = (f: Act): Act => (r, pid, b) => {
 export const sillonsGame: GameDef<Room> = {
   repo,
   defaultName: "Table",
-  create: (b, name) => createRoom({ name, maxPlayers: Number(b.maxPlayers), autoStart: b.autoStart !== false, goal: Number(b.goal) || undefined, fill: b.fill === true }),
+  create: (b, name) => createRoom({ name, speed: b.speed, maxPlayers: Number(b.maxPlayers), autoStart: b.autoStart !== false, goal: Number(b.goal) || undefined, fill: b.fill === true }),
   summarize,
   view: viewFor,
   join: (r, name) => join(r, name),
@@ -30,6 +30,7 @@ export const sillonsGame: GameDef<Room> = {
   playerActions: {
     play: here((r, pid, b) => play(r, pid, Number(b.card), typeof b.target === "string" ? b.target : undefined)),
     discard: here((r, pid, b) => discard(r, pid, Number(b.card))),
+    letPass: here((r, pid) => letPass(r, pid)),
     riposte: here((r, pid) => riposte(r, pid)),
     replay: (r, pid) => replaySolo(r, pid),
   },

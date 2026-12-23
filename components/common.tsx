@@ -1,4 +1,6 @@
 "use client";
+import { TempoBadge } from "@/components/Tempo";
+import type { Speed } from "@/lib/timer";
 import FavButton, { favsOf } from "@/components/FavButton";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -101,7 +103,7 @@ export function RoomList({ slug, rules, extra, solo, hosting, create }: {
   /** onglet « Robots » : partie contre des joueurs virtuels */
   solo?: React.ReactNode;
   /** les élèves peuvent créer leur propre salle (nombre de joueurs : min, max, par défaut) */
-  hosting?: { min: number; max: number; def: number; timed?: boolean; teams?: { min: number; max: number; def: number }; extra?: (players: number) => { node: React.ReactNode; body: Record<string, unknown> } };
+  hosting?: { min: number; max: number; def: number; teams?: { min: number; max: number; def: number }; extra?: (players: number) => { node: React.ReactNode; body: Record<string, unknown> } };
   /** onglet « Créer » propre au jeu (remplace le formulaire commun) ; `join` : rejoindre la salle créée */
   create?: (join: (room: { id: string }) => Promise<void>) => React.ReactNode;
 }) {
@@ -321,13 +323,15 @@ const SEATS_MAX = 10;
  * Salle d'attente commune : la table vue de dessus, les joueurs assis autour (la place libre en pointillés),
  * le nombre de joueurs au centre, puis rejoindre / quitter.
  */
-export function Lobby({ players, maxPlayers, autoStart, meId, canJoin, onJoin, onLeave, extra, host, game }: {
+export function Lobby({ players, maxPlayers, autoStart, meId, canJoin, onJoin, onLeave, extra, host, speed, game }: {
   players: { id: string; name: string; look?: AvatarConfig | null; bot?: boolean }[]; maxPlayers: number; autoStart: boolean; meId: string | null;
   canJoin: boolean; onJoin: () => Promise<void>; onLeave: () => Promise<void>; extra?: React.ReactNode;
   /** salle d'élève : l'élève hôte lance la partie */
   host?: string | null;
   /** jeu de la salle : son illustration au centre de la table */
   game?: string;
+  /** tempo choisi à la création (lib/timer.ts) */
+  speed?: Speed;
 }) {
   const { t } = useLang();
   const [busy, setBusy] = useState(false);
@@ -404,6 +408,7 @@ export function Lobby({ players, maxPlayers, autoStart, meId, canJoin, onJoin, o
         <div className="small muted pulse">{sub}</div>
       </div>
       {extra}
+      {game && speed && <TempoBadge slug={game} speed={speed} />}
       {meId ? (
         <button className="btn ghost small" style={{ alignSelf: "center" }} disabled={busy} onClick={() => run(onLeave)}>{t("Quitter la table", "Leave the table")}</button>
       ) : canJoin && !full ? (

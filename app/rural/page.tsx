@@ -15,7 +15,7 @@ export default function RuralRooms() {
   const extra = () => ({
     node: (
       <>
-        <div className="rl-label">Durée de la partie : <b>{rounds} ans</b> <span className="muted">(≈ {gameMinutes(rounds)} min au rythme normal)</span></div>
+        <div className="rl-label">Durée de la partie : <b>{rounds} ans</b> <span className="muted">(≈ {gameMinutes(rounds)} min au tempo normal)</span></div>
         <input type="range" min={MIN_ROUNDS} max={MAX_ROUNDS} value={rounds} onChange={(e) => setRounds(Number(e.target.value))} aria-label="Durée de la partie (années)" />
         <div className="rl-label">Achats maximum par an : <b>{maxPurchases} bâtiment{maxPurchases > 1 ? "s" : ""}</b></div>
         <input type="range" min={1} max={3} value={maxPurchases} onChange={(e) => setMaxPurchases(Number(e.target.value))} aria-label="Achats maximum par an" />
@@ -25,7 +25,7 @@ export default function RuralRooms() {
   });
   return (
     <RoomList
-      hosting={{ min: 2, max: 30, def: 8, timed: true, teams: { min: MIN_TEAMS, max: MAX_TEAMS, def: 3 }, extra }}
+      hosting={{ min: 2, max: 30, def: 8, teams: { min: MIN_TEAMS, max: MAX_TEAMS, def: 3 }, extra }}
       slug="rural"
       intro="En équipe, dirigez une commune rurale : construisez, attirez des habitants et trouvez le bon équilibre entre économie, services et environnement."
       rules={<RuralRules />}

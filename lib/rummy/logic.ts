@@ -7,6 +7,7 @@
  * Conventions : pioche épuisée → la défausse (sauf sa carte du dessus) est remélangée ;
  * égalité finale → victoire partagée.
  */
+import { speedOf, turnMs, untimed, type Speed } from "../timer.ts";
 import { GameError, randomId, shuffle } from "../imposter/logic.ts";
 import { restartAt, tryRestart } from "../roomOrder.ts";
 import type { AvatarConfig } from "../avatar/avatar.ts";
@@ -19,6 +20,9 @@ export const TOTAL_ROUNDS = 11;
 export const SOLO_PLAYERS = 3;
 /** pause avant chaque coup d'un joueur virtuel (le temps de suivre) */
 export const BOT_DELAY_MS = 2600;
+/** temps d'un tour au tempo normal ; un joueur absent (il a laissé passer son tour) n'a plus que AWAY_MS jusqu'à ce qu'il rejoue */
+export const TURN_MS = 75_000;
+export const AWAY_MS = 8_000;
 const BOT_NAMES = ["Robot Ada", "Robot Max"];
 
 export const SUITS = [
@@ -144,6 +148,8 @@ export function bestArrangement(hand: number[], wildRank: number): Arrangement {
 /* --------------------------------- salle --------------------------------- */
 
 export type Player = {
+  /** a laissé passer son tour */
+  away?: boolean;
   /** avatar personnalisé de l'élève inscrit (copié en rejoignant la salle) */
   look?: AvatarConfig | null;
   id: string;
@@ -174,6 +180,8 @@ export type Room = {
   rounds: number;
   phase: Phase;
   players: Player[];
+  /** tempo choisi à la création (lib/timer.ts) */
+  speed?: Speed;
   order: string[];
   dealerIdx: number;
   round: number;
@@ -195,6 +203,8 @@ export type Room = {
   solo?: boolean;
   /** heure du dernier coup joué (rythme des joueurs virtuels) */
   lastActionAt?: number;
+  /** début du tour en cours */
+  turnAt?: number;
   /** tchat de la salle (voir lib/chat.ts) */
   chat?: import("../chat.ts").ChatMessage[];
   createdAt: number;
@@ -203,7 +213,7 @@ export type Room = {
 
 type Rng = () => number;
 
-export function createRoom(opts: { name: string; maxPlayers: number; autoStart?: boolean; rounds?: number }): Room {
+export function createRoom(opts: { name: string; maxPlayers: number; autoStart?: boolean; speed?: unknown; rounds?: number }): Room {
   const name = opts.name.trim().slice(0, 40);
   if (!name) throw new GameError("Donne un nom à la salle.");
   const maxPlayers = Math.floor(opts.maxPlayers);
@@ -213,7 +223,7 @@ export function createRoom(opts: { name: string; maxPlayers: number; autoStart?:
   const now = Date.now();
   return {
     id: randomId(8), name, maxPlayers, autoStart: opts.autoStart ?? true, rounds,
-    phase: "lobby", players: [], order: [], dealerIdx: 0, round: 0, deck: [], discard: [],
+    speed: speedOf(opts.speed), phase: "lobby", players: [], order: [], dealerIdx: 0, round: 0, deck: [], discard: [],
     turnIdx: 0, outPlayer: null, lastTurns: [], results: [], phaseEndsAt: null, log: [], winners: [],
     gamesPlayed: 0, createdAt: now, updatedAt: now,
   };
@@ -272,7 +282,7 @@ function deal(r: Room, rng: Rng = Math.random) {
   r.results = [];
   r.phase = "draw";
   r.phaseEndsAt = null;
-  r.lastActionAt = Date.now();
+  r.lastActionAt = r.turnAt = Date.now();
   say(r, [`🃏 ${roundName(r.round)} : ${n} cartes chacun, les ${rankLabel(wildRankForRound(r.round))} sont jokers.`, `🃏 ${roundName(r.round, "en")}: ${n} cards each, ${rankLabelEn(wildRankForRound(r.round))}s are wild.`]);
 }
 
@@ -374,6 +384,7 @@ export function discard(r: Room, playerId: string, cardId: number, goOut = false
   if (r.outPlayer && r.lastTurns.length === 0) return scoreRound(r, now);
   r.turnIdx = (r.turnIdx + 1) % r.order.length;
   r.phase = "draw";
+  r.turnAt = now;
 }
 
 function scoreRound(r: Room, now: number) {
@@ -414,7 +425,28 @@ export function advance(r: Room, now = Date.now(), rng: Rng = Math.random): bool
     botTurn(r, now, rng);
     return true;
   }
+  // joueur trop lent : le jeu joue ce tour pour lui
+  const end = turnEnd(r);
+  if (end !== null && now >= end) {
+    const p = find(r, currentId(r))!;
+    if (!p.away) say(r, [`⏱️ ${p.name} n'a pas joué à temps.`, `⏱️ ${p.name} ran out of time.`]);
+    p.away = true;
+    botTurn(r, now, rng);
+    return true;
+  }
   return false;
+}
+
+/** Fin du temps du joueur qui a la main (null : pas de limite, ou c'est un robot). Salles d'avant les tempos : sans limite. */
+export function turnEnd(r: Room): number | null {
+  if ((r.phase !== "draw" && r.phase !== "discard") || !r.speed || untimed(r)) return null;
+  const p = find(r, currentId(r));
+  return !p || p.bot ? null : (r.turnAt ?? r.lastActionAt ?? 0) + (p.away ? AWAY_MS : turnMs(r, TURN_MS));
+}
+/** Un joueur agit : il n'est plus considéré comme absent. */
+export function back(r: Room, id: string) {
+  const p = find(r, id);
+  if (p) p.away = false;
 }
 
 /** Plus petite pénalité possible après avoir défaussé une carte (et laquelle), en gardant si possible les jokers. */
@@ -519,7 +551,10 @@ export function kick(r: Room, id: string, now = Date.now()) {
   if (idx < r.dealerIdx) r.dealerIdx -= 1;
   if (r.dealerIdx >= r.order.length) r.dealerIdx = 0;
   if (r.turnIdx >= r.order.length) r.turnIdx = 0;
-  if (wasCurrent && (r.phase === "draw" || r.phase === "discard")) r.phase = "draw";
+  if (wasCurrent && (r.phase === "draw" || r.phase === "discard")) {
+    r.phase = "draw";
+    r.turnAt = now;
+  }
   if (r.outPlayer && r.lastTurns.length === 0 && (r.phase === "draw" || r.phase === "discard")) scoreRound(r, now);
 }
 
@@ -539,6 +574,7 @@ export function viewFor(r: Room, viewerId: string | null, admin: boolean) {
     autoStart: r.autoStart,
     rounds: r.rounds,
     solo: !!r.solo,
+    speed: r.speed ?? "libre",
     phase: r.phase,
     round: r.round,
     cardsThisRound: cardsForRound(r.round || 1),
@@ -559,10 +595,12 @@ export function viewFor(r: Room, viewerId: string | null, admin: boolean) {
       scores: p.scores,
       wins: p.wins,
       bot: !!p.bot,
+      away: !!p.away,
       hand: admin ? p.hand : null,
     })),
     results: showResults ? r.results : [],
     phaseEndsAt: r.phaseEndsAt,
+    turnEndsAt: turnEnd(r),
     /** fin de manche : joueurs qui veulent passer l'attente */
     skipVotes: r.phase === "roundEnd" ? (r.skipVotes ?? []) : [],
     /** partie terminée : heure de la nouvelle partie automatique */

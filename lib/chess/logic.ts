@@ -1,6 +1,7 @@
 import { Chess, type Move } from "chess.js";
 import { GameError, randomId } from "../imposter/logic.ts";
 import type { Clock } from "./clock.ts";
+import { CHESS_MINUTES, speedOf, type Speed } from "../timer.ts";
 import { engineMove, levelSettings } from "./engine.ts";
 
 export const levels = ["Facile", "Normal", "Difficile"] as const;
@@ -23,6 +24,8 @@ export type Room = {
   at?: (number | null)[];
   /** salle d'élève : couleur choisie par l'hôte pour la 1re partie (puis les couleurs s'échangent à chaque partie) */
   hostColor?: "w" | "b";
+  /** tempo choisi à la création : temps de chaque joueur pour la partie (salles sans tempo : pas de limite) */
+  speed?: Speed;
 };
 
 /** le robot attend un peu avant de jouer, pour qu'on voie son coup */
@@ -138,6 +141,34 @@ export function robotTurn(r: Room, now: number) {
   return true;
 }
 
+const TIME_UP = "Temps écoulé";
+/** Temps restant de chaque joueur (ms), dans l'ordre blancs, noirs ; null : sans limite. */
+export function timeLeft(r: Room, now = Date.now()): [number, number] | null {
+  const min = r.solo || !r.speed ? null : CHESS_MINUTES[speedOf(r.speed)];
+  if (min === null || r.phase === "lobby" || typeof r.startedAt !== "number") return null;
+  const left: [number, number] = [min * 60_000, min * 60_000];
+  let from = r.startedAt;
+  for (let k = 0; k < r.moves.length + (r.phase === "play" ? 1 : 0); k++) {
+    const to = k < r.moves.length ? r.at?.[k] ?? from : now;
+    left[k % 2] -= Math.max(0, to - from);
+    from = to;
+  }
+  if (r.phase === "end" && r.reason === TIME_UP) left[r.moves.length % 2] = 0;
+  return [Math.max(0, left[0]), Math.max(0, left[1])];
+}
+
+/** Temps écoulé : l'adversaire gagne ; partie nulle s'il ne lui reste que son roi. */
+export function flagFall(r: Room, now: number) {
+  const turn = r.moves.length % 2;
+  if (r.phase !== "play" || (timeLeft(r, now)?.[turn] ?? 1) > 0) return false;
+  const rival = turn ? "PNBRQ" : "pnbrq"; // aux blancs de jouer : pièces des noirs en minuscules
+  r.phase = "end";
+  r.winner = [...r.fen.split(" ")[0]].some((x) => rival.includes(x)) ? r.players[1 - turn].id : null;
+  r.reason = TIME_UP;
+  r.drawOffer = null;
+  return true;
+}
+
 export function resign(r: Room, id: string) {
   if (r.phase !== "play" || !r.players.some(p => p.id === id)) throw new GameError("Partie inactive.");
   r.phase = "end";
@@ -182,7 +213,8 @@ export function view(r: Room, id: string | null) {
     botIn: r.botAt && r.phase === "play" ? Math.max(0, r.botAt - Date.now()) : null, elo: r.elo ?? null,
     drawOffer: r.phase === "play" ? r.drawOffer ?? null : null,
     /** temps de chaque joueur, ajouté par la route (lib/chess/clock.ts) */
-    clock: null as Clock | null };
+    clock: null as Clock | null,
+    speed: r.speed ?? ("libre" as Speed), left: timeLeft(r) };
 }
 export type RoomView = ReturnType<typeof view>;
 

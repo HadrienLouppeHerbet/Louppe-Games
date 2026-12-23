@@ -53,7 +53,7 @@ export function PresidentRules() {
       <p>{t("Dès la 2e manche, le dernier donne ses 2 meilleures cartes au président, qui lui en rend 2 de son choix. À 4 joueurs ou plus, le vice-dernier et le vice-président échangent 1 carte. Puis le dernier commence.", "From round 2, the last player gives their 2 best cards to the president, who gives back any 2. With 4 players or more, the second to last and the vice president swap 1 card. Then the last player starts.")}</p>
       <h3>🏆 {t("Les points", "The points")}</h3>
       <p>{t("À chaque manche, tu gagnes 1 point par joueur que tu as battu. Le plus de points à la fin gagne.", "Each round, you earn 1 point per player you beat. The most points at the end wins.")}</p>
-      <p className="small muted">{t("Tu as 25 secondes pour jouer. Si tu ne peux rien poser, tu passes tout seul.", "You have 25 seconds to play. If you can't play anything, you pass automatically.")}</p>
+      <p className="small muted">{t("Le temps pour jouer dépend du tempo de la salle ; contre les robots, il n'y a pas de limite. Si tu ne peux rien poser, tu passes tout seul.", "Your time to play depends on the room's pace; against robots there is no limit. If you can't play anything, you pass automatically.")}</p>
     </>
   );
 }

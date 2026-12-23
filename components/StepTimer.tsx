@@ -1,34 +1,24 @@
 "use client";
 /**
  * Chrono des étapes (Rural Empire, Le Dernier Wagon) : temps restant pour tous ; pour l'hôte de la salle
- * (ou le formateur) : pause, + 30 s, passer l'étape et rythme (lent, normal, rapide).
+ * (ou le formateur) : pause, + 30 s, passer l'étape. Le tempo, choisi à la création, est verrouillé.
  */
 import { useEffect, useState } from "react";
 import { useLang } from "@/lib/i18n";
-import { SPEED_IDS, SPEEDS, type Speed, type TimerView } from "@/lib/timer";
+import { TempoBadge } from "@/components/Tempo";
+import type { Speed, TimerView } from "@/lib/timer";
 
 const mmss = (ms: number) => {
   const s = Math.max(0, Math.ceil(ms / 1000));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 };
 
-export function SpeedSelect({ value, onChange, disabled }: { value: Speed; onChange: (v: Speed) => void; disabled?: boolean }) {
-  const { t } = useLang();
-  return (
-    <label className="row small" style={{ gap: 6 }}>
-      ⏱ {t("Rythme du chrono", "Timer pace")}
-      <select value={value} disabled={disabled} onChange={(e) => onChange(e.target.value as Speed)}>
-        {SPEED_IDS.map((s) => <option key={s} value={s}>{t(SPEEDS[s].label, SPEEDS[s].en)}</option>)}
-      </select>
-    </label>
-  );
-}
-
-export function StepTimer({ timer, serverNow, speed, lobby, canManage, act, skipLabel }: {
+export function StepTimer({ slug, timer, serverNow, speed, lobby, canManage, act, skipLabel }: {
+  slug: string;
   timer: TimerView;
   serverNow: number;
   speed: Speed;
-  /** salle d'attente : seulement le choix du rythme */
+  /** salle d'attente : seulement le tempo choisi */
   lobby: boolean;
   canManage: boolean;
   act: (b: Record<string, unknown>) => Promise<void>;
@@ -56,16 +46,7 @@ export function StepTimer({ timer, serverNow, speed, lobby, canManage, act, skip
     }
   }
 
-  if (lobby) {
-    if (!canManage) return <div className="small muted center">⏱ {t("Chrono des étapes", "Step timer")} : {t(SPEEDS[speed].label, SPEEDS[speed].en)}</div>;
-    return (
-      <div className="card row between" style={{ padding: 12 }}>
-        <SpeedSelect value={speed} disabled={busy} onChange={(v) => run({ action: "speed", speed: v })} />
-        <span className="small muted">{t("Chaque étape a un temps limité ; à la fin, on passe à la suivante.", "Each step is timed; when time is up, the next one starts.")}</span>
-        {err && <div className="error">{err}</div>}
-      </div>
-    );
-  }
+  if (lobby) return <TempoBadge slug={slug} speed={speed} />;
   if (!timer) return null;
   const left = timer.endsAt !== null ? timer.endsAt - (now + offset) : timer.left ?? 0;
   const ratio = Math.max(0, Math.min(1, left / timer.total));
@@ -85,7 +66,6 @@ export function StepTimer({ timer, serverNow, speed, lobby, canManage, act, skip
             )}
             <button className="btn ghost small" disabled={busy} onClick={() => run({ action: "timerAdd" })}>+30 s</button>
             <button className="btn secondary small" disabled={busy} onClick={() => run({ action: "timerSkip" })}>⏭ {skipLabel ?? t("Étape suivante", "Next step")}</button>
-            <SpeedSelect value={speed} disabled={busy} onChange={(v) => run({ action: "speed", speed: v })} />
           </span>
         )}
       </div>

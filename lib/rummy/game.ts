@@ -1,7 +1,7 @@
 import type { GameDef } from "../gameApi.ts";
 import { placesBy } from "../history.ts";
 import { createRepo } from "../rooms.ts";
-import { advance, replaySolo, backToLobby, createRoom, discard, draw, join, kick, leave, nextRound, startGame, summarize, viewFor, voteSkip, type Room } from "./logic.ts";
+import { advance, back, replaySolo, backToLobby, createRoom, discard, draw, join, kick, leave, nextRound, startGame, summarize, viewFor, voteSkip, type Room } from "./logic.ts";
 
 export const repo = createRepo<Room>(
   "rummy",
@@ -15,14 +15,14 @@ export const repo = createRepo<Room>(
 export const rummyGame: GameDef<Room> = {
   repo,
   defaultName: "Table",
-  create: (b, name) => createRoom({ name, maxPlayers: Number(b.maxPlayers), autoStart: b.autoStart !== false, rounds: Number(b.rounds) || undefined }),
+  create: (b, name) => createRoom({ name, speed: b.speed, maxPlayers: Number(b.maxPlayers), autoStart: b.autoStart !== false, rounds: Number(b.rounds) || undefined }),
   summarize,
   view: viewFor,
   join: (r, name) => join(r, name),
   leave,
   playerActions: {
-    draw: (r, pid, b) => draw(r, pid, b.from === "discard" ? "discard" : "deck"),
-    discard: (r, pid, b) => discard(r, pid, Number(b.card), b.goOut === true, Date.now(), Array.isArray(b.order) ? b.order.map(Number) : []),
+    draw: (r, pid, b) => (back(r, pid), draw(r, pid, b.from === "discard" ? "discard" : "deck")),
+    discard: (r, pid, b) => (back(r, pid), discard(r, pid, Number(b.card), b.goOut === true, Date.now(), Array.isArray(b.order) ? b.order.map(Number) : [])),
     replay: (r, pid) => replaySolo(r, pid),
     skip: (r, pid) => voteSkip(r, pid),
   },

@@ -8,6 +8,8 @@ import { api, saveCreds, useSession, type Session } from "@/lib/client";
 import { DEFAULT_AVATAR } from "@/lib/avatar/avatar";
 import { useLang } from "@/lib/i18n";
 import { TOTAL_ROUNDS } from "@/lib/rummy/logic";
+import { TempoPick } from "@/components/Tempo";
+import type { Speed } from "@/lib/timer";
 
 export default function RummyRooms() {
   const { t } = useLang();
@@ -47,6 +49,7 @@ function CreateTable({ join }: { join: (room: { id: string }) => Promise<void> }
   const { session } = useSession();
   const [seats, setSeats] = useState(4);
   const [rounds, setRounds] = useState(TOTAL_ROUNDS);
+  const [speed, setSpeed] = useState<Speed>("normal");
   const [auto, setAuto] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -57,7 +60,7 @@ function CreateTable({ join }: { join: (room: { id: string }) => Promise<void> }
     setErr(null);
     setBusy(true);
     try {
-      const res = await api<{ rooms: { id: string }[] }>("/api/rummy/rooms", { body: { maxPlayers: seats, rounds, autoStart: auto, asPlayer: true } });
+      const res = await api<{ rooms: { id: string }[] }>("/api/rummy/rooms", { body: { maxPlayers: seats, rounds, speed, autoStart: auto, asPlayer: true } });
       await join(res.rooms[0]);
     } catch (e) {
       setErr((e as Error).message);
@@ -95,6 +98,7 @@ function CreateTable({ join }: { join: (room: { id: string }) => Promise<void> }
         )}
       </div>
       <DurationPick rounds={rounds} setRounds={setRounds} />
+      <TempoPick slug="rummy" value={speed} onChange={setSpeed} />
       <label className="ct-toggle">
         <span>{t("Lancer dès que la table est pleine", "Start as soon as the table is full")}</span>
         <input type="checkbox" role="switch" checked={auto} onChange={(e) => setAuto(e.target.checked)} />

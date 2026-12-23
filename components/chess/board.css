@@ -139,3 +139,4 @@
 .ch-replay-moves button.active{background:#ffdb91;color:#2a1a05}
 /* échiquier un peu plus petit que pendant une partie : boutons et échiquier visibles ensemble */
 .ch-replay + .ch-table{width:min(100%,56svh,690px);margin-top:14px}
+.ch-left { justify-self: start; padding: 1px 10px; border-radius: 999px; background: #0b1a38; color: #fff; font-variant-numeric: tabular-nums; } .ch-left.run { background: #ffd43b; color: #2b2000; } .ch-left.low { background: #c92a2a; color: #fff; }

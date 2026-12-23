@@ -23,7 +23,7 @@ export default function TarotRooms() {
 /** Durée d'une partie : le nombre de vies de chacun au départ. */
 function LivesPick({ lives, setLives }: { lives: number; setLives: (n: number) => void }) {
   const { t } = useLang();
-  const options: [number, string, string][] = [[3, t("Rapide", "Quick"), t("3 vies", "3 lives")], [5, t("Normale", "Normal"), t("5 vies · 10 min max", "5 lives · 10 min max")]];
+  const options: [number, string, string][] = [[3, t("Rapide", "Quick"), t("3 vies", "3 lives")], [5, t("Normale", "Normal"), t("5 vies", "5 lives")]];
   return (
     <div className="rl-duo rl-modes" role="radiogroup" aria-label={t("Durée", "Length")}>
       {options.map(([n, label, sub]) => (

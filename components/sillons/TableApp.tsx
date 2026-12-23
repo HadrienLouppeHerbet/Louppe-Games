@@ -177,7 +177,10 @@ export function SillonsTableApp({ room, act }: { room: RoomView; act: Act }) {
         {errBox}
         <p className={`si-status ${myTurn || atk?.target === me.id ? "mine" : ""}`} role="status"><span>{status}</span>{(myTurn || atk) && left !== null && <b className={left <= 8 && !atk ? "low" : ""}>{left} s</b>}</p>
         {me.riposte ? (
-          <button className="si-btn flash" disabled={busy} onClick={() => run({ action: "riposte" })}>⚡ {t("Riposte !", "Counter!")}</button>
+          <div className="si-btns">
+            {room.phaseEndsAt === null && <button className="si-btn light" disabled={busy} onClick={() => run({ action: "letPass" })}>{t("Laisser passer", "Let it pass")}</button>}
+            <button className="si-btn flash" disabled={busy} onClick={() => run({ action: "riposte" })}>⚡ {t("Riposte !", "Counter!")}</button>
+          </div>
         ) : (
           <div className="si-btns">
             {myTurn ? (

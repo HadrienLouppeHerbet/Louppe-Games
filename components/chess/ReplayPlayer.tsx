@@ -59,7 +59,7 @@ export default function ReplayPlayer({ game }: { game: ReplayGame }) {
     phase: end ? "end" : "play", maxPlayers: 2, autoStart: false, solo: false, host: null, hostColor: null,
     moves: game.moves.slice(0, ply), last: all[ply].last, fen: all[ply].fen,
     winner: end ? game.winner : null, reason: end ? game.reason : "", gamesPlayed: 1,
-    botIn: null, elo: null, drawOffer: null, clock: null,
+    botIn: null, elo: null, drawOffer: null, clock: null, speed: "libre", left: null,
   };
 
   return (
