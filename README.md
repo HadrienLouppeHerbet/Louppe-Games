@@ -69,7 +69,7 @@ Le formateur peut le remplacer.
 - Une carte de moins à chaque manche ; à 1 carte, on voit celle des autres, pas la sienne.
 
 ### 🏔️ Terres d'Alpage
-- Mise en place : chacun pose 2 hameaux et 2 chemins sur un plateau tiré au hasard.
+- Mise en place : chacun pose 2 hameaux et 2 chemins sur un plateau tiré au hasard, numéros cachés ; ils sont dévoilés ensuite.
 - À son tour : lancer les dés (les terrains du numéro tiré produisent), échanger, construire chemins, hameaux, villages, ou acheter une carte.
 - Un 7 : plus de 7 ressources en main = on en rend la moitié ; on déplace le loup, qui bloque un terrain, et on vole une ressource.
 - Bonus de 2 points : le plus long sentier (5 chemins au moins) et la plus grande meute (3 chiens de berger au moins).

@@ -57,15 +57,15 @@ export function AlpageBoard({ room, lit: roll, mode, spots, picked, onPick }: { 
         const lit = !!roll && tile.n === roll && room.wolf !== h;
         return (
           <g key={h}>
-            <title>{TERRAIN[tile.t][lang === "fr" ? 0 : 1]}{tile.n ? ` · ${tile.n}` : ""}</title>
+            <title>{TERRAIN[tile.t][lang === "fr" ? 0 : 1]}{tile.t !== BARE && !tile.n ? t(" · numéro caché", " · hidden number") : ""}{tile.n ? ` · ${tile.n}` : ""}</title>
             <polygon points={hexPoints(h, 0.965)} fill={LAND[tile.t]} />
             <image href={`/alpage/terrain-${tile.t}.webp`} x={x - 1} y={y - 1} width="2" height="2" preserveAspectRatio="xMidYMid slice" clipPath={`url(#al-h${h})`} />
             <polygon points={hexPoints(h, 0.95)} fill="none" stroke={lit ? "#ffe066" : "rgba(40,25,10,.45)"} strokeWidth={lit ? 0.11 : 0.04} />
             {tile.t !== BARE && (
-              <g className={tile.n === 6 || tile.n === 8 ? "al-num hot" : "al-num"}>
+              <g key={tile.n ? "n" : "caché"} style={{ animationDelay: `${h * 45}ms` }} className={`al-num ${tile.n === 6 || tile.n === 8 ? "hot" : tile.n ? "" : "off"}`}>
                 <circle cx={x} cy={y + 0.3} r=".33" />
-                <text x={x} y={y + 0.4}>{tile.n}</text>
-                {Array.from({ length: pips(tile.n) }, (_, i) => <circle key={i} className="pip" cx={x + (i - (pips(tile.n) - 1) / 2) * 0.09} cy={y + 0.51} r=".03" />)}
+                <text x={x} y={y + (tile.n ? 0.4 : 0.43)}>{tile.n || "?"}</text>
+                {tile.n > 0 && Array.from({ length: pips(tile.n) }, (_, i) => <circle key={i} className="pip" cx={x + (i - (pips(tile.n) - 1) / 2) * 0.09} cy={y + 0.51} r=".03" />)}
               </g>
             )}
             {room.wolf === h && <image className="al-piece" href="/alpage/loup.webp" x={x - 0.5} y={y - 0.85} width="1" height="1" />}

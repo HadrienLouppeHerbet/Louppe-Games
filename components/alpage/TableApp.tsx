@@ -163,7 +163,7 @@ export function AlpageTableApp({ room, act }: { room: RoomView; act: Act }) {
     owe ? t(`Le loup ! Rends ${owe} ressources.`, `The wolf! Give back ${owe} resources.`)
     : room.phase === "discard" ? t("On attend ceux qui rendent des ressources…", "Waiting for players to give back resources…")
     : !myTurn ? last
-    : room.phase === "setupHouse" ? t("Pose un hameau sur un carrefour.", "Place a hamlet on a crossroads.")
+    : room.phase === "setupHouse" ? t("Pose un hameau. Les numéros sont cachés !", "Place a hamlet. The numbers are hidden!")
     : room.phase === "setupRoad" ? t("Pose un chemin à côté.", "Place a path next to it.")
     : room.phase === "roll" ? t("Lance les dés !", "Roll the dice!")
     : room.phase === "wolf" ? t("Choisis où envoyer le loup.", "Choose where to send the wolf.")

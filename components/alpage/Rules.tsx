@@ -28,6 +28,8 @@ export function AlpageRules() {
     <>
       <h3>🎯 {t("Le but", "The goal")}</h3>
       <p>{t("Être le premier à avoir 10 points (ou 8 en partie courte) pendant ton tour.", "Be the first to reach 10 points (or 8 in a short game) during your turn.")}</p>
+      <h3>❓ {t("Le début : numéros cachés", "The start: hidden numbers")}</h3>
+      <p>{t("Chacun pose 2 hameaux et 2 chemins sans voir les numéros des terrains. Ils sont dévoilés quand tout le monde a fini : à toi de miser sur les bonnes ressources et les pontons !", "Everyone places 2 hamlets and 2 paths without seeing the tile numbers. They are revealed when everyone is done: bet on the right resources and piers!")}</p>
       <h3>🔁 {t("Ton tour", "Your turn")}</h3>
       <ol>
         <li>{t("Lance les dés : chaque terrain du numéro tiré donne une ressource à ceux qui ont un hameau à côté (2 pour un village).", "Roll the dice: every tile with that number gives one resource to each hamlet next to it (2 for a village).")}</li>

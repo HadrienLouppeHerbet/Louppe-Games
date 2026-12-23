@@ -43,6 +43,9 @@ body:has(.al-app) .chat-panel { top: calc(58px + env(safe-area-inset-top, 0px));
 .al-num circle { fill: #fff6e0; stroke: #2b1d10; stroke-width: .03; }
 .al-num text { font: 900 .36px var(--font-nunito), sans-serif; fill: #2b1d10; text-anchor: middle; }
 .al-num .pip { fill: #2b1d10; stroke: none; }
+.al-num { transform-box: fill-box; transform-origin: center; animation: al-reveal .45s ease-out backwards; }
+.al-num.off { animation: none; } .al-num.off circle { fill: #4a5a66; } .al-num.off text { fill: #fff6e0; font-size: .44px; }
+@keyframes al-reveal { from { transform: scaleX(0); } 60% { transform: scale(1.25); } }
 .al-num.hot text, .al-num.hot .pip { fill: #c92a2a; }
 .al-piece { filter: drop-shadow(0 .04px .04px rgba(0, 0, 0, .55)); }
 .al-spot { cursor: pointer; outline: none; }
@@ -127,4 +130,4 @@ body:has(.al-app) .chat-panel { top: calc(58px + env(safe-area-inset-top, 0px));
   .al-players { grid-template-columns: 1fr 1fr !important; }
   .al-foot { border-radius: 16px 0 0 0; overflow: auto; }
 }
-@media (prefers-reduced-motion: reduce) { .al-hint { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .al-hint, .al-num { animation: none; } }

@@ -2,6 +2,7 @@
  * « Terres d'Alpage » — jeu de plateau : récolter, échanger, construire chemins, hameaux et villages.
  * Mécaniques classiques du genre (dés, terrains à 6 côtés, échanges) ; nom, textes et dessins originaux.
  *
+ *  - Les numéros des terrains restent cachés pendant la mise en place (jamais envoyés, et les robots ne les regardent pas).
  *  - Mise en place : chacun pose un hameau et un chemin, puis un second dans l'ordre inverse (qui donne ses premières ressources).
  *  - À son tour : lancer les dés (chaque terrain du numéro tiré produit), puis échanger et construire librement.
  *  - Un 7 : ceux qui ont plus de 7 ressources en rendent la moitié, puis on déplace le loup (il bloque un terrain) et on vole une ressource.
@@ -379,6 +380,7 @@ function nextSetup(r: Room, now: number) {
     r.turnIdx = 0;
     r.turn = 1;
     r.phase = "roll";
+    say(r, "🔢 Les numéros des terrains sont dévoilés !", "🔢 The tile numbers are revealed!");
   } else {
     r.turnIdx = r.setup < n ? r.setup : 2 * n - 1 - r.setup;
     r.phase = "setupHouse";
@@ -634,11 +636,13 @@ export function endTurn(r: Room, id: string, now = Date.now()) {
 
 /* ------------------------ temps et joueurs virtuels ------------------------ */
 
+/** mise en place : les numéros sont encore cachés */
+export const hiddenNumbers = (r: Pick<Room, "phase">) => r.phase === "setupHouse" || r.phase === "setupRoad";
 const pips = (n: number) => (n ? 6 - Math.abs(7 - n) : 0);
 const spotValue = (r: Room, p: Player, v: number) => {
   const have = new Set([...p.houses, ...p.cities].flatMap((w) => VERTS[w].hexes.map((h) => r.tiles[h].t)));
   const kinds = new Set(VERTS[v].hexes.map((h) => r.tiles[h].t).filter((t) => t !== BARE));
-  return VERTS[v].hexes.reduce((s, h) => s + pips(r.tiles[h].n), 0) + [...kinds].reduce((s, t) => s + (have.has(t) ? 0.3 : 1.2), 0) + (r.ports.some(({ e }) => EDGES[e].a === v || EDGES[e].b === v) ? 0.8 : 0);
+  return (hiddenNumbers(r) ? 0 : VERTS[v].hexes.reduce((s, h) => s + pips(r.tiles[h].n), 0)) + [...kinds].reduce((s, t) => s + (have.has(t) ? 0.3 : 1.2), 0) + (r.ports.some(({ e }) => EDGES[e].a === v || EDGES[e].b === v) ? 0.8 : 0);
 };
 const best = <T>(list: T[], f: (x: T) => number): T | undefined => list.reduce<{ x?: T; s: number }>((a, x) => { const s = f(x); return s > a.s ? { x, s } : a; }, { s: -Infinity }).x;
 
@@ -814,7 +818,8 @@ export function viewFor(r: Room, viewerId: string | null, admin: boolean) {
   return {
     id: r.id, name: r.name, maxPlayers: r.maxPlayers, autoStart: r.autoStart, target: r.target, minutes: r.minutes, fill: r.fill, solo: !!r.solo,
     phase: r.phase, turn: r.turn, current: cur, order: r.order,
-    tiles: r.tiles, ports: r.ports, wolf: r.wolf, bank: r.bank, deck: r.deck.length,
+    /** n = 0 : pas de numéro, ou numéro encore caché */
+    tiles: hiddenNumbers(r) ? r.tiles.map((x) => ({ t: x.t, n: 0 })) : r.tiles, ports: r.ports, wolf: r.wolf, bank: r.bank, deck: r.deck.length,
     dice: r.dice, rolls: r.rolls ?? 0, rolled: r.rolledTurn === r.turn, gains: r.gains, flows: r.flows ?? [], owe: r.phase === "discard" ? r.owe : {}, freeRoads: r.freeRoads, offer: r.offer, longest: r.longest, pack: r.pack,
     actBy: r.actBy, deadline: r.deadline, timeUp: !!r.timeUp,
     players: r.players.map((p, i) => ({

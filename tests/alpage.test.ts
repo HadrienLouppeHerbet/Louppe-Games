@@ -329,3 +329,19 @@ test("solo et salle complétée par des robots", () => {
   startGame(r);
   assert.equal(r.players.length, 4);
 });
+
+test("numéros cachés pendant la mise en place, même pour les robots, puis dévoilés", () => {
+  const r = table(3, 5, false);
+  for (const admin of [false, true]) assert.ok(viewFor(r, r.order[0], admin).tiles.every((t) => t.n === 0));
+  // un robot choisit pareil quels que soient les numéros
+  const spots = [1, 2].map((k) => {
+    const c = structuredClone(r);
+    c.players.forEach((p) => (p.bot = true));
+    if (k === 2) c.tiles.forEach((t) => { if (t.n) t.n = 14 - t.n === 7 ? 2 : (t.n % 5) + 2; });
+    while (c.phase.startsWith("setup")) advance(c, c.lastActionAt + 5000, seeded(1));
+    return c.players.map((p) => [p.houses, p.roads]);
+  });
+  assert.deepEqual(spots[0], spots[1]);
+  const done = table(3, 5);
+  assert.deepEqual(viewFor(done, done.order[0], false).tiles, done.tiles);
+});

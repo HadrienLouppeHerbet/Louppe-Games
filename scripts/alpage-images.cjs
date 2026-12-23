@@ -5,7 +5,7 @@
  *   terrains.png (3 × 2 carrés, bandes blanches) → public/alpage/terrain-0…5.webp
  *   icones.png   (4 × 3 dessins, fond blanc)     → ressources, loup, cartes
  *   pieces.png   (4 × 3 dessins, fond vert)      → hameau-0…3, village-0…3, chemin-0…3
- *   fond.png → public/alpage/fond.webp ; accueil.png → public/games/alpage.webp
+ *   fond.png → public/alpage/fond.webp ; accueil-2.png (fond magenta) → public/games/alpage.webp, 560 × 560 comme les autres jeux
  * Chaque dessin est retrouvé par ses pixels reliés, puis rangé dans la case où est son centre.
  */
 const fs = require("node:fs");
@@ -112,13 +112,34 @@ async function terrains() {
   console.log("terrains.png → terrain-0…5");
 }
 
+/** Image du jeu : le magenta relié au bord part ; sur le contour, on retire la teinte rose. */
+async function accueil() {
+  const { data, info: { width: w, height: h } } = await read("accueil-2.png");
+  const n = w * h, rgba = Buffer.alloc(n * 4), bg = new Uint8Array(n), stack = [];
+  const pink = (i) => Math.min(data[i * 3], data[i * 3 + 2]) - data[i * 3 + 1];
+  const push = (i) => { if (!bg[i] && pink(i) > 150) { bg[i] = 1; stack.push(i); } };
+  for (let i = 0; i < n; i++) if (i < w || i >= n - w || i % w === 0 || i % w === w - 1) push(i);
+  while (stack.length) around(stack.pop(), w, n).forEach(push);
+  // les pixels mélangés au fond, jusqu'à 4 pixels du bord
+  let edge = [...bg.keys()].filter((i) => bg[i]);
+  const near = new Uint8Array(n);
+  for (let k = 0; k < 4; k++) edge = edge.flatMap((i) => around(i, w, n).filter((j) => !bg[j] && !near[j] && (near[j] = 1)));
+  for (let i = 0; i < n; i++) {
+    const p = near[i] ? Math.max(0, pink(i)) : 0, a = bg[i] ? 0 : 1 - p / 255;
+    // couleur d'origine = pixel moins la part de magenta
+    for (const c of [0, 1, 2]) rgba[i * 4 + c] = a ? Math.max(0, Math.min(255, Math.round((data[i * 3 + c] - (c === 1 ? 0 : 255 * (1 - a))) / a))) : 0;
+    rgba[i * 4 + 3] = Math.round(a * 255);
+  }
+  const cut = await sharp(rgba, { raw: { width: w, height: h, channels: 4 } }).png().toBuffer();
+  await sharp(cut).trim({ threshold: 1 }).resize(560, 560, { fit: "contain", background: "#0000" }).webp({ quality: 88 }).toFile(path.join(PUB, "games", "alpage.webp"));
+}
+
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
   await terrains();
   await sheet("icones.png", ICONS, false);
   await sheet("pieces.png", PIECES, true);
   await sharp(path.join(SRC, "fond.png")).webp({ quality: 80 }).toFile(path.join(OUT, "fond.webp"));
-  await sharp(path.join(SRC, "accueil.png")).resize(840, 560, { fit: "cover" })
-    .composite([{ input: Buffer.from('<svg width="840" height="560"><rect width="840" height="560" rx="120"/></svg>'), blend: "dest-in" }]).webp({ quality: 84 }).toFile(path.join(PUB, "games", "alpage.webp"));
+  await accueil();
   console.log("fond, accueil : faits");
 })().catch((e) => { console.error(e.message); process.exit(1); });
