@@ -1,4 +1,13 @@
 /** Catalogue des jeux de la plateforme. Ajouter les nouveaux jeux ici. */
+/** Rayons du menu (accueil des élèves et espace formateur). */
+export type Category = "cartes" | "plateau" | "ambiance" | "action";
+export const CATEGORIES: { key: Category; emoji: string; fr: string; en: string }[] = [
+  { key: "cartes", emoji: "🃏", fr: "Cartes", en: "Cards" },
+  { key: "plateau", emoji: "🎲", fr: "Plateau", en: "Board" },
+  { key: "ambiance", emoji: "🎭", fr: "Ambiance", en: "Party" },
+  { key: "action", emoji: "🏃", fr: "Action", en: "Action" },
+];
+
 export type GameInfo = {
   slug: string;
   name: string;
@@ -11,6 +20,12 @@ export type GameInfo = {
   image?: string;
   /** jeu solo sans salles (Dog Shepherd) : l'espace formateur montre son classement au lieu des salles */
   solo?: boolean;
+  /** rayon du menu */
+  category: Category;
+  /** nombre de joueurs, à plusieurs */
+  players: [number, number];
+  /** un élève peut y jouer sans les autres (robots, ou jeu solo) */
+  alone?: boolean;
   /** textes anglais (l'interface élève est en anglais par défaut) */
   en: { name: string; subject: string; description: string; short: string };
 };
@@ -18,6 +33,7 @@ export type GameInfo = {
 export const GAMES: GameInfo[] = [
   {
     slug: "imposter",
+    category: "ambiance", players: [3, 8],
     name: "L'Imposteur",
     subject: "Anglais",
     description:
@@ -34,6 +50,7 @@ export const GAMES: GameInfo[] = [
   },
   {
     slug: "werewolf",
+    category: "ambiance", players: [5, 20],
     name: "Loup-Garou",
     subject: "Jeu de rôle",
     description:
@@ -50,6 +67,7 @@ export const GAMES: GameInfo[] = [
   },
   {
     slug: "train",
+    category: "plateau", players: [3, 20], alone: true,
     name: "Le Dernier Wagon",
     subject: "Stratégie",
     description:
@@ -66,6 +84,7 @@ export const GAMES: GameInfo[] = [
   },
   {
     slug: "rummy",
+    category: "cartes", players: [2, 7], alone: true,
     name: "Five Crowns",
     subject: "Calcul",
     description:
@@ -81,7 +100,25 @@ export const GAMES: GameInfo[] = [
     },
   },
   {
+    slug: "president",
+    category: "cartes", players: [3, 7], alone: true,
+    name: "Président",
+    subject: "Stratégie",
+    description:
+      "Débarrasse-toi de toutes tes cartes avant les autres pour devenir président. À la manche suivante, le dernier te donne ses deux meilleures cartes… sauf si une révolution renverse tout !",
+    short: "Vide ta main le premier et deviens président !",
+    emoji: "🎩",
+    image: "/games/president.webp",
+    en: {
+      name: "President",
+      subject: "Strategy",
+      description: "Get rid of all your cards before the others to become president. Next round, the last player gives you their two best cards… unless a revolution turns everything upside down!",
+      short: "Empty your hand first and become president!",
+    },
+  },
+  {
     slug: "tarot",
+    category: "cartes", players: [2, 7], alone: true,
     name: "Tarot africain",
     subject: "Calcul",
     description:
@@ -98,6 +135,7 @@ export const GAMES: GameInfo[] = [
   },
   {
     slug: "alpage",
+    category: "plateau", players: [2, 4], alone: true,
     name: "Terres d'Alpage",
     subject: "Stratégie",
     description:
@@ -114,6 +152,7 @@ export const GAMES: GameInfo[] = [
   },
   {
     slug: "rural",
+    category: "plateau", players: [2, 30],
     name: "Rural Empire",
     subject: "Histoire-Géo",
     description:
@@ -130,6 +169,7 @@ export const GAMES: GameInfo[] = [
   },
   {
     slug: "chess",
+    category: "plateau", players: [2, 2], alone: true,
     name: "Échecs", subject: "Stratégie", emoji: "♟️", image: "/games/chess.webp",
     short: "Protège ton roi lion et fais échec et mat !",
     description: "Défie un camarade ou affronte un robot sur un échiquier peuplé d’animaux.",
@@ -138,6 +178,7 @@ export const GAMES: GameInfo[] = [
   },
   {
     slug: "dog-shepherd",
+    category: "action", players: [2, 4], alone: true,
     name: "Dog Shepherd",
     subject: "Adresse",
     description:
@@ -162,6 +203,7 @@ export const SOON_GAMES: GameInfo[] = [];
 export const LIVE_GAMES: GameInfo[] = [
   {
     slug: "tag-tag",
+    category: "action", players: [2, 12], alone: true,
     name: "Tag-Tag",
     subject: "Poursuite",
     description: "Le jeu du chat : attrape les fuyards… ou échappe au chat !",

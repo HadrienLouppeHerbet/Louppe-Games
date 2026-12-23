@@ -24,6 +24,7 @@ Les durées sont des ordres de grandeur, au rythme « normal » des chronos.
 | 🤠 Le Dernier Wagon | Stratégie | 3 à 7 (jusqu'à 20) | 15 à 30 min |
 | 👑 Five Crowns | Calcul | 2 à 7 | 15 min (5 manches) · 45 min (11 manches) |
 | 🃏 Tarot africain | Calcul | 2 à 7, ou seul contre des robots | 10 min au plus |
+| 🎩 Président | Stratégie | 3 à 7, robots possibles, ou seul contre 3 robots | ~4 min par manche (3, 5 ou 8) |
 | 🏔️ Terres d'Alpage | Stratégie | 2 à 4, robots possibles, ou seul contre 2 robots | 45 min à 1 h (limite réglable) |
 | 🚜 Rural Empire | Histoire-Géo | 2 à 30, en équipes | ~9 min par année : 75 min pour 8 ans |
 | ♟️ Échecs | Stratégie | 2, ou seul contre un robot | 10 à 30 min |
@@ -67,6 +68,13 @@ Le formateur peut le remplacer.
 - Chacun annonce combien de plis il va faire ; le dernier à parler n'a pas le droit de faire tomber le total juste.
 - L'écart entre l'annonce et les plis faits = vies perdues. Le dernier en vie gagne, ou le plus de vies au bout de 10 minutes.
 - Une carte de moins à chaque manche ; à 1 carte, on voit celle des autres, pas la sienne.
+
+### 🎩 Président
+- 52 cartes, du 3 (faible) au 2 (fort). Vider sa main le premier = président.
+- On pose 1 à 4 cartes de même valeur ; les autres posent autant de cartes, de force égale ou supérieure, ou passent jusqu'au tas suivant.
+- Le 2 ferme le tas. Quatre cartes identiques d'un coup : révolution, l'ordre s'inverse jusqu'à la fin de la manche.
+- Dès la 2e manche : le dernier donne ses 2 meilleures cartes au président, qui en rend 2 au choix (1 entre les « vice », à partir de 4 joueurs) ; le dernier commence.
+- 1 point par joueur battu à chaque manche ; le plus de points gagne. 25 s par coup.
 
 ### 🏔️ Terres d'Alpage
 - Mise en place : chacun pose 2 hameaux et 2 chemins sur un plateau tiré au hasard, numéros cachés ; ils sont dévoilés ensuite.

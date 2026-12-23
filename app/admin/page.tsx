@@ -5,16 +5,16 @@
  * Flèches du clavier, molette, boutons ‹ › ou clic sur un jeu pour changer ; le dernier jeu choisi est retenu.
  */
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import AdminGate from "@/components/AdminGate";
 import SiteQr from "@/components/SiteQr";
-import { GAMES, SOON_GAMES, LIVE_GAMES } from "@/lib/games";
+import { CATEGORIES, GAMES, SOON_GAMES, LIVE_GAMES, type Category } from "@/lib/games";
 import { api, useSession } from "@/lib/client";
 
 const LAST_KEY = "admin-carrousel";
 
 /** Jeux jouables, jeux en direct (Tag-Tag), puis jeux en cours de développement (affichés, mais sans salles à gérer). */
-const ALL = [...GAMES, ...LIVE_GAMES, ...SOON_GAMES];
+const EVERY = [...GAMES, ...LIVE_GAMES, ...SOON_GAMES];
 const isDev = (slug: string) => SOON_GAMES.some((g) => g.slug === slug);
 const isLive = (slug: string) => LIVE_GAMES.some((g) => g.slug === slug);
 
@@ -52,11 +52,14 @@ export default function AdminHome() {
   const { session } = useSession();
   const stats = useStats();
   const [active, setActive] = useState(0);
+  const [cat, setCat] = useState<Category | null>(null);
+  /** jeux du rayon choisi */
+  const ALL = useMemo(() => EVERY.filter((g) => !cat || g.category === cat), [cat]);
   const n = ALL.length;
 
   useEffect(() => {
     try {
-      const i = ALL.findIndex((g) => g.slug === localStorage.getItem(LAST_KEY));
+      const i = EVERY.findIndex((g) => g.slug === localStorage.getItem(LAST_KEY));
       if (i > 0) setActive(i);
     } catch {}
   }, []);
@@ -69,7 +72,7 @@ export default function AdminHome() {
         localStorage.setItem(LAST_KEY, ALL[k].slug);
       } catch {}
     },
-    [n],
+    [n, ALL],
   );
 
   useEffect(() => {
@@ -89,6 +92,13 @@ export default function AdminHome() {
     if (Math.abs(d) < 12 || Date.now() - wheelAt < 350) return;
     setWheelAt(Date.now());
     go(active + (d > 0 ? 1 : -1));
+  };
+
+  /** change de rayon en gardant, si possible, le jeu au centre */
+  const pickCat = (c: Category | null) => {
+    const slug = ALL[active]?.slug;
+    setCat(c);
+    setActive(Math.max(0, EVERY.filter((g) => !c || g.category === c).findIndex((g) => g.slug === slug)));
   };
 
   /** position d'un jeu par rapport au jeu au centre (−2 … 2), en tournant */
@@ -171,6 +181,11 @@ export default function AdminHome() {
           <button className="fm-arrow right" aria-label="Jeu suivant" onClick={() => go(active + 1)}>›</button>
         </section>
 
+        <div className="fm-foot">
+        <div className="gm-cats" role="group" aria-label="Type de jeu">
+          <button type="button" aria-pressed={cat === null} onClick={() => pickCat(null)}><i aria-hidden="true">✨</i>Tous</button>
+          {CATEGORIES.map((c) => <button key={c.key} type="button" aria-pressed={cat === c.key} onClick={() => pickCat(c.key)}><i aria-hidden="true">{c.emoji}</i>{c.fr}</button>)}
+        </div>
         <nav className="fm-strip" aria-label="Tous les jeux">
           {ALL.map((g, i) => {
             const s = stats[g.slug];
@@ -184,6 +199,7 @@ export default function AdminHome() {
             );
           })}
         </nav>
+        </div>
       </div>
     </AdminGate>
   );
