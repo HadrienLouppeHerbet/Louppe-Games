@@ -1,6 +1,8 @@
-/** Les Affreux : les 3 méchants, leurs lieux et leurs cartes (personnages, noms et dessins à nous). */
-export type VillainId = "witch" | "baron" | "prof";
-export const VILLAINS: VillainId[] = ["witch", "baron", "prof"];
+/** Les Affreux : les 6 méchants, leurs lieux et leurs cartes (personnages, noms et dessins à nous). */
+export type VillainId = "witch" | "baron" | "prof" | "pirate" | "vampire" | "alien";
+export const VILLAINS: VillainId[] = ["witch", "baron", "prof", "pirate", "vampire", "alien"];
+/** Buts : pièces du pirate, gêneurs chassés par la comtesse, force dans la soucoupe. */
+export const RICH = 48, CATCH = 7, ARMY = 18, CHEST = 4;
 type T = [string, string];
 
 /** Actions d'un lieu : pièces, jouer une carte, embêter, chasser, jeter, déplacer. Les deux premières sont cachées par un gêneur. */
@@ -80,6 +82,56 @@ export const DATA: Record<VillainId, Villain> = {
       ...TRICKS,
     },
     pests: { kid: hero("Élève curieux", "Curious pupil", "🧒", 2, 2), neighbour: hero("Voisine en colère", "Angry neighbour", "😠", 3, 2), firefighter: hero("Pompier", "Firefighter", "🚒", 4, 1), inspector: hero("Inspectrice", "Inspector", "🕵️", 5, 1), ...MESSES },
+  },
+  pirate: {
+    name: ["Capitaine Barbemolle", "Captain Softbeard"], e: "🏴‍☠️",
+    aim: [`Amasser un trésor de ${RICH} pièces`, `Pile up a treasure of ${RICH} coins`],
+    steps: [[`Garde tes pièces : il t'en faut ${RICH}.`, `Save your coins: you need ${RICH}.`], ["Chasse tous les gêneurs de chez toi.", "Drive every pest out of your domain."], ["Si c'est encore vrai au début de ton tour : gagné !", "Still true when your turn starts? You win!"]],
+    spots: [
+      { name: ["Le galion", "The galleon"], e: "⛵", slots: ["play", "fight", "c2", "throw"] },
+      { name: ["La plage", "The beach"], e: "🏝️", slots: ["c3", "pest", "play", "move"] },
+      { name: ["La taverne", "The tavern"], e: "🍺", slots: ["play", "play", "c1", "pest"] },
+      { name: ["Le phare", "The lighthouse"], e: "🗼", slots: ["play", "throw", "c2", "fight"] },
+    ],
+    cards: {
+      chest: { type: "trick", name: ["Coffre rouillé", "Rusty chest"], e: "🧰", cost: 1, str: 0, n: 5, text: [`Prends ${CHEST} pièces.`, `Take ${CHEST} coins.`] },
+      parrot: ally("Perroquet bavard", "Chatty parrot", "🦜", 1, 2, 4), crab: ally("Crabe pinceur", "Pinching crab", "🦀", 2, 3, 4), cook: ally("Cuistot du bord", "Ship's cook", "👨‍🍳", 2, 3, 3), octopus: ally("Pieuvre géante", "Giant octopus", "🐙", 3, 5, 3),
+      ...TRICKS,
+    },
+    pests: { sailor: hero("Mousse honnête", "Honest cabin boy", "🧒", 2, 2), mermaid: hero("Sirène chanteuse", "Singing mermaid", "🧜‍♀️", 3, 2), customs: hero("Douanier", "Customs officer", "👮", 4, 1), admiral: hero("Amirale", "Admiral", "🎖️", 5, 1), ...MESSES },
+  },
+  vampire: {
+    name: ["Comtesse Canine", "Countess Nibbles"], e: "🧛‍♀️",
+    aim: [`Chasser ${CATCH} visiteurs`, `Scare off ${CATCH} visitors`],
+    steps: [["Attire des visiteurs chez toi avec tes cartes « Invitation ».", "Lure visitors to your domain with your “Invitation” cards."], ["Pose des sbires près d'eux, puis fais « Chasser ».", "Place minions next to them, then “Drive away”."], [`Au ${CATCH}e visiteur chassé : gagné tout de suite ! Ceux que les autres t'envoient comptent aussi.`, `The ${CATCH}th one you scare off wins you the game at once! Those the others send count too.`]],
+    spots: [
+      { name: ["Le manoir", "The manor"], e: "🏚️", slots: ["play", "play", "c2", "fight"] },
+      { name: ["La crypte", "The crypt"], e: "⚰️", slots: ["c3", "throw", "play", "pest"] },
+      { name: ["Le jardin", "The garden"], e: "🥀", slots: ["play", "pest", "c1", "fight"] },
+      { name: ["Le grenier", "The attic"], e: "🕸️", slots: ["c2", "move", "play", "throw"] },
+    ],
+    cards: {
+      invite: { type: "trick", name: ["Invitation", "Invitation"], e: "💌", cost: 3, str: 0, n: 4, text: ["Attire un visiteur chez toi, dans le lieu de ton choix.", "Lure a visitor to the place of your choice in your domain."] },
+      spider: ally("Araignée tricoteuse", "Knitting spider", "🕷️", 1, 2, 4), ghost: ally("Fantôme timide", "Shy ghost", "👻", 2, 3, 4), butler: ally("Majordome zombie", "Zombie butler", "🧟", 2, 3, 3), gargoyle: ally("Gargouille", "Gargoyle", "🗿", 3, 5, 2),
+      ...TRICKS,
+    },
+    pests: { postman: hero("Facteur", "Postman", "📮", 2, 3), tourist: hero("Touriste perdu", "Lost tourist", "📷", 3, 3), garlic: hero("Marchande d'ail", "Garlic seller", "🧄", 4, 2), slayer: hero("Chasseuse de vampires", "Vampire hunter", "🏹", 5, 2), ...MESSES, tax: { ...MESSES.tax, n: 2 }, panic: { ...MESSES.panic, n: 2 } },
+  },
+  alien: {
+    name: ["Général Zorblub", "General Zorblub"], e: "👽",
+    aim: [`Réunir ${ARMY} de force dans sa soucoupe`, `Gather ${ARMY} strength in his saucer`],
+    steps: [["Pose tes sbires (cartes bleues) dans la soucoupe.", "Place your minions (blue cards) in the saucer."], [`Il faut ${ARMY} de force 💪 dans la soucoupe. Attention : la force des gêneurs qui y sont est retirée.`, `You need ${ARMY} strength 💪 in the saucer. Careful: the strength of the pests in it is taken away.`], ["Si c'est encore vrai au début de ton tour : gagné !", "Still true when your turn starts? You win!"]],
+    spots: [
+      { name: ["La soucoupe", "The saucer"], e: "🛸", slots: ["play", "throw", "c2", "fight"] },
+      { name: ["Le champ", "The field"], e: "🌾", slots: ["play", "play", "c1", "pest"] },
+      { name: ["La ferme", "The farm"], e: "🐄", slots: ["c3", "pest", "play", "move"] },
+      { name: ["La base lunaire", "The moon base"], e: "🌕", slots: ["play", "fight", "c2", "throw"] },
+    ],
+    cards: {
+      cow: ally("Vache en orbite", "Orbiting cow", "🐄", 1, 1, 4), blob: ally("Blob gluant", "Sticky blob", "🟢", 2, 2, 4), dogbot: ally("Chien-robot", "Robot dog", "🐕", 2, 2, 3), grey: ally("Petit gris", "Little grey", "👽", 3, 3, 4), eyes: ally("Monstre à trois yeux", "Three-eyed monster", "👾", 4, 4, 3),
+      ...TRICKS,
+    },
+    pests: { hound: hero("Chien de garde", "Guard dog", "🐶", 2, 2), farmer: hero("Fermier furieux", "Furious farmer", "👨‍🌾", 3, 2), astronomer: hero("Astronome", "Astronomer", "🔭", 4, 1), agent: hero("Agente secrète", "Secret agent", "🕶️", 5, 1), ...MESSES, panic: { ...MESSES.panic, n: 2 } },
   },
 };
 /** exemplaire « wolf.2 » → sorte « wolf » */

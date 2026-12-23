@@ -2,7 +2,7 @@
  * Les Affreux : découpe les images faites avec ChatGPT.   node scripts/affreux-images.cjs
  * Sources (hors git), dans asets/affreux/ :
  *   accueil.png (fond magenta) → public/games/affreux.webp, 560 × 560 comme les autres jeux
- *   commun.png (4 × 4), witch.png, baron.png, prof.png (4 × 3), fond magenta → public/affreux/<dessin>.webp
+ *   commun.png (4 × 4), <méchant>.png (4 × 3 ; pirate, vampire, alien : le portrait dans la 1re case), fond magenta → public/affreux/<dessin>.webp
  *   lieux-<méchant>.png (4 scènes) → <méchant>-lieu0…3.webp, et fond-<méchant>.webp (la 1re scène, floue et sombre)
  */
 const fs = require("node:fs");
@@ -46,9 +46,17 @@ async function sheet(file, cols, rows, names) {
       sx += blob[k] % w; sy += Math.floor(blob[k] / w);
       for (const j of around(blob[k], w, n)) if (!seen[j] && rgba[j * 4 + 3] >= 60) { seen[j] = 1; blob.push(j); }
     }
-    if (blob.length > 200) cells[Math.min(rows - 1, Math.floor((sy / blob.length / h) * rows)) * cols + Math.min(cols - 1, Math.floor((sx / blob.length / w) * cols))].push(blob);
+    if (blob.length <= 200) continue;
+    const cell = (x, y) => Math.min(rows - 1, Math.floor((y / h) * rows)) * cols + Math.min(cols - 1, Math.floor((x / w) * cols));
+    // deux dessins voisins collés par leur contour : on coupe à la limite des cases
+    const parts = new Map();
+    for (const p of blob) { const c = cell(p % w, Math.floor(p / w)); if (!parts.has(c)) parts.set(c, []); parts.get(c).push(p); }
+    const big = [...parts].filter(([, p]) => p.length > (n / cols / rows) * 0.3);
+    if (big.length > 1) for (const [c, p] of big) cells[c].push(p);
+    else cells[cell(sx / blob.length, sy / blob.length)].push(blob);
   }
   for (const [i, name] of names.entries()) {
+    if (!name) continue; // case en trop
     if (!cells[i].length) throw new Error(`${file} : rien dans la case ${i + 1} (${name})`);
     const one = Buffer.alloc(n * 4);
     for (const p of cells[i].flat()) rgba.copy(one, p * 4, p * 4, p * 4 + 4);
@@ -64,10 +72,13 @@ async function sheet(file, cols, rows, names) {
   const KEYS = {
     witch: ["onion", "slime", "shroom", "sock", "toad", "bat", "cat", "ogre", "scout", "granny", "knight", "fairy"],
     baron: ["rat", "crow", "fox", "badger", "boar", "wolf", "bear", "bull", "pig", "red", "shepherd", "hunter"],
+    pirate: ["", "chest", "parrot", "crab", "cook", "octopus", "sailor", "mermaid", "customs", "admiral", "", ""],
+    vampire: ["", "invite", "spider", "ghost", "butler", "gargoyle", "postman", "tourist", "garlic", "slayer", "", ""],
+    alien: ["", "cow", "blob", "dogbot", "grey", "eyes", "hound", "farmer", "astronomer", "agent", "", ""],
     prof: ["legs", "body", "arms", "head", "drone", "toaster", "vacuum", "clone", "kid", "neighbour", "firefighter", "inspector"],
   };
   for (const [v, keys] of Object.entries(KEYS)) {
-    await sheet(`${v}.png`, 4, 3, keys.map((k) => `${v}-${k}`));
+    await sheet(`${v}.png`, 4, 3, keys.map((k, i) => (k ? `${v}-${k}` : i ? null : v)));
     const src = path.join(SRC, `lieux-${v}.png`), { width, height } = await sharp(src).metadata(), W = width >> 1, H = height >> 1, m = 8;
     for (let i = 0; i < 4; i++) {
       const part = sharp(src).extract({ left: (i % 2) * W + m, top: (i >> 1) * H + m, width: W - 2 * m, height: H - 2 * m });
@@ -76,5 +87,5 @@ async function sheet(file, cols, rows, names) {
       if (!i) await sharp(png).resize({ width: 500 }).blur(9).modulate({ brightness: 0.5 }).webp({ quality: 70 }).toFile(path.join(OUT, `fond-${v}.webp`));
     }
   }
-  console.log("accueil, 52 dessins, 12 lieux, 3 fonds : faits");
+  console.log("accueil, 82 dessins, 24 lieux, 6 fonds : faits");
 })().catch((e) => { console.error(e.message); process.exit(1); });

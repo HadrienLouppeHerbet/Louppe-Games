@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { act, advance, AWAY_MS, back, BOT_DELAY_MS, botStep, cardOf, choose, copiesOf, createRoom, createSolo, currentId, DATA, endTurn, go, HAND, hintFor, hunters, join, kick, light, LIGHT, pestTargets, pick, progress, replaySolo, skipBots, startGame, TURN_MS, viewFor, VILLAINS, type Player, type Room, type VillainId } from "../lib/affreux/logic.ts";
+import { act, advance, ARMY, AWAY_MS, back, BOT_DELAY_MS, botStep, cardOf, CATCH, choose, copiesOf, createRoom, createSolo, currentId, DATA, endTurn, go, HAND, hintFor, hunters, join, kick, light, LIGHT, pestTargets, pick, progress, replaySolo, RICH, skipBots, startGame, TURN_MS, viewFor, VILLAINS, type Player, type Room, type VillainId } from "../lib/affreux/logic.ts";
 
 function rng(seed: number) {
   return () => {
@@ -22,12 +22,12 @@ function table(vs: VillainId[], seed = 1, speed?: string) {
 const P = (r: Room, v: VillainId): Player => r.players.find((p) => p.villain === v)!;
 const slotOf = (v: VillainId, s: number, k: string) => DATA[v].spots[s].slots.indexOf(k as never);
 
-test("données : 16 actions par méchant, les mêmes pour tous sauf les pièces, et 4 buts", () => {
+test("données : 6 méchants, 16 actions chacun, les mêmes pour tous sauf les pièces", () => {
   for (const v of VILLAINS) {
     const all = DATA[v].spots.flatMap((s) => s.slots);
     for (const [k, n] of [["play", 5], ["pest", 2], ["fight", 2], ["throw", 2], ["move", 1]] as const) assert.equal(all.filter((x) => x === k).length, n, `${v} ${k}`);
-    if (v !== "baron") assert.equal(Object.values(DATA[v].cards).filter((c) => c.type === "goal").length, 4);
-    assert.ok(copiesOf(v).cards >= 28);
+    if (v === "witch" || v === "prof") assert.equal(Object.values(DATA[v].cards).filter((c) => c.type === "goal").length, 4);
+    assert.ok(copiesOf(v).cards >= 24);
   }
 });
 
@@ -187,6 +187,41 @@ test("solo : le jeu attend l'élève ; rejouer seulement à la fin", () => {
   assert.equal(viewFor(r, me.id, false).actBy, null);
 });
 
+test("pirate et extraterrestre : but vérifié au début de leur tour", () => {
+  const win = (v: VillainId, set: (p: Player) => void) => {
+    const r = table(["witch", v]);
+    set(P(r, v));
+    go(r, P(r, "witch").id, 0);
+    endTurn(r, P(r, "witch").id);
+    return r.phase;
+  };
+  assert.equal(win("pirate", (p) => (p.coins = RICH)), "end");
+  assert.equal(win("pirate", (p) => (p.coins = RICH - 1)), "play");
+  assert.equal(win("pirate", (p) => { p.coins = RICH; p.spots[3].pests = ["sailor.0"]; }), "play");
+  // 5 monstres à 4 de force = 20 ; un chien de garde en retire 2, une agente 5
+  const crew = ["eyes.0", "eyes.1", "eyes.2", "grey.0", "grey.1", "grey.2"];
+  assert.equal(ARMY, 18);
+  assert.equal(win("alien", (p) => (p.spots[0].allies = [...crew])), "end");
+  assert.equal(win("alien", (p) => (p.spots[1].allies = [...crew])), "play");
+  assert.equal(win("alien", (p) => { p.spots[0].allies = [...crew]; p.spots[0].pests = ["agent.0"]; }), "play");
+  assert.equal(win("alien", (p) => { p.spots[0].allies = [...crew, "cow.0"]; p.spots[0].pests = ["hound.0"]; }), "end");
+});
+
+test("comtesse : elle invite un visiteur ; au dernier chassé, elle gagne tout de suite", () => {
+  const r = table(["vampire", "witch"]), p = P(r, "vampire");
+  go(r, p.id, 0);
+  p.coins = 10;
+  p.hand = ["invite.0", "spider.0"];
+  const before = p.pestDeck.length;
+  assert.throws(() => act(r, p.id, 0, { card: "invite.0" }), /lieu/);
+  act(r, p.id, 0, { card: "invite.0", spot: 2 });
+  assert.deepEqual([p.spots[2].pests.length, p.pestDeck.length], [1, before - 1]);
+  p.spots[2].allies = ["gargoyle.0"];
+  p.caught = CATCH - 1;
+  act(r, p.id, slotOf("vampire", 0, "fight"), { pest: p.spots[2].pests[0] });
+  assert.deepEqual([r.phase, r.winners], ["end", [p.id]]);
+});
+
 test("conseil : seulement pour celui qui joue ; le suivre est toujours permis et mène à la fin", () => {
   for (let g = 0; g < 12; g++) {
     const r = table(["witch", "baron", "prof"], g + 50);
@@ -225,7 +260,7 @@ test("résumé : ce que les autres ont fait depuis mon tour ; « Passer » finit
 test("robots : 200 parties finies, cartes jamais perdues ni en double, chaque méchant gagne", () => {
   const wins: Record<string, number> = {};
   for (let g = 0; g < 200; g++) {
-    const vs = ([["witch", "baron", "prof"], ["witch", "baron"], ["witch", "prof"], ["baron", "prof"]] as VillainId[][])[g % 4], r = table(vs, g + 10), R = rng(g + 999);
+    const vs = ([["witch", "baron", "prof"], ["pirate", "vampire", "alien"], ["witch", "pirate"], ["baron", "alien"], ["prof", "vampire"]] as VillainId[][])[g % 5], r = table(vs, g + 10), R = rng(g + 999);
     let n = 0;
     while (r.phase === "play") {
       botStep(r, currentId(r)!, 0, R);
@@ -241,5 +276,5 @@ test("robots : 200 parties finies, cartes jamais perdues ni en double, chaque m�
     const v = r.players.find((p) => p.id === r.winners[0])!.villain!;
     wins[v] = (wins[v] ?? 0) + 1;
   }
-  assert.ok(VILLAINS.every((v) => wins[v] > 30), JSON.stringify(wins));
+  assert.ok(VILLAINS.every((v) => wins[v] > 10), JSON.stringify(wins));
 });

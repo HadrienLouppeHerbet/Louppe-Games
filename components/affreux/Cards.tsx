@@ -79,7 +79,7 @@ export function AffreuxRules() {
         <li>{t(`Finis ton tour : tu repasses à ${HAND} cartes.`, `End your turn: you are back to ${HAND} cards.`)}</li>
       </ol>
       <h3>🎯 {t("Pour gagner", "How to win")}</h3>
-      {VILLAINS.map((v) => <div key={v} className="af-rule"><Pic name={v} e={DATA[v].e} /><div><b>{DATA[v].name[L]}</b><Goal v={v} /></div></div>)}
+      {VILLAINS.map((v) => <details key={v} className="af-who"><summary><Pic name={v} e={DATA[v].e} /><span><b>{DATA[v].name[L]}</b><small>{DATA[v].aim[L]}</small></span></summary><Goal v={v} /></details>)}
       <h3>✋ {t("Les actions", "The actions")}</h3>
       <ul className="af-actions">{acts.map(([k, x]) => <li key={k}><SlotIcon k={k} /> <span>{x}</span></li>)}</ul>
       <h3>🛡️ {t("Les gêneurs", "The pests")}</h3>

@@ -1,7 +1,7 @@
 import type { GameDef } from "../gameApi.ts";
 import { placesBy } from "../history.ts";
 import { createRepo } from "../rooms.ts";
-import { act, advance, back, backToLobby, choose, createRoom, DATA, endTurn, go, join, kick, leave, light, pick, progress, replaySolo, scoreOf, skipBots, startGame, summarize, viewFor, type Opt, type Room } from "./logic.ts";
+import { act, advance, back, backToLobby, choose, createRoom, DATA, endTurn, go, goalText, join, kick, leave, light, pick, replaySolo, scoreOf, skipBots, startGame, summarize, viewFor, type Opt, type Room } from "./logic.ts";
 
 export const repo = createRepo<Room>(
   "affreux",
@@ -10,7 +10,7 @@ export const repo = createRepo<Room>(
     const places = placesBy(r.players, (p) => scoreOf(r, p));
     return r.players.map((p, i) => {
       const n = p.villain ? DATA[p.villain].name : ["?", "?"];
-      return { name: p.name, result: r.winners.includes(p.id) ? "win" : "lose", detail: `${n[0]} · but ${progress(p)}/4`, detailEn: `${n[1]} · goal ${progress(p)}/4`, place: places[i] };
+      return { name: p.name, result: r.winners.includes(p.id) ? "win" : "lose", detail: `${n[0]} · but ${goalText(p)}`, detailEn: `${n[1]} · goal ${goalText(p)}`, place: places[i] };
     });
   },
 );

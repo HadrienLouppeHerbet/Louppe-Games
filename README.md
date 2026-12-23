@@ -87,9 +87,9 @@ Le formateur peut le remplacer.
 - 1 point par joueur battu à chaque manche ; le plus de points gagne.
 
 ### 😈 Les Affreux
-- Chacun son méchant, ses 4 lieux, ses cartes et son but (`lib/affreux/data.ts`) : potion de la sorcière, 4 lieux du baron loup, robot du professeur.
+- Chacun son méchant, ses 4 lieux, ses cartes et son but (`lib/affreux/data.ts`) : potion de la sorcière, 4 lieux du baron loup, robot du professeur, trésor du pirate, visiteurs chassés par la comtesse, armée de l'extraterrestre dans sa soucoupe.
 - À son tour : changer de lieu, faire chaque action visible une fois, finir (main complétée à 4 cartes). Un gêneur cache 2 actions sur 4 ; chassé, il quitte la partie, qui finit donc toujours.
-- Équilibre réglé sur 3 200 parties de robots : chaque méchant gagne 29 à 39 % des parties à 3, environ 17 tours par joueur.
+- Équilibre réglé sur 5 400 parties de robots, toutes les rencontres : à 3, chaque méchant gagne 28 à 38 % des parties ; à 2, 42 à 70 % (la comtesse est la plus forte en duel) ; environ 17 tours par joueur.
 - Aide au joueur : but en 3 lignes au début, étapes du tour, conseil 💡 (`hintFor` : le coup qu’un robot jouerait), écran qui suit le joueur actif, résumé « Pendant ce temps… » (`feed`), « Passer » contre des robots seuls (`skipBots`).
 - Images : `node scripts/affreux-images.cjs` (sources ChatGPT dans `asets/affreux/`).
 

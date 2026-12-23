@@ -135,6 +135,7 @@ const EXACT: Record<string, string> = {
   "Ce joueur a déjà tous ses gêneurs chez lui.": "There are no pests left for this player.",
   "Choisis une des cartes.": "Pick one of the cards.",
   "Choisis un lieu où il y a un sbire.": "Pick a place with a minion.",
+  "Il n'y a plus de visiteur à attirer.": "There is no visitor left to lure.",
   "Ton robot n'est pas prêt.": "Your robot isn't ready.",
   "Trop tard pour riposter.": "Too late to counter.",
   "Tu n'as pas l'atout qu'il faut.": "You don't have the right trump.",

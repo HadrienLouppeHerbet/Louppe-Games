@@ -9,15 +9,16 @@
  *    totale suffit (le jeu prend les moins forts possible ; ils sont défaussés). Il quitte la partie : elle finit toujours.
  *  - Embêter : on regarde 2 cartes du paquet de gêneurs d'un adversaire, on en joue une chez lui. À 3 joueurs, on ne peut
  *    pas embêter celui qui vient de l'être.
- *  - Buts : sorcière et baron, vérifiés au début de leur tour ; professeur, en allumant son robot.
+ *  - Buts : sorcière, baron, pirate et extraterrestre, vérifiés au début de leur tour ; professeur, en allumant son robot ;
+ *    comtesse, dès le CATCHe gêneur chassé (elle peut en attirer elle-même : carte « invite »).
  */
 import { GameError, randomId, shuffle } from "../imposter/logic.ts";
 import type { AvatarConfig } from "../avatar/avatar.ts";
 import { restartAt, tryRestart } from "../roomOrder.ts";
 import { speedOf, turnMs, untimed, type Speed } from "../timer.ts";
-import { cardOf, copies, COVERED, DATA, kind, VILLAINS, type Slot, type VillainId } from "./data.ts";
+import { ARMY, cardOf, CATCH, CHEST, copies, COVERED, DATA, kind, RICH, VILLAINS, type Slot, type VillainId } from "./data.ts";
 
-export { DATA, VILLAINS, cardOf, kind, type VillainId, type Slot } from "./data.ts";
+export { ARMY, CATCH, CHEST, RICH, DATA, VILLAINS, cardOf, kind, type VillainId, type Slot } from "./data.ts";
 export const MIN_PLAYERS = 2, MAX_PLAYERS = 3, SOLO_PLAYERS = 3;
 export const HAND = 4;
 export const CONTROL = 3, LIGHT = 5, BROOM = 3, TAX = 3, GOLD = 3;
@@ -29,7 +30,7 @@ export type Player = {
   look?: AvatarConfig | null;
   id: string; token: string; name: string; joinedAt: number;
   villain: VillainId | null; coins: number; hand: string[]; deck: string[]; trash: string[]; pestDeck: string[]; pestTrash: string[];
-  spots: Spot[]; at: number | null;
+  spots: Spot[]; at: number | null; /** gêneurs chassés */ caught?: number;
   wins: number; away?: boolean; bot?: boolean; staff?: boolean;
 };
 export type Phase = "lobby" | "pick" | "play" | "end";
@@ -74,7 +75,7 @@ const say = (r: Room, fr: string, en: string) => {
   r.log.push([fr, en]);
   if (r.log.length > 60) r.log.shift();
 };
-const FRESH = () => ({ villain: null as VillainId | null, coins: 0, hand: [] as string[], deck: [] as string[], trash: [] as string[], pestDeck: [] as string[], pestTrash: [] as string[], spots: Array.from({ length: 4 }, (): Spot => ({ allies: [], goals: [], pests: [] })), at: null as number | null, away: false });
+const FRESH = () => ({ villain: null as VillainId | null, coins: 0, hand: [] as string[], deck: [] as string[], trash: [] as string[], pestDeck: [] as string[], pestTrash: [] as string[], spots: Array.from({ length: 4 }, (): Spot => ({ allies: [], goals: [], pests: [] })), at: null as number | null, caught: 0, away: false });
 const newPlayer = (name: string, rng: Rng, bot?: boolean): Player => ({ id: randomId(10, rng), token: randomId(24, rng), name, joinedAt: Date.now(), ...FRESH(), wins: 0, ...(bot ? { bot } : {}) });
 
 export function join(r: Room, rawName: string, rng: Rng = Math.random) {
@@ -138,14 +139,23 @@ export function pick(r: Room, id: string, v: unknown, now = Date.now(), rng: Rng
 
 export const strength = (p: Player, s: number) => p.spots[s].allies.reduce((n, c) => n + cardOf(p.villain!, c).str, 0);
 export const controlled = (p: Player, s: number) => !p.spots[s].pests.length && strength(p, s) >= CONTROL;
+/** Armée de l'extraterrestre : ses sbires dans la soucoupe, moins les gêneurs qui y sont. */
+export const army = (p: Player) => strength(p, 0) - p.spots[0].pests.reduce((n, c) => n + cardOf(p.villain!, c).str, 0);
+/** Avancement écrit avec les vrais nombres du but : « 31/48 », « 2/7 »… */
+export const goalText = (p: Player) => (p.villain === "pirate" ? `${p.coins}/${RICH}` : p.villain === "vampire" ? `${p.caught ?? 0}/${CATCH}` : p.villain === "alien" ? `${Math.max(0, army(p))}/${ARMY}` : `${progress(p)}/4`);
 /** Avancement vers le but, sur 4 (ingrédients posés, lieux contrôlés, morceaux du robot). */
 export function progress(p: Player): number {
   if (!p.villain) return 0;
+  if (p.villain === "pirate") return Math.min(4, Math.floor((p.coins * 4) / RICH));
+  if (p.villain === "vampire") return Math.min(4, Math.floor(((p.caught ?? 0) * 4) / CATCH));
+  if (p.villain === "alien") return Math.min(4, Math.max(0, Math.floor((army(p) * 4) / ARMY)));
   return p.villain === "baron" ? p.spots.filter((_, s) => controlled(p, s)).length : p.spots.reduce((n, s) => n + s.goals.length, 0);
 }
 const pestCount = (p: Player) => p.spots.reduce((n, s) => n + s.pests.length, 0);
 /** But atteint au début de son tour (le professeur, lui, gagne en allumant son robot). */
-const ready = (p: Player) => (p.villain === "witch" ? progress(p) === 4 && !pestCount(p) : p.villain === "baron" && progress(p) === 4);
+const ready = (p: Player) => progress(p) === 4 && (p.villain === "witch" || p.villain === "pirate" ? !pestCount(p) : p.villain === "alien" || p.villain === "baron");
+/** Gêneurs que la comtesse peut encore attirer. */
+export const lurable = (p: Pick<Player, "villain" | "pestDeck" | "pestTrash">) => [...p.pestDeck, ...p.pestTrash].filter((c) => cardOf(p.villain!, c).type === "hero").sort();
 export const covered = (p: Player, s: number, slot: number) => slot < COVERED && p.spots[s].pests.length > 0;
 /** Sbires dépensés pour chasser cette carte : le moins de force possible ; null s'ils ne suffisent pas. */
 export function hunters(p: Player, s: number, pest: string): string[] | null {
@@ -229,6 +239,7 @@ function apply(p: Player, kindOfSlot: Slot, o: Opt, rng: Rng | null): Omit<Event
     p.spots[s].allies = p.spots[s].allies.filter((c) => !team.includes(c));
     p.trash.push(...team);
     p.spots[s].pests = p.spots[s].pests.filter((c) => c !== o.pest);
+    p.caught = (p.caught ?? 0) + 1;
     return { type: "fight", card: o.pest, spot: s, count: team.length };
   }
   // jouer une carte
@@ -251,12 +262,25 @@ function apply(p: Player, kindOfSlot: Slot, o: Opt, rng: Rng | null): Omit<Event
     if (!s || cardOf(v, o.pest!).str > BROOM) throw new GameError(`Choisis un gêneur de force ${BROOM} ou moins.`);
     s.pests = s.pests.filter((x) => x !== o.pest);
     out.gone = o.pest;
+    p.caught = (p.caught ?? 0) + 1;
+  } else if (k === "invite") {
+    if (!spotOk(o.spot)) throw new GameError("Choisis un lieu.");
+    const all = lurable(p);
+    if (!all.length) throw new GameError("Il n'y a plus de visiteur à attirer.");
+    // un robot qui essaie ne sait pas qui viendra : il imagine un visiteur moyen
+    const who = all[rng ? Math.floor(rng() * all.length) : all.length >> 1];
+    p.pestDeck = p.pestDeck.filter((x) => x !== who);
+    p.pestTrash = p.pestTrash.filter((x) => x !== who);
+    p.spots[o.spot].pests.push(who);
+    out.spot = o.spot;
+    out.gone = who;
   }
   p.coins -= c.cost;
   p.hand = p.hand.filter((x) => x !== o.card);
   if (c.type === "trick") {
     p.trash.push(o.card);
     if (k === "gold") p.coins += GOLD;
+    if (k === "chest") p.coins += CHEST;
     if (k === "idea" && rng) drawCards(p, 2, rng);
   }
   return out;
@@ -291,6 +315,7 @@ export function act(r: Room, id: string, slot: unknown, o: Opt = {}, now = Date.
   const name = (i: 0 | 1) => (e.card ? cardOf(p.villain!, e.card).name[i] : "");
   if (e.type === "play") say(r, `🃏 ${p.name} joue « ${name(0)} ».`, `🃏 ${p.name} plays “${name(1)}”.`);
   if (e.type === "fight") say(r, `💨 ${p.name} chasse « ${name(0)} ».`, `💨 ${p.name} drives away “${name(1)}”.`);
+  if (p.villain === "vampire" && progress(p) === 4) finish(r, p);
 }
 
 /** Embêter, suite : jouer l'une des 2 cartes chez l'adversaire (un gêneur ou une panique, dans un lieu). */
@@ -357,10 +382,16 @@ export const scoreOf = (r: Pick<Room, "winners">, p: Player) => (r.winners.inclu
 /** Ce que vaut un domaine aux yeux d'un robot. */
 function worth(p: Player): number {
   const v = p.villain!, prog = progress(p), saving = v === "prof" && prog === 4;
-  let n = saving ? Math.min(p.coins, LIGHT) * 4 + p.coins * 0.1 : Math.min(p.coins, 8) + Math.max(0, p.coins - 8) * 0.2;
+  const pirate = v === "pirate", vamp = v === "vampire", alien = v === "alien";
+  let n = vamp ? (p.caught ?? 0) * 26 : 0;
+  n += pirate ? Math.min(p.coins, RICH + 3) * 1.7 : saving ? Math.min(p.coins, LIGHT) * 4 + p.coins * 0.1 : Math.min(p.coins, 8) + Math.max(0, p.coins - 8) * 0.2;
   p.spots.forEach((s, i) => {
     const str = strength(p, i), need = s.pests.reduce((a, x) => a + cardOf(v, x).str, 0), baron = v === "baron";
     n += s.goals.length * 24;
+    if (alien && !i) return void (n += Math.min(str - need, ARMY + 3) * 4 - s.pests.length * 3);
+    if (alien) return void (n += Math.min(str, need || 4) * 1.4 - s.pests.length * 5);
+    // la comtesse aime les visiteurs, s'il y a de quoi les chasser
+    if (vamp && need) return void (n += s.pests.length * 9 + Math.min(str, need) * 3.6 - need * 1.4 - (i === 0 ? 1 : 0));
     if (need) {
       // des gêneurs : rassembler ici assez de force pour les chasser
       n -= s.pests.length * (v === "prof" && i > 1 ? 8 : 14) + need * 2.5;
@@ -369,7 +400,7 @@ function worth(p: Player): number {
   });
   for (const c of p.hand) {
     const d = cardOf(v, c), k = kind(c);
-    n += d.type === "goal" ? (dead(p, c) ? -1.5 : p.spots[d.spot!].pests.length ? 2 : 7) : d.type === "ally" ? d.str * 0.7 : k === "broom" ? 2.2 : 0.2;
+    n += k === "chest" ? 4 : k === "invite" ? 2 : d.type === "goal" ? (dead(p, c) ? -1.5 : p.spots[d.spot!].pests.length ? 2 : 7) : d.type === "ally" ? d.str * 0.7 : k === "broom" ? 2.2 : 0.2;
   }
   return n;
 }
@@ -383,11 +414,11 @@ function options(p: Player, k: Slot): Opt[] {
   const pests = p.spots.flatMap((s) => s.pests), v = p.villain!;
   if (k[0] === "c") return [{}];
   if (k === "fight") return pests.map((pest) => ({ pest }));
-  if (k === "move") return v === "baron" || pests.length ? p.spots.flatMap((s, i) => s.allies.flatMap((ally) => [0, 1, 2, 3].filter((x) => x !== i).map((spot) => ({ ally, spot })))) : [];
+  if (k === "move") return v === "baron" || v === "alien" || pests.length ? p.spots.flatMap((s, i) => s.allies.flatMap((ally) => [0, 1, 2, 3].filter((x) => x !== i).map((spot) => ({ ally, spot })))) : [];
   if (k === "throw") {
     // les cartes mortes et les trésors en trop ; sinon tout ce qui n'aide pas à trouver le but
-    const junk = p.hand.filter((c) => dead(p, c) || (cardOf(v, c).type === "goal" && p.spots[cardOf(v, c).spot!].pests.length > 0) || (kind(c) === "gold" && p.coins > 6));
-    const more = p.hand.filter((c) => junk.includes(c) || (v !== "baron" && progress(p) < 4 && cardOf(v, c).type !== "goal"));
+    const junk = p.hand.filter((c) => dead(p, c) || (cardOf(v, c).type === "goal" && p.spots[cardOf(v, c).spot!].pests.length > 0) || (kind(c) === "gold" && p.coins > 6 && v !== "pirate"));
+    const more = p.hand.filter((c) => junk.includes(c) || (["witch", "prof"].includes(v) && progress(p) < 4 && cardOf(v, c).type !== "goal") || (v === "alien" && cardOf(v, c).type !== "ally") || (v === "vampire" && !["invite", "gold"].includes(kind(c)) && (cardOf(v, c).type !== "ally" || p.spots.filter((x) => x.allies.length).length > 0)) || (v === "pirate" && !pests.length && kind(c) !== "chest"));
     return [junk, more].filter((cards) => cards.length).map((cards) => ({ cards }));
   }
   return p.hand.flatMap((card): Opt[] => {
@@ -395,10 +426,10 @@ function options(p: Player, k: Slot): Opt[] {
     if (d.cost > p.coins) return [];
     if (d.type === "ally") return [0, 1, 2, 3].map((spot) => ({ card, spot }));
     if (d.type === "goal") return p.spots[d.spot!].pests.length || dead(p, card) ? [] : [{ card }];
-    return kind(card) === "broom" ? pests.filter((x) => cardOf(v, x).str <= BROOM).map((pest) => ({ card, pest })) : [{ card }];
+    return kind(card) === "broom" ? pests.filter((x) => cardOf(v, x).str <= BROOM).map((pest) => ({ card, pest })) : kind(card) === "invite" ? (lurable(p).length ? [0, 1, 2, 3].map((spot) => ({ card, spot })) : []) : [{ card }];
   });
 }
-const copy = (p: Player): Player => ({ ...p, hand: [...p.hand], trash: [], pestTrash: [], spots: p.spots.map((s) => ({ allies: [...s.allies], goals: [...s.goals], pests: [...s.pests] })) });
+const copy = (p: Player): Player => ({ ...p, hand: [...p.hand], trash: [], spots: p.spots.map((s) => ({ allies: [...s.allies], goals: [...s.goals], pests: [...s.pests] })) });
 
 /** Meilleure action chez soi au lieu où l'on est ; null : plus rien d'utile. */
 function bestAct(p: Player, done: number[]): { slot: number; o: Opt; gain: number; after: Player } | null {
@@ -434,7 +465,7 @@ function plan(p: Player, s: number): { acts: (Opt & { slot: number })[]; gain: n
 function bestSpot(r: Room, p: Player, rng: Rng): number {
   // partie qui s'éternise : un peu de hasard, pour que deux robots ne tournent pas en rond
   const noise = Math.max(0, r.turns / r.players.length - 25);
-  const left = pestTargets(r, p.id).some((x) => must(r, x).pestDeck.length + must(r, x).pestTrash.length);
+  const left = !!victim(r, p.id);
   const danger = Math.max(...r.players.filter((x) => x.id !== p.id).map(progress));
   const value = (s: number) => {
     const { gain, light } = plan(p, s);
@@ -445,7 +476,7 @@ function bestSpot(r: Room, p: Player, rng: Rng): number {
 /** Carte et lieu les plus gênants pour la cible. */
 function bestPest(r: Room): { card: string; spot?: number } {
   const t = must(r, r.pending!.target), base = worth(t);
-  let best = { card: r.pending!.cards[0], spot: 0 as number | undefined, gain: -1 };
+  let best = { card: r.pending!.cards[0], spot: 0 as number | undefined, gain: -Infinity };
   for (const card of r.pending!.cards) {
     const k = kind(card);
     for (const spot of [0, 1, 2, 3]) {
@@ -478,10 +509,12 @@ export function hintFor(r: Room, id: string): Hint | null {
   return target ? { slot: s, target } : { end: true };
 }
 /** Celui qu'il vaut mieux embêter : le plus près du but, s'il lui reste des gêneurs. */
-const victim = (r: Room, id: string) => pestTargets(r, id).map((x) => must(r, x)).filter((x) => x.pestDeck.length + x.pestTrash.length).sort((a, c) => progress(c) - progress(a) || pestCount(a) - pestCount(c))[0]?.id;
+const victim = (r: Room, id: string) => pestTargets(r, id).map((x) => must(r, x)).filter((x) => x.pestDeck.length + x.pestTrash.length && !(x.villain === "vampire" && x.spots.some((_, i) => strength(x, i) > 2))).sort((a, c) => menace(c) - menace(a) || pestCount(a) - pestCount(c))[0]?.id;
+/** Envoyer un gêneur à la comtesse peut l'aider : les robots préfèrent viser quelqu'un d'autre, et s'abstiennent dès qu'elle a des sbires. */
+const menace = (p: Player) => progress(p) - (p.villain === "vampire" ? 1.5 : 0);
 
 /** Il reste quelque chose d'utile à faire à ce robot dans son tour. */
-const hasMore = (r: Room, p: Player) => canLight(p) || !!bestAct(p, r.done) || (pestSlot(p, r.done) >= 0 && pestTargets(r, p.id).some((x) => must(r, x).pestDeck.length + must(r, x).pestTrash.length > 0));
+const hasMore = (r: Room, p: Player) => canLight(p) || !!bestAct(p, r.done) || (pestSlot(p, r.done) >= 0 && !!victim(r, p.id));
 
 /** Un pas d'un robot (ou d'un joueur absent). */
 export function botStep(r: Room, id: string, now = Date.now(), rng: Rng = Math.random) {
@@ -595,6 +628,7 @@ export function viewFor(r: Room, viewerId: string | null, admin: boolean) {
     players: r.players.map((p, i) => ({
       id: p.id, name: p.name, look: p.look ?? null, bot: !!p.bot, away: !!p.away, wins: p.wins, villain: p.villain, coins: p.coins, at: p.at,
       cards: p.hand.length, progress: progress(p), place: r.phase === "end" ? 1 + pts.filter((x) => x > pts[i]).length : null,
+      goal: goalText(p),
       spots: p.spots.map((s, k) => ({ ...s, strength: p.villain ? strength(p, k) : 0, controlled: !!p.villain && controlled(p, k) })),
     })),
     actBy: untimed(r) ? null : r.actBy,
@@ -610,6 +644,8 @@ export function viewFor(r: Room, viewerId: string | null, admin: boolean) {
           beatable: me.villain ? me.spots.flatMap((s, i) => s.pests.filter((x) => hunters(me, i, x))) : [],
           canLight: mine && r.moved && canLight(me),
           hint: hintFor(r, me.id),
+          /** visiteurs que la comtesse peut encore attirer */
+          lure: me.villain ? lurable(me).length : 0,
           /** ce que les autres ont fait depuis sa dernière action */
           feed: (r.feed ?? []).slice((r.feed ?? []).findLastIndex((e) => e.by === me.id) + 1),
         }
