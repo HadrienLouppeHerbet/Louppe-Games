@@ -241,7 +241,7 @@ export default function Classement() {
                   )}
                 </li>
                 <li>{t("Classes : rangées à la moyenne des points de leurs 10 meilleurs élèves (une grande classe n'est pas avantagée).", "Classes: ranked by the average points of their top 10 students (a big class has no advantage).")}</li>
-                <li>{t("Seul contre les robots : pas de points (sauf les formateurs au Rami).", "Alone against robots: no points (except trainers at Rummy).")}</li>
+                <li>{t("Seul contre les robots : pas de points (sauf les formateurs à Five Crowns).", "Alone against robots: no points (except trainers at Five Crowns).")}</li>
                 <li>{t("Seules les parties entre inscrits comptent : s'il y a un invité parmi les joueurs, la partie ne rapporte de points à personne.", "Only games between registered players count: if a guest is playing, nobody earns points.")}</li>
               </ul>
             </details>

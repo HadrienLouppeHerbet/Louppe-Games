@@ -15,7 +15,7 @@ export default function RummyRooms() {
     <RoomList
       hosting={{ min: 2, max: 7, def: 4 }}
       slug="rummy"
-      title={`👑 ${t("Rami Royal", "Royal Rummy")}`}
+      title="👑 Five Crowns"
       intro={t("Forme des groupes et des suites, méfie-toi du joker qui change à chaque manche, et finis avec le moins de points !", "Make sets and runs, watch out for the wild card that changes every round, and finish with the fewest points!")}
       rules={<RummyRules />}
       solo={<Solo />}
@@ -47,7 +47,7 @@ function CreateTable({ join }: { join: (room: { id: string }) => Promise<void> }
   const { t } = useLang();
   const { session } = useSession();
   const [seats, setSeats] = useState(4);
-  const [rounds, setRounds] = useState(5);
+  const [rounds, setRounds] = useState(TOTAL_ROUNDS);
   const [auto, setAuto] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -113,7 +113,7 @@ function Solo() {
   const { session } = useSession();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const [rounds, setRounds] = useState(5);
+  const [rounds, setRounds] = useState(TOTAL_ROUNDS);
 
   async function start(rounds: number) {
     setErr(null);

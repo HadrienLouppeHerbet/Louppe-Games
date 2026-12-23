@@ -1,4 +1,4 @@
-/* Styles du Dernier Wagon et de Rami Royal (thème du site). */
+/* Styles du Dernier Wagon et de Five Crowns (thème du site). */
 
 /* ---------- commun ---------- */
 .split-even { display: grid; gap: 16px; grid-template-columns: 1fr; }
@@ -45,7 +45,7 @@ button.tcard { cursor: pointer; }
 .reveal-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .reveal-row .who { width: 150px; font-weight: 700; overflow-wrap: anywhere; }
 
-/* ---------- Rami Royal ---------- */
+/* ---------- Five Crowns ---------- */
 .meld { display: inline-flex; gap: 3px; padding: 4px; border-radius: 10px; background: rgba(79, 214, 154, 0.18); border: 1px solid rgba(79, 214, 154, 0.5); }
 .meld.loose { background: rgba(255, 93, 115, 0.15); border-color: rgba(255, 93, 115, 0.5); }
 .seat { padding: 6px 8px; border-radius: 10px; }

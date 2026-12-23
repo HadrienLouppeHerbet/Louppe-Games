@@ -22,7 +22,7 @@ Les durées sont des ordres de grandeur, au rythme « normal » des chronos.
 | 🕵️ L'Imposteur | Anglais | 3 à 8 | 5 à 10 min |
 | 🐺 Loup-Garou | Jeu de rôle | 5 à 20 + 1 meneur | 20 à 40 min |
 | 🤠 Le Dernier Wagon | Stratégie | 3 à 7 (jusqu'à 20) | 15 à 30 min |
-| 👑 Rami Royal | Calcul | 2 à 7 | 15 min (5 manches) · 45 min (11 manches) |
+| 👑 Five Crowns | Calcul | 2 à 7 | 15 min (5 manches) · 45 min (11 manches) |
 | 🃏 Tarot africain | Calcul | 2 à 7, ou seul contre des robots | 10 min au plus |
 | 🏔️ Terres d'Alpage | Stratégie | 2 à 4, robots possibles, ou seul contre 2 robots | 45 min à 1 h (limite réglable) |
 | 🚜 Rural Empire | Histoire-Géo | 2 à 30, en équipes | ~9 min par année : 75 min pour 8 ans |
@@ -55,7 +55,7 @@ Le formateur peut le remplacer.
 - En fin de manche, **le dernier wagon se détache** avec ceux qui sont dedans.
 - Dernier bandit à bord = gagnant (sinon, le plus de butins à la locomotive).
 
-### 👑 Rami Royal
+### 👑 Five Crowns
 - Chaque manche, on reçoit de plus en plus de cartes (3 à la 1re, 13 à la dernière).
 - À ton tour : **prends** une carte (pioche ou défausse), puis **défausse**-en une.
 - Fais des **groupes** (trois 8) et des **suites** (5-6-7 ♥). Les jokers, et les cartes de la valeur de la manche, remplacent tout.

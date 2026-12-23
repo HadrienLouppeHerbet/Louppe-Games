@@ -1,5 +1,5 @@
 /**
- * « Rami Royal » — rami en manches, joker tournant, 5 familles.
+ * « Five Crowns » — rami en manches, joker tournant, 5 familles.
  * Mécaniques inspirées de la fiche fournie ; nom et habillage originaux.
  *
  * Pour sortir, le joueur range lui-même sa main en combinaisons côte à côte (isLinedUp).

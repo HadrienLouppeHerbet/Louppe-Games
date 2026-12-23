@@ -9,7 +9,7 @@ const PHASE: Record<string, string> = { lobby: "En attente", draw: "En jeu", dis
 
 const def: AdminDef<RoomView, { rounds: number }> = {
   slug: "rummy",
-  title: "👑 Rami Royal",
+  title: "👑 Five Crowns",
   roomWord: "table",
   minPlayers: MIN_PLAYERS,
   maxPlayers: MAX_PLAYERS,

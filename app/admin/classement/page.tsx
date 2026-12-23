@@ -190,7 +190,7 @@ function Ranking() {
                 <li>Échecs : classement à la cote (départ 1000, Elo : plus ou moins de points selon l&apos;écart de niveau). Dans « tous les jeux », seule la cote gagnée au-dessus de 1000 compte.</li>
                 <li>Tag-Tag : seul le vainqueur marque, 3 points de base par manche, puis ×{coefOf("tag-tag")}.</li>
                 <li>Dog Shepherd : points selon la place dans le classement des temps de chaque mode.</li>
-                <li>Seul contre les robots : pas de points (sauf les formateurs au Rami). Les invités n&apos;apparaissent pas.</li>
+                <li>Seul contre les robots : pas de points (sauf les formateurs à Five Crowns). Les invités n&apos;apparaissent pas.</li>
               </ul>
             </section>
           </>

@@ -66,15 +66,15 @@ export const GAMES: GameInfo[] = [
   },
   {
     slug: "rummy",
-    name: "Rami Royal",
+    name: "Five Crowns",
     subject: "Calcul",
     description:
-      "Rami en 11 manches : forme des groupes et des suites avec un joker qui change à chaque manche, et termine avec le moins de points.",
+      "Jeu de rami en 11 manches : forme des groupes et des suites avec un joker qui change à chaque manche, et termine avec le moins de points.",
     short: "Combine tes cartes, le joker change à chaque manche !",
     emoji: "👑",
     image: "/games/rummy.webp",
     en: {
-      name: "Royal Rummy",
+      name: "Five Crowns",
       subject: "Maths",
       description: "Rummy in 11 rounds: make sets and runs with a wild card that changes every round, and finish with the fewest points.",
       short: "Combine your cards, the wild card changes every round!",
