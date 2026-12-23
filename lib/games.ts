@@ -120,6 +120,23 @@ export const GAMES: GameInfo[] = [
     },
   },
   {
+    slug: "sillons",
+    category: "cartes", players: [2, 6], alone: true,
+    name: "Mille Sillons",
+    subject: "Stratégie",
+    description:
+      "Une course de tracteurs : avance jusqu'à l'arrivée, bloque les autres avec un troupeau, une panne ou un pneu crevé, répare ton tracteur et garde tes atouts pour une riposte éclair !",
+    short: "La course de tracteurs : avance, bloque, répare !",
+    emoji: "🚜",
+    image: "/games/sillons.webp",
+    en: {
+      name: "Thousand Furrows",
+      subject: "Strategy",
+      description: "A tractor race: drive to the finish, block the others with a herd, a breakdown or a flat tyre, repair your tractor and keep your trumps for a lightning counter!",
+      short: "The tractor race: drive, block, repair!",
+    },
+  },
+  {
     slug: "tarot",
     category: "cartes", players: [2, 7], alone: true,
     name: "Tarot africain",

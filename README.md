@@ -25,6 +25,7 @@ Les durées sont des ordres de grandeur, au rythme « normal » des chronos.
 | 👑 Five Crowns | Calcul | 2 à 7 | 15 min (5 manches) · 45 min (11 manches) |
 | 🃏 Tarot africain | Calcul | 2 à 7, ou seul contre des robots | 10 min au plus |
 | 🎩 Président | Stratégie | 3 à 7, robots possibles, ou seul contre 3 robots | ~4 min par manche (3, 5 ou 8) |
+| 🚜 Mille Sillons | Stratégie | 2 à 6, robots possibles, ou seul contre 2 robots | ~15 min (estimé) |
 | 🏔️ Terres d'Alpage | Stratégie | 2 à 4, robots possibles, ou seul contre 2 robots | 45 min à 1 h (limite réglable) |
 | 🚜 Rural Empire | Histoire-Géo | 2 à 30, en équipes | ~9 min par année : 75 min pour 8 ans |
 | ♟️ Échecs | Stratégie | 2, ou seul contre un robot | 10 à 30 min |
@@ -77,6 +78,13 @@ Le formateur peut le remplacer.
 - Quatre cartes identiques d'un coup : aussi une révolution, l'ordre s'inverse jusqu'à la fin de la manche.
 - Dès la 2e manche : le dernier donne ses 2 meilleures cartes au président, qui en rend 2 au choix (1 entre les « vice », à partir de 4 joueurs) ; le dernier commence.
 - 1 point par joueur battu à chaque manche ; le plus de points gagne. 25 s par coup.
+
+### 🚜 Mille Sillons
+- Course de tracteurs à 106 cartes : distances, attaques, réparations, 4 atouts. 6 cartes en main, on en pioche une, on en joue ou on en jette une.
+- Chien de berger pour partir et après chaque réparation ; riposte éclair : 6 s pour poser l'atout qui contre une attaque.
+- Arrivée à 500, 700 ou 1000 sillons (conseillé : 1000 à 2 joueurs, 500 à 4, sinon 700). Il faut tomber juste.
+- Pioche vide : les cartes jouées sont remélangées. À 5 ou 6 joueurs, un tiers des attaques seulement.
+- Images : `node scripts/sillons-images.cjs` (sources ChatGPT dans `asets/sillons/`).
 
 ### 🏔️ Terres d'Alpage
 - Mise en place : chacun pose 2 hameaux et 2 chemins sur un plateau tiré au hasard, numéros cachés ; ils sont dévoilés ensuite.

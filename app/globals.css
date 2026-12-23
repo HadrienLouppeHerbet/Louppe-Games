@@ -475,7 +475,7 @@ table.tally td { padding: 4px 6px; border-bottom: 1px solid var(--glass-line); }
 .rl-back { display: inline-block; padding: 4px 8px 4px 0; color: var(--glow); font-weight: 800; font-size: .92rem; text-decoration: none; }
 .rl-banner h1 { margin: 2px 110px 9px 0; font-size: clamp(1.7rem, 7vw, 2.3rem); line-height: 1; text-align: left; }
 .rl-tools { display: flex; flex-wrap: wrap; gap: 7px; } .rl-tools .btn { padding: 6px 11px; background-color: rgba(9, 24, 58, .82); }
-.rl-banner img { position: absolute; right: 4px; top: 4px; width: 108px; aspect-ratio: 1; object-fit: contain; }
+.rl-banner > img { position: absolute; right: 4px; top: 4px; width: 108px; aspect-ratio: 1; object-fit: contain; }
 .rl-tabs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; padding: 4px; border-radius: 14px; background: rgba(4, 14, 38, .7); }
 .rl-tabs button { appearance: none; border: 0; cursor: pointer; font: 700 .9rem var(--text); padding: 11px 4px; border-radius: 10px; background: transparent; color: var(--muted); display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
 .rl-tabs button.active { background: var(--glow); color: #2a1a05; font-weight: 800; }
