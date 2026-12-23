@@ -76,6 +76,11 @@ const EXACT: Record<string, string> = {
   "Ce n'est pas le moment de changer de personnage.": "You can't change character right now.",
   "Personnage inconnu.": "Unknown character.",
   "Ce personnage est déjà pris.": "This character is already taken.",
+  "Ce n'est pas le moment d'annoncer.": "It's not time to bid.",
+  "Annonce impossible.": "Invalid bid.",
+  "Annonce interdite : le total des plis annoncés ne doit pas être égal au nombre de cartes.": "Not allowed: the total of the bids can't be equal to the number of cards.",
+  "Ce n'est pas le moment de jouer une carte.": "It's not time to play a card.",
+  "Choisis la valeur de l'Excuse : 0 ou 22.": "Choose the Fool's value: 0 or 22.",
 };
 
 const PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [

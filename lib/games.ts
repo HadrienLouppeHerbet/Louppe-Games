@@ -81,6 +81,22 @@ export const GAMES: GameInfo[] = [
     },
   },
   {
+    slug: "tarot",
+    name: "Tarot africain",
+    subject: "Calcul",
+    description:
+      "Annonce combien de plis tu vas faire… et fais-les exactement ! Chaque erreur coûte une vie, et à la dernière carte tu vois celle des autres, mais pas la tienne.",
+    short: "Annonce tes plis, garde tes vies !",
+    emoji: "🃏",
+    image: "/games/tarot.webp",
+    en: {
+      name: "African Tarot",
+      subject: "Maths",
+      description: "Say how many tricks you will win… and win exactly that many! Every mistake costs a life, and with one card left you see everyone's card but your own.",
+      short: "Call your tricks, keep your lives!",
+    },
+  },
+  {
     slug: "rural",
     name: "Rural Empire",
     subject: "Histoire-Géo",

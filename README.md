@@ -23,6 +23,7 @@ Les durées sont des ordres de grandeur, au rythme « normal » des chronos.
 | 🐺 Loup-Garou | Jeu de rôle | 5 à 20 + 1 meneur | 20 à 40 min |
 | 🤠 Le Dernier Wagon | Stratégie | 3 à 7 (jusqu'à 20) | 15 à 30 min |
 | 👑 Rami Royal | Calcul | 2 à 7 | 15 min (5 manches) · 45 min (11 manches) |
+| 🃏 Tarot africain | Calcul | 2 à 7, ou seul contre des robots | 10 min au plus |
 | 🚜 Rural Empire | Histoire-Géo | 2 à 30, en équipes | ~9 min par année : 75 min pour 8 ans |
 | ♟️ Échecs | Stratégie | 2, ou seul contre un robot | 10 à 30 min |
 | 🐕 Dog Shepherd | Adresse | seul, ou 2 à 4 | 1 à 3 min par carte |
@@ -59,6 +60,12 @@ Le formateur peut le remplacer.
 - Fais des **groupes** (trois 8) et des **suites** (5-6-7 ♥). Les jokers, et les cartes de la valeur de la manche, remplacent tout.
 - Tout est combiné ? Tu **sors** avec 0 point. Les autres comptent leurs cartes restantes.
 - Le moins de points à la fin gagne.
+
+### 🃏 Tarot africain
+- 22 cartes : des animaux de 1 à 21, et l'Excuse (0 ou 22 au choix). La plus forte prend le pli.
+- Chacun annonce combien de plis il va faire ; le dernier à parler n'a pas le droit de faire tomber le total juste.
+- L'écart entre l'annonce et les plis faits = vies perdues. Le dernier en vie gagne, ou le plus de vies au bout de 10 minutes.
+- Une carte de moins à chaque manche ; à 1 carte, on voit celle des autres, pas la sienne.
 
 ### 🚜 Rural Empire
 - Chaque équipe dirige une commune (campagne, montagne ou littoral).
