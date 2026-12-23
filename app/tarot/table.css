@@ -1,10 +1,10 @@
 /* Tarot africain : écran du joueur (components/tarot/TableApp.tsx). Plein téléphone, sans défilement. */
 .ta-app {
-  --ta-ink: #2a1b3d; --ta-cream: #fff8e7; --ta-gold: #ffd56b; --ta-felt: #3a2257;
+  --ta-ink: #3b1408; --ta-cream: #fff3dc; --ta-gold: #ffc247; --ta-panel: rgba(38, 10, 4, .72);
   position: fixed; inset: 0; z-index: 40; margin: 0 auto; max-width: 620px; height: 100dvh;
   display: flex; flex-direction: column; overflow: hidden; color: #fff;
-  background: radial-gradient(ellipse at 50% 45%, #5b3a86, var(--ta-felt) 60%, #24143a);
-  font-family: var(--font-nunito), system-ui, sans-serif; box-shadow: 0 0 0 100vmax rgba(14, 8, 26, .92);
+  background: #3a0d05;
+  font-family: var(--font-nunito), system-ui, sans-serif; box-shadow: 0 0 0 100vmax rgba(22, 7, 3, .94);
 }
 .ta-app button { font-family: inherit; }
 .ta-app p { margin: 0; }
@@ -13,7 +13,7 @@ body:has(.ta-app) .chat-fab { top: calc(7px + env(safe-area-inset-top, 0px)); bo
 body:has(.ta-app) .chat-panel { top: calc(60px + env(safe-area-inset-top, 0px)); bottom: auto; right: max(10px, calc(50vw - 300px)); }
 
 .ta-top { flex: none; display: flex; align-items: center; gap: 8px; min-height: 54px; padding: env(safe-area-inset-top, 0px) 60px 0 10px; background: var(--ta-cream); color: var(--ta-ink); }
-.ta-top h1 { flex: 1; margin: 0; font: 800 1.35rem var(--font-nunito), system-ui, sans-serif; color: var(--ta-ink); text-shadow: none; text-align: left; }
+.ta-top h1 { flex: 1; white-space: nowrap; margin: 0; font: 800 1.35rem var(--font-nunito), system-ui, sans-serif; color: var(--ta-ink); text-shadow: none; text-align: left; }
 .ta-top h1 small { font-size: .9rem; font-weight: 700; opacity: .75; }
 .ta-back { font-size: 1.9rem; line-height: 1; padding: 4px 8px; color: var(--ta-ink); text-decoration: none; }
 .ta-help { width: 40px; height: 40px; border-radius: 50%; border: 2px solid var(--ta-ink); background: transparent; color: var(--ta-ink); font-size: 1.2rem; font-weight: 800; cursor: pointer; }
@@ -24,7 +24,7 @@ body:has(.ta-app) .chat-panel { top: calc(60px + env(safe-area-inset-top, 0px));
 .ta-others { flex: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; padding: 8px; }
 .ta-others.n1 { grid-template-columns: minmax(0, 220px); justify-content: center; }
 .ta-others.n2, .ta-others.n4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.ta-player { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto; column-gap: 6px; align-items: center; padding: 6px; border-radius: 12px; background: rgba(20, 10, 36, .5); border: 2px solid transparent; }
+.ta-player { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto; column-gap: 6px; align-items: center; padding: 6px; border-radius: 12px; background: var(--ta-panel); border: 2px solid transparent; }
 .ta-player.turn { border-color: var(--ta-gold); }
 .ta-player.out { opacity: .5; }
 .ta-player .ta-head, .ta-player .ta-card { grid-column: 1; grid-row: 1 / 3; }
@@ -40,10 +40,14 @@ body:has(.ta-app) .chat-panel { top: calc(60px + env(safe-area-inset-top, 0px));
 .ta-score.ok { background: #2b8a3e; } .ta-score.over { background: #c92a2a; }
 .ta-dim { font-size: .88rem; opacity: .85; }
 
+/* tableau (public/tarot/tableau.webp) : le haut et le bas gardent leurs proportions, seul le milieu uni s'étire */
+.ta-board { flex: 1; min-height: 0; position: relative; isolation: isolate; display: flex; flex-direction: column; container-type: inline-size; }
+.ta-board::before { content: ""; position: absolute; inset: 0; z-index: -1; border-style: solid; border-color: transparent; border-width: 0; border-image: url(/tarot/tableau.webp) 50% 0 28% 0 fill / 75cqw 0 42cqw 0 stretch; }
 .ta-main { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 6px 10px; }
-.ta-scroll { overflow: auto; justify-content: flex-start; padding-top: 18px; }
-.ta-status { text-align: center; font-weight: 800; font-size: 1.02rem; }
+.ta-scroll { overflow: auto; justify-content: flex-start; padding-top: 36px; }
+.ta-status { text-align: center; text-shadow: 0 1px 3px rgba(0, 0, 0, .8); font-weight: 800; font-size: 1.02rem; }
 .ta-status.mine { color: var(--ta-gold); }
+.ta-main > .ta-status, .ta-trick > .ta-dim { padding: 5px 14px; border-radius: 999px; background: var(--ta-panel); opacity: 1; }
 .ta-trick { min-height: 118px; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 8px; }
 .ta-played { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: .78rem; font-weight: 800; animation: ta-in .25s ease-out; }
 .ta-played.win .ta-card { box-shadow: 0 0 0 4px var(--ta-gold), 0 4px 10px rgba(0, 0, 0, .4); }
@@ -54,10 +58,10 @@ body:has(.ta-app) .chat-panel { top: calc(60px + env(safe-area-inset-top, 0px));
 .ta-card img { width: 88%; height: auto; min-height: 0; pointer-events: none; }
 .ta-card small { font-size: calc(var(--cw) * .165); font-weight: 800; line-height: 1.1; white-space: nowrap; }
 .ta-card.excuse { background: linear-gradient(160deg, #ffe8a3, #ffb86b); }
-.ta-card.back { background: repeating-linear-gradient(45deg, #7a4bb0 0 6px, #5d3590 6px 12px); border-color: var(--ta-gold); }
+.ta-card.back { background: repeating-conic-gradient(from 45deg, #8c2a12 0 25%, #e08a1e 0 50%) 0 0 / 16px 16px; border-color: var(--ta-gold); }
 .ta-card.mini { --cw: 40px; justify-content: center; } .ta-card.mini small { display: none; }
 
-.ta-foot { flex: none; display: flex; flex-direction: column; gap: 8px; padding: 8px 10px calc(10px + env(safe-area-inset-bottom, 0px)); background: rgba(20, 10, 36, .55); border-radius: 18px 18px 0 0; }
+.ta-foot { flex: none; display: flex; flex-direction: column; gap: 8px; padding: 8px 10px calc(10px + env(safe-area-inset-bottom, 0px)); background: var(--ta-panel); border-radius: 18px 18px 0 0; }
 .ta-me { display: flex; align-items: center; justify-content: center; gap: 14px; font-weight: 700; }
 .ta-hand { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 104px; padding-top: 10px; }
 .ta-pick { padding: 0; border: 0; background: none; border-radius: 9px; cursor: pointer; transition: transform .15s; }
@@ -67,20 +71,21 @@ body:has(.ta-app) .chat-panel { top: calc(60px + env(safe-area-inset-top, 0px));
 .ta-btns { display: flex; gap: 8px; justify-content: center; }
 .ta-btn { flex: 1; min-height: 48px; padding: 8px 10px; border: 0; border-radius: 14px; background: var(--ta-gold); color: var(--ta-ink); font-size: 1.05rem; font-weight: 800; text-align: center; text-decoration: none; display: grid; place-items: center; cursor: pointer; }
 .ta-btn.light { background: var(--ta-cream); }
-.ta-btn:disabled { opacity: .4; cursor: default; }
+.ta-btn:disabled { background: #5a2a1a; color: #f0d2b4; cursor: default; }
+.ta-btns.bids .ta-btn:disabled { text-decoration: line-through; }
 .ta-btns.bids .ta-btn { max-width: 80px; font-size: 1.3rem; }
 .ta-note { text-align: center; font-size: .88rem; }
 .ta-err { border: 0; border-radius: 10px; padding: 8px 10px; background: #c92a2a; color: #fff; font-weight: 700; cursor: pointer; }
 .ta-pick:focus-visible, .ta-btn:focus-visible, .ta-help:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 
-.ta-big { margin: 0; text-align: center; font: 800 1.5rem var(--font-nunito), system-ui, sans-serif; color: #fff; }
+.ta-big { margin: 0; text-align: center; font: 800 1.5rem var(--font-nunito), system-ui, sans-serif; color: #fff; text-shadow: 0 2px 5px rgba(0, 0, 0, .8); }
 .ta-crown img { display: block; width: 84px; }
-.ta-table { list-style: none; margin: 0; padding: 0; width: 100%; display: flex; flex-direction: column; gap: 6px; }
-.ta-table li { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 12px; background: rgba(20, 10, 36, .5); }
+.ta-table { list-style: none; margin: 0; padding: 0; width: calc(100% - 24px); display: flex; flex-direction: column; gap: 6px; }
+.ta-table li { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 12px; background: var(--ta-panel); }
 .ta-table li.me, .ta-results tr.me { background: rgba(255, 213, 107, .22); }
 .ta-table .ta-name { flex: 1; font-size: 1rem; }
 .ta-place { width: 1.4em; font-size: 1.2rem; }
-.ta-results { width: 100%; border-collapse: collapse; font-weight: 700; }
+.ta-results { width: calc(100% - 24px); background: var(--ta-panel); border-radius: 12px; overflow: hidden; border-collapse: collapse; font-weight: 700; }
 .ta-results th { font-size: .82rem; opacity: .85; }
 .ta-results th, .ta-results td { padding: 9px 6px; text-align: center; border-bottom: 1px solid rgba(255, 255, 255, .16); }
 .ta-results th:first-child, .ta-results td:first-child { text-align: left; }
@@ -88,3 +93,16 @@ body:has(.ta-app) .chat-panel { top: calc(60px + env(safe-area-inset-top, 0px));
 @media (max-width: 380px) { .ta-card { --cw: 58px; } }
 @media (max-height: 640px) { .ta-card { --cw: 52px; } .ta-hand { min-height: 84px; } .ta-trick { min-height: 96px; } }
 @media (prefers-reduced-motion: reduce) { .ta-played { animation: none; } .ta-pick { transition: none; } }
+/* écran assez haut : le pli descend sous le soleil et les animaux */
+@media (min-height: 700px) { .ta-main:not(.ta-scroll) { padding-top: 96px; } }
+/* 5 joueurs et plus : cartes du pli plus petites (deux rangées, ou une seule sur un écran bas) */
+.ta-main:has(.ta-trick.many) { padding-top: 10px !important; }
+.ta-trick.many .ta-card { --cw: 52px; }
+.ta-trick.many .ta-played > span:last-child { max-width: 62px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-height: 740px) {
+  .ta-trick.many { flex-wrap: nowrap; gap: 4px; min-height: 0; }
+  .ta-trick.many .ta-card { --cw: min(56px, 11cqw); }
+  .ta-trick.many .ta-card small { display: none; }
+  .ta-trick.many .ta-played > span:last-child { max-width: min(62px, 11cqw); font-size: .7rem; }
+}
+@media (max-width: 380px) { .ta-top h1 { font-size: 1.1rem; } .ta-top h1 small { font-size: .78rem; } }

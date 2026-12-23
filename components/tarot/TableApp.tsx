@@ -115,6 +115,7 @@ export function TarotTableApp({ room, act }: { room: RoomView; act: Act }) {
       <div className="ta-app">
         <Confetti origin={crown} />
         {header}
+        <div className="ta-board">
         <main className="ta-main ta-scroll">
           <span ref={crown} className="ta-crown" aria-hidden="true">
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -141,6 +142,7 @@ export function TarotTableApp({ room, act }: { room: RoomView; act: Act }) {
             {room.solo && <button className="ta-btn" disabled={busy} onClick={() => run({ action: "replay" })}>{t("Rejouer", "Play again")}</button>}
           </div>
         </footer>
+        </div>
         {rulesModal}
       </div>
     );
@@ -152,6 +154,7 @@ export function TarotTableApp({ room, act }: { room: RoomView; act: Act }) {
     return (
       <div className="ta-app">
         {header}
+        <div className="ta-board">
         <main className="ta-main ta-scroll">
           <h2 className="ta-big">{t("Bilan de la manche", "Round results")}</h2>
           <table className="ta-results">
@@ -179,6 +182,7 @@ export function TarotTableApp({ room, act }: { room: RoomView; act: Act }) {
             </div>
           )}
         </footer>
+        </div>
         {rulesModal}
       </div>
     );
@@ -199,9 +203,11 @@ export function TarotTableApp({ room, act }: { room: RoomView; act: Act }) {
         ))}
       </section>
 
+      {/* le tableau africain, derrière le pli et la main */}
+      <div className="ta-board">
       <main className="ta-main">
         <p className={`ta-status ${myTurn ? "mine" : ""}`} role="status">{status}{myTurn && <> <Countdown endsAt={room.turnEndsAt} serverNow={room.serverNow} /></>}</p>
-        <div className="ta-trick">
+        <div className={`ta-trick ${room.order.length > 4 ? "many" : ""}`}>
           {room.trick.map((x) => (
             <div key={x.playerId} className={`ta-played ${room.trickWinner === x.playerId ? "win" : ""}`}>
               <TarotCard card={x.card} power={x.power} />
@@ -254,6 +260,7 @@ export function TarotTableApp({ room, act }: { room: RoomView; act: Act }) {
           </div>
         )}
       </footer>
+      </div>
       {rulesModal}
     </div>
   );

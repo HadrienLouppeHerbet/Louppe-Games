@@ -1,7 +1,7 @@
 /**
  * Tarot africain : découpe les planches faites avec ChatGPT (4 × 3 dessins, fond blanc) et l'illustration d'accueil.
  *   node scripts/tarot-cartes.cjs
- * Sources (hors git) : asets/tarot/planche-1.png, planche-2.png, accueil.png
+ * Sources (hors git) : asets/tarot/planche-1.png, planche-2.png, accueil.png, tableau.png (fond de la table)
  * → public/tarot/<numéro>.webp (0 = l'Excuse, 1 à 21), coeur.webp, couronne.webp : 256 px, fond transparent, centrés ;
  *   public/games/tarot.webp : 560 px.
  * Chaque dessin est retrouvé par ses pixels reliés, puis rangé dans la case où est son centre : il peut dépasser un peu.
@@ -91,4 +91,6 @@ async function planche(file, names) {
   await sharp(a.rgba, { raw: { width: a.w, height: a.h, channels: 4 } }).png().toBuffer()
     .then((b) => sharp(b).trim({ threshold: 1 }).resize(560, 560, { fit: "contain", background: "#0000" }).webp({ quality: 86 }).toFile(path.join(PUB, "games", "tarot.webp")));
   console.log("accueil → games/tarot.webp");
+  await sharp(path.join(SRC, "tableau.png")).webp({ quality: 82 }).toFile(path.join(PUB, "tarot", "tableau.webp"));
+  console.log("tableau → tarot/tableau.webp");
 })().catch((e) => { console.error(e.message); process.exit(1); });
