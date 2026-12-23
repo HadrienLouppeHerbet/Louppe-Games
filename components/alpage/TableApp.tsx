@@ -9,8 +9,10 @@ import AvatarView from "@/components/AvatarView";
 import Confetti from "@/components/Confetti";
 import { Modal, RestartIn } from "@/components/common";
 import { AlpageBoard, COLORS, type Mode } from "@/components/alpage/Board";
+import { DiceRoll, useRoll } from "@/components/alpage/Dice";
+import { useMapZoom } from "@/components/alpage/zoom";
 import { AlpageRules, BUILD_NAME, CARD_INFO, ResIcon, ResList } from "@/components/alpage/Rules";
-import { COST, has, RES, sum, type Build, type Card, type RoomView } from "@/lib/alpage/logic";
+import { COST, has, LIMIT, RES, sum, type Build, type Card, type RoomView } from "@/lib/alpage/logic";
 import { useLang } from "@/lib/i18n";
 
 type Act = (b: Record<string, unknown>) => Promise<void>;
@@ -59,7 +61,11 @@ export function AlpageTableApp({ room, act }: { room: RoomView; act: Act }) {
   const myTurn = room.current === me.id;
   const [build, setBuild] = useState<"road" | "house" | "city" | null>(null);
   const [picked, setPicked] = useState<number | null>(null);
-  const [panel, setPanel] = useState<"rules" | "trade" | "cards" | "log" | null>(null);
+  const [panel, setPanel] = useState<"rules" | "trade" | "cards" | "log" | "player" | null>(null);
+  const [who, setWho] = useState<string | null>(null);
+  const appRef = useRef<HTMLDivElement>(null);
+  const zoom = useMapZoom();
+  const roll = useRoll(room, appRef, zoom.point);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [give, setGive] = useState(zero());
@@ -69,7 +75,7 @@ export function AlpageTableApp({ room, act }: { room: RoomView; act: Act }) {
 
   // nouvelle étape : on repart d'un écran propre
   const step = `${room.phase}:${room.current}:${room.turn}`;
-  useEffect(() => { setBuild(null); setPicked(null); setGive(zero()); setPanel((p) => (p === "rules" || p === "log" ? p : null)); }, [step]);
+  useEffect(() => { setBuild(null); setPicked(null); setGive(zero()); setPanel((p) => (p === "rules" || p === "log" || p === "player" ? p : null)); }, [step]);
 
   async function run(body: Record<string, unknown>, keep = false) {
     setErr(null);
@@ -85,9 +91,11 @@ export function AlpageTableApp({ room, act }: { room: RoomView; act: Act }) {
     }
   }
 
-  const owe = room.owe[me.id] ?? 0;
+  // pendant que les dés roulent, on ne montre pas encore la suite
+  const rolling = roll.stage === "roll";
+  const owe = rolling ? 0 : (room.owe[me.id] ?? 0);
   const s = me.spots;
-  const mode: Mode = !myTurn ? null : room.phase === "setupHouse" ? "house" : room.phase === "setupRoad" ? "road" : room.phase === "wolf" ? "wolf" : room.phase === "main" ? (room.freeRoads ? "road" : build) : null;
+  const mode: Mode = !myTurn || rolling ? null : room.phase === "setupHouse" ? "house" : room.phase === "setupRoad" ? "road" : room.phase === "wolf" ? "wolf" : room.phase === "main" ? (room.freeRoads ? "road" : build) : null;
   const spots = !s ? [] : mode === "house" ? s.houses : mode === "road" ? s.roads : mode === "city" ? s.cities : [];
   const sel = picked !== null && (mode === "wolf" || spots.includes(picked)) ? picked : null;
   const cur = room.players.find((p) => p.id === room.current);
@@ -151,6 +159,7 @@ export function AlpageTableApp({ room, act }: { room: RoomView; act: Act }) {
   const gain = room.gains[me.id];
   const last = room.log[room.log.length - 1]?.[lang === "fr" ? 0 : 1];
   const status =
+    rolling ? (myTurn && room.rolled ? t("Les dés roulent…", "The dice are rolling…") : t("🎲 Les dés roulent…", "🎲 The dice are rolling…")) :
     owe ? t(`Le loup ! Rends ${owe} ressources.`, `The wolf! Give back ${owe} resources.`)
     : room.phase === "discard" ? t("On attend ceux qui rendent des ressources…", "Waiting for players to give back resources…")
     : !myTurn ? last
@@ -172,22 +181,28 @@ export function AlpageTableApp({ room, act }: { room: RoomView; act: Act }) {
   const answered = !!offer && (offer.yes.includes(me.id) || offer.no.includes(me.id));
 
   return (
-    <div className="al-app">
+    <div className="al-app" ref={appRef}>
       {header}
       <section className="al-players" style={{ gridTemplateColumns: `repeat(${order.length}, minmax(0, 1fr))` }} aria-label={t("Joueurs", "Players")}>
         {order.map((p) => (
-          <div key={p.id} className={`al-player ${room.current === p.id ? "turn" : ""} ${p.away ? "away" : ""}`}>
+          <button type="button" key={p.id} data-p={p.id} onClick={() => { setWho(p.id); setPanel("player"); }} aria-label={t(`Voir ${nm(p.id)}`, `See ${nm(p.id)}`)} className={`al-player ${room.current === p.id ? "turn" : ""} ${p.away ? "away" : ""}`}>
             {head(p)}
             <span className="al-name">{nm(p.id)}{p.away && " 💤"}</span>
             <b className="al-pts" title="Points">{p.id === me.id ? me.points : p.points}<small>/{room.target}</small></b>
-            <span className="al-mini"><span title={t("Ressources en main", "Resources in hand")}>🎒{p.cards}</span> <span title={t("Cartes Alpage", "Alpine cards")}>🎴{p.alpage}</span> {badges(p)}</span>
-          </div>
+            <span className="al-mini"><span title={t("Ressources en main", "Resources in hand")}>🎒{Math.max(0, p.cards - roll.pending(p.id))}</span> <span title={t("Cartes Alpage", "Alpine cards")}>🎴{p.alpage}</span> {badges(p)}</span>
+          </button>
         ))}
       </section>
 
-      <div className="al-map">
-        <AlpageBoard room={room} mode={mode} spots={spots} picked={sel} onPick={(n) => setPicked(n === sel ? null : n)} />
-        {room.dice && room.phase !== "roll" && <span className="al-dice" role="img" aria-label={`${t("Dés", "Dice")} : ${room.dice[0] + room.dice[1]}`}><Die n={room.dice[0]} /><Die n={room.dice[1]} /></span>}
+      <div className={`al-map ${zoom.zoomed ? "zoomed" : ""}`} {...zoom.map}>
+        <div className="al-zoom" ref={zoom.layer}><AlpageBoard room={room} lit={rolling || !room.dice || !(room.rolled || roll.stage) ? 0 : room.dice[0] + room.dice[1]} mode={mode} spots={spots} picked={sel} onPick={(n) => setPicked(n === sel ? null : n)} /></div>
+        <div className="al-zoom-btns">
+          <button type="button" onClick={() => zoom.by(1.5)} aria-label={t("Agrandir la carte", "Zoom in")}>+</button>
+          <button type="button" onClick={() => zoom.by(1 / 1.5)} disabled={!zoom.zoomed} aria-label={t("Réduire la carte", "Zoom out")}>−</button>
+          {zoom.zoomed && <button type="button" onClick={zoom.reset} aria-label={t("Voir toute la carte", "See the whole map")}>⤢</button>}
+        </div>
+        {room.dice && (roll.stage === "roll" || roll.stage === "show") && <DiceRoll key={room.rolls} dice={room.dice} done={roll.stage === "show"} />}
+        {room.dice && !roll.stage && room.rolled && <span className="al-dice" role="img" aria-label={`${t("Dés", "Dice")} : ${room.dice[0] + room.dice[1]}`}><Die n={room.dice[0]} /><Die n={room.dice[1]} /></span>}
       </div>
 
       <footer className="al-foot">
@@ -216,7 +231,7 @@ export function AlpageTableApp({ room, act }: { room: RoomView; act: Act }) {
         )}
 
         <div className="al-hand">
-          {RES.map((r, i) => <span key={r.key} className={me.res[i] ? "" : "none"} aria-label={`${me.res[i]} ${r[lang]}`}><ResIcon i={i} size={34} /><b>{me.res[i]}</b><small>{r[lang]}</small></span>)}
+          {RES.map((r, i) => { const n = Math.max(0, me.res[i] - roll.pending(me.id, i)); return <span key={r.key} data-r={i} className={n ? "" : "none"} aria-label={`${n} ${r[lang]}`}><ResIcon i={i} size={34} /><b>{n}</b><small>{r[lang]}</small></span>; })}
           <button className={me.cards.some((c) => c.ready) ? "ready" : ""} onClick={() => setPanel("cards")} aria-label={t("Mes cartes Alpage", "My Alpine cards")}><i aria-hidden="true">🎴</i><b>{me.cards.length}</b><small>{t("cartes", "cards")}</small></button>
         </div>
 
@@ -232,7 +247,8 @@ export function AlpageTableApp({ room, act }: { room: RoomView; act: Act }) {
             <button className="al-btn" disabled={busy} onClick={() => run({ action: "roll" })}>🎲 {t("Lancer les dés", "Roll the dice")}</button>
           </div>
         )}
-        {myTurn && room.phase === "steal" && (
+        {myTurn && rolling && <div className="al-btns"><button className="al-btn" disabled>🎲 {t("Les dés roulent…", "The dice are rolling…")}</button></div>}
+        {myTurn && !rolling && room.phase === "steal" && (
           <div className="al-btns">{s?.victims.map((id) => <button key={id} className="al-btn" disabled={busy} onClick={() => run({ action: "steal", from: id })}>{nm(id)} 🎒{room.players.find((p) => p.id === id)?.cards}</button>)}</div>
         )}
         {mode && (
@@ -241,7 +257,7 @@ export function AlpageTableApp({ room, act }: { room: RoomView; act: Act }) {
             <button className="al-btn" disabled={busy || sel === null} onClick={confirm}>{sel === null ? t("Choisis sur le plateau", "Pick on the board") : mode === "wolf" ? t("Envoyer le loup ici", "Send the wolf here") : t("Construire ici", "Build here")}</button>
           </div>
         )}
-        {myTurn && room.phase === "main" && !mode && !offer && (
+        {myTurn && room.phase === "main" && !rolling && !mode && !offer && (
           <>
             <div className="al-build">
               {(["road", "house", "city", "card"] as Build[]).map((b) => (
@@ -255,10 +271,42 @@ export function AlpageTableApp({ room, act }: { room: RoomView; act: Act }) {
           </>
         )}
       </footer>
+      {roll.cards}
+      {panel === "player" && who && <PlayerCard room={room} id={who} name={nm(who)} onClose={() => setPanel(null)} />}
       {panel === "trade" && <Trade room={room} busy={busy} err={err} run={run} onClose={() => setPanel(null)} />}
       {panel === "cards" && <Cards room={room} busy={busy} err={err} run={run} onClose={() => setPanel(null)} />}
       {modals}
     </div>
+  );
+}
+
+/** Fiche d'un joueur : tout ce qui est public (le détail de sa main reste secret, comme dans le vrai jeu). */
+function PlayerCard({ room, id, name, onClose }: { room: RoomView; id: string; name: string; onClose: () => void }) {
+  const { t } = useLang();
+  const p = room.players.find((x) => x.id === id);
+  if (!p) return null;
+  const mine = room.me?.id === id;
+  const rows: [string, string][] = [
+    ["🏠 " + t("Hameaux", "Hamlets"), `${p.houses.length} / ${LIMIT.house}`],
+    ["🏘️ " + t("Villages", "Villages"), `${p.cities.length} / ${LIMIT.city}`],
+    ["🥾 " + t("Chemins posés", "Paths laid"), `${p.roads.length} / ${LIMIT.road}`],
+    ["🥾 " + t("Plus long sentier", "Longest trail"), `${p.trail}${room.longest === id ? " · +2 pts" : ""}`],
+    ["🐕 " + t("Chiens de berger joués", "Sheepdogs played"), `${p.dogs}${room.pack === id ? " · +2 pts" : ""}`],
+  ];
+  return (
+    <Modal title={name} onClose={onClose}>
+      <div className="al-modal">
+        <div className="al-facts">
+          <div><b>{mine ? room.me!.points : p.points}<small>/{room.target}</small></b>{t("points", "points")}</div>
+          <div><b>{p.cards}</b>{p.cards > 1 ? t("ressources", "resources") : t("ressource", "resource")}</div>
+          <div><b>{p.alpage}</b>{p.alpage > 1 ? t("cartes Alpage", "Alpine cards") : t("carte Alpage", "Alpine card")}</div>
+        </div>
+        {mine && p.cards > 0 && <p style={{ textAlign: "center" }}><ResList set={room.me!.res} size={26} /></p>}
+        {p.cards > 7 && <p>🐺 {t("Plus de 7 ressources : la moitié sera perdue si un 7 sort.", "More than 7 resources: half will be lost if a 7 is rolled.")}</p>}
+        <table className="tally"><tbody>{rows.map(([k, v]) => <tr key={k}><td>{k}</td><td className="num"><b>{v}</b></td></tr>)}</tbody></table>
+        {!mine && <p className="small muted">{t("Tu vois combien il en a, mais pas lesquelles : sa main est secrète.", "You can see how many they have, but not which: their hand is secret.")}</p>}
+      </div>
+    </Modal>
   );
 }
 

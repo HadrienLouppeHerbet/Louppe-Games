@@ -98,6 +98,7 @@ test("production : 1 par hameau, 2 par village, rien sous le loup ; réserve vid
   only();
   produce(r, 6);
   assert.deepEqual([a.res[t], b.res[t]], [1, 2]);
+  assert.deepEqual(r.flows, [{ h, id: a.id, n: 1 }, { h, id: b.id, n: 2 }].sort((x, y) => r.players.findIndex((p) => p.id === x.id) - r.players.findIndex((p) => p.id === y.id)));
   only();
   r.wolf = h;
   produce(r, 6);
@@ -110,6 +111,7 @@ test("production : 1 par hameau, 2 par village, rien sous le loup ; réserve vid
   r.bank[t] = 1; // un seul joueur : il prend le reste
   produce(r, 6);
   assert.equal(b.res[t], 1);
+  assert.deepEqual(r.flows, [{ h, id: b.id, n: 1 }]);
 });
 
 test("un 7 : la moitié au-dessus de 7 cartes, puis le loup et le vol", () => {
@@ -308,6 +310,8 @@ test("robots : 120 parties entières de 2 à 4, ressources conservées, un gagna
       assert.ok(++guard < 20000, `partie ${g} sans fin (tour ${r.turn})`);
       assert.ok(advance(r, (now += 5000), rng));
       assert.ok(conserved(r), `ressources perdues, partie ${g}`);
+      // l'animation montre exactement ce que chacun a reçu
+      for (const p of r.players) for (let i = 0; i < 5; i++) assert.equal(r.flows!.filter((f) => f.id === p.id && r.tiles[f.h].t === i).reduce((s, f) => s + f.n, 0), r.gains[p.id]?.[i] ?? 0);
     }
     assert.ok(points(r, P(r, r.winners[0]), true) >= 10);
     assert.ok(r.players.every((p) => p.houses.length <= 5 && p.cities.length <= 4 && p.roads.length <= 15));

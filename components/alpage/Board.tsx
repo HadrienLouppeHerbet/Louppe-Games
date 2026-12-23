@@ -29,11 +29,10 @@ function House({ v, color, city, ghost }: { v: number; color: number; city?: boo
   return <image className="al-piece" href={`/alpage/${city ? "village" : "hameau"}-${color}.webp`} x={VERTS[v].x - s / 2} y={VERTS[v].y - s * 0.62} width={s} height={s} opacity={ghost ? 0.75 : 1} />;
 }
 
-export function AlpageBoard({ room, mode, spots, picked, onPick }: { room: RoomView; mode: Mode; spots: number[]; picked: number | null; onPick: (n: number) => void }) {
+export function AlpageBoard({ room, lit: roll, mode, spots, picked, onPick }: { room: RoomView; /** numéro à éclairer (0 : aucun) */ lit: number; mode: Mode; spots: number[]; picked: number | null; onPick: (n: number) => void }) {
   const { t, lang } = useLang();
   const colorOf = (id: string) => Math.max(0, room.order.indexOf(id));
   const mine = room.me ? colorOf(room.me.id) : 0;
-  const roll = room.dice && room.phase !== "roll" ? room.dice[0] + room.dice[1] : 0;
   const key = (n: number) => ({ role: "button", tabIndex: 0, onClick: () => onPick(n), onKeyDown: (e: React.KeyboardEvent) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onPick(n); } } });
   return (
     <svg className="al-board" viewBox="-5.3 -4.9 10.6 9.8" role="group" aria-label={t("Plateau de jeu", "Game board")}>

@@ -25,6 +25,8 @@ export const AWAY_MS = 8_000;
 /** temps minimum laissé après un 7 ou une défausse */
 export const EXTRA_MS = 40_000;
 export const BOT_DELAY_MS = 1600;
+/** temps laissé à l'animation des dés et des ressources avant le coup suivant d'un robot */
+export const ROLL_SHOW_MS = 3600;
 const BOT_NAMES = ["Robot Ada", "Robot Max", "Robot Lia"];
 
 /** ressources : 0 bois, 1 argile, 2 laine, 3 blé, 4 fer ; terrain 5 : l'éboulis, qui ne produit rien */
@@ -72,6 +74,8 @@ export type Player = {
 export type Phase = "lobby" | "setupHouse" | "setupRoad" | "roll" | "discard" | "wolf" | "steal" | "main" | "end";
 export type Offer = { give: number[]; get: number[]; yes: string[]; no: string[] };
 
+export type Flow = { h: number; id: string; n: number };
+
 export type Room = {
   id: string;
   name: string;
@@ -97,6 +101,12 @@ export type Room = {
   dice: [number, number] | null;
   /** ressources reçues au dernier lancer : joueur → ressources */
   gains: Record<string, number[]>;
+  /** même lancer, terrain par terrain : le terrain h donne n ressources au joueur id (animation) */
+  flows?: Flow[];
+  /** nombre de lancers depuis la création de la salle ; tour et heure du dernier */
+  rolls?: number;
+  rolledTurn?: number;
+  rolledAt?: number;
   /** défausse : nombre de ressources que chacun doit encore rendre */
   owe: Record<string, number>;
   /** phase où revenir après le loup */
@@ -200,7 +210,7 @@ export function startGame(r: Room, rng: Rng = Math.random, now = Date.now()) {
   for (const p of r.players) Object.assign(p, { res: zero(), cards: [], dogs: 0, houses: [], cities: [], roads: [], away: false });
   r.bank = Array(5).fill(BANK_EACH);
   r.deck = shuffle(CARDS, rng);
-  Object.assign(r, { turnIdx: 0, turn: 0, setup: 0, dice: null, gains: {}, owe: {}, freeRoads: 0, cardPlayed: false, offer: null, longest: null, pack: null, timeUp: false, botSteps: 0, log: [], winners: [] });
+  Object.assign(r, { turnIdx: 0, turn: 0, setup: 0, dice: null, gains: {}, flows: [], rolledTurn: -1, rolledAt: 0, owe: {}, freeRoads: 0, cardPlayed: false, offer: null, longest: null, pack: null, timeUp: false, botSteps: 0, log: [], winners: [] });
   r.gamesPlayed += 1;
   r.deadline = r.minutes ? now + r.minutes * 60_000 : null;
   r.phase = "setupHouse";
@@ -405,6 +415,10 @@ export function roll(r: Room, id: string, rng: Rng = Math.random, now = Date.now
   const n = dice[0] + dice[1];
   r.dice = dice;
   r.gains = {};
+  r.flows = [];
+  r.rolls = (r.rolls ?? 0) + 1;
+  r.rolledTurn = r.turn;
+  r.rolledAt = now;
   r.lastActionAt = now;
   say(r, `🎲 ${p.name} fait ${n}.`, `🎲 ${p.name} rolls ${n}.`);
   if (n !== 7) {
@@ -423,11 +437,14 @@ export function roll(r: Room, id: string, rng: Rng = Math.random, now = Date.now
 
 export function produce(r: Room, n: number) {
   const want: Record<string, number[]> = {};
+  const flows: Flow[] = [];
   r.tiles.forEach((t, h) => {
     if (t.n !== n || h === r.wolf || t.t === BARE) return;
     for (const p of r.players) {
       const k = HEXES[h].verts.reduce((s, v) => s + (p.houses.includes(v) ? 1 : p.cities.includes(v) ? 2 : 0), 0);
-      if (k) (want[p.id] ??= zero())[t.t] += k;
+      if (!k) continue;
+      (want[p.id] ??= zero())[t.t] += k;
+      flows.push({ h, id: p.id, n: k });
     }
   });
   for (let i = 0; i < 5; i++) {
@@ -441,6 +458,13 @@ export function produce(r: Room, n: number) {
     }
   }
   r.gains = Object.fromEntries(Object.entries(want).filter(([, a]) => sum(a)));
+  // ce que la réserve n'a pas pu donner ne part pas du terrain
+  const left = Object.fromEntries(Object.entries(want).map(([id, a]) => [id, [...a]]));
+  r.flows = flows.flatMap((f) => {
+    const t = r.tiles[f.h].t, n = Math.min(f.n, left[f.id][t]);
+    left[f.id][t] -= n;
+    return n ? [{ ...f, n }] : [];
+  });
 }
 
 /** Rendre la moitié de ses ressources après un 7 (chacun de son côté, en même temps). */
@@ -717,7 +741,7 @@ export function advance(r: Room, now = Date.now(), rng: Rng = Math.random): bool
     return true;
   }
   const p = find(r, currentId(r))!;
-  if (p.bot ? now < r.lastActionAt + BOT_DELAY_MS : !late) return false;
+  if (p.bot ? now < Math.max(r.lastActionAt + BOT_DELAY_MS, (r.rolledAt ?? 0) + ROLL_SHOW_MS) : !late) return false;
   if (!p.bot && !p.away) {
     p.away = true;
     say(r, `⏱️ ${p.name} n'a pas joué à temps.`, `⏱️ ${p.name} ran out of time.`);
@@ -791,7 +815,7 @@ export function viewFor(r: Room, viewerId: string | null, admin: boolean) {
     id: r.id, name: r.name, maxPlayers: r.maxPlayers, autoStart: r.autoStart, target: r.target, minutes: r.minutes, fill: r.fill, solo: !!r.solo,
     phase: r.phase, turn: r.turn, current: cur, order: r.order,
     tiles: r.tiles, ports: r.ports, wolf: r.wolf, bank: r.bank, deck: r.deck.length,
-    dice: r.dice, gains: r.gains, owe: r.phase === "discard" ? r.owe : {}, freeRoads: r.freeRoads, offer: r.offer, longest: r.longest, pack: r.pack,
+    dice: r.dice, rolls: r.rolls ?? 0, rolled: r.rolledTurn === r.turn, gains: r.gains, flows: r.flows ?? [], owe: r.phase === "discard" ? r.owe : {}, freeRoads: r.freeRoads, offer: r.offer, longest: r.longest, pack: r.pack,
     actBy: r.actBy, deadline: r.deadline, timeUp: !!r.timeUp,
     players: r.players.map((p, i) => ({
       id: p.id, name: p.name, look: p.look ?? null, bot: !!p.bot, away: !!p.away, wins: p.wins,
