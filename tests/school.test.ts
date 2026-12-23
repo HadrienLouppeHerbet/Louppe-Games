@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ANIMALS, cleanAvatar, DEFAULT_AVATAR, fitFor, HATS, isLegacyAvatar, randomAvatar } from "../lib/avatar/avatar.ts";
 import { existsSync } from "node:fs";
-import { changePassword, checkStudentPassword, rawSchool, createClass, deleteClass, deleteStudent, findStudent, publicList, register, renameStudent, resetPassword, setAvatar, setChessSet, setNewPassword } from "../lib/school.ts";
+import { changePassword, checkStudentPassword, rawSchool, createClass, deleteClass, deleteStudent, findStudent, publicList, register, renameStudent, resetPassword, setAvatar, setChessSet, setFav, setNewPassword } from "../lib/school.ts";
 
 test("classes, registration, passwords", async () => {
   const c = await createClass("4e A");
@@ -54,6 +54,13 @@ test("classes, registration, passwords", async () => {
   await assert.rejects(() => setChessSet(st.id, "../../etc"), /inconnu/);
   assert.equal(await setChessSet(st.id, "sorciers"), "sorciers");
   assert.equal((await findStudent(st.id))!.chessSet, "sorciers");
+  // jeux favoris : pas de doublon, retrait, jeu inconnu refusé
+  await setFav(st.id, "president", true);
+  await setFav(st.id, "chess", true);
+  assert.deepEqual(await setFav(st.id, "president", true), ["chess", "president"]);
+  assert.deepEqual(await setFav(st.id, "chess", false), ["president"]);
+  assert.deepEqual((await findStudent(st.id))!.favs, ["president"]);
+  await assert.rejects(() => setFav(st.id, "../admin", true), /inconnu/);
 });
 
 test("old plain-text records are encrypted on first read", async () => {

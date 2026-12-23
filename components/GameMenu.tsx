@@ -1,74 +1,139 @@
 "use client";
-/** Menu des jeux : un rayon par type de jeu, et « Je joue seul » pour ne garder que ceux qui se jouent sans les autres. */
+/**
+ * Accueil des élèves : un carrousel de catégories (favoris, cartes, plateau, ambiance, action, « Je joue seul »),
+ * puis, une fois la catégorie ouverte (/jeux?cat=…, le bouton Retour ramène aux catégories), le carrousel de ses jeux.
+ */
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import { CATEGORIES, PLAYED_GAMES, SOON_GAMES, type Category, type GameInfo } from "@/lib/games";
+import { useSearchParams } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import { favsOf } from "@/components/FavButton";
+import type { Session } from "@/lib/client";
+import { CATEGORIES, PLAYED_GAMES, SOON_GAMES, type GameInfo } from "@/lib/games";
 import { useLang } from "@/lib/i18n";
 
-const KEY = "jeux-menu";
 const ALL = [...PLAYED_GAMES, ...SOON_GAMES];
+type Group = { key: string; emoji: string; name: string; text: string; games: GameInfo[] };
+type Card = { key: string; name: string; image?: string; emoji: string; text: string; tags: React.ReactNode; href?: string; button: string };
 
-export default function GameMenu() {
+export default function GameMenu({ session }: { session: Session }) {
   const { t, lang } = useLang();
-  const [cat, setCat] = useState<Category | null>(null);
-  const [alone, setAlone] = useState(false);
+  const cat = useSearchParams().get("cat");
+  const [favs] = useState(() => favsOf(session));
 
-  // on retrouve le menu comme on l'a laissé (le temps de la visite)
-  useEffect(() => {
-    try {
-      const m = JSON.parse(sessionStorage.getItem(KEY) ?? "null");
-      if (CATEGORIES.some((c) => c.key === m?.cat)) setCat(m.cat);
-      setAlone(m?.alone === true);
-    } catch {}
-  }, []);
-  const save = (c: Category | null, a: boolean) => {
-    setCat(c);
-    setAlone(a);
-    try {
-      sessionStorage.setItem(KEY, JSON.stringify({ cat: c, alone: a }));
-    } catch {}
+  const fav: Group = {
+    key: "favoris", emoji: "⭐", name: t("Mes favoris", "My favourites"), games: ALL.filter((g) => favs.includes(g.slug)),
+    text: favs.length ? t("Tes jeux préférés, à portée de main.", "The games you like best.") : t("Touche l'étoile sur la page d'un jeu pour l'ajouter ici.", "Tap the star on a game's page to add it here."),
   };
+  const TEXT: Record<string, string> = {
+    cartes: t("Pose, échange et vide ta main !", "Play, swap and empty your hand!"),
+    plateau: t("Réfléchis, construis, avance tes pions.", "Think, build, move your pieces."),
+    ambiance: t("Bluffe et démasque les autres !", "Bluff and unmask the others!"),
+    action: t("Sois rapide et adroit !", "Be quick and skilful!"),
+  };
+  const groups: Group[] = [
+    ...(favs.length ? [fav] : []),
+    ...CATEGORIES.map((c) => ({ key: c.key, emoji: c.emoji, name: c[lang], text: TEXT[c.key], games: ALL.filter((g) => g.category === c.key) })),
+    { key: "seul", emoji: "🤖", name: t("Je joue seul", "Playing alone"), text: t("Les jeux qui se jouent sans les autres.", "Games you can play without the others."), games: ALL.filter((g) => g.alone) },
+    ...(favs.length ? [] : [fav]),
+  ];
+  const open = groups.find((g) => g.key === cat);
 
-  const shown = CATEGORIES.filter((c) => !cat || c.key === cat).map((c) => ({ ...c, games: ALL.filter((g) => g.category === c.key && (!alone || g.alone)) }));
-  return (
-    <div className="gm">
-      <div className="gm-bar">
-        <div className="gm-cats" role="group" aria-label={t("Type de jeu", "Type of game")}>
-          <button type="button" aria-pressed={cat === null} onClick={() => save(null, alone)}><i aria-hidden="true">✨</i>{t("Tous", "All")}</button>
-          {CATEGORIES.map((c) => <button key={c.key} type="button" aria-pressed={cat === c.key} onClick={() => save(c.key, alone)}><i aria-hidden="true">{c.emoji}</i>{c[lang]}</button>)}
-        </div>
-        <button type="button" className="gm-alone" aria-pressed={alone} onClick={() => save(cat, !alone)}>
-          <i aria-hidden="true">{alone ? "✓" : ""}</i>{t("Je joue seul", "I'm playing alone")}
-        </button>
+  if (!open)
+    return (
+      <div className="jx">
+        <Slider key="cats" label={t("Catégories", "Categories")} memory="cats" cards={groups.map((g) => ({
+          key: g.key, name: g.name, image: `/games/cat-${g.key}.webp`, emoji: g.emoji, text: g.text, href: `/jeux?cat=${g.key}`, button: t("Ouvrir", "Open"),
+          tags: <span>{g.games.length} {t(g.games.length > 1 ? "jeux" : "jeu", g.games.length === 1 ? "game" : "games")}</span>,
+        }))} />
       </div>
-      {shown.map((c) => c.games.length > 0 && (
-        <section key={c.key} aria-label={c[lang]}>
-          <h2>{c.emoji} {c[lang]}</h2>
-          <div className="gm-grid" style={{ marginTop: 8 }}>{c.games.map((g) => <Tile key={g.slug} g={g} />)}</div>
-        </section>
-      ))}
-      {shown.every((c) => !c.games.length) && <p className="center muted">{t("Aucun jeu de ce type ne se joue seul.", "No game of this type can be played alone.")}</p>}
+    );
+  return (
+    <div className="jx">
+      <div className="jx-top">
+        <Link href="/jeux" className="btn ghost small">‹ {t("Catégories", "Categories")}</Link>
+        <h2>{open.name}</h2>
+      </div>
+      {open.games.length ? (
+        <Slider key={open.key} label={open.name} memory={open.key} cards={open.games.map((g) => {
+          const txt = lang === "fr" ? g : g.en;
+          const [a, b] = g.players;
+          return {
+            key: g.slug, name: txt.name, image: g.image, emoji: g.emoji, text: txt.short, href: SOON_GAMES.includes(g) ? undefined : `/${g.slug}`,
+            button: SOON_GAMES.includes(g) ? t("Bientôt", "Soon") : t("Jouer", "Play"),
+            tags: <><span>{a === b ? t(`${a} joueurs`, `${a} players`) : t(`${a} à ${b} joueurs`, `${a} to ${b} players`)}</span>{g.alone && <span className="seul">{t("Seul", "Alone")}</span>}</>,
+          };
+        })} />
+      ) : (
+        <div className="card jx-empty">
+          <p style={{ fontSize: "2.6rem", margin: 0 }} aria-hidden="true">☆</p>
+          <p>{t("Tu n'as pas encore de favori. Ouvre un jeu et touche l'étoile « Favori ».", "You have no favourites yet. Open a game and tap the “Favourite” star.")}</p>
+          <Link href="/jeux" className="btn">{t("Voir les catégories", "See the categories")}</Link>
+        </div>
+      )}
     </div>
   );
 }
 
-function Tile({ g }: { g: GameInfo }) {
-  const { t, lang } = useLang();
-  const txt = lang === "fr" ? g : g.en;
-  const [a, b] = g.players;
-  const soon = SOON_GAMES.includes(g);
-  const inside = (
-    <>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      {g.image ? <img src={g.image} alt="" /> : <span className="gm-emoji" aria-hidden="true">{g.emoji}</span>}
-      <strong>{txt.name}</strong>
-      <p>{txt.short}</p>
-      <span className="gm-tags">
-        {soon && <span>{t("Bientôt", "Soon")}</span>}
-        <span>{a === b ? t(`${a} joueurs`, `${a} players`) : t(`${a} à ${b} joueurs`, `${a} to ${b} players`)}</span>
-        {g.alone && <span className="seul">{t("Seul", "Alone")}</span>}
-      </span>
-    </>
+/** Carrousel : on fait glisser (ou flèches, ou pastilles) ; la carte au centre est active. `memory` : retrouve la dernière carte regardée. */
+function Slider({ cards, label, memory }: { cards: Card[]; label: string; memory: string }) {
+  const { t } = useLang();
+  const track = useRef<HTMLDivElement>(null);
+  const [active, setActive] = useState(0);
+  const store = `jeux-menu:${memory}`;
+
+  useEffect(() => {
+    let i = 0;
+    try {
+      i = Math.max(0, cards.findIndex((c) => c.key === sessionStorage.getItem(store)));
+    } catch {}
+    if (i > 0) goTo(i, "instant");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  function goTo(i: number, behavior: ScrollBehavior = "smooth") {
+    const el = track.current?.children[i] as HTMLElement | undefined;
+    if (!el || !track.current) return;
+    track.current.scrollTo({ left: el.offsetLeft - (track.current.clientWidth - el.clientWidth) / 2, behavior });
+  }
+  function onScroll() {
+    const tr = track.current;
+    if (!tr) return;
+    const mid = tr.scrollLeft + tr.clientWidth / 2;
+    const far = Array.from(tr.children).map((c) => Math.abs((c as HTMLElement).offsetLeft + (c as HTMLElement).clientWidth / 2 - mid));
+    const best = far.indexOf(Math.min(...far));
+    if (best === active) return;
+    setActive(best);
+    try {
+      sessionStorage.setItem(store, cards[best].key);
+    } catch {}
+  }
+
+  return (
+    <section className="jx-slider" aria-label={label}>
+      <button type="button" className="jx-arrow prev" aria-label={t("Précédent", "Previous")} disabled={active === 0} onClick={() => goTo(active - 1)}>‹</button>
+      <button type="button" className="jx-arrow next" aria-label={t("Suivant", "Next")} disabled={active >= cards.length - 1} onClick={() => goTo(active + 1)}>›</button>
+      <div className="jx-track" ref={track} onScroll={onScroll}>
+        {cards.map((c, i) => (
+          <article key={c.key} className={`jx-card ${i === active ? "active" : ""}`} onClick={() => i !== active && goTo(i)}>
+            <div className="jx-art" aria-hidden="true">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              {c.image ? <img src={c.image} alt="" draggable={false} /> : <span>{c.emoji}</span>}
+            </div>
+            <h3>{c.name}</h3>
+            <div className="jx-tags">{c.tags}</div>
+            <p>{c.text}</p>
+            {c.href ? <Link href={c.href} className="btn jx-play" tabIndex={i === active ? 0 : -1}>{c.button}</Link> : <button type="button" className="btn jx-play" disabled>{c.button}</button>}
+          </article>
+        ))}
+      </div>
+      <div className="jx-dots">
+        {cards.map((c, i) => (
+          <button key={c.key} type="button" aria-current={i === active} aria-label={c.name} className={i === active ? "active" : ""} onClick={() => goTo(i)}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            {c.image ? <img src={c.image} alt="" /> : c.emoji}
+          </button>
+        ))}
+      </div>
+    </section>
   );
-  return soon ? <div className="gm-tile soon">{inside}</div> : <Link href={`/${g.slug}`} className="gm-tile">{inside}</Link>;
 }

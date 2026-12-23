@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState, useCallback } from "react";
 import { useLang } from "@/lib/i18n";
 import { useSession, useAdminAway, api } from "@/lib/client";
+import FavButton from "@/components/FavButton";
 import StudentBar from "@/components/StudentBar";
 import { RulesButton } from "@/components/common";
 import { LIVE_PATH, LIVE_PORT } from "@/lib/dogshepherd/live/protocol";
@@ -287,6 +288,7 @@ function Launch({ session, list, message, failed, create, join }: { session: Ret
                 <p>{t("On peut entrer dans les bâtiments par les portes ouvertes et se cacher derrière le décor. Le chat a une boussole qui montre le joueur le plus proche.", "You can enter buildings through the open doors and hide behind the scenery. The cat has a compass pointing to the nearest player.")}</p>
                 <p>{t(`Le vainqueur gagne ${PER_ROUND} pts au classement par manche jouée (pas contre les robots).`, `The winner earns ${PER_ROUND} leaderboard pts per round played (not against robots).`)}</p>
               </RulesButton>
+              <FavButton slug="tag-tag" session={session} />
             </div>
           </div>
           {/* eslint-disable-next-line @next/next/no-img-element */}

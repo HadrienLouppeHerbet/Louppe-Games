@@ -1,5 +1,5 @@
 /** Catalogue des jeux de la plateforme. Ajouter les nouveaux jeux ici. */
-/** Rayons du menu (accueil des élèves et espace formateur). */
+/** Rayons du menu ; image : public/games/cat-<clé>.webp (scripts/categories-images.cjs) (accueil des élèves et espace formateur). */
 export type Category = "cartes" | "plateau" | "ambiance" | "action";
 export const CATEGORIES: { key: Category; emoji: string; fr: string; en: string }[] = [
   { key: "cartes", emoji: "🃏", fr: "Cartes", en: "Cards" },

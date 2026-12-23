@@ -107,6 +107,7 @@ const EXACT: Record<string, string> = {
   "Pas d'attente à passer maintenant.": "Nothing to skip right now.",
   "Seul le formateur peut relancer cette partie.": "Only the teacher can restart this game.",
   "C'est déjà un robot.": "That's already a robot.",
+  "Jeu inconnu.": "Unknown game.",
   "Annonce impossible.": "Invalid bid.",
   "Annonce interdite : le total des plis annoncés ne doit pas être égal au nombre de cartes.": "Not allowed: the total of the bids can't be equal to the number of cards.",
   "Ce n'est pas le moment de jouer une carte.": "It's not time to play a card.",

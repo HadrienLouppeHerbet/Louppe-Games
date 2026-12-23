@@ -5,6 +5,7 @@
  */
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
+import FavButton from "@/components/FavButton";
 import StudentBar from "@/components/StudentBar";
 import Play, { type PlayResult } from "@/components/dogshepherd/Play";
 import ReplayPlayer, { type ReplayData } from "@/components/dogshepherd/ReplayPlayer";
@@ -154,6 +155,7 @@ export default function DogShepherd() {
             <button className="btn ghost small" aria-expanded={rules} onClick={() => setRules((r) => !r)}>📜 {rules ? t("Cacher les règles", "Hide the rules") : t("Voir les règles", "See the rules")}</button>
             <button className={`btn small ${viewing ? "" : "ghost"}`} aria-pressed={viewing} onClick={() => setViewing((v) => !v)}>🎬 {viewing ? t("Retour au jeu", "Back to the game") : t("Visionnage", "Replays")}</button>
             <Link href="/classement" className="btn ghost small">🏆 {t("Classement", "Leaderboard")}</Link>
+            <FavButton slug="dog-shepherd" session={session} />
           </div>
         </section>
 

@@ -1,4 +1,5 @@
 "use client";
+import FavButton from "@/components/FavButton";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import StudentBar from "@/components/StudentBar";
@@ -137,7 +138,7 @@ export function RoomList({ slug, title, rules, tools, solo, hosting, create }: {
         <section className="rl-banner">
           <div className="rl-banner-text">
             <h1>{title}</h1>
-            <div className="row">{tools ?? <RulesButton>{rules}</RulesButton>}</div>
+            <div className="row">{tools ?? <RulesButton>{rules}</RulesButton>}<FavButton slug={slug} session={session} /></div>
           </div>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           {art && <img src={art} alt="" />}

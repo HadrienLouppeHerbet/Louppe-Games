@@ -7,6 +7,7 @@ import { randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { cleanAvatar, isLegacyAvatar, randomAvatar, type AvatarConfig } from "./avatar/avatar.ts";
 import { isChessSet, type ChessSet } from "./chess/sets.ts";
 import { decrypt, dedicatedKey, encrypt } from "./crypto.ts";
+import { PLAYED_GAMES } from "./games.ts";
 import { GameError } from "./imposter/logic.ts";
 import { kv, withLock } from "./store.ts";
 
@@ -22,6 +23,8 @@ export type Registered = {
   avatar: AvatarConfig | null;
   /** thème des pièces d'échecs (absent : thème par défaut) */
   chessSet?: ChessSet;
+  /** jeux favoris (adresses, dans l'ordre d'ajout) */
+  favs?: string[];
   createdAt: number;
   /** mot de passe réinitialisé par le formateur (RESET_PASSWORD) : à changer à la prochaine connexion */
   mustChange?: boolean;
@@ -265,6 +268,17 @@ export async function register(student: { prenom: string; nom: string; name: str
     const st: Registered = { id: newId(), ...student, classId, ...hashPassword(password), avatar: null, createdAt: Date.now() };
     s.students.push(st);
     return st;
+  });
+}
+
+/** Ajoute ou retire un jeu des favoris ; renvoie la liste à jour. */
+export async function setFav(id: string, slug: unknown, on: boolean) {
+  if (!PLAYED_GAMES.some((g) => g.slug === slug)) throw new GameError("Jeu inconnu.");
+  return mutate((s) => {
+    const st = s.students.find((x) => x.id === id);
+    if (!st) throw new GameError("Élève introuvable.");
+    st.favs = [...(st.favs ?? []).filter((x) => x !== slug), ...(on ? [slug as string] : [])];
+    return st.favs;
   });
 }
 

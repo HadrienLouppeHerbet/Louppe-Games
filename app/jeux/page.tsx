@@ -1,7 +1,7 @@
 "use client";
 import GameMenu from "@/components/GameMenu";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import AvatarView from "@/components/AvatarView";
 import StudentBar from "@/components/StudentBar";
 import { api, useAdminAway, useSession } from "@/lib/client";
@@ -17,11 +17,10 @@ export default function Games() {
   return (
     <>
       <StudentBar session={session} />
-      <main className="container village-page" style={{ maxWidth: 1240 }}>
+      <main className="container village-page jx-home" style={{ maxWidth: 1240 }}>
         {/* ordinateur : en-tête */}
         <section className="center desk-only" style={{ margin: "12px 0 8px" }}>
           <h1>{student ? t(`Bonjour ${student.prenom} !`, `Hello ${student.prenom}!`) : t("Bienvenue !", "Welcome!")}</h1>
-          <p className="muted" style={{ margin: 0, fontSize: "1.05rem" }}>{t("Choisis ton jeu.", "Pick your game.")}</p>
           {student?.id && (
             <Link href="/profil?edit=1" className="btn secondary small" style={{ marginTop: 12, display: "inline-flex", alignItems: "center", gap: 8 }}>
               {student.avatar ? <AvatarView avatar={student.avatar} size={30} crop="tete" /> : "🎨"}
@@ -41,7 +40,7 @@ export default function Games() {
             {pts !== null && <Link href="/classement" className="jx-pts">{pts} pts</Link>}
           </header>
         </section>
-        <GameMenu />
+        <Suspense>{session && <GameMenu session={session} />}</Suspense>
       </main>
     </>
   );

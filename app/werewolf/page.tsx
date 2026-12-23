@@ -1,6 +1,7 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import FavButton from "@/components/FavButton";
 import StudentBar from "@/components/StudentBar";
 import TeacherPanel from "@/components/TeacherPanel";
 import { HostCreate } from "@/components/HostRoom";
@@ -87,6 +88,7 @@ export default function WerewolfRooms() {
               "At night, the werewolves eat a villager. During the day, the village votes to unmask them. Who will survive?",
             )}
           </p>
+          <div className="row" style={{ justifyContent: "center", marginTop: 10 }}><FavButton slug="werewolf" session={session} /></div>
         </div>
         {err && <div className="error">{err}</div>}
         <TeacherPanel slug="werewolf" session={session} reload={reload} />

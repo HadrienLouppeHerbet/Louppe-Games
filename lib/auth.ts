@@ -98,6 +98,8 @@ export type Student = {
   avatar?: AvatarConfig | null;
   /** thème des pièces d'échecs (élève inscrit) */
   chessSet?: ChessSet;
+  /** jeux favoris (élève inscrit) */
+  favs?: string[];
   /** mot de passe réinitialisé par le formateur : à changer avant de jouer */
   mustChange?: boolean;
 };
@@ -144,7 +146,7 @@ export async function currentStudent(): Promise<Student | null> {
     const st = school.students.find((x) => x.id === regId);
     if (st) {
       const classe = school.classes.find((c) => c.id === st.classId)?.name;
-      return { prenom: st.prenom, nom: st.nom, name: st.name, id: st.id, classe, avatar: st.avatar, ...(st.chessSet ? { chessSet: st.chessSet } : {}), ...(st.mustChange ? { mustChange: true } : {}) };
+      return { prenom: st.prenom, nom: st.nom, name: st.name, id: st.id, classe, avatar: st.avatar, favs: st.favs ?? [], ...(st.chessSet ? { chessSet: st.chessSet } : {}), ...(st.mustChange ? { mustChange: true } : {}) };
     }
   }
   const raw = jar.get(STUDENT_COOKIE)?.value;

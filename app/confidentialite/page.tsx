@@ -49,7 +49,7 @@ export default function Confidentialite() {
             <td>Élève inscrit</td>
             <td>
               Prénom, nom et classe ; mot de passe (enregistré uniquement sous forme chiffrée irréversible, jamais lisible) ;
-              avatar choisi ; historique des 100 dernières parties (jeu, salle, date, résultat) ;
+              avatar choisi ; jeux favoris ; historique des 100 dernières parties (jeu, salle, date, résultat) ;
               coups joués dans les parties d'échecs à deux, pour les revoir.
             </td>
             <td>Retrouver son compte, son avatar et ses résultats d'une séance à l'autre.</td>
