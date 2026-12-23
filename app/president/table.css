@@ -37,6 +37,7 @@ body:has(.pr-app) .chat-panel { top: calc(58px + env(safe-area-inset-top, 0px));
 @keyframes pr-drop { from { transform: translateY(70px) scale(.8); opacity: 0; } }
 .pr-who { padding: 3px 14px; border-radius: 999px; background: var(--pr-panel); font-weight: 800; font-size: .92rem; }
 .pr-rev { padding: 6px 16px; border-radius: 999px; background: #c92a2a; font-weight: 900; animation: pr-shake .5s ease-out; }
+.pr-flash { padding: 7px 18px; border-radius: 999px; background: var(--pr-gold); color: var(--pr-ink); font-weight: 900; font-size: 1.05rem; text-align: center; animation: pr-shake .5s ease-out; } .pr-flash.hush { background: #fff8e8; }
 @keyframes pr-shake { 25% { transform: rotate(-3deg) scale(1.1); } 75% { transform: rotate(3deg) scale(1.1); } }
 .pr-app.rev { box-shadow: inset 0 0 0 5px #e03131; }
 .pr-swap { display: flex; flex-direction: column; gap: 8px; padding: 10px 14px; border-radius: 14px; background: var(--pr-panel); font-weight: 700; } .pr-swap p { display: flex; align-items: center; justify-content: space-between; gap: 12px; } .pr-swap span { display: flex; gap: 4px; }
@@ -74,6 +75,6 @@ body:has(.pr-app) .chat-panel { top: calc(58px + env(safe-area-inset-top, 0px));
   .pr-hand { grid-template-columns: repeat(var(--n), minmax(0, 66px)); } .pr-hand.two .pr-stack { width: 64px; } .pr-stack .pr-card { --w: 60px; } .pr-play .pr-card { --w: 92px; } .pr-pile { height: 140px; }
 }
 @media (orientation: landscape) and (max-height: 520px) {
-  .pr-hand { grid-template-columns: repeat(var(--n), minmax(0, 46px)); } .pr-hand.two .pr-stack { width: 46px; } .pr-stack .pr-card { --w: 40px; } .pr-players { grid-template-columns: repeat(6, minmax(0, 1fr)) !important; } .pr-play .pr-card { --w: 44px; } .pr-pile { height: 66px; flex: 1; } .pr-mid { flex-direction: row; } .pr-rev { font-size: .8rem; } .pr-play:not(.top) { display: none; } .pr-swap { flex-direction: row; padding: 6px 12px; } .pr-who { display: none; } .pr-foot { gap: 4px; padding: 4px 8px; } .pr-me { display: none; } .pr-btn { min-height: 38px; }
+  .pr-hand { grid-template-columns: repeat(var(--n), minmax(0, 46px)); } .pr-hand.two .pr-stack { width: 46px; } .pr-stack .pr-card { --w: 40px; } .pr-players { grid-template-columns: repeat(6, minmax(0, 1fr)) !important; } .pr-play .pr-card { --w: 44px; } .pr-pile { height: 66px; flex: 1; } .pr-mid { flex-direction: row; } .pr-rev, .pr-flash { font-size: .8rem; } .pr-play:not(.top) { display: none; } .pr-swap { flex-direction: row; padding: 6px 12px; } .pr-who { display: none; } .pr-foot { gap: 4px; padding: 4px 8px; } .pr-me { display: none; } .pr-btn { min-height: 38px; }
 }
-@media (prefers-reduced-motion: reduce) { .pr-play.top, .pr-rev { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .pr-play.top, .pr-rev, .pr-flash { animation: none; } }

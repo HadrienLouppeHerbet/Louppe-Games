@@ -72,7 +72,9 @@ Le formateur peut le remplacer.
 ### 🎩 Président
 - 52 cartes, du 3 (faible) au 2 (fort). Vider sa main le premier = président.
 - On pose 1 à 4 cartes de même valeur ; les autres posent autant de cartes, de force égale ou supérieure, ou passent jusqu'au tas suivant.
-- Le 2 ferme le tas. Quatre cartes identiques d'un coup : révolution, l'ordre s'inverse jusqu'à la fin de la manche.
+- Le 2 ferme le tas. Carré magique : 4 cartes de même valeur à la suite (4 d'un coup, 2 paires, ou une par une) ferment aussi le tas, et celui qui le complète rejoue.
+- « Ta gueule ! » : poser la même valeur que le joueur d'avant fait passer son tour au suivant.
+- Quatre cartes identiques d'un coup : aussi une révolution, l'ordre s'inverse jusqu'à la fin de la manche.
 - Dès la 2e manche : le dernier donne ses 2 meilleures cartes au président, qui en rend 2 au choix (1 entre les « vice », à partir de 4 joueurs) ; le dernier commence.
 - 1 point par joueur battu à chaque manche ; le plus de points gagne. 25 s par coup.
 

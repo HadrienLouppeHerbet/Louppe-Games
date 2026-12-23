@@ -44,7 +44,7 @@ test("même nombre de cartes, force égale ou supérieure ; passer, c'est attend
   put(0, 5);
   assert.throws(() => put(1, 4), /aussi forte/);
   assert.throws(() => put(1, 6, 2), /même nombre/);
-  put(1, 5); // égal : permis
+  put(1, 6);
   assert.throws(() => play(r, r.order[2], [P(r, r.order[2]).hand[1], P(r, r.order[2]).hand[3]], 0), /même valeur/);
   no(2);
   put(0, 9);
@@ -68,19 +68,72 @@ test("révolution : quatre cartes identiques, l'ordre s'inverse, puis se remet",
   const { r, put, no, cur } = hands([5, 5, 5, 5, 2, 0], [3, 3, 3, 3, 8, 12], [6, 7, 9, 10]);
   put(0, 5, 4);
   assert.ok(r.revolution);
-  assert.deepEqual(options(r, P(r, r.order[1]).hand).map((o) => o.v), [3]);
+  assert.equal(r.phase, "trickEnd"); // carré magique : le tas est fermé
+  advance(r, 5000);
+  assert.equal(cur(), 0);
+  put(0, 2);
+  assert.deepEqual(options(r, P(r, r.order[1]).hand), []); // en révolution, il faudrait un 5 ou moins
+  no(1); no(2);
+  advance(r, 10_000);
+  put(0, 0); // il a fini : le suivant commence
+  advance(r, 15_000);
+  assert.equal(cur(), 1);
   put(1, 3, 4);
   assert.ok(!r.revolution);
-  assert.deepEqual(options(r, P(r, r.order[2]).hand), []);
-  no(2); no(0);
-  advance(r, 5000);
-  assert.equal(cur(), 1);
   // pendant une révolution, c'est le 3 qui ferme
   const b = hands([5, 5, 5, 5, 0, 8], [3, 4, 12], [6, 7, 9]);
-  b.put(0, 5, 4); b.no(1); b.no(2);
+  b.put(0, 5, 4);
   advance(b.r, 5000);
   b.put(0, 0);
   assert.equal(b.r.phase, "trickEnd");
+});
+
+test("« Ta gueule » : même valeur que le joueur d'avant, le suivant saute son tour", () => {
+  const { r, put, no, cur } = hands([5, 9, 9], [5, 6, 10], [7, 8, 11], [6, 9, 12]);
+  put(0, 5);
+  put(1, 5);
+  assert.equal(r.skipped, r.order[2]);
+  assert.equal(cur(), 3);
+  assert.deepEqual(r.passed, []); // sauté, pas « passé »
+  put(3, 6);
+  assert.equal(r.skipped, null);
+  no(0); no(1);
+  assert.equal(cur(), 2); // il rejoue dans le même tas
+  // plus personne après le joueur sauté : le tas est gagné
+  const b = hands([5, 9, 9], [5, 6, 10], [7, 8, 11]);
+  b.put(0, 5); b.put(1, 5); // saute le 3e
+  assert.equal(b.cur(), 0);
+  b.put(0, 9); b.no(1); b.no(2);
+  const c = hands([5, 9], [5, 10], [4, 8]);
+  c.r.passed = [c.r.order[2]];
+  c.put(0, 5); c.put(1, 5);
+  assert.equal(c.r.phase, "trickEnd");
+  assert.equal(c.r.trickWinner, c.r.order[1]);
+});
+
+test("carré magique : 2 paires ou 4 cartes une par une ferment le tas, sans révolution", () => {
+  const a = hands([5, 5, 9], [5, 5, 10], [7, 7, 11]);
+  a.put(0, 5, 2);
+  a.put(1, 5, 2);
+  assert.equal(a.r.phase, "trickEnd");
+  assert.ok(viewFor(a.r, null, false).magic);
+  assert.ok(!a.r.revolution);
+  assert.equal(a.r.skipped, null);
+  advance(a.r, 5000);
+  assert.equal(a.cur(), 1);
+  const b = hands([5, 5, 9], [4, 7, 10], [5, 5, 11]);
+  b.put(0, 5); b.no(1); b.put(2, 5); // saute le 1er : il a encore un 5
+  assert.equal(b.r.phase, "trickEnd");
+  const c = hands([5, 9], [5, 10], [4, 4], [5, 11], [5, 12]);
+  c.put(0, 5); c.put(1, 5); c.put(3, 5); // saute 2, puis 4
+  assert.equal(c.r.phase, "play");
+  assert.equal(c.cur(), 0);
+  // une carte qui ferme le tas efface l'annonce précédente
+  const d = hands([5, 9, 9], [5, 6, 10], [7, 8, 11], [12, 9, 9]);
+  d.put(0, 5); d.put(1, 5);
+  assert.ok(d.r.skipped);
+  d.put(3, 12);
+  assert.equal(d.r.skipped, null);
 });
 
 test("fin de manche : titres, points, le suivant reprend la main si le gagnant du tas a fini", () => {

@@ -4,7 +4,10 @@
  *  - Force : 3, 4 … 10, valet, dame, roi, as, 2. Le premier pose 1 à 4 cartes de même valeur ; les suivants posent
  *    le même nombre de cartes, de force égale ou supérieure, ou passent (on ne rejoue alors plus avant le tas suivant).
  *  - La carte la plus forte (le 2) ferme le tas tout de suite. Celui qui a posé en dernier vide le tas et rejoue.
- *  - Quatre cartes identiques d'un coup : révolution, l'ordre des forces s'inverse jusqu'à la fin de la manche.
+ *  - Carré magique : quatre cartes de même valeur à la suite sur le tas (4 d'un coup, 2 paires ou 4 cartes une par une)
+ *    ferment le tas ; celui qui le complète rejoue.
+ *  - « Ta gueule ! » : poser la même valeur que le joueur d'avant fait sauter le tour du suivant (il n'a pas passé).
+ *  - Quatre cartes identiques d'un coup : aussi une révolution, l'ordre des forces s'inverse jusqu'à la fin de la manche.
  *  - Dès la 2e manche, le dernier donne ses 2 meilleures cartes au président, qui lui en rend 2 au choix
  *    (1 carte entre le vice-président et le vice-dernier, à partir de 4 joueurs). Le dernier commence.
  *  - Points d'une manche : le nombre de joueurs qu'on a battus. Le plus de points après `rounds` manches gagne.
@@ -25,6 +28,7 @@ export const AWAY_MS = 3000;
 /** aucune carte jouable : on passe tout seul */
 export const STUCK_MS = 3500;
 export const TRICK_END_MS = 2200;
+export const MAGIC_MS = 3500;
 export const ROUND_END_MS = 12_000;
 export const BOT_DELAY_MS = 1500;
 const BOT_NAMES = ["Robot Ada", "Robot Max", "Robot Lia", "Robot Tom"];
@@ -81,6 +85,8 @@ export type Room = {
   /** le tas : ce qui a été posé depuis qu'il est vide */
   pile: Play[];
   passed: string[];
+  /** joueur dont le tour vient d'être sauté (« Ta gueule ! ») */
+  skipped?: string | null;
   revolution: boolean;
   /** joueurs qui ont fini, dans l'ordre */
   ranks: string[];
@@ -210,6 +216,7 @@ export function give(r: Room, id: string, cards: number[], now = Date.now()) {
 function begin(r: Room, idx: number, now: number) {
   r.pile = [];
   r.passed = [];
+  r.skipped = null;
   r.trickWinner = null;
   r.phase = "play";
   r.phaseEndsAt = null;
@@ -220,6 +227,13 @@ function clock(r: Room, now: number) {
   const p = must(r, r.order[r.turnIdx]);
   r.lastActionAt = now;
   r.actBy = now + (p.away ? AWAY_MS : r.pile.length && !options(r, p.hand).length ? STUCK_MS : TURN_MS);
+}
+
+/** Nombre de cartes de même valeur posées à la suite sur le dessus du tas. */
+export function sameOnTop(pile: Play[]) {
+  let n = 0;
+  for (let i = pile.length - 1; i >= 0 && valueOf(pile[i].cards[0]) === valueOf(pile[pile.length - 1].cards[0]); i--) n += pile[i].cards.length;
+  return n;
 }
 
 /** Valeurs jouables avec cette main, et le nombre de cartes permis pour chacune. */
@@ -244,9 +258,12 @@ export function play(r: Room, id: string, cards: number[], now = Date.now()) {
     throw new GameError(r.pile.length && r.pile[0].cards.length !== cards.length ? "Pose le même nombre de cartes que le joueur d'avant." : "Il faut une carte au moins aussi forte.");
   p.hand = p.hand.filter((c) => !cards.includes(c));
   r.pile.push({ playerId: id, cards });
-  const closes = strength(v, r.revolution) === TOP;
-  const k = cards.length;
+  r.skipped = null;
+  const k = cards.length, same = sameOnTop(r.pile);
+  const magic = same >= 4, hush = same > k && !magic;
+  const closes = magic || strength(v, r.revolution) === TOP;
   say(r, `${p.name} pose ${k > 1 ? `${k} × ` : ""}${VALUES[v]}.`, `${p.name} plays ${k > 1 ? `${k} × ` : ""}${VALUES_EN[v]}.`);
+  if (magic) say(r, "✨ Carré magique ! Le tas est fermé.", "✨ Magic square! The pile is closed.");
   if (k === 4) {
     r.revolution = !r.revolution;
     say(r, r.revolution ? "🔥 Révolution ! Les plus petites cartes deviennent les plus fortes." : "🔥 Contre-révolution ! L'ordre normal revient.", r.revolution ? "🔥 Revolution! The lowest cards are now the strongest." : "🔥 Counter-revolution! Back to the normal order.");
@@ -261,7 +278,7 @@ export function play(r: Room, id: string, cards: number[], now = Date.now()) {
     }
   }
   if (closes) return endTrick(r, now);
-  next(r, now);
+  next(r, now, hush);
 }
 
 export function pass(r: Room, id: string, now = Date.now()) {
@@ -273,12 +290,18 @@ export function pass(r: Room, id: string, now = Date.now()) {
   next(r, now);
 }
 
-/** Au suivant qui a des cartes et n'a pas passé ; s'il n'y en a plus, le tas est fini. */
-function next(r: Room, now: number) {
+/** Au suivant qui a des cartes et n'a pas passé (`hush` : on en saute un) ; s'il n'y en a plus, le tas est fini. */
+function next(r: Room, now: number, hush = false) {
+  r.skipped = null;
   const last = r.pile[r.pile.length - 1].playerId;
   for (let k = 1; k <= r.order.length; k++) {
     const i = (r.turnIdx + k) % r.order.length, id = r.order[i];
     if (id === last || r.passed.includes(id) || !must(r, id).hand.length) continue;
+    if (hush && !r.skipped) {
+      r.skipped = id;
+      say(r, `🤫 Ta gueule ! ${must(r, id).name} passe son tour.`, `🤫 Hush! ${must(r, id).name} misses a turn.`);
+      continue;
+    }
     r.turnIdx = i;
     return clock(r, now);
   }
@@ -287,7 +310,7 @@ function next(r: Room, now: number) {
 function endTrick(r: Room, now: number) {
   r.trickWinner = r.pile[r.pile.length - 1].playerId;
   r.phase = "trickEnd";
-  r.phaseEndsAt = now + TRICK_END_MS;
+  r.phaseEndsAt = now + (sameOnTop(r.pile) >= 4 ? MAGIC_MS : TRICK_END_MS);
   r.actBy = null;
   r.lastActionAt = now;
 }
@@ -448,6 +471,7 @@ export function viewFor(r: Room, viewerId: string | null, admin: boolean) {
   return {
     id: r.id, name: r.name, maxPlayers: r.maxPlayers, autoStart: r.autoStart, rounds: r.rounds, fill: r.fill, solo: !!r.solo,
     phase: r.phase, round: r.round, current: currentId(r), order: r.order, pile: r.pile, passed: r.passed, revolution: r.revolution,
+    skipped: r.skipped ?? null, magic: sameOnTop(r.pile) >= 4,
     trickWinner: r.trickWinner, ranks: r.ranks, owe: r.owe,
     players: r.players.map((p) => ({
       id: p.id, name: p.name, look: p.look ?? null, bot: !!p.bot, away: !!p.away, wins: p.wins, points: p.points, title: p.title, cards: p.hand.length,

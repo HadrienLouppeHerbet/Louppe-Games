@@ -143,7 +143,7 @@ export function PresidentTableApp({ room, act }: { room: RoomView; act: Act }) {
   const status =
     swapping ? t(`Choisis ${me.owe} carte${me.owe > 1 ? "s" : ""} à donner à ${nm(me.got?.from)}.`, `Pick ${me.owe} card${me.owe > 1 ? "s" : ""} to give to ${nm(me.got?.from)}.`)
     : room.phase === "swap" ? t(`On attend les cartes de ${boss.map(nm).join(" et ")}…`, `Waiting for cards from ${boss.map(nm).join(" and ")}…`)
-    : room.phase === "trickEnd" ? t(`${nm(room.trickWinner)} ${room.trickWinner === me.id ? "remportes" : "remporte"} le tas.`, `${nm(room.trickWinner)} ${room.trickWinner === me.id ? "win" : "wins"} the pile.`)
+    : room.phase === "trickEnd" ? t(room.trickWinner === me.id ? "Tu remportes le tas !" : `${nm(room.trickWinner)} remporte le tas.`, `${nm(room.trickWinner)} ${room.trickWinner === me.id ? "win" : "wins"} the pile.`)
     : !me.hand.length ? t("Tu as fini ! Regarde la suite.", "You're done! Watch the rest.")
     : !myTurn ? (room.passed.includes(me.id) ? t(`Tu as passé. Au tour de ${nm(room.current)}.`, `You passed. ${nm(room.current)}'s turn.`) : t(`Au tour de ${nm(room.current)}.`, `${nm(room.current)}'s turn.`))
     : me.stuck ? t("Tu ne peux rien poser : tu passes.", "You can't play: you pass.")
@@ -169,6 +169,8 @@ export function PresidentTableApp({ room, act }: { room: RoomView; act: Act }) {
 
       <main className="pr-mid">
         {room.revolution && <p className="pr-rev">🔥 {t("Révolution : le 3 est le plus fort !", "Revolution: the 3 is the strongest!")}</p>}
+        {room.magic && <p className="pr-flash" role="status">✨ {t("Carré magique !", "Magic square!")}</p>}
+        {room.skipped && <p className="pr-flash hush" role="status">🤫 {t("Ta gueule !", "Hush!")} {room.skipped === me.id ? t("Tu passes ton tour.", "You miss a turn.") : t(`${nm(room.skipped)} passe son tour.`, `${nm(room.skipped)} misses a turn.`)}</p>}
         {!start && (
           <div className="pr-pile">
             {room.pile.slice(-4).map((x, i, a) => {
