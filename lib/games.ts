@@ -8,6 +8,9 @@ export const CATEGORIES: { key: Category; emoji: string; fr: string; en: string 
   { key: "action", emoji: "🏃", fr: "Action", en: "Action" },
 ];
 
+/** sessionStorage : dernière catégorie ouverte sur l'accueil des élèves */
+export const LAST_CAT = "jeux-menu:cat";
+
 export type GameInfo = {
   slug: string;
   name: string;

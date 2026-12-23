@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { Modal } from "@/components/common";
 import { api, usePoll } from "@/lib/client";
 import { useLang } from "@/lib/i18n";
 import { MIN_PLAYERS, POINTS, type RankRow, type RoomView } from "@/lib/imposter/logic";
@@ -37,6 +38,18 @@ export default function ImposterTools({ room, myName }: { room?: RoomView | null
           </div>
         </div>
       )}
+    </>
+  );
+}
+
+/** Page du jeu : bouton « Classement » seul (les règles sont dans le bandeau commun). */
+export function RankButton({ myName }: { myName?: string | null }) {
+  const { t } = useLang();
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button className="btn ghost small" onClick={() => setOpen(true)}>🏆 {t("Classement", "Leaderboard")}</button>
+      {open && <Modal title={`🏆 ${t("Classement", "Leaderboard")}`} onClose={() => setOpen(false)}><Ranking myName={myName} /></Modal>}
     </>
   );
 }

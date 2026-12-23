@@ -13,7 +13,6 @@ export default function TarotRooms() {
   return (
     <RoomList
       slug="tarot"
-      title={`🃏 ${t("Tarot africain", "African Tarot")}`}
       hosting={{ min: MIN_PLAYERS, max: MAX_PLAYERS, def: 4, extra: () => ({ node: <LivesPick lives={lives} setLives={setLives} />, body: { lives } }) }}
       rules={<TarotRules />}
       solo={<Solo />}

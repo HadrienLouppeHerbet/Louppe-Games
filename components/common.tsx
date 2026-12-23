@@ -1,13 +1,14 @@
 "use client";
-import FavButton from "@/components/FavButton";
+import FavButton, { favsOf } from "@/components/FavButton";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import StudentBar from "@/components/StudentBar";
-import { api, loadCreds, POLL, roomPollMs, saveCreds, useAdminAway, usePoll, useSession } from "@/lib/client";
+import { api, loadCreds, POLL, roomPollMs, saveCreds, useAdminAway, usePoll, useSession, type Session } from "@/lib/client";
 import { useLang } from "@/lib/i18n";
 import AvatarView from "@/components/AvatarView";
 import type { AvatarConfig } from "@/lib/avatar/avatar";
-import { PLAYED_GAMES as GAMES } from "@/lib/games";
+import { CATEGORIES, LAST_CAT, PLAYED_GAMES as GAMES } from "@/lib/games";
 import TeacherPanel from "@/components/TeacherPanel";
 import { HostCreate } from "@/components/HostRoom";
 
@@ -48,18 +49,55 @@ export function RulesButton({ children }: { children: React.ReactNode }) {
   );
 }
 
+/**
+ * Bandeau commun à la page de tous les jeux : retour à la catégorie, nom, image, « Règles », « Favori »,
+ * puis les boutons propres au jeu (`extra` : visionnage, classement…). `back` et `title` : pour une sous-page du jeu.
+ */
+export function GameBar({ slug, session, rules, extra, back, title }: {
+  slug: string; session: Session | null; rules: React.ReactNode; extra?: React.ReactNode; back?: { href: string; label: string }; title?: string;
+}) {
+  const { t, lang } = useLang();
+  const game = GAMES.find((g) => g.slug === slug)!;
+  // la catégorie d'où l'on vient (favoris et « Je joue seul » compris), sinon celle du jeu
+  const [cat, setCat] = useState<string>(game.category);
+  useEffect(() => {
+    if (!session) return;
+    let from: string | null = null;
+    try {
+      from = sessionStorage.getItem(LAST_CAT);
+    } catch {}
+    if ((from === "favoris" && favsOf(session).includes(slug)) || (from === "seul" && game.alone)) setCat(from);
+  }, [session, slug, game]);
+  const label = cat === "favoris" ? t("Mes favoris", "My favourites") : cat === "seul" ? t("Je joue seul", "Playing alone") : CATEGORIES.find((c) => c.key === cat)![lang];
+  return (
+    <section className="rl-banner">
+      <div className="rl-banner-text">
+        <Link className="rl-back" href={back?.href ?? `/jeux?cat=${cat}`}>‹ {back?.label ?? label}</Link>
+        <h1>{title ?? (lang === "fr" ? game.name : game.en.name)}</h1>
+        <div className="rl-tools">
+          <RulesButton>{rules}</RulesButton>
+          <FavButton slug={slug} session={session} />
+          {extra}
+        </div>
+      </div>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      {game.image && <img src={game.image} alt="" />}
+    </section>
+  );
+}
+
 type RoomTab = "join" | "create" | "solo";
 
 /**
  * Page « liste des salles » d'un jeu : un bandeau illustré, puis trois onglets
  * « Rejoindre » (les salles), « Créer » (sa salle d'élève, ou le lien formateur) et « Robots » (`solo`, si le jeu en a).
- * `tools` remplace le bouton Règles si fourni.
+ * `extra` : boutons propres au jeu, à la suite de « Règles » et « Favori ».
  */
-export function RoomList({ slug, title, rules, tools, solo, hosting, create }: {
-  slug: string; title: React.ReactNode;
+export function RoomList({ slug, rules, extra, solo, hosting, create }: {
+  slug: string;
   /** résumé du jeu : plus affiché ici (il est dans les règles), gardé pour mémoire */
   intro?: React.ReactNode;
-  rules?: React.ReactNode; tools?: React.ReactNode;
+  rules: React.ReactNode; extra?: React.ReactNode;
   /** onglet « Robots » : partie contre des joueurs virtuels */
   solo?: React.ReactNode;
   /** les élèves peuvent créer leur propre salle (nombre de joueurs : min, max, par défaut) */
@@ -125,7 +163,6 @@ export function RoomList({ slug, title, rules, tools, solo, hosting, create }: {
   // les parties solo des autres élèves ne sont pas affichées
   const rooms = (data?.rooms ?? []).filter((r) => !r.solo || !!loadCreds(slug, r.id));
   const openCount = rooms.filter((r) => r.phase === "lobby" && r.players < r.maxPlayers).length;
-  const art = GAMES.find((g) => g.slug === slug)?.image;
   const canCreate = !!hosting || !!session?.staff;
   const [picked, setTab] = useState<RoomTab | null>(null);
   // par défaut : « Rejoindre » s'il y a une salle ouverte, sinon « Créer »
@@ -133,16 +170,9 @@ export function RoomList({ slug, title, rules, tools, solo, hosting, create }: {
 
   return (
     <>
-      <StudentBar session={session} back={{ href: "/jeux", label: t("← Jeux", "← Games") }} />
+      <StudentBar session={session} />
       <main className={`container narrow stack rl-page rl-on-${tab}`}>
-        <section className="rl-banner">
-          <div className="rl-banner-text">
-            <h1>{title}</h1>
-            <div className="row">{tools ?? <RulesButton>{rules}</RulesButton>}<FavButton slug={slug} session={session} /></div>
-          </div>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          {art && <img src={art} alt="" />}
-        </section>
+        <GameBar slug={slug} session={session} rules={rules} extra={extra} />
         {err && <div className="error">{err}</div>}
 
         <div className="rl-tabs" role="tablist">
@@ -302,6 +332,7 @@ export function Lobby({ players, maxPlayers, autoStart, meId, canJoin, onJoin, o
   const { t } = useLang();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const art = GAMES.find((g) => g.slug === game)?.image;
   const run = async (fn: () => Promise<void>) => {
     setErr(null);
     setBusy(true);
@@ -324,7 +355,6 @@ export function Lobby({ players, maxPlayers, autoStart, meId, canJoin, onJoin, o
   const shown = ordered.slice(0, seatCount);
   const seats: (typeof players[number] | null)[] = Array.from({ length: seatCount }, (_, i) => shown[i] ?? null);
   const hidden = players.length - seats.filter(Boolean).length;
-  const art = GAMES.find((g) => g.slug === game)?.image;
 
   const title = full
     ? t("La table est complète !", "The table is full!")

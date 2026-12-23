@@ -8,7 +8,7 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { favsOf } from "@/components/FavButton";
 import type { Session } from "@/lib/client";
-import { CATEGORIES, PLAYED_GAMES, SOON_GAMES, type GameInfo } from "@/lib/games";
+import { CATEGORIES, LAST_CAT, PLAYED_GAMES, SOON_GAMES, type GameInfo } from "@/lib/games";
 import { useLang } from "@/lib/i18n";
 
 const ALL = [...PLAYED_GAMES, ...SOON_GAMES];
@@ -37,6 +37,13 @@ export default function GameMenu({ session }: { session: Session }) {
     ...(favs.length ? [] : [fav]),
   ];
   const open = groups.find((g) => g.key === cat);
+  // la page d'un jeu y ramène (GameBar, components/common.tsx)
+  const openKey = open?.key;
+  useEffect(() => {
+    try {
+      if (openKey) sessionStorage.setItem(LAST_CAT, openKey);
+    } catch {}
+  }, [openKey]);
 
   if (!open)
     return (

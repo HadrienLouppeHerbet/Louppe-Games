@@ -27,7 +27,6 @@ export default function RuralRooms() {
     <RoomList
       hosting={{ min: 2, max: 30, def: 8, timed: true, teams: { min: MIN_TEAMS, max: MAX_TEAMS, def: 3 }, extra }}
       slug="rural"
-      title="🚜 Rural Empire"
       intro="En équipe, dirigez une commune rurale : construisez, attirez des habitants et trouvez le bon équilibre entre économie, services et environnement."
       rules={<RuralRules />}
       solo={session?.staff ? <Solo /> : undefined}

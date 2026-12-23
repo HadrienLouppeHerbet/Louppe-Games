@@ -2,9 +2,8 @@
 import { useEffect, useRef, useState, useCallback } from "react";
 import { useLang } from "@/lib/i18n";
 import { useSession, useAdminAway, api } from "@/lib/client";
-import FavButton from "@/components/FavButton";
 import StudentBar from "@/components/StudentBar";
-import { RulesButton } from "@/components/common";
+import { GameBar } from "@/components/common";
 import { LIVE_PATH, LIVE_PORT } from "@/lib/dogshepherd/live/protocol";
 import { expand, type View } from "@/lib/tagtag/game";
 import { motion } from "@/lib/tagtag/motion";
@@ -276,24 +275,14 @@ function Launch({ session, list, message, failed, create, join }: { session: Ret
   );
   return (
     <>
-      <StudentBar session={session} back={{ href: "/jeux", label: t("← Jeux", "← Games") }} />
+      <StudentBar session={session} />
       <main className={`container narrow stack rl-page rl-on-${tab}`}>
-        <section className="rl-banner">
-          <div className="rl-banner-text">
-            <h1>Tag-Tag</h1>
-            <div className="row">
-              <RulesButton>
+        <GameBar slug="tag-tag" session={session} rules={<>
                 <p>{t("Un joueur est le chat : il doit toucher un autre joueur pour lui passer le rôle. Le nouveau chat est ralenti un court instant.", "One player is the cat: touch another player to pass the role. The new cat is slowed down for a moment.")}</p>
                 <p>{t(`Tant que tu n'es pas le chat, tu gagnes ${PTS_PER_SECOND} points par seconde, ×${SEEN_BONUS} quand le chat est dans ton champ de vision.`, `While you're not the cat, you earn ${PTS_PER_SECOND} points per second, ×${SEEN_BONUS} when the cat is in sight.`)}</p>
                 <p>{t("On peut entrer dans les bâtiments par les portes ouvertes et se cacher derrière le décor. Le chat a une boussole qui montre le joueur le plus proche.", "You can enter buildings through the open doors and hide behind the scenery. The cat has a compass pointing to the nearest player.")}</p>
                 <p>{t(`Le vainqueur gagne ${PER_ROUND} pts au classement par manche jouée (pas contre les robots).`, `The winner earns ${PER_ROUND} leaderboard pts per round played (not against robots).`)}</p>
-              </RulesButton>
-              <FavButton slug="tag-tag" session={session} />
-            </div>
-          </div>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/games/tagtag.webp" alt="" />
-        </section>
+              </>} />
         {message && <p className="muted" role="status">{message}</p>}
         {failed && <div className="error">{t("Cette salle n'est plus ouverte.", "This room is no longer open.")}</div>}
         <div className="rl-tabs" role="tablist">

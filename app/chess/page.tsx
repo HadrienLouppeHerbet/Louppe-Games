@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { RoomList, RulesButton } from "@/components/common";
+import { RoomList } from "@/components/common";
 import { api, saveCreds, useSession } from "@/lib/client";
 import { useLang } from "@/lib/i18n";
 import Piece, { names } from "@/components/chess/Piece";
@@ -21,8 +21,8 @@ export default function Menu() {
     </div>
     <div className="small muted">{t("Les blancs commencent. Si vous rejouez, les couleurs s'échangent.","White moves first. If you play again, colors swap.")}</div>
   </> });
-  return <RoomList slug="chess" title={t("Échecs", "Chess")} hosting={{min:2,max:2,def:2,extra}} solo={<Solo/>}
-    tools={<><RulesButton><Rules/></RulesButton><Link className="btn ghost small" href="/chess/parties">🎬 {t("Revoir une partie", "Watch a game")}</Link></>}/>;
+  return <RoomList slug="chess" hosting={{min:2,max:2,def:2,extra}} solo={<Solo/>}
+    rules={<Rules/>} extra={<Link className="btn ghost small" href="/chess/parties">🎬 {t("Visionnage", "Replays")}</Link>}/>;
 }
 
 function Rules() {

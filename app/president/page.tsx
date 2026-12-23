@@ -14,7 +14,6 @@ export default function PresidentRooms() {
   return (
     <RoomList
       slug="president"
-      title={`🎩 ${t("Président", "President")}`}
       hosting={{ min: MIN_PLAYERS, max: MAX_PLAYERS, def: 5, extra: () => ({
         node: (
           <>

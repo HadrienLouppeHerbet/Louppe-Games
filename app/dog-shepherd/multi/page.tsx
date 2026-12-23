@@ -6,6 +6,8 @@
  */
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { GameBar } from "@/components/common";
+import DogRules from "@/components/dogshepherd/Rules";
 import StudentBar from "@/components/StudentBar";
 import LivePlay from "@/components/dogshepherd/LivePlay";
 import { landscape } from "@/components/dogshepherd/landscape";
@@ -41,12 +43,9 @@ export default function DogShepherdMulti() {
 
   return (
     <>
-      <StudentBar session={session} back={{ href: "/dog-shepherd", label: t("← Dog Shepherd", "← Dog Shepherd") }} />
+      <StudentBar session={session} />
       <main className="container ds-page">
-        <section className="center">
-          <h1 style={{ marginBottom: 4 }}>🐕 Dog Shepherd · {t("Multijoueur", "Multiplayer")}</h1>
-          <p className="small muted" style={{ margin: 0 }}>{t("De 2 à 4 joueurs, chacun sur son appareil.", "2 to 4 players, each on their own device.")}</p>
-        </section>
+        <GameBar slug="dog-shepherd" session={session} rules={<DogRules />} title={t("Multijoueur", "Multiplayer")} back={{ href: "/dog-shepherd", label: "Dog Shepherd" }} />
         {live.error && (
           <div className="error" onClick={live.clearError} role="alert">
             {live.error}

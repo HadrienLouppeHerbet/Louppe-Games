@@ -1,7 +1,8 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import FavButton from "@/components/FavButton";
+import { GameBar } from "@/components/common";
+import WerewolfRules from "@/components/werewolf/Rules";
 import StudentBar from "@/components/StudentBar";
 import TeacherPanel from "@/components/TeacherPanel";
 import { HostCreate } from "@/components/HostRoom";
@@ -75,26 +76,31 @@ export default function WerewolfRooms() {
   }
 
   const rooms = data?.rooms ?? [];
+  const openCount = rooms.filter((r) => r.phase === "lobby" && !(r.players >= r.maxPlayers && r.hasGm)).length;
+  const [picked, setTab] = useState<"join" | "create" | null>(null);
+  // par défaut, comme les autres jeux : « Rejoindre » s'il y a une salle ouverte, sinon « Créer »
+  const tab = picked ?? (data && openCount === 0 ? "create" : "join");
 
   return (
     <>
-      <StudentBar session={session} back={{ href: "/jeux", label: t("← Jeux", "← Games") }} />
-      <main className="container narrow stack">
-        <div className="center">
-          <h1>🐺 {t("Loup-Garou", "Werewolf")}</h1>
-          <p className="muted" style={{ margin: 0 }}>
-            {t(
-              "La nuit, les loups-garous dévorent un villageois. Le jour, le village vote pour démasquer les loups. Qui survivra ?",
-              "At night, the werewolves eat a villager. During the day, the village votes to unmask them. Who will survive?",
-            )}
-          </p>
-          <div className="row" style={{ justifyContent: "center", marginTop: 10 }}><FavButton slug="werewolf" session={session} /></div>
-        </div>
+      <StudentBar session={session} />
+      <main className={`container narrow stack rl-page rl-on-${tab}`}>
+        <GameBar slug="werewolf" session={session} rules={<WerewolfRules />} />
         {err && <div className="error">{err}</div>}
-        <TeacherPanel slug="werewolf" session={session} reload={reload} />
-        <HostCreate slug="werewolf" session={session} min={5} max={20} def={8} onCreated={(r) => join(r as RoomSummary)} />
-        <div className="card">
-          <h2>{t("Villages", "Villages")}</h2>
+        <div className="rl-tabs" role="tablist">
+          <button role="tab" aria-selected={tab === "join"} className={tab === "join" ? "active" : ""} onClick={() => setTab("join")}>
+            {t("Rejoindre", "Join")} {openCount > 0 && <span className="rl-count">{openCount}</span>}
+          </button>
+          <button role="tab" aria-selected={tab === "create"} className={tab === "create" ? "active" : ""} onClick={() => setTab("create")}>{t("Créer", "Create")}</button>
+        </div>
+        {tab === "create" && (session?.student ? (
+          <div className="card stack"><HostCreate slug="werewolf" session={session} min={5} max={20} def={8} onCreated={(r) => join(r as RoomSummary)} inline /></div>
+        ) : session?.staff ? (
+          <TeacherPanel slug="werewolf" session={session} reload={reload} />
+        ) : (
+          <p className="card muted">{t("Connecte-toi pour créer ta salle.", "Log in to create your room.")}</p>
+        ))}
+        {tab === "join" && <div className="card">
           {error && <div className="error">{error.message}</div>}
           {!data && !error && <p className="muted pulse">{t("Chargement…", "Loading…")}</p>}
           {data && rooms.length === 0 && <p className="muted">{session?.student && !session.staff ? t("Aucune salle n'est ouverte pour l'instant. Attends ton formateur ou crée ta salle !", "No room is open yet. Wait for your teacher or create your room!") : t("Aucune salle n'est ouverte pour l'instant. Attends ton formateur !", "No room is open yet. Wait for your teacher!")}</p>}
@@ -134,7 +140,7 @@ export default function WerewolfRooms() {
               </div>
             );
           })}
-        </div>
+        </div>}
       </main>
 
       {ask && (

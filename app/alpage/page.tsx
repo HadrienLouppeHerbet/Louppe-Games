@@ -15,7 +15,6 @@ export default function AlpageRooms() {
   return (
     <RoomList
       slug="alpage"
-      title={`🏔️ ${t("Terres d'Alpage", "Alpine Lands")}`}
       hosting={{ min: MIN_PLAYERS, max: MAX_PLAYERS, def: 4, extra: () => ({
         node: (
           <>
