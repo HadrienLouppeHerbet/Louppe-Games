@@ -1,3 +1,4 @@
+import { savedSet } from "../lib/chess/sets.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ANIMALS, cleanAvatar, DEFAULT_AVATAR, fitFor, HATS, isLegacyAvatar, randomAvatar } from "../lib/avatar/avatar.ts";
@@ -52,8 +53,10 @@ test("classes, registration, passwords", async () => {
   assert.deepEqual(await setAvatar(st.id, a), cleanAvatar(a));
   // thème des pièces d'échecs : seulement un des thèmes connus, gardé sur la fiche
   await assert.rejects(() => setChessSet(st.id, "../../etc"), /inconnu/);
-  assert.equal(await setChessSet(st.id, "sorciers"), "sorciers");
-  assert.equal((await findStudent(st.id))!.chessSet, "sorciers");
+  assert.equal(await setChessSet(st.id, "statues"), "statues");
+  assert.equal((await findStudent(st.id))!.chessSet, "statues");
+  // l'ancien thème « sorciers » est remplacé par « statues »
+  assert.deepEqual(["sorciers", "classique", "x", undefined].map(savedSet), ["statues", "classique", "animaux", "animaux"]);
   // jeux favoris : pas de doublon, retrait, jeu inconnu refusé
   await setFav(st.id, "president", true);
   await setFav(st.id, "chess", true);

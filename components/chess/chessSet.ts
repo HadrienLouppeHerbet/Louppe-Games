@@ -1,6 +1,6 @@
 "use client";
 import { useSyncExternalStore } from "react";
-import { DEFAULT_SET, isChessSet, type ChessSet } from "@/lib/chess/sets";
+import { DEFAULT_SET, savedSet, type ChessSet } from "@/lib/chess/sets";
 
 /*
  * Thème de pièces choisi par l'élève, côté navigateur : gardé aussi dans le navigateur pour l'avoir tout de suite,
@@ -13,8 +13,7 @@ let current: ChessSet | null = null;
 function read(): ChessSet {
   if (current) return current;
   try {
-    const v = localStorage.getItem(KEY);
-    current = isChessSet(v) ? v : DEFAULT_SET;
+    current = savedSet(localStorage.getItem(KEY));
   } catch {
     current = DEFAULT_SET;
   }
@@ -23,7 +22,7 @@ function read(): ChessSet {
 
 /** Nouveau thème (choix sur le profil, ou thème du compte reçu avec la session). */
 export function rememberChessSet(set: unknown) {
-  const next = isChessSet(set) ? set : DEFAULT_SET;
+  const next = savedSet(set);
   if (next === read()) return;
   current = next;
   try {
