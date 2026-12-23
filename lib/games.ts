@@ -137,6 +137,23 @@ export const GAMES: GameInfo[] = [
     },
   },
   {
+    slug: "affreux",
+    category: "plateau", players: [2, 3], alone: true,
+    name: "Les Affreux",
+    subject: "Stratégie",
+    description:
+      "Joue le méchant ! Prépare la potion de la sorcière, prends tout le pays avec le baron loup ou construis le robot géant du professeur. Chacun a son but : réussis le tien et embête les autres !",
+    short: "Joue le méchant, réussis ton but, embête les autres !",
+    emoji: "😈",
+    image: "/games/affreux.webp",
+    en: {
+      name: "The Nasties",
+      subject: "Strategy",
+      description: "Play the villain! Brew the witch's potion, take over the land with the wolf baron or build the professor's giant robot. Everyone has their own goal: reach yours and pester the others!",
+      short: "Play the villain, reach your goal, pester the others!",
+    },
+  },
+  {
     slug: "tarot",
     category: "cartes", players: [2, 7], alone: true,
     name: "Tarot africain",

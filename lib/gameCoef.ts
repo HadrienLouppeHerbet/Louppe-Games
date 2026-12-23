@@ -12,9 +12,9 @@
  * Tarot africain ×2 le 23/12/2026 (partie limitée à 10 min).
  * Terres d'Alpage ×5 le 23/12/2026 (partie de 45 min à 1 h estimée, pas mesurée ; Rami ×4 pour ~35 min).
  * Président ×2 le 23/12/2026 (5 manches : 15 à 20 min estimées, pas mesurées).
- * Mille Sillons ×2 le 23/12/2026 (15 à 20 min estimées, pas mesurées).
+ * Mille Sillons ×2 le 23/12/2026 (15 à 20 min estimées, pas mesurées). Les Affreux ×2 le même jour (~20 min estimées).
  * Un jeu absent de la liste compte ×1. Fichier sans code serveur : importable par la page Classement.
  * Pour changer un coefficient, monter aussi la version de BACKFILL (lib/history.ts) pour recalculer les points.
  */
-export const GAME_COEF: Record<string, number> = { imposter: 1, rural: 2, train: 2, werewolf: 3, rummy: 4, tarot: 2, president: 2, sillons: 2, alpage: 5, "tag-tag": 2 };
+export const GAME_COEF: Record<string, number> = { imposter: 1, rural: 2, train: 2, werewolf: 3, rummy: 4, tarot: 2, president: 2, sillons: 2, affreux: 2, alpage: 5, "tag-tag": 2 };
 export const coefOf = (game: string) => GAME_COEF[game] ?? 1;

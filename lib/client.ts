@@ -30,6 +30,8 @@ export async function api<T = any>(url: string, init?: { method?: string; body?:
 export const POLL = {
   /** partie en cours */
   play: 2500,
+  /** tour d'un robot qui joue en plusieurs étapes */
+  bot: 1000,
   /** salle d'attente */
   wait: 4000,
   /** partie terminée */

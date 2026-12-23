@@ -256,15 +256,16 @@ export function RoomList({ slug, rules, extra, solo, hosting, create }: {
   );
 }
 
-/** Hook commun d'un écran de partie : identifiants, polling, actions. */
-export function useGameRoom<V extends { me: unknown }>(slug: string, id: string) {
+/** Hook commun d'un écran de partie : identifiants, polling, actions. `quick` : moments à suivre de plus près. */
+export function useGameRoom<V extends { me: unknown }>(slug: string, id: string, quick?: (room: V) => boolean) {
   const [creds, setCreds] = useState<{ pid: string; token: string } | null | undefined>(undefined);
   useEffect(() => setCreds(loadCreds(slug, id)), [slug, id]);
   const url = `/api/${slug}/rooms/${id}` + (creds ? `?pid=${creds.pid}&token=${creds.token}` : "");
   const [ms, setMs] = useState(POLL.play);
   const poll = usePoll(creds === undefined ? null : () => api<{ room: V }>(url).then((d) => d.room), ms);
   const phase = (poll.data as { phase?: unknown } | null)?.phase;
-  useEffect(() => setMs(roomPollMs(phase)), [phase]);
+  const hurry = !!poll.data && !!quick?.(poll.data);
+  useEffect(() => setMs(hurry ? POLL.bot : roomPollMs(phase)), [phase, hurry]);
   useEffect(() => {
     if (poll.data && creds && !poll.data.me) {
       // la réponse peut dater d'avant l'inscription : on revérifie avec les identifiants avant de les oublier

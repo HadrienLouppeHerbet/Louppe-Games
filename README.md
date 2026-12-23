@@ -19,7 +19,7 @@ Les durées sont des ordres de grandeur, au tempo « normal ».
 
 **Tempo** (`lib/timer.ts`) : choisi à la création de la salle (rapide, normal, tranquille, sans limite), puis verrouillé.
 Un seul vrai joueur contre des robots : jamais de limite de temps. Temps d'un tour (rapide / normal / tranquille) :
-Président 15 / 25 / 40 s, Mille Sillons 20 / 30 / 45 s, Tarot africain 10 / 20 / 30 s, Five Crowns 45 / 75 / 115 s,
+Président 15 / 25 / 40 s, Mille Sillons 20 / 30 / 45 s, Les Affreux 35 / 60 / 90 s, Tarot africain 10 / 20 / 30 s, Five Crowns 45 / 75 / 115 s,
 Terres d'Alpage 70 / 120 / 180 s ; Échecs 5 / 10 / 20 min par joueur (sans limite au départ) ; Le Dernier Wagon et
 Rural Empire : durée des étapes. L'Imposteur et Loup-Garou avancent avec l'hôte ou les joueurs, sans tempo.
 
@@ -32,6 +32,7 @@ Rural Empire : durée des étapes. L'Imposteur et Loup-Garou avancent avec l'hô
 | 🃏 Tarot africain | Calcul | 2 à 7, ou seul contre des robots | 10 min au plus à plusieurs |
 | 🎩 Président | Stratégie | 3 à 7, robots possibles, ou seul contre 3 robots | ~4 min par manche (3, 5 ou 8) |
 | 🚜 Mille Sillons | Stratégie | 2 à 6, robots possibles, ou seul contre 2 robots | ~15 min (estimé) |
+| 😈 Les Affreux | Stratégie | 2 ou 3, robots possibles, ou seul contre 1 ou 2 robots | ~20 min (estimé) |
 | 🏔️ Terres d'Alpage | Stratégie | 2 à 4, robots possibles, ou seul contre 2 robots | 45 min à 1 h (limite réglable) |
 | 🚜 Rural Empire | Histoire-Géo | 2 à 30, en équipes | ~9 min par année : 75 min pour 8 ans |
 | ♟️ Échecs | Stratégie | 2, ou seul contre un robot | 10 à 30 min |
@@ -84,6 +85,12 @@ Le formateur peut le remplacer.
 - Quatre cartes identiques d'un coup : aussi une révolution, l'ordre s'inverse jusqu'à la fin de la manche.
 - Dès la 2e manche : le dernier donne ses 2 meilleures cartes au président, qui en rend 2 au choix (1 entre les « vice », à partir de 4 joueurs) ; le dernier commence.
 - 1 point par joueur battu à chaque manche ; le plus de points gagne.
+
+### 😈 Les Affreux
+- Chacun son méchant, ses 4 lieux, ses cartes et son but (`lib/affreux/data.ts`) : potion de la sorcière, 4 lieux du baron loup, robot du professeur.
+- À son tour : changer de lieu, faire chaque action visible une fois, finir (main complétée à 4 cartes). Un gêneur cache 2 actions sur 4 ; chassé, il quitte la partie, qui finit donc toujours.
+- Équilibre réglé sur 3 200 parties de robots : chaque méchant gagne 29 à 39 % des parties à 3, environ 17 tours par joueur.
+- Images : `node scripts/affreux-images.cjs` (sources ChatGPT dans `asets/affreux/`).
 
 ### 🚜 Mille Sillons
 - Course de tracteurs à 106 cartes : distances, attaques, réparations, 4 atouts. 6 cartes en main, on en pioche une, on en joue ou on en jette une.

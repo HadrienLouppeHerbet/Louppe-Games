@@ -33,6 +33,7 @@ export const turnMs = (r: Table, baseMs: number) => stepMs(baseMs / 1000, r.spee
 export const TEMPO: Record<string, { base: number; per: "turn" | "plan" | "phase" | "game"; def?: Speed; ids?: Speed[] }> = {
   president: { base: 25, per: "turn" },
   sillons: { base: 30, per: "turn" },
+  affreux: { base: 60, per: "turn" },
   tarot: { base: 20, per: "turn" },
   rummy: { base: 75, per: "turn" },
   alpage: { base: 120, per: "turn" },
