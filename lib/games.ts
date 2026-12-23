@@ -97,6 +97,22 @@ export const GAMES: GameInfo[] = [
     },
   },
   {
+    slug: "alpage",
+    name: "Terres d'Alpage",
+    subject: "Stratégie",
+    description:
+      "Récolte bois, argile, laine, blé et fer, échange avec les autres et construis chemins, hameaux et villages. Le premier à 10 points gagne… si le loup le laisse faire !",
+    short: "Récolte, échange, construis… et gare au loup !",
+    emoji: "🏔️",
+    image: "/games/alpage.webp",
+    en: {
+      name: "Alpine Lands",
+      subject: "Strategy",
+      description: "Gather wood, clay, wool, wheat and iron, trade with the others and build paths, hamlets and villages. First to 10 points wins… if the wolf lets you!",
+      short: "Gather, trade, build… and beware of the wolf!",
+    },
+  },
+  {
     slug: "rural",
     name: "Rural Empire",
     subject: "Histoire-Géo",

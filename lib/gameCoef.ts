@@ -10,8 +10,9 @@
  * Échecs retirés le 18/12/2026 : le classement des échecs se fait à la cote (lib/chess/elo.ts), sans coefficient ;
  * « tous les jeux » compte ce qu'elle a gagné au-dessus de 1000 (lib/points.ts, à la lecture).
  * Tarot africain ×2 le 23/12/2026 (partie limitée à 10 min).
+ * Terres d'Alpage ×5 le 23/12/2026 (partie de 45 min à 1 h estimée, pas mesurée ; Rami ×4 pour ~35 min).
  * Un jeu absent de la liste compte ×1. Fichier sans code serveur : importable par la page Classement.
  * Pour changer un coefficient, monter aussi la version de BACKFILL (lib/history.ts) pour recalculer les points.
  */
-export const GAME_COEF: Record<string, number> = { imposter: 1, rural: 2, train: 2, werewolf: 3, rummy: 4, tarot: 2, "tag-tag": 2 };
+export const GAME_COEF: Record<string, number> = { imposter: 1, rural: 2, train: 2, werewolf: 3, rummy: 4, tarot: 2, alpage: 5, "tag-tag": 2 };
 export const coefOf = (game: string) => GAME_COEF[game] ?? 1;

@@ -24,6 +24,7 @@ Les durées sont des ordres de grandeur, au rythme « normal » des chronos.
 | 🤠 Le Dernier Wagon | Stratégie | 3 à 7 (jusqu'à 20) | 15 à 30 min |
 | 👑 Rami Royal | Calcul | 2 à 7 | 15 min (5 manches) · 45 min (11 manches) |
 | 🃏 Tarot africain | Calcul | 2 à 7, ou seul contre des robots | 10 min au plus |
+| 🏔️ Terres d'Alpage | Stratégie | 2 à 4, robots possibles, ou seul contre 2 robots | 45 min à 1 h (limite réglable) |
 | 🚜 Rural Empire | Histoire-Géo | 2 à 30, en équipes | ~9 min par année : 75 min pour 8 ans |
 | ♟️ Échecs | Stratégie | 2, ou seul contre un robot | 10 à 30 min |
 | 🐕 Dog Shepherd | Adresse | seul, ou 2 à 4 | 1 à 3 min par carte |
@@ -66,6 +67,13 @@ Le formateur peut le remplacer.
 - Chacun annonce combien de plis il va faire ; le dernier à parler n'a pas le droit de faire tomber le total juste.
 - L'écart entre l'annonce et les plis faits = vies perdues. Le dernier en vie gagne, ou le plus de vies au bout de 10 minutes.
 - Une carte de moins à chaque manche ; à 1 carte, on voit celle des autres, pas la sienne.
+
+### 🏔️ Terres d'Alpage
+- Mise en place : chacun pose 2 hameaux et 2 chemins sur un plateau tiré au hasard.
+- À son tour : lancer les dés (les terrains du numéro tiré produisent), échanger, construire chemins, hameaux, villages, ou acheter une carte.
+- Un 7 : plus de 7 ressources en main = on en rend la moitié ; on déplace le loup, qui bloque un terrain, et on vole une ressource.
+- Bonus de 2 points : le plus long sentier (5 chemins au moins) et la plus grande meute (3 chiens de berger au moins).
+- Le premier à 10 points (ou 8) gagne ; au bout du temps choisi, le plus de points gagne. 2 minutes par tour.
 
 ### 🚜 Rural Empire
 - Chaque équipe dirige une commune (campagne, montagne ou littoral).
