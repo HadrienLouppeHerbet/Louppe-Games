@@ -1,7 +1,7 @@
 import type { GameDef } from "../gameApi.ts";
 import { placesBy } from "../history.ts";
 import { createRepo } from "../rooms.ts";
-import { act, advance, back, backToLobby, choose, createRoom, DATA, endTurn, go, join, kick, leave, light, pick, progress, replaySolo, scoreOf, startGame, summarize, viewFor, type Opt, type Room } from "./logic.ts";
+import { act, advance, back, backToLobby, choose, createRoom, DATA, endTurn, go, join, kick, leave, light, pick, progress, replaySolo, scoreOf, skipBots, startGame, summarize, viewFor, type Opt, type Room } from "./logic.ts";
 
 export const repo = createRepo<Room>(
   "affreux",
@@ -43,6 +43,7 @@ export const affreuxGame: GameDef<Room> = {
     choose: here((r, pid, b) => choose(r, pid, b.card, b.spot)),
     light: here((r, pid) => light(r, pid)),
     end: here((r, pid) => endTurn(r, pid)),
+    skip: (r, pid) => skipBots(r, pid),
     replay: (r, pid) => replaySolo(r, pid),
   },
   hostActions: ["start", "lobby", "kick"],

@@ -21,7 +21,7 @@ export { DATA, VILLAINS, cardOf, kind, type VillainId, type Slot } from "./data.
 export const MIN_PLAYERS = 2, MAX_PLAYERS = 3, SOLO_PLAYERS = 3;
 export const HAND = 4;
 export const CONTROL = 3, LIGHT = 5, BROOM = 3, TAX = 3, GOLD = 3;
-export const TURN_MS = 60_000, AWAY_MS = 3000, BOT_DELAY_MS = 900;
+export const TURN_MS = 60_000, AWAY_MS = 3000, BOT_DELAY_MS = 1500;
 export const BOT_NAMES = ["Robot Max", "Robot Ada", "Robot Léo"];
 
 export type Spot = { allies: string[]; goals: string[]; pests: string[] };
@@ -34,7 +34,7 @@ export type Player = {
 };
 export type Phase = "lobby" | "pick" | "play" | "end";
 /** dernière chose faite, montrée à tout le monde */
-export type Event = { n: number; by: string; type: "go" | "coins" | "play" | "pest" | "fight" | "throw" | "move"; card?: string; target?: string; spot?: number; count?: number };
+export type Event = { n: number; by: string; type: "go" | "coins" | "play" | "pest" | "fight" | "throw" | "move"; card?: string; target?: string; spot?: number; count?: number; /** gêneur balayé, sbire qui s'enfuit */ gone?: string };
 export type Room = {
   id: string; name: string; maxPlayers: number; autoStart: boolean; fill: boolean; speed?: Speed;
   phase: Phase; players: Player[]; order: string[]; turnIdx: number; turns: number;
@@ -44,6 +44,8 @@ export type Room = {
   pending: { target: string; cards: string[] } | null;
   lastPested: string | null;
   event: Event | null; events: number;
+  /** dernières actions : ce qui s'est passé depuis le tour de chacun */
+  feed?: Event[];
   actBy: number | null; lastActionAt: number;
   log: [string, string][]; winners: string[]; gamesPlayed: number; solo?: boolean;
   chat?: import("../chat.ts").ChatMessage[];
@@ -101,7 +103,7 @@ export function startGame(r: Room, rng: Rng = Math.random, now = Date.now()) {
   for (const p of r.players) Object.assign(p, FRESH());
   // les vrais joueurs choisissent leur méchant avant les robots
   r.order = shuffle(r.players.map((p) => p.id), rng).sort((a, b) => Number(!!must(r, a).bot) - Number(!!must(r, b).bot));
-  Object.assign(r, { phase: "pick", turnIdx: 0, turns: 0, moved: false, done: [], pending: null, lastPested: null, event: null, log: [], winners: [], gamesPlayed: r.gamesPlayed + 1 });
+  Object.assign(r, { phase: "pick", turnIdx: 0, turns: 0, moved: false, done: [], pending: null, lastPested: null, event: null, feed: [], log: [], winners: [], gamesPlayed: r.gamesPlayed + 1 });
   say(r, "🎭 Chacun choisit son affreux.", "🎭 Everyone picks a villain.");
   clock(r, now);
 }
@@ -169,6 +171,7 @@ function turnOf(r: Room, id: string, moved: boolean) {
 }
 const show = (r: Room, e: Omit<Event, "n">, now: number) => {
   r.event = { ...e, n: ++r.events };
+  r.feed = [...(r.feed ?? []), r.event].slice(-60);
   r.lastActionAt = now;
 };
 const spotOk = (s: unknown): s is number => Number.isInteger(s) && (s as number) >= 0 && (s as number) < 4;
@@ -247,6 +250,7 @@ function apply(p: Player, kindOfSlot: Slot, o: Opt, rng: Rng | null): Omit<Event
     const s = p.spots.find((x) => x.pests.includes(o.pest ?? ""));
     if (!s || cardOf(v, o.pest!).str > BROOM) throw new GameError(`Choisis un gêneur de force ${BROOM} ou moins.`);
     s.pests = s.pests.filter((x) => x !== o.pest);
+    out.gone = o.pest;
   }
   p.coins -= c.cost;
   p.hand = p.hand.filter((x) => x !== o.card);
@@ -301,13 +305,16 @@ export function choose(r: Room, id: string, card: unknown, spot: unknown, now = 
     t.spots[spot].pests.push(card as string);
     e.spot = spot;
   } else {
-    if (k === "tax") t.coins = Math.max(0, t.coins - TAX);
-    else if (t.spots.some((s) => s.allies.length)) {
+    if (k === "tax") {
+      e.count = Math.min(TAX, t.coins);
+      t.coins -= e.count;
+    } else if (t.spots.some((s) => s.allies.length)) {
       if (!spotOk(spot) || !t.spots[spot].allies.length) throw new GameError("Choisis un lieu où il y a un sbire.");
       const out = [...t.spots[spot].allies].sort((a, b) => cardOf(t.villain!, b).str - cardOf(t.villain!, a).str)[0];
       t.spots[spot].allies = t.spots[spot].allies.filter((x) => x !== out);
       t.trash.push(out);
       e.spot = spot;
+      e.gone = out;
     }
   }
   t.pestTrash.push(...cards.filter((x) => x !== card));
@@ -410,6 +417,19 @@ function bestAct(p: Player, done: number[]): { slot: number; o: Opt; gain: numbe
   return best;
 }
 const pestSlot = (p: Player, done: number[]) => DATA[p.villain!].spots[p.at!].slots.findIndex((k, i) => k === "pest" && !done.includes(i) && !covered(p, p.at!, i));
+/** Le meilleur tour possible dans ce lieu, chez soi. */
+function plan(p: Player, s: number): { acts: (Opt & { slot: number })[]; gain: number; light: boolean } {
+  let q: Player = { ...copy(p), at: s }, gain = 0;
+  const acts: (Opt & { slot: number })[] = [];
+  while (!canLight(q)) {
+    const b = bestAct(q, acts.map((a) => a.slot));
+    if (!b) return { acts, gain, light: false };
+    gain += b.gain;
+    q = b.after;
+    acts.push({ slot: b.slot, ...b.o });
+  }
+  return { acts, gain, light: true };
+}
 /** Lieu où le tour rapporte le plus. */
 function bestSpot(r: Room, p: Player, rng: Rng): number {
   // partie qui s'éternise : un peu de hasard, pour que deux robots ne tournent pas en rond
@@ -417,17 +437,8 @@ function bestSpot(r: Room, p: Player, rng: Rng): number {
   const left = pestTargets(r, p.id).some((x) => must(r, x).pestDeck.length + must(r, x).pestTrash.length);
   const danger = Math.max(...r.players.filter((x) => x.id !== p.id).map(progress));
   const value = (s: number) => {
-    let q: Player = { ...copy(p), at: s };
-    if (canLight(q)) return 1e6;
-    const done: number[] = [], start = pestSlot(q, done);
-    let gain = 0;
-    for (let b; (b = bestAct(q, done)); ) {
-      gain += b.gain;
-      q = b.after;
-      done.push(b.slot);
-      if (canLight(q)) return 1e6;
-    }
-    return gain + (start >= 0 && left ? 5 + danger * danger * 1.6 : 0);
+    const { gain, light } = plan(p, s);
+    return light ? 1e6 : gain + (left && pestSlot({ ...p, at: s }, []) >= 0 ? 5 + danger * danger * 1.6 : 0);
   };
   return [0, 1, 2, 3].filter((s) => s !== p.at).map((s) => [s, value(s) + rng() * noise]).sort((a, b) => b[1] - a[1])[0][0];
 }
@@ -450,6 +461,25 @@ function bestPest(r: Room): { card: string; spot?: number } {
   return best;
 }
 
+/** Conseil au joueur dont c'est le tour : ce qu'un robot ferait à sa place (il ne voit rien de caché). */
+export type Hint = { spot?: number; slot?: number; card?: string; pest?: string; ally?: string; cards?: string[]; target?: string; light?: boolean; end?: boolean; /** au moment de choisir un lieu : ce qu'on pourra y faire */ acts?: (Opt & { slot: number })[] };
+export function hintFor(r: Room, id: string): Hint | null {
+  const p = find(r, id);
+  if (!p || r.phase !== "play" || currentId(r) !== id) return null;
+  if (r.pending) return bestPest(r);
+  if (!r.moved) {
+    const spot = bestSpot(r, p, () => 0), { acts, light } = plan(p, spot);
+    return { spot, acts, light };
+  }
+  if (canLight(p)) return { light: true };
+  const b = bestAct(p, r.done);
+  if (b) return { slot: b.slot, ...b.o };
+  const s = pestSlot(p, r.done), target = s >= 0 ? victim(r, id) : undefined;
+  return target ? { slot: s, target } : { end: true };
+}
+/** Celui qu'il vaut mieux embêter : le plus près du but, s'il lui reste des gêneurs. */
+const victim = (r: Room, id: string) => pestTargets(r, id).map((x) => must(r, x)).filter((x) => x.pestDeck.length + x.pestTrash.length).sort((a, c) => progress(c) - progress(a) || pestCount(a) - pestCount(c))[0]?.id;
+
 /** Il reste quelque chose d'utile à faire à ce robot dans son tour. */
 const hasMore = (r: Room, p: Player) => canLight(p) || !!bestAct(p, r.done) || (pestSlot(p, r.done) >= 0 && pestTargets(r, p.id).some((x) => must(r, x).pestDeck.length + must(r, x).pestTrash.length > 0));
 
@@ -470,9 +500,8 @@ export function botStep(r: Room, id: string, now = Date.now(), rng: Rng = Math.r
   if (b) return act(r, id, b.slot, b.o, now, rng);
   const s = pestSlot(p, r.done);
   if (s >= 0) {
-    // celui qui est le plus près du but, s'il lui reste des gêneurs
-    const t = pestTargets(r, id).map((x) => must(r, x)).filter((x) => x.pestDeck.length + x.pestTrash.length).sort((a, c) => progress(c) - progress(a) || pestCount(a) - pestCount(c))[0];
-    if (t) return act(r, id, s, { target: t.id }, now, rng);
+    const target = victim(r, id);
+    if (target) return act(r, id, s, { target }, now, rng);
   }
   endTurn(r, id, now, rng);
 }
@@ -518,6 +547,11 @@ export function createSolo(studentName: string, bots = SOLO_PLAYERS - 1, rng: Rn
   startGame(r, rng);
   return { room: r, me };
 }
+/** Seul contre des robots : ils finissent leurs tours d'un coup. */
+export function skipBots(r: Room, id: string, now = Date.now(), rng: Rng = Math.random) {
+  if (!r.solo || !find(r, id)) throw new GameError("Ce n'est pas le moment.");
+  for (let i = 0; i < 300 && playing(r) && must(r, currentId(r)!).bot; i++) botStep(r, currentId(r)!, now, rng);
+}
 export function replaySolo(r: Room, playerId: string, rng: Rng = Math.random) {
   if (!r.solo) throw new GameError("Seul le formateur peut relancer cette partie.");
   if (r.phase !== "end") throw new GameError("La partie n'est pas terminée.");
@@ -555,7 +589,7 @@ export function viewFor(r: Room, viewerId: string | null, admin: boolean) {
   const pts = r.players.map((p) => scoreOf(r, p));
   return {
     id: r.id, name: r.name, maxPlayers: r.maxPlayers, autoStart: r.autoStart, fill: r.fill, solo: !!r.solo, speed: speedOf(r.speed),
-    phase: r.phase, current: cur, order: r.order, moved: r.moved, done: r.done, event: r.event, winners: r.winners,
+    phase: r.phase, current: cur, order: r.order, moved: r.moved, done: r.done, turns: r.turns, event: r.event, winners: r.winners,
     /** quelqu'un choisit une carte à jouer chez ce joueur */
     pestering: r.pending?.target ?? null,
     players: r.players.map((p, i) => ({
@@ -575,6 +609,9 @@ export function viewFor(r: Room, viewerId: string | null, admin: boolean) {
           /** gêneurs que ses sbires peuvent chasser */
           beatable: me.villain ? me.spots.flatMap((s, i) => s.pests.filter((x) => hunters(me, i, x))) : [],
           canLight: mine && r.moved && canLight(me),
+          hint: hintFor(r, me.id),
+          /** ce que les autres ont fait depuis sa dernière action */
+          feed: (r.feed ?? []).slice((r.feed ?? []).findLastIndex((e) => e.by === me.id) + 1),
         }
       : null,
   };

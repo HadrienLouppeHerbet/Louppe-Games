@@ -26,13 +26,13 @@ const MESSES: Record<string, Card> = {
   panic: { type: "mess", name: ["Grosse panique", "Big panic"], e: "😱", cost: 0, str: 0, n: 1, text: ["Le sbire le plus fort d'un lieu s'enfuit.", "The strongest minion of a place runs away."] },
 };
 
-export type Villain = { name: T; e: string; aim: T; how: T; spots: { name: T; e: string; slots: [Slot, Slot, Slot, Slot] }[]; cards: Record<string, Card>; pests: Record<string, Card> };
+export type Villain = { name: T; e: string; aim: T; /** le but en 3 lignes */ steps: [T, T, T]; spots: { name: T; e: string; slots: [Slot, Slot, Slot, Slot] }[]; cards: Record<string, Card>; pests: Record<string, Card> };
 
 export const DATA: Record<VillainId, Villain> = {
   witch: {
     name: ["Mère Vasouille", "Mother Muckle"], e: "🧙‍♀️",
     aim: ["Réunir les 4 ingrédients de sa potion", "Gather the 4 ingredients of her potion"],
-    how: ["Pose les 4 ingrédients, chacun dans son lieu. Tu gagnes si tu commences ton tour avec les 4 et sans aucun gêneur chez toi.", "Place the 4 ingredients, each in its own place. You win if you start your turn with all 4 and no pest in your domain."],
+    steps: [["Pose tes 4 ingrédients : les cartes jaunes.", "Place your 4 ingredients: the yellow cards."], ["Chasse tous les gêneurs de chez toi.", "Drive every pest out of your domain."], ["Si c'est encore vrai au début de ton tour : gagné !", "Still true when your turn starts? You win!"]],
     spots: [
       { name: ["Le chaudron", "The cauldron"], e: "🫕", slots: ["play", "fight", "c2", "throw"] },
       { name: ["Le marais", "The swamp"], e: "🐸", slots: ["play", "play", "c1", "pest"] },
@@ -50,7 +50,7 @@ export const DATA: Record<VillainId, Villain> = {
   baron: {
     name: ["Baron Croc", "Baron Fang"], e: "🐺",
     aim: ["Contrôler ses 4 lieux", "Control his 4 places"],
-    how: ["Un lieu est contrôlé si tes sbires y ont au moins 3 de force et qu'il n'y a pas de gêneur. Tu gagnes si tu commences ton tour avec les 4 lieux contrôlés.", "A place is controlled if your minions there have at least 3 strength and there is no pest. You win if you start your turn controlling all 4."],
+    steps: [["Pose des sbires (cartes bleues) dans tes 4 lieux.", "Place minions (blue cards) in your 4 places."], ["Il faut 3 de force 💪 dans chaque lieu, et aucun gêneur.", "You need 3 strength 💪 in each place, and no pest."], ["Si c'est encore vrai au début de ton tour : gagné !", "Still true when your turn starts? You win!"]],
     spots: [
       { name: ["Le château", "The castle"], e: "🏰", slots: ["play", "move", "c2", "fight"] },
       { name: ["Le village", "The village"], e: "🏘️", slots: ["c3", "throw", "play", "pest"] },
@@ -66,8 +66,8 @@ export const DATA: Record<VillainId, Villain> = {
   },
   prof: {
     name: ["Professeur Boulon", "Professor Bolt"], e: "🧑‍🔬",
-    aim: ["Construire son robot géant et l'allumer", "Build his giant robot and switch it on"],
-    how: ["Pose les 4 morceaux au laboratoire (sans gêneur là-bas). Puis va à la tour de l'orage, sans gêneur, et paie 5 pièces pour allumer le robot : tu gagnes tout de suite.", "Place the 4 parts in the laboratory (with no pest there). Then go to the storm tower, with no pest, and pay 5 coins to switch the robot on: you win at once."],
+    aim: ["Construire et allumer son robot", "Build his robot and switch it on"],
+    steps: [["Pose les 4 morceaux du robot : les cartes jaunes.", "Place the 4 robot parts: the yellow cards."], ["Garde 5 pièces.", "Keep 5 coins."], ["Va à la tour de l'orage, sans gêneur, et allume le robot : gagné !", "Go to the storm tower, with no pest there, and switch the robot on: you win!"]],
     spots: [
       { name: ["Le laboratoire", "The laboratory"], e: "🧪", slots: ["play", "throw", "c2", "play"] },
       { name: ["La tour de l'orage", "The storm tower"], e: "⚡", slots: ["c3", "pest", "play", "fight"] },

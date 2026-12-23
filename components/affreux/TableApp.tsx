@@ -5,8 +5,9 @@ import { useEffect, useRef, useState } from "react";
 import AvatarView from "@/components/AvatarView";
 import Confetti from "@/components/Confetti";
 import { Modal, RestartIn } from "@/components/common";
-import { AffreuxCard, AffreuxRules, Pic, picOf, SlotIcon, SLOTS } from "@/components/affreux/Cards";
-import { BROOM, cardOf, CONTROL, covered, DATA, kind, LIGHT, VILLAINS, type Player as Raw, type RoomView, type VillainId } from "@/lib/affreux/logic";
+import { AffreuxCard, AffreuxRules, Goal, Pic, picOf, SHORT, SlotIcon, SLOTS } from "@/components/affreux/Cards";
+import { inPlace, tell, toPlace, type Line } from "@/components/affreux/events";
+import { BROOM, cardOf, CONTROL, covered, DATA, kind, LIGHT, VILLAINS, type Event, type Hint, type Player as Raw, type RoomView, type VillainId } from "@/lib/affreux/logic";
 import { useLang } from "@/lib/i18n";
 
 type Act = (b: Record<string, unknown>) => Promise<void>;
@@ -32,10 +33,17 @@ export function AffreuxTableApp({ room, act }: { room: RoomView; act: Act }) {
   const [doing, setDoing] = useState<Doing | null>(null);
   const [chosen, setChosen] = useState<string | null>(null);
   const [look, setLook] = useState<string | null>(null);
-  const [zoom, setZoom] = useState<{ v: VillainId; c: string } | null>(null);
+  const [zoom, setZoom] = useState<{ v: VillainId; c: string; why?: string | null } | null>(null);
   const [panel, setPanel] = useState<"rules" | "log" | "aim" | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  /** tours dont le résumé a été lu ; but montré au début ; conseils affichés */
+  const [seen, setSeen] = useState<number | null>(null);
+  const [intro, setIntro] = useState(true);
+  const [tips, setTips] = useState(true);
+  useEffect(() => { try { setTips(localStorage["lg:affreux:tips"] !== "0"); } catch {} }, []);
+  const toggleTips = () => { setTips(!tips); try { localStorage["lg:affreux:tips"] = tips ? "0" : "1"; } catch {} };
+  useEffect(() => { if (room.phase !== "play") { setSeen(null); setIntro(true); } }, [room.phase]);
   const crown = useRef<HTMLSpanElement>(null);
   const left = useLeft(room.actBy, room.serverNow);
   const over = room.phase === "end";
@@ -45,7 +53,7 @@ export function AffreuxTableApp({ room, act }: { room: RoomView; act: Act }) {
   // le tour a changé, une action est faite : on repart sans sélection
   const step = `${room.phase}:${room.current}:${room.moved}:${room.done.join()}:${pending?.cards.join()}`;
   useEffect(() => { setDoing(null); setChosen(null); }, [step]);
-  useEffect(() => setLook(null), [room.current, pending?.target]);
+  useEffect(() => setLook(null), [room.current, pending?.target, room.moved]);
 
   async function run(body: Record<string, unknown>) {
     setErr(null);
@@ -69,9 +77,10 @@ export function AffreuxTableApp({ room, act }: { room: RoomView; act: Act }) {
   );
   const errBox = err && <button className="af-err" onClick={() => setErr(null)}>{err}</button>;
   const header = (
-    <header className="af-top">
+    <header className={`af-top ${myTurn && room.phase === "play" ? "mine" : ""}`}>
       <Link className="af-back" href="/affreux" aria-label={t("Retour aux tables", "Back to tables")}>‹</Link>
-      <h1>{over ? t("Partie terminée", "Game over") : mine.villain ? DATA[mine.villain].name[L] : t("Choisis ton affreux", "Pick your villain")}</h1>
+      <h1>{over ? t("Partie terminée", "Game over") : room.phase === "pick" ? t("Choisis ton affreux", "Pick your villain") : myTurn ? t("À toi de jouer !", "Your turn!") : t(`${nm(room.current)} joue…`, `${nm(room.current)} is playing…`)}</h1>
+      {room.phase === "play" && <button className={`af-help tip ${tips ? "on" : ""}`} aria-pressed={tips} onClick={toggleTips} aria-label={t("Conseils du jeu", "Game advice")}>💡</button>}
       <button className="af-help" onClick={() => setPanel("log")} aria-label={t("Journal de la partie", "Game log")}>📖</button>
       <button className="af-help" onClick={() => setPanel("rules")} aria-label={t("Règles du jeu", "Game rules")}>?</button>
     </header>
@@ -80,8 +89,8 @@ export function AffreuxTableApp({ room, act }: { room: RoomView; act: Act }) {
     <>
       {panel === "rules" && <Modal title={`📜 ${t("Règles du jeu", "Game rules")}`} onClose={() => setPanel(null)}><div className="rules"><AffreuxRules /></div></Modal>}
       {panel === "log" && <Modal title={`📖 ${t("Journal", "Log")}`} onClose={() => setPanel(null)}><ul className="af-log">{[...room.log].reverse().map((l, i) => <li key={i}>{l[L]}</li>)}</ul></Modal>}
-      {panel === "aim" && <Modal title={`🎯 ${t("Les buts", "The goals")}`} onClose={() => setPanel(null)}><div className="rules">{room.players.map((p) => p.villain && <div key={p.id} className="af-rule"><Pic name={p.villain} e={DATA[p.villain].e} /><p><b>{nm(p.id)} · {DATA[p.villain].name[L]} ({p.progress}/4)</b><br /><small>{DATA[p.villain].how[L]}</small></p></div>)}</div></Modal>}
-      {zoom && <Modal title={cardOf(zoom.v, zoom.c).name[L]} onClose={() => setZoom(null)}><div className="af-zoom"><AffreuxCard v={zoom.v} c={zoom.c} /><p>{explain(zoom.v, zoom.c)}</p></div></Modal>}
+      {panel === "aim" && <Modal title={`🎯 ${t("Les buts", "The goals")}`} onClose={() => setPanel(null)}><div className="rules">{room.players.map((p) => p.villain && <div key={p.id} className="af-rule"><Pic name={p.villain} e={DATA[p.villain].e} /><div><b>{nm(p.id)} · {DATA[p.villain].name[L]} ({p.progress}/4)</b><Goal v={p.villain} /></div></div>)}</div></Modal>}
+      {zoom && <Modal title={cardOf(zoom.v, zoom.c).name[L]} onClose={() => setZoom(null)}><div className="af-zoom"><AffreuxCard v={zoom.v} c={zoom.c} /><p>{explain(zoom.v, zoom.c)}</p>{zoom.why && <p className="af-why">{zoom.why}</p>}</div></Modal>}
     </>
   );
   /** ce que fait une carte */
@@ -100,6 +109,7 @@ export function AffreuxTableApp({ room, act }: { room: RoomView; act: Act }) {
         {header}
         <main className="af-end">
           <span ref={crown} className="af-crown">{by(room.winners[0])?.villain && <Pic name={by(room.winners[0])!.villain!} e="🏆" />}</span>
+          {by(room.winners[0])?.villain && <p>🎯 {DATA[by(room.winners[0])!.villain!].aim[L]}</p>}
           <h2>{room.winners[0] === me.id ? t("Tu as gagné !", "You win!") : `${t("Victoire", "Winner")} : ${nm(room.winners[0])}`}</h2>
           <ol>
             {[...room.players].sort((a, b) => a.place! - b.place!).map((p) => (
@@ -139,7 +149,8 @@ export function AffreuxTableApp({ room, act }: { room: RoomView; act: Act }) {
     );
 
   /* ------------------------------ la partie ------------------------------ */
-  const shown = by(pending?.target ?? look ?? me.id)!, own = shown.id === me.id;
+  const follow = myTurn ? me.id : room.event?.type === "pest" && room.event.by === room.current ? room.event.target : room.current;
+  const shown = by(pending?.target ?? look ?? follow)!, own = shown.id === me.id;
   const v = shown.villain!, my = mine.villain!;
   const acting = myTurn && room.moved && !pending;
   const slots = mine.at === null ? [] : DATA[my].spots[mine.at].slots;
@@ -186,32 +197,65 @@ export function AffreuxTableApp({ room, act }: { room: RoomView; act: Act }) {
   function tapCard(c: string) {
     if (k === "play") return setDoing({ ...doing!, card: doing!.card === c ? undefined : c });
     if (k === "throw") return setDoing({ ...doing!, cards: doing!.cards!.includes(c) ? doing!.cards!.filter((x) => x !== c) : [...doing!.cards!, c] });
-    setZoom({ v: my, c });
+    // toucher une carte jouable la joue directement
+    if (playSlot >= 0 && !doing && !why(c)) return setDoing({ slot: playSlot, k: "play", card: c, cards: [] });
+    setZoom({ v: my, c, why: why(c) });
   }
   const ev = room.event;
-  const evText = ev && ((): string => {
-    const who = nm(ev.by), a = by(ev.by)?.villain, b = by(ev.target)?.villain, place = ev.spot !== undefined && a ? DATA[a].spots[ev.spot].name[L] : "";
-    const card = ev.card && (ev.type === "pest" ? b : a) ? cardOf((ev.type === "pest" ? b : a)!, ev.card).name[L] : "";
-    switch (ev.type) {
-      case "go": return `${who} → ${place}`;
-      case "coins": return `${who} : +${ev.count} ${t(ev.count! > 1 ? "pièces" : "pièce", ev.count! > 1 ? "coins" : "coin")}`;
-      case "throw": return t(`${who} : ${ev.count} carte${ev.count! > 1 ? "s" : ""} jetée${ev.count! > 1 ? "s" : ""}`, `${who}: ${ev.count} card${ev.count! > 1 ? "s" : ""} discarded`);
-      case "fight": return `${who} 💨 ${card}`;
-      case "pest": return `${who} 😈 ${nm(ev.target)} : ${card}`;
-      default: return `${who} : ${card}`;
-    }
-  })();
+  /* ce qu'on peut faire de chaque action, écrit sous son nom */
+  const n = me.hand.filter((c) => !why(c)).length, others = me.targets.map(nm).join(t(" ou ", " or "));
+  const blocker = mine.at === null ? null : mine.spots[mine.at].pests[0];
+  const about = (s: string) => s[0] === "c" ? t("à prendre", "to take")
+    : s === "play" ? (n ? t(`${n} carte${n > 1 ? "s" : ""} possible${n > 1 ? "s" : ""}`, `${n} possible`) : t("trop chères ou bloquées", "too pricey or blocked"))
+    : s === "pest" ? others || t("personne", "nobody")
+    : s === "fight" ? (me.beatable.length ? cardOf(my, me.beatable[0]).name[L] : mine.spots.some((x) => x.pests.length) ? t("sbires trop faibles", "minions too weak") : t("aucun gêneur", "no pest"))
+    : s === "move" ? (idle(s) ? t("aucun sbire", "no minion") : t("un sbire", "a minion"))
+    : t("pour en changer", "to swap them");
+  /** action « jouer une carte » encore libre dans ce lieu */
+  const playSlot = acting ? slots.findIndex((s, i) => s === "play" && !room.done.includes(i) && !covered(mine as unknown as Raw, mine.at!, i)) : -1;
+  const left0 = acting ? slots.filter((s, i) => !room.done.includes(i) && !covered(mine as unknown as Raw, mine.at!, i) && !idle(s) && !(s === "play" && !n)).length : 0;
+
+  /* conseil du jeu */
+  const hint = tips && myTurn ? me.hint : null;
+  const hintSlot = hint?.slot !== undefined && (doing ? doing.slot === hint.slot : true) ? hint.slot : undefined;
+  /** lieu conseillé : où aller, où poser la carte ou le gêneur choisi */
+  const hintSpot = !hint ? undefined : pending ? (chosen === hint.card ? hint.spot : undefined) : !own ? undefined : !room.moved ? hint.spot : doing && doing.slot === hint.slot && (doing.card === hint.card && doing.ally === hint.ally) ? hint.spot : undefined;
+  const cardName = (c?: string) => (c ? `« ${cardOf(my, c).name[L]} »` : "");
+  const doName = (h: Hint, s: string) => s[0] === "c" ? t(`prends ${s[1]} pièce${s[1] > "1" ? "s" : ""}`, `take ${s[1]} coin${s[1] > "1" ? "s" : ""}`)
+    : s === "play" ? t(`joue ${cardName(h.card)}`, `play ${cardName(h.card)}`) + (h.spot !== undefined && cardOf(my, h.card!).type === "ally" ? ` ${inPlace(DATA[my].spots[h.spot].name, t)}` : "")
+    : s === "fight" ? t(`chasse ${cardName(h.pest)}`, `drive away ${cardName(h.pest)}`)
+    : s === "move" ? t(`déplace ${cardName(h.ally)} ${toPlace(DATA[my].spots[h.spot!].name, t)}`, `move ${cardName(h.ally)} ${toPlace(DATA[my].spots[h.spot!].name, t)}`)
+    : s === "throw" ? t(`jette ${h.cards!.map(cardName).join(", ")}`, `discard ${h.cards!.map(cardName).join(", ")}`)
+    : t(`embête ${nm(h.target)}`, `pester ${nm(h.target)}`);
+  const up = (x: string) => x[0].toUpperCase() + x.slice(1);
+  const advice = !hint || (doing && hint.slot !== doing.slot) ? null
+    : pending ? t(`joue « ${cardOf(v, hint.card!).name[0]} »`, `play “${cardOf(v, hint.card!).name[1]}”`) + (hint.spot !== undefined && kind(hint.card!) !== "tax" ? ` ${inPlace(DATA[v].spots[hint.spot].name, t)}` : "")
+    : hint.light && room.moved ? t("allume le robot !", "switch the robot on!")
+    : hint.end ? t("finis ton tour.", "end your turn.")
+    : !room.moved ? `${t("va", "go")} ${toPlace(DATA[my].spots[hint.spot!].name, t)}${hint.light ? t(", tu peux gagner !", ", you can win!") : hint.acts?.length ? ` : ${doName(hint.acts[0], DATA[my].spots[hint.spot!].slots[hint.acts[0].slot])}` : ""}`
+    : doName(hint, slots[hint.slot!]);
+
+  /* ce que font les autres */
+  const lines = me.feed.map((e) => ({ e, l: tell(e, room.players, me.id, nm, t) })).filter((x): x is { e: Event; l: Line } => !!x.l);
+  const recap = myTurn && !room.moved && !pending && lines.length > 0 && seen !== room.turns;
+  const groups = lines.reduce<{ by: string; rows: { e: Event; l: Line }[] }[]>((g, x) => {
+    if (g.at(-1)?.by === x.e.by) g.at(-1)!.rows.push(x);
+    else g.push({ by: x.e.by, rows: [x] });
+    return g;
+  }, []);
+  const row = ({ e, l }: { e: Event; l: Line }, who = false) => <li key={e.n} className={l.bad ? "bad" : ""}><Pic name={l.pic} e={l.e} /><span>{who && <b>{nm(e.by)} </b>}{l.text}</span></li>;
+  const alone = mine.villain && room.players.every((p) => p.bot || p.id === me.id);
   const status =
     pending ? (!chosen ? t(`Choisis la carte à jouer chez ${nm(pending.target)}.`, `Pick the card to play on ${nm(pending.target)}.`) : needSpot ? t("Touche un lieu.", "Tap a place.") : explain(v, chosen))
     : room.pestering === me.id ? t(`${nm(room.current)} prépare un mauvais tour contre toi…`, `${nm(room.current)} is plotting against you…`)
-    : !myTurn ? t(`Au tour de ${nm(room.current)}.`, `${nm(room.current)}'s turn.`)
-    : !room.moved ? (own ? t("À toi ! Va dans un autre lieu.", "Your turn! Go to another place.") : t("À toi ! Reviens chez toi pour jouer.", "Your turn! Go back to your domain to play."))
+    : !myTurn ? t(`Regarde ce que fait ${nm(room.current)}.`, `Watch what ${nm(room.current)} does.`)
+    : !room.moved ? (own ? t("Touche le lieu où tu veux aller.", "Tap the place you want to go to.") : t("Reviens chez toi pour jouer.", "Go back to your domain to play."))
     : k === "pest" ? t("Qui veux-tu embêter ?", "Who do you want to pester?")
     : k === "fight" ? t("Touche le gêneur à chasser.", "Tap the pest to drive away.")
     : k === "move" ? (doing!.ally ? t("Touche le lieu où il va.", "Tap where it goes.") : t("Touche le sbire à déplacer.", "Tap the minion to move."))
     : k === "throw" ? t("Touche les cartes à jeter.", "Tap the cards to discard.")
     : k === "play" ? (!picked ? t("Touche la carte à jouer.", "Tap the card to play.") : why(doing!.card!) ?? (picked.type === "ally" ? t("Touche le lieu où la poser.", "Tap where to place it.") : kind(doing!.card!) === "broom" ? t("Touche le gêneur à chasser.", "Tap the pest to drive away.") : explain(my, doing!.card!)))
-    : t("Choisis une action.", "Pick an action.");
+    : left0 ? t("Touche une action, ou une carte qui brille.", "Tap an action, or a glowing card.") : t("Plus rien à faire ici : finis ton tour.", "Nothing left to do here: end your turn.");
   const confirm = pend && !needSpot ? { label: t("Jouer cette carte", "Play this card"), go: () => run({ action: "choose", card: chosen }) }
     : k === "throw" ? { label: t(`Jeter (${doing!.cards!.length})`, `Discard (${doing!.cards!.length})`), off: !doing!.cards!.length, go: () => run({ action: "act", slot: doing!.slot, cards: doing!.cards }) }
     : k === "play" && picked && (picked.type === "goal" || (picked.type === "trick" && kind(doing!.card!) !== "broom")) ? { label: t("Jouer", "Play"), off: !!why(doing!.card!), go: () => run({ action: "act", slot: doing!.slot, card: doing!.card }) }
@@ -225,6 +269,11 @@ export function AffreuxTableApp({ room, act }: { room: RoomView; act: Act }) {
     );
   };
   const goals = Object.entries(DATA[v].cards).filter(([, d]) => d.type === "goal");
+  const pests = shown.spots.some((p) => p.pests.length);
+  const aimText = !own ? DATA[v].aim[L]
+    : shown.progress < 4 ? (v === "witch" ? t("Pose les 4 ingrédients", "Place the 4 ingredients") : v === "baron" ? t(`Force ${CONTROL} dans chaque lieu`, `Strength ${CONTROL} in each place`) : t("Pose les 4 morceaux", "Place the 4 parts"))
+    : v === "prof" ? (shown.coins < LIGHT ? t(`Il te faut ${LIGHT} pièces`, `You need ${LIGHT} coins`) : t("Va à la tour de l'orage !", "Go to the storm tower!"))
+    : v === "witch" && pests ? t("Chasse les gêneurs !", "Drive the pests away!") : t("Tiens jusqu'à ton prochain tour !", "Hold on until your next turn!");
 
   return (
     <div className={`af-app ${v}`}>
@@ -240,16 +289,19 @@ export function AffreuxTableApp({ room, act }: { room: RoomView; act: Act }) {
           );
         })}
       </nav>
-      <button type="button" className="af-aim" onClick={() => setPanel("aim")}>🎯 {DATA[v].aim[L]} <b>{shown.progress}/4</b></button>
+      <button type="button" className="af-aim" onClick={() => setPanel("aim")}>
+        <span>🎯 {aimText}</span>
+        <span className="af-pips">{v === "baron" ? shown.spots.map((p, i) => <i key={i} className={p.controlled ? "ok" : ""}>{p.controlled ? "✓" : i + 1}</i>) : goals.map(([key, d]) => <i key={key} className={shown.spots.some((p) => p.goals.some((g) => kind(g) === key)) ? "ok" : ""}><Pic name={`${v}-${key}`} e={d.e} /></i>)}</span>
+      </button>
 
       <main className="af-domain" aria-label={DATA[v].name[L]}>
         {DATA[v].spots.map((s, i) => {
           const p = shown.spots[i], go = spotAct(i), here = shown.at === i;
           return (
-            <section key={i} className={`af-spot ${here ? "here" : ""} ${go ? "can" : ""} ${v === "baron" && p.controlled ? "won" : ""} ${ev?.spot === i && (ev.type === "pest" ? ev.target : ev.by) === shown.id ? "hit" : ""}`} onClick={() => go?.()}>
+            <section key={i} className={`af-spot ${here ? "here" : ""} ${go ? "can" : ""} ${own && acting && !doing && !here ? "dim" : ""} ${hintSpot === i ? "tip" : ""} ${v === "baron" && p.controlled ? "won" : ""} ${ev?.spot === i && (ev.type === "pest" ? ev.target : ev.by) === shown.id ? "hit" : ""}`} onClick={() => go?.()}>
               <Pic name={`${v}-lieu${i}`} e={s.e} className="af-place" />
-              <h2>{go ? <button type="button" onClick={(e) => { e.stopPropagation(); go(); }}>{s.name[L]}</button> : s.name[L]}{p.strength > 0 && <b title={t("Force des sbires", "Minion strength")}>💪 {p.strength}{v === "baron" && `/${CONTROL}`}</b>}</h2>
-              <div className="af-slots">{s.slots.map((x, n) => <span key={n} className={`${covered(shown as unknown as Raw, i, n) ? "hid" : ""} ${here && room.current === shown.id && room.done.includes(n) ? "done" : ""}`} title={SLOTS[x].name[L]}><SlotIcon k={x} /></span>)}</div>
+              <h2>{go ? <button type="button" onClick={(e) => { e.stopPropagation(); go(); }}>{s.name[L]}</button> : <span>{s.name[L]}{own && myTurn && !room.moved && here && <i>{t(" · tu en viens", " · just been here")}</i>}</span>}{p.strength > 0 && <b title={t("Force des sbires", "Minion strength")}>💪 {p.strength}{v === "baron" && `/${CONTROL}`}</b>}</h2>
+              {own && !pending && !room.moved && <div className="af-slots">{s.slots.map((x, n) => <span key={n} className={`${covered(shown as unknown as Raw, i, n) ? "hid" : ""} ${here && room.current === shown.id && room.done.includes(n) ? "done" : ""}`} title={SLOTS[x].name[L]}><SlotIcon k={x} /><em>{SHORT[x][L]}</em></span>)}</div>}
               <div className="af-tokens">
                 {p.pests.map((c) => token(c, "pest", own ? pestAct(c) : null))}
                 {goals.filter(([, d]) => d.spot === i).map(([key, d]) => {
@@ -264,35 +316,50 @@ export function AffreuxTableApp({ room, act }: { room: RoomView; act: Act }) {
         })}
       </main>
 
-      {evText && (!myTurn || ev!.by !== me.id) && <p key={ev!.n} className="af-event">{evText}</p>}
       <footer className="af-foot">
         {errBox}
+        {myTurn && !pending && <ol className="af-steps">{[t("Lieu", "Place"), t("Actions", "Actions"), t("Fin", "End")].map((x, i) => { const at = !room.moved ? 0 : left0 || doing ? 1 : 2; return <li key={i} className={i === at ? "on" : i < at ? "ok" : ""} aria-current={i === at ? "step" : undefined}><b>{i < at ? "✓" : i + 1}</b>{x}</li>; })}</ol>}
         <p className={`af-status ${myTurn ? "mine" : ""}`} role="status"><span>{status}</span>{myTurn && left !== null && <b className={left <= 10 ? "low" : ""}>{left} s</b>}</p>
+        {advice && <p className="af-advice">💡 {up(advice)}</p>}
+        {!myTurn && lines.length > 0 && <ul className="af-feed" aria-live="polite">{lines.slice(-3).map((x) => row(x, true))}</ul>}
         {pending ? (
-          <div className="af-hand big">{pending.cards.map((c) => <button key={c} type="button" className={chosen === c ? "on" : ""} aria-pressed={chosen === c} disabled={busy} onClick={() => setChosen(chosen === c ? null : c)}><AffreuxCard v={v} c={c} /></button>)}</div>
+          <div className="af-hand big">{pending.cards.map((c) => <button key={c} type="button" className={chosen === c ? "on" : ""} aria-pressed={chosen === c} disabled={busy} onClick={() => setChosen(chosen === c ? null : c)}><AffreuxCard v={v} c={c} /><small>{cardOf(v, c).type === "hero" ? t("bloque un lieu", "blocks a place") : kind(c) === "tax" ? t("−3 pièces", "−3 coins") : t("un sbire s'enfuit", "a minion flees")}</small></button>)}</div>
         ) : (
           <>
             {acting && (
               <div className="af-acts">
                 {slots.map((s, i) => {
                   const hid = covered(mine as unknown as Raw, mine.at!, i), done = room.done.includes(i);
-                  return <button key={i} type="button" className={doing?.slot === i ? "on" : ""} disabled={busy || hid || done || idle(s)} onClick={() => start(i)}><SlotIcon k={s} /><span>{hid ? t("Caché", "Hidden") : done ? t("Fait", "Done") : SLOTS[s].name[L]}</span></button>;
+                  return <button key={i} type="button" className={`${doing?.slot === i ? "on" : ""} ${hintSlot === i && !doing ? "tip" : ""} ${done ? "done" : ""}`} disabled={busy || hid || done || idle(s)} onClick={() => start(i)}><SlotIcon k={s} /><span>{SLOTS[s].name[L]}</span><small>{done ? t("✓ fait", "✓ done") : hid ? t(`bloqué : ${blocker ? cardOf(my, blocker).name[0] : ""}`, `blocked: ${blocker ? cardOf(my, blocker).name[1] : ""}`) : about(s)}</small></button>;
                 })}
               </div>
             )}
             <div className="af-hand" style={{ "--n": Math.max(4, me.hand.length) } as React.CSSProperties}>
-              {me.hand.map((c) => <button key={c} type="button" className={`${doing?.card === c || doing?.cards?.includes(c) ? "on" : ""} ${k === "play" && why(c) ? "off" : ""}`} aria-pressed={doing?.card === c || !!doing?.cards?.includes(c)} disabled={busy} onClick={() => tapCard(c)}><AffreuxCard v={my} c={c} /></button>)}
+              {me.hand.map((c) => <button key={c} type="button" className={`${doing?.card === c || doing?.cards?.includes(c) ? "on" : ""} ${(k === "play" || (acting && !doing)) && why(c) ? "off" : ""} ${(k === "play" ? !doing!.card : playSlot >= 0 && !doing) && !why(c) ? "ok" : ""}`} aria-pressed={doing?.card === c || !!doing?.cards?.includes(c)} disabled={busy} onClick={() => tapCard(c)}><AffreuxCard v={my} c={c} /></button>)}
             </div>
           </>
         )}
         <div className="af-btns">
-          {!own && !pending ? <button className="af-btn light" onClick={() => setLook(null)}>{t("Revenir chez moi", "Back to my domain")}</button>
+          {!myTurn ? (alone && by(room.current)?.bot ? <button className="af-btn light" disabled={busy} onClick={() => run({ action: "skip" })}>⏩ {t("Passer", "Skip")}</button> : null)
+            : !own && !pending ? <button className="af-btn light" onClick={() => setLook(null)}>{t("Revenir chez moi", "Back to my domain")}</button>
             : confirm ? <button className="af-btn" disabled={busy || ("off" in confirm && confirm.off)} onClick={confirm.go}>{confirm.label}</button>
             : doing ? <button className="af-btn light" onClick={() => setDoing(null)}>{t("Annuler", "Cancel")}</button>
-            : acting ? <>{me.canLight && <button className="af-btn flash" disabled={busy} onClick={() => run({ action: "light" })}>⚡ {t(`Allumer le robot (${LIGHT})`, `Switch on (${LIGHT})`)}</button>}<button className="af-btn" disabled={busy} onClick={() => run({ action: "end" })}>{t("Finir mon tour", "End my turn")}</button></>
+            : acting ? <>{me.canLight && <button className="af-btn flash" disabled={busy} onClick={() => run({ action: "light" })}>⚡ {t(`Allumer le robot (${LIGHT})`, `Switch on (${LIGHT})`)}</button>}<button className={`af-btn ${left0 ? "light" : "flash"}`} disabled={busy} onClick={() => run({ action: "end" })}>{t("Finir mon tour", "End my turn")}</button></>
             : null}
         </div>
       </footer>
+      {intro && room.turns < room.players.length ? (
+        <Modal title={`🎯 ${t("Ton but", "Your goal")}`} onClose={() => setIntro(false)}>
+          <div className="af-intro"><Pic name={my} e={DATA[my].e} /><b>{DATA[my].name[L]}</b><Goal v={my} /><button className="btn" onClick={() => setIntro(false)}>{t("J'ai compris", "Got it")}</button></div>
+        </Modal>
+      ) : recap && (
+        <Modal title={t("Pendant ce temps…", "Meanwhile…")} onClose={() => setSeen(room.turns)}>
+          <div className="af-recap">
+            {groups.map((g, i) => <section key={i}><h3>{face(by(g.by)!)}{nm(g.by)}</h3><ul className="af-feed">{g.rows.map((x) => row(x))}</ul></section>)}
+            <button className="btn" onClick={() => setSeen(room.turns)}>{t("À moi de jouer !", "My turn!")}</button>
+          </div>
+        </Modal>
+      )}
       {modals}
     </div>
   );

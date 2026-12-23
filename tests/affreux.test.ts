@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { act, advance, AWAY_MS, back, BOT_DELAY_MS, botStep, cardOf, choose, copiesOf, createRoom, createSolo, currentId, DATA, endTurn, go, HAND, hunters, join, kick, light, LIGHT, pestTargets, pick, progress, replaySolo, startGame, TURN_MS, viewFor, VILLAINS, type Player, type Room, type VillainId } from "../lib/affreux/logic.ts";
+import { act, advance, AWAY_MS, back, BOT_DELAY_MS, botStep, cardOf, choose, copiesOf, createRoom, createSolo, currentId, DATA, endTurn, go, HAND, hintFor, hunters, join, kick, light, LIGHT, pestTargets, pick, progress, replaySolo, skipBots, startGame, TURN_MS, viewFor, VILLAINS, type Player, type Room, type VillainId } from "../lib/affreux/logic.ts";
 
 function rng(seed: number) {
   return () => {
@@ -185,6 +185,41 @@ test("solo : le jeu attend l'élève ; rejouer seulement à la fin", () => {
   assert.equal(advance(r, now + 1e8), false);
   assert.throws(() => replaySolo(r, me.id), /pas terminée/);
   assert.equal(viewFor(r, me.id, false).actBy, null);
+});
+
+test("conseil : seulement pour celui qui joue ; le suivre est toujours permis et mène à la fin", () => {
+  for (let g = 0; g < 12; g++) {
+    const r = table(["witch", "baron", "prof"], g + 50);
+    let n = 0;
+    while (r.phase === "play") {
+      const id = currentId(r)!, h = hintFor(r, id)!;
+      assert.equal(hintFor(r, r.players.find((p) => p.id !== id)!.id), null);
+      if (r.pending) choose(r, id, h.card, h.spot);
+      else if (!r.moved) go(r, id, h.spot);
+      else if (h.light) light(r, id);
+      else if (h.end) endTurn(r, id);
+      else act(r, id, h.slot, h, 0, rng(n));
+      // deux joueurs prudents peuvent se neutraliser : on s'arrête après un long moment
+      if (++n > 1500) break;
+    }
+    assert.ok(n > 20);
+  }
+});
+
+test("résumé : ce que les autres ont fait depuis mon tour ; « Passer » finit les tours des robots", () => {
+  const { room: r, me } = createSolo("Ana TEST", 2);
+  pick(r, me.id, "baron");
+  skipBots(r, me.id);
+  assert.equal(currentId(r), me.id);
+  go(r, me.id, 1);
+  assert.equal(viewFor(r, me.id, false).me!.feed.length, 0);
+  endTurn(r, me.id);
+  skipBots(r, me.id);
+  const feed = viewFor(r, me.id, false).me!.feed;
+  assert.equal(currentId(r), me.id);
+  assert.equal(new Set(feed.map((e) => e.by)).size, 2);
+  assert.ok(feed.every((e) => e.by !== me.id) && feed.filter((e) => e.type === "go").length === 2);
+  assert.throws(() => skipBots(table(["witch", "baron"]), "x"), /pas le moment/);
 });
 
 test("robots : 200 parties finies, cartes jamais perdues ni en double, chaque méchant gagne", () => {

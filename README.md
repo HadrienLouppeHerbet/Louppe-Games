@@ -90,6 +90,7 @@ Le formateur peut le remplacer.
 - Chacun son méchant, ses 4 lieux, ses cartes et son but (`lib/affreux/data.ts`) : potion de la sorcière, 4 lieux du baron loup, robot du professeur.
 - À son tour : changer de lieu, faire chaque action visible une fois, finir (main complétée à 4 cartes). Un gêneur cache 2 actions sur 4 ; chassé, il quitte la partie, qui finit donc toujours.
 - Équilibre réglé sur 3 200 parties de robots : chaque méchant gagne 29 à 39 % des parties à 3, environ 17 tours par joueur.
+- Aide au joueur : but en 3 lignes au début, étapes du tour, conseil 💡 (`hintFor` : le coup qu’un robot jouerait), écran qui suit le joueur actif, résumé « Pendant ce temps… » (`feed`), « Passer » contre des robots seuls (`skipBots`).
 - Images : `node scripts/affreux-images.cjs` (sources ChatGPT dans `asets/affreux/`).
 
 ### 🚜 Mille Sillons
