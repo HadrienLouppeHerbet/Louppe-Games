@@ -13,6 +13,11 @@ export const CHESS_SETS = [
 export type ChessSet = (typeof CHESS_SETS)[number]["id"];
 export const DEFAULT_SET: ChessSet = "animaux";
 
+/** Invités (sans compte, donc sans choix sur un profil) : les pièces classiques. */
+export const GUEST_SET: ChessSet = "classique";
+/** Thème d'une personne connectée : celui de son compte, ou les pièces classiques pour un invité. */
+export const setFor = (student: { id?: string; chessSet?: unknown }): ChessSet => (student.id ? savedSet(student.chessSet) : GUEST_SET);
+
 export const isChessSet = (v: unknown): v is ChessSet => CHESS_SETS.some((s) => s.id === v);
 
 /** Thème enregistré, à jour : l'ancien « sorciers » est devenu « statues » ; inconnu ou absent : le thème par défaut. */

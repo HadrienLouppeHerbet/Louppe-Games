@@ -11,6 +11,8 @@ import ScreenSide from "./ScreenSide";
 import { material } from "@/lib/chess/material";
 import { withoutSurname as short } from "@/lib/firstName";
 import { fmt, useClock, type Time } from "./useClock";
+import { KINDS, type Kind } from "@/lib/chess/review";
+import { useLang } from "@/lib/i18n";
 import "./board.css";
 
 type Act = (b: Record<string, unknown>) => Promise<void>;
@@ -18,8 +20,12 @@ type Act = (b: Record<string, unknown>) => Promise<void>;
  * `screen` : écran de classe, l'échiquier en grand à projeter (vue spectateur) ; les infos des joueurs (niveau, score,
  * pièces prises, coups joués) sont sur les côtés, blancs à gauche et noirs à droite (ScreenSide).
  * `replay` : partie revue coup par coup (ReplayPlayer) ; la pièce glisse (« glide ») ou non quand on recule (« still »).
+ * `onReview` : ouvre le bilan de la partie une fois finie ; `mark` : dans le bilan, nom du dernier coup et flèche du meilleur.
  */
-export default function Board({room, act, screen, replay}: {room: RoomView; act?: Act; screen?: boolean; replay?: "glide" | "still"}) {
+export type Mark = {kind: Kind; square: string; best: {from: string; to: string} | null};
+export default function Board({room, act, screen, replay, onReview, mark}: {room: RoomView; act?: Act; screen?: boolean; replay?: "glide" | "still"; onReview?: () => void; mark?: Mark | null}) {
+  const {t: tr} = useLang();
+  const canReview = !!onReview && room.phase === "end" && room.moves.length > 1;
   const pos = useMemo(() => new Chess(room.fen), [room.fen]);
   const [picked, pick] = useState<Square | null>(null);
   const [promo, promote] = useState<Move[]>([]);
@@ -147,9 +153,11 @@ export default function Board({room, act, screen, replay}: {room: RoomView; act?
             : s===lastRook?.[1] && rookSlide ? <span key={"r"+room.moves.length} className="ch-move" style={{"--dx":rookSlide.dx,"--dy":rookSlide.dy} as React.CSSProperties}><Piece type={p.type} color={p.color}/></span>
             : s===to && slide ? <span key={room.moves.length} className="ch-move" style={{"--dx":slide.dx,"--dy":slide.dy} as React.CSSProperties}><Piece type={p.type} color={p.color}/></span>
             : <Piece type={p.type} color={p.color}/>)}
+          {mark?.square===s && <em className={"ch-mark k-"+mark.kind} aria-hidden="true">{KINDS[mark.kind].sign}</em>}
           {i%8===0 && <small>{s[1]}</small>}{i>=56 && <small className="file">{s[0]}</small>}
         </button>;
       })}
+      {mark?.best && <Arrow from={at(mark.best.from)} to={at(mark.best.to)}/>}
       {!!promo.length && <div role="dialog" aria-label="Promotion" className="ch-promo">
         <b>Choisis ta nouvelle pièce</b>
         {promo.map(m=><button type="button" key={m.promotion} aria-label={names[m.promotion!]} onClick={()=>move(m)}><Piece type={m.promotion!} color={pos.turn()}/></button>)}
@@ -165,7 +173,10 @@ export default function Board({room, act, screen, replay}: {room: RoomView; act?
           <img src={trophy} alt={short(winner?.name ?? "") + " gagne"}/>
         </picture>
         <figcaption>{short(winner?.name ?? "")} gagne · {room.reason}</figcaption>
-        <button type="button" className="btn" onClick={()=>setParty(false)}>Voir l'échiquier</button>
+        <div className="ch-win-btns">
+          {canReview && <button type="button" className="btn" onClick={onReview}>📊 {tr("Bilan de la partie","Game review")}</button>}
+          <button type="button" className={"btn" + (canReview ? " secondary" : "")} onClick={()=>setParty(false)}>{tr("Voir l'échiquier","See the board")}</button>
+        </div>
       </figure>
       <Fireworks/>
     </div>}
@@ -177,13 +188,22 @@ export default function Board({room, act, screen, replay}: {room: RoomView; act?
         <p>{room.moves.map((m,i)=>(i%2===0 ? (1+i/2)+". " : "")+m).join(" ")}</p></details>}
       {room.me && act && room.phase === "play" && !room.solo && !drawBy && <button className="btn small ghost" disabled={busy} onClick={()=>{if(confirm("Proposer le match nul à ton adversaire ?")) void send({action:"drawOffer"});}}>Match nul</button>}
       {room.me && act && room.phase === "play" && <button className="btn small ghost" disabled={busy} onClick={()=>{if(confirm("Abandonner la partie et donner la victoire à ton adversaire ?")) void send({action:"resign"});}}>Abandonner</button>}
-      {room.me && act && room.phase==="end" && room.solo && <button className="btn" disabled={busy} onClick={()=>send({action:"replay"})}>Rejouer</button>}
+      {canReview && <button type="button" className="btn" onClick={onReview}>📊 {tr("Bilan de la partie","Game review")}</button>}
+      {room.me && act && room.phase==="end" && room.solo && <button className="btn secondary" disabled={busy} onClick={()=>send({action:"replay"})}>Rejouer</button>}
     </div>}
   </section>;
   if (!screen) return table;
   const side = (i: 0 | 1) => <ScreenSide room={room} i={i} m={score} rating={room.players[i] && ratings[room.players[i].id]} time={timeOf(room.players[i]?.id)}
     turn={room.phase === "play" && active === room.players[i]} check={checked}/>;
   return <div className="ch-stage">{side(0)}{table}{side(1)}</div>;
+}
+
+/** Flèche du meilleur coup (bilan), d'une case à l'autre : numéros de case à l'écran, de 0 à 63. */
+function Arrow({from, to}: {from: number; to: number}) {
+  const x1 = from % 8 + .5, y1 = Math.floor(from / 8) + .5, x2 = to % 8 + .5, y2 = Math.floor(to / 8) + .5;
+  const l = Math.hypot(x2 - x1, y2 - y1), a = Math.atan2(y2 - y1, x2 - x1) * 180 / Math.PI;
+  return <svg className="ch-arrow" viewBox="0 0 8 8" aria-hidden="true"><path transform={`translate(${x1} ${y1}) rotate(${a})`}
+    d={`M.12 -.1H${l - .42}V-.28L${l - .04} 0L${l - .42} .28V.1H.12A.1 .1 0 0 1 .12 -.1Z`}/></svg>;
 }
 
 /** Temps d'un joueur sous son nom : total, part passée ailleurs que sur la page, et s'il est sur la page en ce moment. */

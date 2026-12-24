@@ -6,6 +6,7 @@ import { RoomList } from "@/components/common";
 import { api, saveCreds, useSession } from "@/lib/client";
 import { useLang } from "@/lib/i18n";
 import Piece, { names } from "@/components/chess/Piece";
+import { useChessSet } from "@/components/chess/chessSet";
 import type { PieceSymbol } from "chess.js";
 
 export default function Menu() {
@@ -27,9 +28,10 @@ export default function Menu() {
 
 function Rules() {
   const { t } = useLang();
+  const animals = useChessSet() === "animaux";
   return <div className="stack">
       <h2>{t("Les échecs", "Chess")}</h2>
-      <p>{t("Les blancs sont les chiens, les noirs sont les chats.", "White are the dogs, black are the cats.")}</p>
+      {animals && <p>{t("Les blancs sont les chiens, les noirs sont les chats.", "White are the dogs, black are the cats.")}</p>}
       <p>{t("Les blancs commencent. Touche une pièce puis un point vert pour la déplacer ou un cercle rouge pour capturer. Pour gagner, attaque le roi sans lui laisser de défense.", "White starts. Tap a piece, then a green dot to move or a red ring to capture. Checkmate the king to win.")}</p>
       {(["k","q","r","b","n","p"] as PieceSymbol[]).map((type,i)=><div className="row" key={type}>
         <div style={{width:50,flexShrink:0}}><Piece type={type} color="w"/></div>
@@ -38,6 +40,9 @@ function Rules() {
           ["One square in any direction.","Straight lines and diagonals.","Horizontal and vertical lines.","Diagonals.","An L shape, jumping over pieces.","Forward one square, two on its first move. Captures diagonally."][i])}</div>
       </div>)}
       <p>{t("Pour roquer, déplace le roi de deux cases. La prise en passant et la promotion sont possibles.", "Move the king two squares to castle. En passant and promotion are supported.")}</p>
+      <h3>{t("Bilan de la partie", "Game review")}</h3>
+      <p>{t("Quand la partie est finie, touche « 📊 Bilan de la partie » : chaque coup reçoit une note, une flèche verte montre le meilleur coup, et tu as des conseils pour progresser. Tu peux aussi faire le bilan d'une ancienne partie à deux dans « Visionnage ».",
+        "When the game is over, tap “📊 Game review”: every move gets a rating, a green arrow shows the best move, and you get tips to improve. You can also review an older two-player game in “Replays”.")}</p>
       <h3>{t("Cote et classement", "Rating and ranking")}</h3>
       <p>{t("Ta cote commence à 1000 : elle monte quand tu gagnes, baisse quand tu perds. Battre plus fort que toi rapporte beaucoup de points (jusqu'à 32), battre plus faible très peu ; perdre contre plus faible en fait perdre beaucoup. Le classement des échecs se fait à la cote ; le classement « tous les jeux » compte ce que ta cote a gagné au-dessus de 1000. Contre le robot ou un invité : la cote ne bouge pas.",
         "Your rating starts at 1000: it goes up when you win, down when you lose. Beating a stronger player earns many points (up to 32), a weaker one very few; losing to a weaker player costs a lot. The chess ranking is by rating; the all-games ranking counts what your rating has gained above 1000. Against the computer or a guest: your rating doesn't change.")}</p>

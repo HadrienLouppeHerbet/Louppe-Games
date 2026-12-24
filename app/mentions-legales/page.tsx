@@ -51,6 +51,7 @@ export default function MentionsLegales() {
         Certains jeux reprennent des mécaniques de jeux existants (les règles d'un jeu ne sont pas protégées), sous un nom et un habillage originaux :
         ils ne sont ni affiliés ni approuvés par les éditeurs de ces jeux.
         Les polices de caractères (Nunito, Mountains of Christmas, Courier Prime, Special Elite, Sancreek) sont distribuées sous licence libre SIL Open Font License.
+        Le bilan des parties d'échecs utilise <a href="https://github.com/nmrugg/stockfish.js" target="_blank" rel="noreferrer">Stockfish.js</a>, logiciel libre distribué sous <a href="/chess/stockfish/Copying.txt" target="_blank">licence GPL v3</a>.
       </p>
 
       <h2>Responsabilité</h2>

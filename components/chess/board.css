@@ -138,5 +138,60 @@
 .ch-replay-moves button{appearance:none;border:0;cursor:pointer;padding:5px 7px;border-radius:8px;background:transparent;color:inherit;font:inherit;font-weight:700}
 .ch-replay-moves button.active{background:#ffdb91;color:#2a1a05}
 /* échiquier un peu plus petit que pendant une partie : boutons et échiquier visibles ensemble */
-.ch-replay + .ch-table{width:min(100%,56svh,690px);margin-top:14px}
+.ch-viewer .ch-table{width:min(100%,56svh,690px);margin-top:14px}
 .ch-left { justify-self: start; padding: 1px 10px; border-radius: 999px; background: #0b1a38; color: #fff; font-variant-numeric: tabular-nums; } .ch-left.run { background: #ffd43b; color: #2b2000; } .ch-left.low { background: #c92a2a; color: #fff; }
+/* bilan de la partie (components/chess/Review.tsx) : couleur et signe de chaque sorte de coup */
+.k-great,.k-best{--k:#4fd69a}.k-excellent,.k-good,.k-forced{--k:#9cc3ff}.k-book{--k:#d9b98a}.k-inaccuracy{--k:#ffd56b}.k-mistake{--k:#ff9f43}.k-blunder{--k:#ff6b7d}
+.ch-sign,.ch-mark{display:inline-grid;place-items:center;border-radius:50%;background:var(--k);color:#1a1208;font-style:normal;font-weight:900;line-height:1;font-family:var(--text)}
+.ch-sign{width:1.55em;height:1.55em;font-size:.8em;vertical-align:middle;flex:none}
+.ch-mark{position:absolute;z-index:5;top:2%;right:2%;width:38%;height:38%;font-size:clamp(9px,1.7vmin,15px);box-shadow:0 0 0 2px #2a1a05,0 2px 5px #0008;pointer-events:none}
+.ch-arrow{position:absolute;inset:0;width:100%;height:100%;z-index:4;pointer-events:none}
+.ch-arrow path{fill:#17a673;stroke:#f1ffe4;stroke-width:.045;stroke-linejoin:round;opacity:.9}
+.ch-win-btns{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
+.ch-review-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+.ch-review-top h1{margin:0;font-size:1.4rem}
+.ch-wait{display:flex;flex-direction:column;gap:10px;text-align:center}
+.ch-wait-bar{height:12px;border-radius:999px;background:#293251;overflow:hidden}
+.ch-wait-bar div{height:100%;border-radius:999px;background:linear-gradient(90deg,var(--glow),var(--glow-2));transition:width .3s}
+.ch-sum table{width:100%;border-collapse:collapse;table-layout:fixed}
+.ch-sum thead td{width:46%}
+.ch-sum th,.ch-sum td{padding:6px 4px;border-bottom:1px solid var(--glass-line);text-align:center;font-variant-numeric:tabular-nums}
+.ch-sum tbody th{text-align:left;font-weight:700}
+.ch-sum thead th{overflow-wrap:anywhere}
+.ch-sum thead i,.ch-graph figcaption i{display:inline-block;width:12px;height:12px;border:2px solid #ffdf97;background:#fff2d6;border-radius:50%;vertical-align:-1px}
+.ch-sum thead i[data-black=true],.ch-graph figcaption i[data-black]{background:#293251;border-color:#94cfff}
+.ch-acc b{font-size:1.7rem;line-height:1.1;color:var(--glow)}
+.ch-sum h3{margin:0 0 8px}
+.ch-good{margin:0;padding-left:1.2em}
+.ch-advice{margin:0;padding:0;list-style:none;display:grid;gap:10px}
+.ch-advice li{display:grid;gap:6px;padding:10px 12px;border-radius:12px;background:#9cc3ff1a;border:1px solid var(--glass-line)}
+.ch-advice li>b{color:var(--glow)}
+.ch-advice li>div{display:flex;flex-wrap:wrap;gap:8px}
+.ch-credit{margin-bottom:0}
+.ch-credit a{color:inherit}
+/* hauteur réservée : l'échiquier ne bouge pas d'un coup à l'autre */
+.ch-comment{display:flex;flex-wrap:wrap;align-items:center;align-content:center;gap:4px 12px;padding:10px 14px;min-height:92px;box-sizing:border-box}
+.ch-comment>b{white-space:nowrap}
+.ch-better i{font-style:normal;color:#4fd69a}
+.ch-graph{margin:16px 0 0}
+.ch-graph figcaption{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;margin-bottom:10px;font-variant-numeric:tabular-nums}
+.ch-plot{position:relative;height:110px;border-radius:10px;background:#1c2340;box-shadow:inset 0 0 0 1px var(--glass-line);cursor:pointer;touch-action:pan-y}
+.ch-plot svg{display:block;width:100%;height:100%;border-radius:10px}
+.ch-plot .area{fill:#fff2d6}
+.ch-plot .mid,.ch-plot .line{fill:none;vector-effect:non-scaling-stroke}
+.ch-plot .mid{stroke:#7f8bab;stroke-width:1}
+.ch-plot .line{stroke:#ba854b;stroke-width:2}
+.ch-plot .at{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:#e9a21c}
+.ch-plot .dot{position:absolute;width:10px;height:10px;margin:-5px;border-radius:50%;background:var(--k);box-shadow:0 0 0 2px #2a1a05}
+.ch-replay{scroll-margin-top:76px}
+.ch-replay-moves .ch-sign{margin-left:4px;font-size:.68em}
+@media (max-width:600px){
+  .ch-comment{min-height:126px}
+  .ch-replay{gap:8px}
+  /* bilan sur téléphone : l'échiquier entier reste à l'écran (la courbe donne déjà l'avantage) */
+  .ch-reviewed .ch-table .ch-status,.ch-reviewed .ch-table .ch-score{display:none}
+  .ch-reviewed .ch-replay{flex-wrap:nowrap;gap:6px}
+  .ch-reviewed .ch-replay .btn.small{padding:7px 8px;font-size:.78rem}
+  .ch-reviewed .ch-replay-steps{gap:4px}
+  .ch-reviewed .ch-replay-steps b{min-width:3.6em;font-size:.85rem}
+}

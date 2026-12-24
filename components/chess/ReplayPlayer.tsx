@@ -2,23 +2,45 @@
 /**
  * Visionnage d'une partie d'échecs : lecture automatique (un coup toutes les 5 secondes, en boucle) ou coup par coup
  * (boutons, flèches ← → du clavier, ou toucher un coup dans la liste). Avancer soi-même met la lecture en pause.
+ * Bilan de la partie : Stockfish note chaque coup dans le navigateur (stockfish.ts, lib/chess/review.ts, Review.tsx).
  */
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { RoomView } from "@/lib/chess/logic";
 import { nextPly, positions } from "@/lib/chess/positions";
 import type { ReplayGame } from "@/lib/chess/replays";
 import { useLang } from "@/lib/i18n";
+import { isBad, KINDS, review as judge, type Review, type Side } from "@/lib/chess/review";
 import Board from "./Board";
+import { Comment, Graph, Summary } from "./Review";
+import { analyse } from "./stockfish";
 
 const EVERY = 5000;
 
-export default function ReplayPlayer({ game }: { game: ReplayGame }) {
+/** `reviewNow` : le bilan se lance tout de suite ; `solo` : partie contre le robot (pas de conseils pour lui). */
+export default function ReplayPlayer({ game, reviewNow, solo }: { game: ReplayGame; reviewNow?: boolean; solo?: boolean }) {
   const { t } = useLang();
   const all = useMemo(() => positions(game.moves), [game.moves]);
   const total = game.moves.length;
   // `back` : on recule, la pièce ne glisse pas
   const [{ ply, back }, setAt] = useState({ ply: 0, back: false });
   const [auto, setAuto] = useState(false);
+  const [asked, ask] = useState(!!reviewNow);
+  const [share, setShare] = useState(0);
+  const [report, setReport] = useState<Review | null>(null);
+  const [failed, fail] = useState(false);
+  const [side, setSide] = useState<Side>(game.mine ?? (game.winner === "w" ? "b" : "w"));
+  const top = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!asked || report) return;
+    const stop = new AbortController();
+    setShare(0);
+    analyse(game.moves, (s) => !stop.signal.aborted && setShare(s), stop.signal).then(
+      (lines) => { if (!stop.signal.aborted) setReport(judge(game.moves, lines)); },
+      (e) => { if (stop.signal.aborted) return; console.warn("bilan de la partie", e); fail(true); ask(false); },
+    );
+    return () => stop.abort();
+  }, [asked, report, game.moves]);
 
   useEffect(() => {
     if (!auto) return;
@@ -50,6 +72,15 @@ export default function ReplayPlayer({ game }: { game: ReplayGame }) {
     setAuto(!auto);
   }
 
+  /** depuis les conseils ou « faute suivante » : va au coup et montre l'échiquier */
+  function show(n: number) {
+    go(n);
+    top.current?.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  }
+  const faults = report ? report.moves.flatMap((m, i) => (m.side === side && isBad(m.kind) ? [i + 1] : [])) : [];
+  const nextFault = faults.find((n) => n > ply) ?? faults[0];
+  const current = report?.moves[ply - 1];
+
   const guest = t("Invité", "Guest");
   const players = [{ id: "w", name: game.white.name ?? guest }, { id: "b", name: game.black.name ?? guest }] as RoomView["players"];
   const end = ply === total;
@@ -63,10 +94,24 @@ export default function ReplayPlayer({ game }: { game: ReplayGame }) {
   };
 
   return (
-    <div className="stack">
-      <div className="ch-replay">
-        <button type="button" className={"btn" + (auto ? " secondary" : "")} onClick={toggle}>
-          {auto ? `⏸ ${t("Pause", "Pause")}` : `▶ ${t("Lecture auto (5 s)", "Autoplay (5 s)")}`}
+    <div className={"stack ch-viewer" + (report ? " ch-reviewed" : "")}>
+      {!report && !asked && game.moves.length > 1 && (
+        <div className="center">
+          {failed && <div className="error" style={{ marginBottom: 10 }}>{t("Le bilan n'a pas pu se faire. Vérifie ta connexion et réessaie ; si ça continue, essaie avec un autre navigateur.", "The review couldn't be done. Check your connection and try again; if it keeps failing, try another browser.")}</div>}
+          <button type="button" className="btn" onClick={() => { fail(false); ask(true); }}>📊 {failed ? t("Réessayer le bilan", "Try the review again") : t("Bilan de la partie", "Game review")}</button>
+        </div>
+      )}
+      {!report && asked && (
+        <div className="card ch-wait">
+          <b role="status">📊 {t("Stockfish regarde chaque coup…", "Stockfish is checking every move…")}</b>
+          <div className="ch-wait-bar" role="progressbar" aria-label={t("Avancement du bilan", "Review progress")} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(share * 100)}><div style={{ width: `${share * 100}%` }} /></div>
+          <span className="small muted">{t("Moins d'une minute en général. Tu peux déjà revoir la partie en dessous.", "Usually less than a minute. You can already replay the game below.")}</span>
+        </div>
+      )}
+      {report && <Summary report={report} names={[players[0].name, players[1].name]} mine={game.mine} solo={solo} side={side} setSide={setSide} show={show} />}
+      <div className="ch-replay" ref={top}>
+        <button type="button" className={"btn" + (auto ? " secondary" : "") + (report ? " small" : "")} onClick={toggle}>
+          {auto ? `⏸ ${t("Pause", "Pause")}` : report ? "▶ Auto" : `▶ ${t("Lecture auto (5 s)", "Autoplay (5 s)")}`}
         </button>
         <div className="ch-replay-steps">
           <button type="button" className="btn secondary small" disabled={ply === 0} onClick={() => go(0)} aria-label={t("Début de la partie", "Start of the game")}>⏮</button>
@@ -75,13 +120,17 @@ export default function ReplayPlayer({ game }: { game: ReplayGame }) {
           <button type="button" className="btn secondary small" disabled={end} onClick={() => go((p) => p + 1)} aria-label={t("Coup suivant", "Next move")}>▶</button>
           <button type="button" className="btn secondary small" disabled={end} onClick={() => go(total)} aria-label={t("Fin de la partie", "End of the game")}>⏭</button>
         </div>
+        {nextFault !== undefined && <button type="button" className="btn secondary small" onClick={() => go(nextFault)}>{t("Faute suivante", "Next mistake")} →</button>}
       </div>
-      <Board room={room} replay={back ? "still" : "glide"} />
+      {report && <Comment move={current} name={current ? players[current.side === "w" ? 0 : 1].name : ""} mine={!!current && current.side === game.mine} />}
+      <Board room={room} replay={back ? "still" : "glide"} mark={current ? { kind: current.kind, square: current.to, best: current.best } : null} />
+      {report && <Graph report={report} ply={ply} go={go} />}
       <div className="card ch-replay-moves" aria-label={t("Coups de la partie", "Moves")}>
         {game.moves.map((m, i) => (
           <span key={i}>
             {i % 2 === 0 && <i>{1 + i / 2}.</i>}
-            <button type="button" className={ply === i + 1 ? "active" : ""} aria-current={ply === i + 1 ? "step" : undefined} onClick={() => go(i + 1)}>{m}</button>
+            <button type="button" className={ply === i + 1 ? "active" : ""} aria-current={ply === i + 1 ? "step" : undefined} onClick={() => go(i + 1)}
+              title={report ? t(KINDS[report.moves[i].kind].fr, KINDS[report.moves[i].kind].en) : undefined}>{m}{report && isBad(report.moves[i].kind) && <em className={"ch-sign k-" + report.moves[i].kind}>{KINDS[report.moves[i].kind].sign}</em>}</button>
           </span>
         ))}
       </div>

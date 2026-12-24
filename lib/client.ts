@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { rememberChessSet } from "@/components/chess/chessSet";
+import { setFor } from "@/lib/chess/sets";
 
 /** Langue des messages d'erreur renvoyés par le serveur (mise à jour par LangProvider). */
 let apiLang: "en" | "fr" = "fr";
@@ -111,8 +112,8 @@ export function useSession() {
     () =>
       api<Session>("/api/session")
         .then((s) => {
-          // thème des pièces d'échecs : celui du compte (élève inscrit)
-          if (s.student?.id) rememberChessSet(s.student.chessSet);
+          // thème des pièces d'échecs : celui du compte (élève inscrit), classique pour un invité
+          if (s.student) rememberChessSet(setFor(s.student));
           setSession(s);
           return s;
         })
