@@ -69,6 +69,23 @@ test("le joueur ne traverse ni meubles ni murs, et ne porte pas plus que sa limi
   }
 });
 
+test("reposer : 2 s immobile là où on l'a pris, sans rien perdre ni reprendre aussitôt", () => {
+  const at = (g: Game, goal: string) => { [g.me.x, g.me.z] = spotOf(goal); }, wait = (g: Game, s: number, x = 0) => { for (let t = 0; t < s - 1e-6; t += DT) { step(g, DT, { x, z: 0 }); g.events.length = 0; } };
+  // croquettes : on se charge, puis tout est reposé et on ne reprend rien sur place
+  let g = newGame(1); at(g, "depot"); wait(g, 1.5); assert.deepEqual(g.me.carry, ["food", "food", "food"]);
+  wait(g, 3); assert.deepEqual(g.me.carry, []); wait(g, 5); assert.deepEqual(g.me.carry, []);
+  g.me.x = 0; wait(g, 0.2); at(g, "depot"); wait(g, 1.5); assert.equal(g.me.carry.length, 3, "on peut en reprendre après être parti");
+  // passer sans s'arrêter, ou s'arrêter ailleurs, ne repose rien
+  g.me.x = 5; g.me.z = 5; wait(g, 6); assert.equal(g.me.carry.length, 3);
+  // petits : retour à l'enclos les mains pleines, même si l'enclos est plein
+  g = newGame(1); g.me.carry = ["lapin", "lapin", "lapin"]; g.pens.lapin = { food: 0, ready: 6, t: 0 }; at(g, "pick:lapin"); wait(g, 1.8); assert.equal(g.me.carry.length, 3); wait(g, 1);
+  assert.deepEqual([g.me.carry.length, g.pens.lapin.ready], [0, 9]);
+  // une partie des mains : seul ce qui vient d'ici est reposé
+  g = newGame(1); build(g, "hamster"); g.me.carry = ["hamster", "lapin"]; g.pens.lapin = { food: 0, ready: 0, t: 0 }; at(g, "pick:lapin"); wait(g, 3); assert.deepEqual([g.me.carry, g.pens.lapin.ready], [["hamster"], 1]);
+  // attendre le prochain petit, les mains pas encore pleines, ne repose pas
+  g = newGame(1); g.pens.lapin = { food: 4, ready: 1, t: 0 }; at(g, "pick:lapin"); wait(g, 5); assert.equal(g.me.carry.length, 2);
+});
+
 test("sauvegarde : on retrouve sa boutique ; une sauvegarde abîmée ou trafiquée est remise d'aplomb", () => {
   const g = newGame(4), go = player(g); for (let t = 0; t < 500; t += DT) { go(DT); g.events.length = 0; }
   const s = toSave(g, 1000), back = fromSave(cleanSave(JSON.parse(JSON.stringify(s)))!);
@@ -76,7 +93,7 @@ test("sauvegarde : on retrouve sa boutique ; une sauvegarde abîmée ou trafiqu�
   assert.ok(JSON.stringify(s).length < 1500);
   for (const bad of [null, 3, "x", {}, { v: 2, built: [] }, { v: 1 }]) assert.equal(cleanSave(bad), null);
   const c = cleanSave({ v: 1, built: ["chien", "fusée", "hamster"], money: -5, up: { speed: 99, cap: "a" }, pens: { lapin: [NaN, 50] }, paid: { chien: 1e9 } })!;
-  assert.deepEqual([c.built, c.money, c.up.speed, c.up.cap, c.pens.lapin], [["lapin", "hamster"], 0, UP_MAX, 0, [0, 6]]);
+  assert.deepEqual([c.built, c.money, c.up.speed, c.up.cap, c.pens.lapin], [["lapin", "hamster"], 0, UP_MAX, 0, [0, 15]]);
   assert.deepEqual(mySpecies(fromSave(c)), ["lapin", "hamster"]);
 });
 

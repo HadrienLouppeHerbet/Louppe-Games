@@ -53,12 +53,13 @@ export type Game = {
   money: number; /** pièces posées près de la caisse */ coins: number; built: string[]; paid: Record<string, number>; up: Record<Up, number>;
   me: Agent; staff: Staff[]; clients: Client[]; queue: number[]; pens: Partial<Record<Species, { food: number; ready: number; t: number }>>; shelf: Partial<Record<Species, number>>;
   mess: { id: number; x: number; z: number; t: number }[]; served: number; time: number; earned: number; /** gain par minute, lissé */ rate: number; spawn: number; count: number; pay: number; seed: number;
+  /** reposer ce qu'on porte : temps d'attente, lieu où l'on repose (on n'y reprend rien avant d'être parti), lieux à portée (vrai : arrivé en portant déjà) */ back: { t: number; lock: string; n: number; here: Record<string, boolean> };
   /** pour les sons et effets : vidé par l'affichage */ events: { k: "take" | "drop" | "coin" | "pay" | "build" | "clean" | "sale"; x: number; z: number; v?: number }[];
 };
 
 const agent = (x: number, z: number): Agent => ({ x, z, h: 0, moving: false, carry: [], t: 0, path: [], to: "" });
 export function newGame(seed = Math.floor(Math.random() * 1e9)): Game {
-  return { money: 0, coins: 0, built: ["lapin"], paid: {}, up: { speed: 0, cap: 0, pen: 0, staff: 0, price: 0 }, me: agent(-3, 4), staff: [], clients: [], queue: [], pens: { lapin: { food: 4, ready: 2, t: 0 } }, shelf: { lapin: 0 }, mess: [], served: 0, time: 0, earned: 0, rate: 0, spawn: 2, count: 0, pay: 0, seed, events: [] };
+  return { money: 0, coins: 0, built: ["lapin"], paid: {}, up: { speed: 0, cap: 0, pen: 0, staff: 0, price: 0 }, me: agent(-3, 4), staff: [], clients: [], queue: [], pens: { lapin: { food: 4, ready: 2, t: 0 } }, shelf: { lapin: 0 }, mess: [], served: 0, time: 0, earned: 0, rate: 0, spawn: 2, count: 0, pay: 0, seed, back: { t: 0, lock: "", n: 0, here: {} }, events: [] };
 }
 const rnd = (g: Game) => (g.seed = (g.seed * 16807 + 11) % 2147483647) / 2147483647;
 export const has = (g: Game, id: string) => g.built.includes(id);
@@ -141,6 +142,7 @@ const penBox = (s: Species) => ({ x: INFO[s].x, z: PEN.z, w: PEN.w, d: PEN.d }),
 function hands(g: Game, a: Agent, cap: number, dt: number, only?: string) {
   a.t -= dt;
   if (a.t > 0) return;
+  if (a === g.me && g.back.lock) cap = 0; // on vient de reposer : on ne reprend rien
   const done = (k: "take" | "drop") => { a.t = 0.16; if (a === g.me) g.events.push({ k, x: a.x, z: a.z }); };
   const drop = (i: Item) => { a.carry.splice(a.carry.lastIndexOf(i), 1); done("drop"); };
   for (const s of mySpecies(g)) {
@@ -152,6 +154,29 @@ function hands(g: Game, a: Agent, cap: number, dt: number, only?: string) {
     }
   }
   if ((!only || only === "depot") && a.carry.length < cap && reach(a, DEPOT) && !a.carry.some((c) => c !== "food")) { a.carry.push("food"); a.t = 0.28; if (a === g.me) g.events.push({ k: "take", x: a.x, z: a.z }); }
+}
+
+/** Immobile 2 s là où on l'a pris : on repose ce qu'on porte. Attendre le prochain petit d'un enclos ne compte pas. */
+export const BACK = 2;
+function putBack(g: Game, dt: number) {
+  const me = g.me, b = g.back, here: Record<string, boolean> = {};
+  const item = (id: string) => (id === "depot" ? "food" : id) as Item, box = (id: string) => (id === "depot" ? DEPOT : penBox(id as Species));
+  for (const id of ["depot", ...mySpecies(g)]) if (reach(me, box(id))) here[id] = b.here[id] ?? me.carry.includes(item(id));
+  b.here = here;
+  if (b.lock && !(b.lock in here)) b.lock = "";
+  if (b.lock) {
+    b.t = 0;
+    if (me.t > 0 || !me.carry.includes(item(b.lock))) return;
+    me.carry.splice(me.carry.lastIndexOf(item(b.lock)), 1); me.t = 0.12;
+    if (b.lock !== "depot") g.pens[b.lock as Species]!.ready++;
+    g.events.push({ k: "drop", x: me.x, z: me.z });
+    return;
+  }
+  const far = (id: string) => Math.hypot(me.x - box(id).x, me.z - box(id).z), at = Object.keys(here).filter((id) => me.carry.includes(item(id))).sort((x, y) => far(x) - far(y))[0], p = g.pens[at as Species];
+  const waits = !!p && !here[at] && me.carry.length < myCap(g) && (p.ready > 0 || p.food >= 1);
+  if (!at || me.moving || waits || me.carry.length !== b.n) b.t = 0; else b.t += dt;
+  b.n = me.carry.length;
+  if (b.t >= BACK) { b.lock = at; b.t = 0; }
 }
 
 /** Le prochain trajet utile de quelqu'un qui porte : employés, et joueur automatique des essais. */
@@ -232,7 +257,7 @@ export function step(g: Game, dt: number, move: { x: number; z: number }) {
   const me = g.me, l = Math.hypot(move.x, move.z);
   me.moving = l > 0.1;
   if (me.moving) { const k = (Math.min(1, l) / l) * mySpeed(g) * dt; push(g, me, move.x * k, move.z * k); me.h = Math.atan2(move.x, move.z); }
-  hands(g, me, myCap(g), dt);
+  putBack(g, dt); hands(g, me, myCap(g), dt);
   // enclos
   for (const s of mySpecies(g)) { const p = g.pens[s]!; if (p.food >= 1 && p.ready < PEN.ready) { p.t += dt * (1 + g.up.pen * 0.3); if (p.t >= INFO[s].time) { p.t = 0; p.food--; p.ready++; } } }
   // clients
@@ -265,6 +290,8 @@ export function step(g: Game, dt: number, move: { x: number; z: number }) {
 
 /** Où aller maintenant : pour guider les premiers pas (null : le joueur se débrouille). */
 export function hint(g: Game): { x: number; z: number; text: [string, string] } | null {
+  if (g.back.t > 0.5) return { x: g.me.x, z: g.me.z, text: ["Reste là pour reposer ce que tu portes", "Stay here to put back what you carry"] };
+  if (g.back.lock) return { x: g.me.x, z: g.me.z, text: ["C'est reposé ! Éloigne-toi avant d'en reprendre", "Put back! Step away before taking more"] };
   const pad = openPads(g).find((p) => g.money + 0.01 >= p.cost - (g.paid[p.id] ?? 0));
   if (pad) return { x: pad.x, z: pad.z, text: [`Tu peux débloquer : ${pad.name[0]} !`, `You can unlock: ${pad.name[1]}!`] };
   if (g.served >= 5) return null;
@@ -297,7 +324,7 @@ export function cleanSave(raw: unknown): Save | null {
   const paid: Save["paid"] = {}, up = {} as Save["up"], pens: Save["pens"] = {}, shelf: Save["shelf"] = {};
   for (const p of PADS) if (!built.includes(p.id) && num(r.paid?.[p.id], p.cost - 1)) paid[p.id] = num(r.paid?.[p.id], p.cost - 1);
   for (const u of Object.keys(UPS) as Up[]) up[u] = Math.floor(num(r.up?.[u], UP_MAX));
-  for (const s of SPECIES) if (built.includes(s)) { pens[s] = [Math.floor(num(r.pens?.[s]?.[0], PEN.food)), Math.floor(num(r.pens?.[s]?.[1], PEN.ready))]; shelf[s] = Math.floor(num(r.shelf?.[s], SHELF.max)); }
+  for (const s of SPECIES) if (built.includes(s)) { pens[s] = [Math.floor(num(r.pens?.[s]?.[0], PEN.food)), Math.floor(num(r.pens?.[s]?.[1], PEN.ready + 3 + UP_MAX))]; shelf[s] = Math.floor(num(r.shelf?.[s], SHELF.max)); }
   return { v: 1, at: num(r.at, 1e14), money: Math.floor(num(r.money, 1e9)), built, paid, up, pens, shelf, served: Math.floor(num(r.served, 1e7)), time: num(r.time, 1e8), earned: num(r.earned, 1e10), rate: num(r.rate, 1e5) };
 }
 /** Gain pendant l'absence : la moitié du rythme habituel, 2 h au plus, avec un caissier et un soigneur. */

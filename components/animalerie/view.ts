@@ -2,7 +2,7 @@
 import * as THREE from "three";
 import { texture, tube } from "@/components/kart/models";
 import { materials, vehicle, type Rig } from "@/components/kart/vehicles";
-import { CASH, COINS, DEPOT, DOOR, has, hint, INFO, mySpecies, openPads, PADS, PEN, roomEdge, SERVE, SHELF, short, SPECIES, type Agent, type Game, type Item, type Pad, type Species } from "@/lib/animalerie/game";
+import { BACK, CASH, COINS, DEPOT, DOOR, has, hint, INFO, mySpecies, openPads, PADS, PEN, roomEdge, SERVE, SHELF, short, SPECIES, type Agent, type Game, type Item, type Pad, type Species } from "@/lib/animalerie/game";
 import { bowlKit, cashKit, COATS, depotKit, doll, fountainKit, icons, itemGeometry, kitMesh, lookOf, penKit, plantKit, shelfKit, shelfSpot, STAFF_LOOK, treeKit, type Doll } from "./models";
 
 /** La caméra regarde de biais : les commandes du joueur sont tournées d'autant. */
@@ -131,6 +131,9 @@ export function createView(canvas: HTMLCanvasElement, g: Game, lang: "fr" | "en"
   const arrow = kitMesh({ matte: [], glass: [], gloss: [tube(0.16, 0.16, 0.5, 0xff5a3c, 0, 0.75, 0, 0, 0, 12), tube(0.42, 0.01, 0.5, 0xff5a3c, 0, 0.27, 0, 0, 0, 16)] }, mats); scene.add(arrow);
   const guide = kitMesh({ matte: [], glass: [], gloss: [tube(0.02, 0.2, 0.46, 0xff5a3c, 0, 0.06, 0, Math.PI / 2, 0, 3)] }, mats); scene.add(guide);
 
+  // cercle qui se remplit aux pieds du joueur quand il repose ce qu'il porte
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.72, 0.98, 48), new THREE.MeshBasicMaterial({ color: 0xff7a2f, side: THREE.DoubleSide })); ring.rotation.x = -Math.PI / 2; ring.visible = false; scene.add(ring);
+
   const eye = new THREE.Vector3(g.me.x, 0, g.me.z);
   const resize = () => { gl.setPixelRatio(ratio); gl.setSize(canvas.clientWidth, canvas.clientHeight, false); camera.aspect = canvas.clientWidth / Math.max(1, canvas.clientHeight); camera.updateProjectionMatrix(); };
   resize(); const watch = new ResizeObserver(resize); watch.observe(canvas);
@@ -157,7 +160,7 @@ export function createView(canvas: HTMLCanvasElement, g: Game, lang: "fr" | "en"
       for (const s of mySpecies(g)) {
         const p = g.pens[s]!, x = INFO[s].x, m = pens.get(s)?.mound; if (m) { m.visible = p.food >= 1; m.scale.set(1, 0.3 + p.food * 0.09, 1); }
         for (let i = 0; i < p.ready; i++) {
-          if (s === "perroquet") { const top = i > 2; place(s, x - 1.1 + (i % 3) * 1.1, top ? 1.38 : 0.78, PEN.z + (top ? -0.6 : 0.55), Math.sin(T * 0.7 + i * 2) * 0.5, 0.8, i, Math.sin(T * 2 + i) * 0.05); continue; }
+          if (s === "perroquet") { const top = i > 2; place(s, x - 1.1 + (i % 3) * 1.1 + Math.floor(i / 6) * 0.4, top ? 1.38 : 0.78, PEN.z + (top ? -0.6 : 0.55), Math.sin(T * 0.7 + i * 2) * 0.5, 0.8, i, Math.sin(T * 2 + i) * 0.05); continue; }
           const v = s === "poisson" ? 0.45 : 0.2, a = T * v + i * 1.05, px = Math.sin(a) * 1.35 + Math.sin(i * 2.3) * 0.25, pz = Math.cos(a * 1.3 + i) * 0.6 + 0.35, dx = Math.cos(a) * 1.35, dz = -Math.sin(a * 1.3 + i) * 0.78, hop = s === "poisson" ? 0.75 + Math.sin(a * 2 + i) * 0.2 : (s === "hamster" ? 0.34 : 0.13) + Math.abs(Math.sin(T * (s === "lapin" ? 5 : 7) + i)) * (s === "lapin" ? 0.13 : 0.03);
           place(s, x + px, hop, PEN.z + pz, Math.atan2(dx, dz), 0.8, i);
         }
@@ -183,8 +186,9 @@ export function createView(canvas: HTMLCanvasElement, g: Game, lang: "fr" | "en"
       for (const v of traffic) { v.x += v.v * dt; if (v.x > 60) v.x = -50; if (v.x < -50) v.x = 60; v.rig.group.position.x = v.x; for (const w of v.rig.wheels) w.mesh.rotation.x += (Math.abs(v.v) * dt) / w.r; }
       // aide : une flèche au-dessus de la prochaine chose à faire, une autre aux pieds du joueur
       if (T > helpAt) { helpAt = T + 0.3; help = hint(g); }
+      ring.visible = g.back.t > 0.3; if (ring.visible) { ring.position.set(g.me.x, 0.05, g.me.z); ring.geometry.setDrawRange(0, 6 * Math.ceil((48 * g.back.t) / BACK)); }
       const far = help ? Math.hypot(help.x - g.me.x, help.z - g.me.z) : 0;
-      arrow.visible = !!help; guide.visible = far > 2.2;
+      arrow.visible = !!help && far > 0.05; guide.visible = far > 2.2;
       if (help) { arrow.position.set(help.x, 2.3 + Math.sin(T * 5) * 0.2, help.z); arrow.rotation.y = T * 2; const h = Math.atan2(help.x - g.me.x, help.z - g.me.z); guide.position.set(g.me.x + Math.sin(h) * 1.05, 0.06, g.me.z + Math.cos(h) * 1.05); guide.rotation.y = h; }
       // caméra : plus haute quand l'écran est étroit
       eye.x += (g.me.x - eye.x) * Math.min(1, dt * 5); eye.z += (g.me.z - eye.z) * Math.min(1, dt * 5); if (still) eye.set(g.me.x, 0, g.me.z);
