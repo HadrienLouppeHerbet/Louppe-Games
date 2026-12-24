@@ -2,16 +2,18 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { NetRace } from "../lib/kart/live/client.ts";
 import { KartHub, MAX_STUDENT_ROOMS, shortName } from "../lib/kart/live/hub.ts";
+import type { Arrival } from "../lib/kart/live/record.ts";
 import { address, NEUTRAL, pack, raceFrom, unpack, type KartStart, type ServerMsg } from "../lib/kart/live/protocol.ts";
 import { encode } from "../lib/kart/race.ts";
 import { botInput, step } from "../lib/kart/sim.ts";
 
 type Net = { delay: number; jitter: number };
+const arrivals: Arrival[] = [];
 /** Un serveur et des joueurs avec une horloge à la main ; chaque message met `delay` + `jitter` ms dans chaque sens, dans l'ordre. */
 function world() {
   let now = 0, seed = 5;
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  const hub = new KartHub({ now: () => now, seed: () => 7 }), wires: { at: number; go: () => void }[] = [];
+  const hub = new KartHub({ now: () => now, seed: () => 7, onArrival: async (x) => { arrivals.push(x); return {} as never; } }), wires: { at: number; go: () => void }[] = [];
   const player = (id: string, net: Net = { delay: 0, jitter: 0 }, staff = false) => {
     const got: ServerMsg[] = [], line = () => { let last = 0; return (go: () => void) => { if (!net.delay && !net.jitter) return go(); last = Math.max(last, now + net.delay + rnd() * net.jitter); wires.push({ at: last, go }); }; };
     const down = line(), up = line();
@@ -102,12 +104,15 @@ for (const [name, net] of [["bon wifi", { delay: 15, jitter: 10 }], ["4G", { del
     console.log(`${name} : mon engin 95 % < ${(p95(mine) * 100).toFixed(0)} cm (${(big * 100).toFixed(1)} % > 1 m), les autres 95 % < ${(p95(others) * 100).toFixed(0)} cm, avance ${ps[0].net!.stats.lead} pas, ${(ps[0].bytes / 200 / 1024).toFixed(1)} Ko/s, recalages ${ps.map((p) => p.net!.stats.resync)}`);
     assert.ok(p95(mine) < 0.35 && p95(others) < 1.5 && big < 0.03);
     assert.ok(ps.every((p) => p.net!.stats.resync <= 2));
+    const came = arrivals.slice(-4); assert.deepEqual(new Set(came.map((x) => x.id)).size, 4);
+    for (const x of came) { const r = hub.rooms.get(id)!.result!.find((o) => o.name.startsWith(x.id))!; assert.deepEqual([x.time, x.lap, x.helped, x.players, x.karts], [r.time, r.lap, false, 4, 6]); assert.equal(hub.rooms.get(id)!.result!.indexOf(r) + 1, x.place); }
     ps[0].send({ t: "again" }); wait(400); assert.equal(hub.rooms.get(id)!.status, "lobby");
   });
 
 test("joueur coupé : un robot prend le volant, il le reprend en revenant ; parti pour de bon : la course continue et finit", () => {
   const { hub, player, wait } = world(), a = player("a"), b = player("b"), c = player("c");
   a.send({ t: "create" }); const id = a.last("room")!.room!.id; b.send({ t: "join", room: id }); c.send({ t: "join", room: id }); a.send({ t: "start" });
+  arrivals.length = 0;
   const room = hub.rooms.get(id)!, kart = (p: typeof a) => room.race!.karts[p.net!.me];
   wait(20_000, [a, b, c]);
   const kb = kart(b), kc = kart(c), before = kb.at;
@@ -120,6 +125,7 @@ test("joueur coupé : un robot prend le volant, il le reprend en revenant ; part
   a.send({ t: "leave" }); assert.equal(b.last("room")!.room!.players.find((p) => p.host)!.id, "b", "l'hôte change");
   wait(190_000, [b]);
   assert.equal(room.status, "over"); assert.ok(b.last("over")!.result.find((r) => r.name === "b T.")!.time);
+  assert.deepEqual(arrivals.map((x) => [x.id, x.helped]), [["b", true]], "un robot a conduit pour b : temps non compté ; ceux qui sont partis n'ont rien");
   b.send({ t: "leave" }); assert.equal(hub.rooms.size, 0);
 });
 

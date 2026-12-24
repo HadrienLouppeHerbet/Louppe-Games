@@ -5,6 +5,7 @@
  * Le serveur fait la course (sim.ts, 60 pas/s) et fait foi. Le navigateur calcule la même course un peu en avance,
  * avec ses propres commandes, et se recale à chaque état reçu (client.ts) : l'engin répond sans attendre le réseau.
  */
+import type { Finish } from "../records.ts";
 import type { Level } from "../race.ts";
 import { COUNTDOWN, createRace, DT, ITEM_IDS, type Kart, type Race, type VehicleId } from "../sim.ts";
 import { buildTrack, locate, TRACKS } from "../track.ts";
@@ -29,9 +30,11 @@ export type ClientMsg =
   | { t: "start" } | { t: "ready" } | { t: "again" }
   /** à partir du pas `n`, ma commande est `c` (aussi envoyé régulièrement sans changement) */
   | { t: "in"; n: number; c: number } | { t: "ping"; ts: number };
+/** Temps d'un joueur à son arrivée ; `helped` : un robot a conduit pour lui, le temps ne compte pas. */
+export type Saved = Finish & { registered: boolean; helped?: boolean };
 export type ServerMsg =
   | { t: "welcome"; you: { id: string; name: string } } | { t: "rooms"; rooms: KartRoomSummary[] } | { t: "room"; room: KartRoom | null }
-  | { t: "start"; start: KartStart } | { t: "over"; result: KartResult } | { t: "pong"; ts: number } | { t: "error"; message: string };
+  | { t: "start"; start: KartStart } | { t: "over"; result: KartResult } | { t: "saved"; saved: Saved } | { t: "pong"; ts: number } | { t: "error"; message: string };
 
 /** pilote automatique d'un joueur qui a décroché */
 export const autopilot = (id: number) => ({ skill: 0.9, lane: ((id * 37) % 7) - 3 });

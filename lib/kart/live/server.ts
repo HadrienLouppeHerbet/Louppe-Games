@@ -2,13 +2,14 @@
 import { WebSocketServer, type WebSocket } from "ws";
 import { readTicket } from "../../dogshepherd/live/ticket.ts";
 import { KartHub } from "./hub.ts";
+import { recordArrival } from "./record.ts";
 
 const MAX_MSG_PER_S = 80;
 /** octets en attente chez un joueur au réseau lent : au-delà, on saute des états au lieu de les empiler */
 const MAX_WAITING = 4000;
 
 export function kartServer() {
-  const wss = new WebSocketServer({ noServer: true, maxPayload: 4096, perMessageDeflate: false }), hub = new KartHub(), alive = new WeakSet<WebSocket>();
+  const wss = new WebSocketServer({ noServer: true, maxPayload: 4096, perMessageDeflate: false }), hub = new KartHub({ onArrival: recordArrival }), alive = new WeakSet<WebSocket>();
   wss.on("connection", (ws: WebSocket) => {
     const conn = hub.connect((m) => {
       if (ws.readyState !== ws.OPEN) return;

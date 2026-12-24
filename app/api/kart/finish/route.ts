@@ -1,9 +1,8 @@
 import { currentStudent } from "@/lib/auth";
 import { addHistory } from "@/lib/history";
 import { body, fail, handle, ok } from "@/lib/http";
-import { circuitOf, formatCs, LEVEL_NAMES } from "@/lib/kart/race";
-import { finishRun, GAME, KartError, ranking } from "@/lib/kart/records";
-import { getSchool } from "@/lib/school";
+import { circuitOf, formatCs, LEVEL_NAMES, type Level } from "@/lib/kart/race";
+import { finishRun, GAME, KartError } from "@/lib/kart/records";
 
 export const dynamic = "force-dynamic";
 
@@ -19,13 +18,11 @@ export async function POST(req: Request) {
       throw e;
     }
     if (me?.id) {
-      const ids = new Set((await getSchool()).students.map((s) => s.id));
-      res.rank = (await ranking(res.circuit)).filter((r) => ids.has(r.id)).findIndex((r) => r.id === me.id) + 1 || null;
       const name = circuitOf(res.circuit)!.name, nth = res.place === 1 ? "1er" : `${res.place}e`;
       await addHistory(me.id, {
         game: GAME, room: `Solo · ${name[0]}`, at: Date.now(), result: res.place === 1 ? "win" : "lose", players: 1, points: 0, place: res.place,
-        detail: `🏁 ${formatCs(res.time)} · ${nth} sur 6 (${LEVEL_NAMES[res.level][0].toLowerCase()})${res.record ? " · record battu" : ""}`,
-        detailEn: `🏁 ${formatCs(res.time)} · #${res.place} of 6 (${LEVEL_NAMES[res.level][1].toLowerCase()})${res.record ? " · new best time" : ""}`,
+        detail: `🏁 ${formatCs(res.time)} · ${nth} sur 6 (${LEVEL_NAMES[res.level as Level][0].toLowerCase()})${res.record ? " · record battu" : ""}`,
+        detailEn: `🏁 ${formatCs(res.time)} · #${res.place} of 6 (${LEVEL_NAMES[res.level as Level][1].toLowerCase()})${res.record ? " · new best time" : ""}`,
       }).catch((e) => console.error("historique", e));
     }
     return ok({ ...res, registered: !!me?.id });

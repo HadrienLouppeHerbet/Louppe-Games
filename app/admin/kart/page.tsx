@@ -12,7 +12,7 @@ function Board() {
       <section className="row between">
         <div>
           <h1 style={{ margin: 0 }}>🏁 Grand Prix de la ferme</h1>
-          <p className="muted" style={{ margin: 0 }}>Jeu solo contre 5 robots. Un classement par circuit : le meilleur temps de chaque élève inscrit sur 3 tours, vérifié par le serveur. Pas de points au classement général.</p>
+          <p className="muted" style={{ margin: 0 }}>Un classement par circuit : le meilleur temps de chaque élève inscrit sur 3 tours, seul ou à plusieurs, vérifié par le serveur. Les 10 premiers de chaque circuit gagnent des points au classement général (500 pour le 1er, 50 pour le 10e).</p>
         </div>
         <Link href="/admin" className="btn ghost small">← Mes jeux</Link>
       </section>

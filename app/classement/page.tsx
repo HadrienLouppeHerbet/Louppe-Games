@@ -105,7 +105,7 @@ export default function Classement() {
             )}
 
             {/* podium du jeu choisi */}
-            {game === "kart" ? <KartTimes /> : <section aria-label={t("Podium", "Podium")}>
+            <section aria-label={t("Podium", "Podium")}>
               <div className="lbx-sub">
                 <b>{t("Le podium", "The podium")}</b>
                 <span>{game === ALL ? t("tous les jeux", "all games") : gameName(game)}</span>
@@ -136,7 +136,7 @@ export default function Classement() {
                   })}
                 </div>
               )}
-            </section>}
+            </section>
 
             {/* Échecs : la liste complète, classée à la cote */}
             {game === "chess" && rankingFor(game).length > 0 && (
@@ -172,6 +172,8 @@ export default function Classement() {
 
             {/* Dog Shepherd : ses classements par temps (un par mode) */}
             {game === "dog-shepherd" && view === "eleves" && <DogTimes />}
+            {/* Grand Prix de la ferme : un classement par circuit */}
+            {game === "kart" && view === "eleves" && <KartTimes />}
 
             {/* sa place dans chaque jeu */}
             {data.registered && (
@@ -193,7 +195,7 @@ export default function Classement() {
                       {place ? (
                         <span><b>{place.me.rank}<sup>{ord(place.me.rank)}</sup></b> {place.me.pts} {unit}</span>
                       ) : (
-                        <span><b>—</b> {g.slug === "kart" ? t("voir les temps", "see the times") : t("pas joué", "not played")}</span>
+                        <span><b>—</b> {t("pas joué", "not played")}</span>
                       )}
                     </button>
                   ))}
@@ -241,6 +243,12 @@ export default function Classement() {
                     "Dog Shepherd (solo): best times in each mode, only games with no sheep lost. The top 10 in each mode earn points by place (normal 500 → 50, easy half, hard × 1.5), and lose them if someone beats them.",
                   )}
                 </li>
+                <li>
+                  {t(
+                    "Grand Prix de la ferme : classement par temps sur chaque circuit, seul ou à plusieurs, quel que soit le niveau des robots. Les 10 premiers de chaque circuit gagnent des points selon leur place (500 → 50), et les perdent s'ils sont dépassés.",
+                    "Farm Grand Prix: best times on each track, solo or with friends, whatever the robots' level. The top 10 on each track earn points by place (500 → 50), and lose them if someone beats them.",
+                  )}
+                </li>
                 <li>{t("Classes : rangées à la moyenne des points de leurs 10 meilleurs élèves (une grande classe n'est pas avantagée).", "Classes: ranked by the average points of their top 10 students (a big class has no advantage).")}</li>
                 <li>{t("Seul contre les robots : pas de points (sauf les formateurs à Five Crowns).", "Alone against robots: no points (except trainers at Five Crowns).")}</li>
                 <li>{t("Seules les parties entre inscrits comptent : s'il y a un invité parmi les joueurs, la partie ne rapporte de points à personne.", "Only games between registered players count: if a guest is playing, nobody earns points.")}</li>
@@ -275,7 +283,7 @@ function MyPlace({ place, view, unit, avatar, label, ord }: { place: Place<Step>
             </div>
           </>
         ) : (
-          <div className="lbx-me-next">{t("Joue une partie à plusieurs, ou fais un temps à Dog Shepherd, pour entrer au classement.", "Play a multiplayer game, or set a Dog Shepherd time, to get on the leaderboard.")}</div>
+          <div className="lbx-me-next">{t("Joue une partie à plusieurs, ou fais un temps à Dog Shepherd ou au Grand Prix de la ferme, pour entrer au classement.", "Play a multiplayer game, or set a time in Dog Shepherd or Farm Grand Prix, to get on the leaderboard.")}</div>
         )}
       </div>
     </section>

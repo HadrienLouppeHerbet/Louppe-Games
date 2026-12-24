@@ -11,9 +11,9 @@ export async function GET() {
   return handle(async () => {
     const [school, me] = await Promise.all([getSchool(), currentStudent()]);
     const students = new Map(school.students.map((s) => [s.id, s])), classes = new Map(school.classes.map((c) => [c.id, c.name]));
-    const circuits = Object.fromEntries(await Promise.all(TRACKS.map(async (t) => [t.id, (await ranking(t.id)).filter((r) => students.has(r.id)).map((r, i) => {
+    const circuits = Object.fromEntries(await Promise.all(TRACKS.map(async (t) => [t.id, (await ranking(t.id, students)).map((r) => {
       const s = students.get(r.id)!;
-      return { ...r, rank: i + 1, name: s.name, classe: classes.get(s.classId) ?? "", avatar: s.avatar };
+      return { ...r, name: s.name, classe: classes.get(s.classId) ?? "", avatar: s.avatar };
     })])));
     return ok({ circuits, me: me?.id ?? null });
   });

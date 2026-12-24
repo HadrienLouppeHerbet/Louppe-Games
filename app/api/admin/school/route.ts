@@ -2,6 +2,7 @@ import { isAdmin, makeStudent } from "@/lib/auth";
 import { deleteHistory } from "@/lib/history";
 import { deletePoints } from "@/lib/points";
 import { deleteDogRecords } from "@/lib/dogshepherd/records";
+import { deleteKartRecords } from "@/lib/kart/records";
 import { deleteRating } from "@/lib/chess/rating";
 import { forgetInGames } from "@/lib/chess/replays";
 import { body, fail, handle, ok } from "@/lib/http";
@@ -48,6 +49,7 @@ export async function POST(req: Request) {
         await deleteHistory(id);
         await deletePoints(id);
         await deleteDogRecords(id);
+        await deleteKartRecords(id);
         await deleteRating(id);
         await forgetInGames(id);
         break;

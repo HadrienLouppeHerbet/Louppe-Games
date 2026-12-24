@@ -7,6 +7,8 @@ export const RULES = 2;
 export const LEVELS = { easy: 0.86, normal: 0.94, hard: 1 } as const;
 export type Level = keyof typeof LEVELS;
 export const LEVEL_NAMES: Record<Level, [string, string]> = { easy: ["Facile", "Easy"], normal: ["Normal", "Normal"], hard: ["Difficile", "Hard"] };
+/** petite image de chaque engin (listes) */
+export const EMOJI: Record<VehicleId, string> = { tractor: "🚜", quad: "🏍️", pickup: "🚚", harvester: "🌾", sled: "🐕" };
 /** le joueur part dernier de la grille */
 export const ME = 5;
 export const BOTS = ["Ada", "Max", "Zoé", "Tom", "Lou"];

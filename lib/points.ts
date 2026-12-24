@@ -14,6 +14,7 @@ import { kv, withLock } from "./store.ts";
 import type { AvatarConfig } from "./avatar/avatar.ts";
 import { coefOf } from "./gameCoef.ts";
 import { dogStats, GAME as DOG_GAME } from "./dogshepherd/records.ts";
+import { GAME as KART_GAME, kartStats } from "./kart/records.ts";
 import { getRating } from "./chess/rating.ts";
 import { chessPoints } from "./chess/elo.ts";
 
@@ -86,13 +87,13 @@ export type LeaderRow = { id: string; name: string; classe: string; avatar: Avat
 
 /**
  * Tous les inscrits (classe Formateur comprise) qui ont au moins une partie.
- * Dog Shepherd (classement par temps) : ses points suivent la place de l'élève et sont ajoutés ici, à la lecture.
+ * Dog Shepherd et Grand Prix de la ferme (classements par temps) : leurs points suivent la place de l'élève et sont ajoutés ici, à la lecture.
  * Échecs : classement à la cote (lib/chess/elo.ts), lue ici ; seul son gain au-dessus de 1000 compte dans « tous les jeux ».
  */
 export async function leaderboard(): Promise<LeaderRow[]> {
   const school = await getSchool();
   const classes = new Map(school.classes.map((c) => [c.id, c.name]));
-  const [all, dog] = await Promise.all([Promise.all(school.students.map(async (s) => [s, await kv.get<Points>(key(s.id))] as const)), dogStats()]);
+  const [all, dog, kart] = await Promise.all([Promise.all(school.students.map(async (s) => [s, await kv.get<Points>(key(s.id))] as const)), dogStats(), kartStats(new Set(school.students.map((s) => s.id)))]);
   const ratings = new Map(await Promise.all(all.filter(([, p]) => p?.games[CHESS]?.games).map(async ([s]) => [s.id, await getRating(s.id)] as const)));
   return all
     .map(([s, p]) => {
@@ -104,9 +105,9 @@ export async function leaderboard(): Promise<LeaderRow[]> {
         total += pts - games[CHESS].pts;
         games[CHESS] = { ...games[CHESS], pts, score: rating };
       }
-      const d = dog.get(s.id);
-      if (d) {
-        games[DOG_GAME] = d;
+      for (const [game, d] of [[DOG_GAME, dog.get(s.id)], [KART_GAME, kart.get(s.id)]] as const) {
+        if (!d) continue;
+        games[game] = d;
         total += d.pts;
       }
       return { s, games, total };

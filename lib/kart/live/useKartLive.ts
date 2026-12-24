@@ -3,9 +3,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/client";
 import { LIVE_PORT } from "@/lib/dogshepherd/live/protocol";
-import { KART_PATH, type ClientMsg, type KartResult, type KartRoom, type KartRoomSummary, type KartStart, type ServerMsg } from "./protocol";
+import { KART_PATH, type ClientMsg, type KartResult, type KartRoom, type KartRoomSummary, type KartStart, type Saved, type ServerMsg } from "./protocol";
 
-type State = { status: "connecting" | "open" | "offline" | "refused"; you: { id: string; name: string } | null; rooms: KartRoomSummary[]; room: KartRoom | null; start: KartStart | null; result: KartResult | null; error: string | null };
+type State = { status: "connecting" | "open" | "offline" | "refused"; you: { id: string; name: string } | null; rooms: KartRoomSummary[]; room: KartRoom | null; start: KartStart | null; result: KartResult | null; saved: Saved | null; error: string | null };
 
 function liveUrl() {
   const { protocol, hostname, host, port } = window.location;
@@ -13,7 +13,7 @@ function liveUrl() {
 }
 
 export function useKartLive() {
-  const [state, setState] = useState<State>({ status: "connecting", you: null, rooms: [], room: null, start: null, result: null, error: null });
+  const [state, setState] = useState<State>({ status: "connecting", you: null, rooms: [], room: null, start: null, result: null, saved: null, error: null });
   const ws = useRef<WebSocket | null>(null), /** états de la course (20 par seconde) : directement au jeu, sans passer par React */ onSnap = useRef<((b: ArrayBuffer) => void) | null>(null);
   const send = useCallback((m: ClientMsg) => { if (ws.current?.readyState === WebSocket.OPEN) ws.current.send(JSON.stringify(m)); }, []);
 
@@ -22,10 +22,11 @@ export function useKartLive() {
     const got = (m: ServerMsg) => setState((s) => {
       if (m.t === "welcome") { retry = 0; return { ...s, status: "open", you: m.you, error: null }; }
       if (m.t === "rooms") return { ...s, rooms: m.rooms };
-      if (m.t === "room") { const on = m.room && m.room.status !== "lobby"; return { ...s, room: m.room, start: on ? s.start : null, result: on ? s.result : null }; }
+      if (m.t === "room") { const on = m.room && m.room.status !== "lobby"; return { ...s, room: m.room, start: on ? s.start : null, result: on ? s.result : null, saved: on ? s.saved : null }; }
       // reconnexion en pleine course : c'est la même, on ne recharge pas la 3D
-      if (m.t === "start") return { ...s, start: s.start?.seed === m.start.seed ? s.start : m.start, result: null, error: null };
+      if (m.t === "start") return { ...s, start: s.start?.seed === m.start.seed ? s.start : m.start, result: null, saved: s.start?.seed === m.start.seed ? s.saved : null, error: null };
       if (m.t === "over") return { ...s, result: m.result };
+      if (m.t === "saved") return { ...s, saved: m.saved };
       if (m.t === "error") return { ...s, error: m.message };
       return s;
     });

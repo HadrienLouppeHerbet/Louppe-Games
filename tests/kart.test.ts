@@ -178,3 +178,23 @@ test("records : le serveur rejoue la course au centième près, garde le meilleu
   await removeBest("neige", "s1");
   assert.equal((await times("neige")).length, 0);
 });
+
+test("classement par circuit : points des 10 premiers, seul ou à plusieurs, comptes supprimés écartés, points perdus si on est dépassé", async () => {
+  const { saveTime, ranking: rank, kartStats, deleteKartRecords } = await import("../lib/kart/records.ts");
+  const { recordArrival } = await import("../lib/kart/live/record.ts");
+  const ids = new Set(Array.from({ length: 12 }, (_, i) => `p${i}`));
+  for (const id of [...ids, "parti"]) await saveTime("foret", id, { time: id === "parti" ? 100 : 15000 + Number(id.slice(1)) * 10, lap: 5000, car: "quad", level: "easy", at: 1 }, id === "p0");
+  assert.deepEqual((await rank("foret", ids)).map((r) => r.points), [500, 450, 400, 350, 300, 250, 200, 150, 100, 50, 0, 0]);
+  const arrival = { circuit: "foret", car: "sled" as const, time: 14000, lap: 4600, place: 2, karts: 6, players: 3, room: "Course", helped: false };
+  const own = await recordArrival({ ...arrival, id: "p11" });
+  assert.ok(own.record && own.registered); assert.equal(own.best, 14000);
+  assert.deepEqual((await rank("foret", ids)).slice(0, 2).map((r) => [r.id, r.level, r.points]), [["p11", "multi", 500], ["p0", "easy", 450]]);
+  assert.equal((await recordArrival({ ...arrival, id: "p5", helped: true })).record, false, "un robot a aidé : pas de temps");
+  assert.equal((await recordArrival({ ...arrival, id: "invite:bob" })).registered, false);
+  assert.equal((await rank("foret")).some((r) => r.id === "invite:bob"), false);
+  await saveTime("ecole", "p0", { time: 20000, lap: 6000, car: "quad", level: "hard", at: 2 }, false);
+  const st = (await kartStats(ids)).get("p0")!;
+  assert.deepEqual([st.pts, st.games, st.wins, st.placed, st.placeSum], [950, 2, 1, 2, 3]);
+  await deleteKartRecords("p0");
+  assert.equal((await kartStats(ids)).has("p0"), false); assert.equal((await rank("foret")).some((r) => r.id === "p0"), false);
+});

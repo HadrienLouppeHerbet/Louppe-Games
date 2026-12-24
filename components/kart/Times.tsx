@@ -5,7 +5,8 @@ import AvatarView from "@/components/AvatarView";
 import type { AvatarConfig } from "@/lib/avatar/avatar";
 import { api } from "@/lib/client";
 import { useLang } from "@/lib/i18n";
-import { formatCs, LEVEL_NAMES } from "@/lib/kart/race";
+import { EMOJI, formatCs } from "@/lib/kart/race";
+import { RANK_POINTS } from "@/lib/kart/pointsTable";
 import type { RankRow } from "@/lib/kart/records";
 import { VEHICLES } from "@/lib/kart/sim";
 import { TRACKS } from "@/lib/kart/track";
@@ -30,12 +31,13 @@ export default function KartTimes({ circuit, remove, all }: { circuit?: string; 
       {data && !rows.length && <p className="muted" style={{ margin: 0 }}>{t("Pas encore de temps sur ce circuit : à toi d'ouvrir le tableau !", "No time on this track yet: be the first!")}</p>}
       <ol className="ds-rank">{list.map((r) => (
         <li key={r.id} className={r.id === data?.me ? "me" : ""}>
-          <span className="pos">{r.rank}</span>{r.avatar ? <AvatarView avatar={r.avatar} size={30} crop="tete" /> : <span className="ds-noav">🚜</span>}
-          <span className="who">{r.name}<span className="small muted"> · {r.classe} · {VEHICLES[r.car].name[L]}, {LEVEL_NAMES[r.level][L].toLowerCase()}</span></span>
-          <span className="time">{formatCs(r.time)}</span>
+          <span className="pos">{r.rank <= 3 ? ["🥇", "🥈", "🥉"][r.rank - 1] : r.rank}</span>{r.avatar ? <AvatarView avatar={r.avatar} size={30} crop="tete" /> : <span className="ds-noav">🏁</span>}
+          <span className="who" style={{ lineHeight: 1.25 }}>{r.name}<span className="small muted" style={{ display: "block" }}>{r.classe}{" "}<span role="img" title={VEHICLES[r.car].name[L]} aria-label={VEHICLES[r.car].name[L]}>{EMOJI[r.car]}</span>{r.level === "multi" && <> <span role="img" title={t("à plusieurs", "with friends")} aria-label={t("à plusieurs", "with friends")}>👥</span></>}</span></span>
+          <span className="time">{formatCs(r.time)}</span><span className="pts">{r.points > 0 ? `${r.points} pts` : ""}</span>
           {remove && (sure === r.id ? <><button className="btn danger small" onClick={() => drop(r.id)}>Retirer</button><button className="btn ghost small" onClick={() => setSure(null)}>Annuler</button></>
             : <button className="btn ghost small" title="Retirer ce temps" onClick={() => setSure(r.id)}>🗑</button>)}
         </li>))}</ol>
+      <p className="small muted" style={{ margin: 0 }}>{t(`Ton meilleur temps sur 3 tours, seul ou à plusieurs, quel que soit le niveau des robots. Points des 10 premiers de chaque circuit : ${RANK_POINTS.join(", ")}.`, `Your best time over 3 laps, solo or with friends, whatever the robots' level. Points for the top 10 on each track: ${RANK_POINTS.join(", ")}.`)}</p>
     </section>
   );
 }

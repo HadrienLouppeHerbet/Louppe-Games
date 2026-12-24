@@ -4,13 +4,14 @@
  *
  * - Salle : 2 à 6 joueurs ; l'hôte choisit le circuit et les robots, puis lance. On attend que chacun ait chargé la 3D.
  * - Course : 60 pas/s. Un joueur parti, déconnecté ou muet est remplacé par un robot ; il reprend le volant en revenant.
- * - Fin : tous les joueurs arrivés, ou 40 s après le premier. Pas de points ni de record : ceux-ci se font seul.
+ * - Fin : tous les joueurs arrivés, ou 40 s après le premier. Le temps de chacun compte pour son record (record.ts), sauf si un robot a conduit pour lui.
  */
 import type { TicketUser } from "../../dogshepherd/live/ticket.ts";
 import { BOTS, decode, LEVELS, type Level } from "../race.ts";
 import { DT, ranking, step, VEHICLE_IDS, type Input, type Race, type VehicleId } from "../sim.ts";
 import { TRACKS } from "../track.ts";
-import { address, autopilot, MAX_KARTS, MIN_PLAYERS, NEUTRAL, pack, raceFrom, SNAP_EVERY, type ClientMsg, type KartResult, type KartRoom, type KartRoomSummary, type KartStart, type ServerMsg } from "./protocol.ts";
+import type { Arrival } from "./record.ts";
+import { address, autopilot, MAX_KARTS, MIN_PLAYERS, NEUTRAL, pack, raceFrom, SNAP_EVERY, type ClientMsg, type KartResult, type KartRoom, type KartRoomSummary, type KartStart, type Saved, type ServerMsg } from "./protocol.ts";
 
 /** salles d'élèves (hors formateurs) ouvertes en même temps */
 export const MAX_STUDENT_ROOMS = 5;
@@ -20,6 +21,8 @@ export type Conn = { send: (m: ServerMsg | Uint8Array) => void; user: TicketUser
 type Seat = {
   id: string; name: string; staff: boolean; car: VehicleId; conn: Conn | null; offSince: number | null;
   ready: boolean; kart: number;
+  /** un robot a conduit à sa place pendant la course ; arrivée déjà notée */
+  helped: boolean; saved: boolean;
   /** commandes à venir [pas, code], commande en cours, avance de la dernière reçue, heure de la dernière */
   queue: [number, number][]; code: number; margin: number; heard: number;
 };
@@ -30,12 +33,15 @@ const LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ";
 export const shortName = (n: string) => { const p = n.trim().split(/\s+/); return (p.length > 1 ? `${p[0]} ${p[p.length - 1][0]}.` : p[0]).slice(0, 16); };
 class LiveError extends Error {}
 
+/** `onArrival` : enregistre le temps d'un joueur qui vient de finir (server.ts) */
+type Opts = { now?: () => number; seed?: () => number; onArrival?: (a: Arrival) => Promise<Saved> };
+
 export class KartHub {
   rooms = new Map<string, Room>();
   conns = new Set<Conn>();
   private listDirty = false;
-  private opts: { now?: () => number; seed?: () => number };
-  constructor(opts: { now?: () => number; seed?: () => number } = {}) { this.opts = opts; }
+  private opts: Opts;
+  constructor(opts: Opts = {}) { this.opts = opts; }
   private now() { return this.opts.now?.() ?? performance.now(); }
 
   connect(send: Conn["send"]): Conn { const c: Conn = { send, user: null, room: null }; this.conns.add(c); return c; }
@@ -116,7 +122,7 @@ export class KartHub {
       if (room.status !== "lobby") throw new LiveError("La course a déjà commencé.");
       if (room.seats.length >= MAX_KARTS) throw new LiveError("La salle est complète.");
       const used = new Set(room.seats.map((s) => s.car));
-      seat = { id: u.id, name: u.name, staff: u.staff, car: VEHICLE_IDS.find((v) => !used.has(v)) ?? "tractor", conn: null, offSince: null, ready: false, kart: -1, queue: [], code: NEUTRAL, margin: 0, heard: 0 };
+      seat = { id: u.id, name: u.name, staff: u.staff, car: VEHICLE_IDS.find((v) => !used.has(v)) ?? "tractor", conn: null, offSince: null, ready: false, kart: -1, helped: false, saved: false, queue: [], code: NEUTRAL, margin: 0, heard: 0 };
       if (c.room && c.room !== id) this.leave(c);
       room.seats.push(seat);
     }
@@ -156,7 +162,7 @@ export class KartHub {
     const extra = room.bots ? MAX_KARTS - here.length : 0;
     for (let i = 0; i < extra; i++) riders.push({ id: null, name: BOTS[i], vehicle: VEHICLE_IDS[(i + seed) % VEHICLE_IDS.length], skill: LEVELS[room.level] + (2 - i) * 0.015 });
     const order = here.map((s, i) => [s, Math.imul(seed ^ (i * 7919), 2654435761) >>> 0] as const).sort((a, b) => a[1] - b[1]);
-    for (const [s] of order) { s.kart = riders.length; s.queue = []; s.code = NEUTRAL; s.margin = 0; s.ready = false; s.heard = this.now(); riders.push({ id: s.id, name: shortName(s.name), vehicle: s.car }); }
+    for (const [s] of order) { s.kart = riders.length; s.queue = []; s.code = NEUTRAL; s.margin = 0; s.ready = false; s.helped = false; s.saved = false; s.heard = this.now(); riders.push({ id: s.id, name: shortName(s.name), vehicle: s.car }); }
     room.start = { circuit: room.circuit, seed, riders };
     room.race = raceFrom(room.start); room.result = null; room.status = "loading"; room.step = 0; room.loadUntil = this.now() + LOAD_MS;
     this.push(room);
@@ -179,12 +185,14 @@ export class KartHub {
       for (const s of room.seats) {
         const k = r.karts[s.kart], away = !s.conn || now - s.heard > QUIET_MS;
         if (away !== !!k.bot) { k.bot = away ? autopilot(k.id) : null; if (away) { s.queue = []; s.code = NEUTRAL; } }
+        if (away && r.time > 0 && k.finish === null) s.helped = true;
         // une commande par pas : un appui bref arrivé en retard n'est pas perdu
         if (s.queue.length && s.queue[0][0] <= room.step) s.code = s.queue.shift()![1];
         while (s.queue.length > 1 && s.queue[1][0] <= room.step - 8) s.code = s.queue.shift()![1];
         inputs[s.kart] = decode(s.code);
       }
       step(r, inputs);
+      for (const s of room.seats) if (!s.saved && r.karts[s.kart].finish !== null) this.arrived(room, s);
       if (room.step % SNAP_EVERY === 0) {
         const codes = r.karts.map(() => NEUTRAL); for (const s of room.seats) codes[s.kart] = s.code;
         const buf = pack(r, room.step, codes);
@@ -192,6 +200,13 @@ export class KartHub {
         this.finish(room);
       }
     }
+  }
+  private arrived(room: Room, s: Seat) {
+    s.saved = true;
+    if (s.id.startsWith("parti:")) return;
+    const r = room.race!, k = r.karts[s.kart], cs = (v: number) => Math.round(v * 100);
+    this.opts.onArrival?.({ id: s.id, circuit: room.circuit, car: s.car, time: cs(k.finish!), lap: cs(k.bestLap!), place: ranking(r).indexOf(k) + 1, karts: r.karts.length, players: room.start!.riders.filter((x) => x.id !== null).length, room: room.name, helped: s.helped })
+      .then((saved) => s.conn?.send({ t: "saved", saved }), (e) => console.error("kart : temps non enregistré", e));
   }
   private finish(room: Room) {
     const r = room.race!, humans = room.seats.filter((s) => s.conn).map((s) => r.karts[s.kart]), times = room.seats.map((s) => r.karts[s.kart].finish).filter((x): x is number => x !== null), first = times.length ? Math.min(...times) : null;

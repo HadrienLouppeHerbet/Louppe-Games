@@ -5,6 +5,7 @@ import { useLang } from "@/lib/i18n";
 import { api } from "@/lib/client";
 import { encode, formatCs, MAX_STEPS, ME, newRace, RULES, type Level, type Log } from "@/lib/kart/race";
 import type { Finish } from "@/lib/kart/records";
+import type { Saved } from "@/lib/kart/live/protocol";
 import { botInput, DT, ranking, step, type Input, type ItemId, type VehicleId } from "@/lib/kart/sim";
 import { NetRace } from "@/lib/kart/live/client";
 import type { KartLive } from "@/lib/kart/live/useKartLive";
@@ -115,6 +116,8 @@ export default function Race({ car, level, circuit, onQuit, live }: { car: Vehic
   });
   // course arrêtée avant mon arrivée : on montre quand même le résultat
   const place = live?.result ? live.result.findIndex((r) => begin?.riders[r.kart].id === live.you!.id) + 1 : hud.rank;
+  /** mon temps : réponse du site (seul) ou du serveur en direct (à plusieurs) */
+  const kept: Saved | string | null = saved ?? live?.saved ?? null;
   const done = hud.done ?? (live?.result ? [] : null);
   const again = () => { setPause(false); setHud((h) => ({ ...h, done: null, item: null, count: 3 })); setRound((r) => r + 1); };
   const nth = lang === "en" ? ["st", "nd", "rd"][place - 1] ?? "th" : place === 1 ? "er" : "e";
@@ -146,8 +149,10 @@ export default function Race({ car, level, circuit, onQuit, live }: { car: Vehic
         <button className="btn" onClick={() => setPause(false)}>▶ {t("Continuer", "Resume")}</button><button className="btn ghost" onClick={again}>{t("Recommencer", "Restart")}</button><button className="btn ghost" onClick={onQuit}>{t("Menu", "Menu")}</button></div>}
       {done && <div className="kt-panel"><h2>{place === 1 ? t("🏆 Victoire !", "🏆 You win!") : t(`Arrivée : ${place}${nth}`, `Finished ${place}${nth}`)}</h2>
         <ol>{(live?.result?.map((r) => ({ id: r.kart, name: r.name, time: r.time === null ? null : r.time / 100, me: begin?.riders[r.kart].id === live.you!.id })) ?? done).map((d) => <li key={d.id} className={d.me ? "me" : ""}><span>{d.name}</span><span>{d.time === null ? "…" : clock(d.time)}</span></li>)}</ol>
-        {typeof saved === "string" ? <p className="kt-saved small">{saved}</p> : saved && (saved.registered
-          ? <p className="kt-saved">{saved.record ? <b>🏅 {t("Nouveau record perso !", "New personal best!")}</b> : <>{t("Ton record", "Your best")} : <b>{formatCs(saved.best!)}</b></>}{saved.rank && <> · {t(`${saved.rank}${saved.rank === 1 ? "er" : "e"} du circuit`, `#${saved.rank} on this track`)}</>}</p>
+        {typeof kept === "string" ? <p className="kt-saved small">{kept}</p> : kept && (kept.helped
+          ? <p className="kt-saved small">{t("Un robot a conduit un moment à ta place : ce temps ne compte pas pour ton record.", "A robot drove for you for a while: this time doesn't count for your record.")}</p>
+          : kept.registered
+          ? <p className="kt-saved">{kept.record ? <b>🏅 {t("Nouveau record perso !", "New personal best!")}</b> : <>{t("Ton record", "Your best")} : <b>{formatCs(kept.best!)}</b></>}{kept.rank && <> · {t(`${kept.rank}${kept.rank === 1 ? "er" : "e"} du circuit`, `#${kept.rank} on this track`)}</>}{kept.points > 0 && <> · <b>{kept.points} pts</b></>}</p>
           : <p className="kt-saved small">{t("Connecte-toi avec ton compte élève pour garder ton temps.", "Log in with your student account to keep your time.")}</p>)}
         {live && !live.result && <p className="kt-saved small">{t("On attend les autres joueurs…", "Waiting for the other players…")}</p>}
         {live?.result && (live.room?.players.find((p) => p.id === live.you!.id)?.host ? <button className="btn" onClick={() => live.send({ t: "again" })}>▶ {t("Retour à la salle", "Back to the room")}</button> : <p className="kt-saved small">{t("L'hôte ramène tout le monde à la salle…", "The host takes everyone back to the room…")}</p>)}
