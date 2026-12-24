@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { buildTrack, FARM, TRACKS, type Track } from "../lib/kart/track.ts";
 import { atan2, cos, sin } from "../lib/kart/math.ts";
-import { decode, encode, ME, newRace, replay, type Log } from "../lib/kart/race.ts";
+import { decode, encode, ME, newRace, replay, RULES, type Log } from "../lib/kart/race.ts";
 import { finishRun, KartError, ranking as times, removeBest, startRun } from "../lib/kart/records.ts";
 import { botInput, createRace, DT, ITEM_IDS, ranking, SHIELD, step, VEHICLE_IDS, type Input, type Race } from "../lib/kart/sim.ts";
 
@@ -54,7 +54,7 @@ for (const T of ALL) {
   test(`${T.id} : course de 6, tout le monde finit 3 tours en 2 à 4 minutes, même résultat à chaque fois, tous les bonus servent`, () => {
     const used = new Set<string>();
     const go = () => {
-      const r = createRace(T, Array.from({ length: 6 }, (_, i) => ({ name: "R" + i, vehicle: VEHICLE_IDS[i % 4], skill: 0.88 + i * 0.024 })), 5);
+      const r = createRace(T, Array.from({ length: 6 }, (_, i) => ({ name: "R" + i, vehicle: VEHICLE_IDS[i % VEHICLE_IDS.length], skill: 0.88 + i * 0.024 })), 5);
       for (let i = 0; i < 270 / DT; i++) { const had = r.karts.map((k) => k.item); step(r); r.karts.forEach((k, j) => { if (had[j] && !k.item) used.add(had[j]!); }); }
       return r;
     };
@@ -65,7 +65,7 @@ for (const T of ALL) {
     assert.deepEqual(times, ranking(go()).map((k) => k.finish));
   });
 
-  test(`${T.id} : les 4 engins se valent, et bien piloter fait gagner du temps`, () => {
+  test(`${T.id} : les engins se valent, et bien piloter fait gagner du temps`, () => {
     const time = (drive: (r: Race) => Input, v: (typeof VEHICLE_IDS)[number] = "tractor") => { const r = solo(v, T); run(r, 300, (x) => ({ ...drive(x), use: false })); return r.karts[0].finish ?? 300; };
     const laps = VEHICLE_IDS.map((v) => time((r) => botInput(r, r.karts[0]), v));
     const careful = time((r) => { const k = r.karts[0]; k.bot = { skill: 0.9, lane: 0 }; const i = botInput(r, k); k.bot = null; return i; });
@@ -153,7 +153,7 @@ function played(setup: Parameters<typeof newRace>[0]) {
 }
 
 test("records : le serveur rejoue la course au centième près, garde le meilleur temps, refuse la triche", async (ctx) => {
-  const b = { circuit: "neige", car: "quad", level: "hard", rules: 1 };
+  const b = { circuit: "neige", car: "quad", level: "hard", rules: RULES };
   await assert.rejects(startRun({ ...b, rules: 0 }, "s1"), KartError);
   await assert.rejects(startRun({ ...b, car: "toString" }, "s1"), KartError);
   const a = await startRun(b, "s1"), mine = played({ circuit: "neige", car: "quad", level: "hard", seed: a.seed });

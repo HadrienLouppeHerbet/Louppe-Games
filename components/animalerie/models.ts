@@ -158,19 +158,3 @@ export function icons(): Icons {
   gl.dispose(); gl.forceContextLoss();
   return out;
 }
-
-/** L'image du menu des jeux (public/games/animalerie.webp), à refaire en développement avec `__shop.poster()`. */
-export function poster(size = 1120): string {
-  const cv = document.createElement("canvas"), gl = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true, preserveDrawingBuffer: true });
-  gl.setSize(size, size, false); gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.PCFSoftShadowMap;
-  const mats = materials(gl), scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(24, 1, 0.1, 50), sun = new THREE.DirectionalLight(0xfff1d6, 2.3);
-  sun.position.set(-3, 7, 6); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.normalBias = 0.02; Object.assign(sun.shadow.camera, { left: -3, right: 3, top: 3, bottom: -3 }); scene.add(sun, new THREE.HemisphereLight(0xffffff, 0xcdb9a4, 1.7));
-  const add = (o: THREE.Object3D, x: number, y: number, z: number, h: number, k = 1) => { o.position.set(x, y, z); o.rotation.y = h; o.scale.setScalar(k); o.traverse((m) => { m.castShadow = m.receiveShadow = true; }); scene.add(o); return o; };
-  const pet = (s: Species, x: number, y: number, z: number, h: number, k = 1) => add(new THREE.Mesh(itemGeometry(s), mats.matte), x, y, z, h, k);
-  add(kitMesh({ glass: [], gloss: [tube(1.72, 1.78, 0.2, 0x2f8f83, 0, -0.1, 0, 0, 0, 48), tube(1.62, 1.62, 0.04, 0x9fd3bd, 0, 0.01, 0, 0, 0, 48)], matte: [] }, mats), 0, 0, 0, 0);
-  const d = doll(STAFF_LOOK.me, mats); d.arms.forEach((a, i) => { a.rotation.x = -1.25; a.rotation.z = (i ? 1 : -1) * -0.15; }); add(d.group, 0, 0.03, -0.35, 0.08, 1.12);
-  pet("lapin", 0.03, 0.7, 0.2, 0.1, 0.72); pet("chien", -1.02, 0.03, 0.42, 0.45, 1.1); pet("chat", 1.02, 0.03, 0.38, -0.45, 1.05); pet("hamster", 0.02, 0.03, 0.95, 0, 0.95); pet("perroquet", 0.72, 1.3, -0.4, -0.35, 0.85);
-  add(kitMesh({ glass: [], gloss: [], matte: [rod([0, 0, 0], [0, 1.3, 0], 0.06, WOOD2), rod([-0.3, 1.32, 0], [0.3, 1.32, 0], 0.05, WOOD2)] }, mats), 0.72, 0, -0.42, 0);
-  cam.position.set(0, 1.9, 7.8); cam.lookAt(0, 0.88, 0); gl.render(scene, cam);
-  const url = cv.toDataURL("image/png"); gl.dispose(); gl.forceContextLoss(); return url;
-}

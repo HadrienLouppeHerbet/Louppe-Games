@@ -7,13 +7,14 @@ import { angle, locate, type Track } from "./track.ts";
 
 export const DT = 1 / 60;
 export const COUNTDOWN = 3;
-export type VehicleId = "tractor" | "quad" | "pickup" | "harvester";
+export type VehicleId = "tractor" | "quad" | "pickup" | "harvester" | "sled";
 /** vitesse de pointe (m/s), reprise, braquage (rad/s), poids */
 export const VEHICLES: Record<VehicleId, { name: [string, string]; top: number; accel: number; turn: number; weight: number }> = {
   tractor: { name: ["Tracteur", "Tractor"], top: 26.3, accel: 13, turn: 1.75, weight: 1.3 },
   quad: { name: ["Quad", "Quad bike"], top: 26, accel: 17, turn: 2, weight: 0.8 },
   pickup: { name: ["Camionnette", "Pickup truck"], top: 26.5, accel: 11.5, turn: 1.7, weight: 1.1 },
   harvester: { name: ["Moissonneuse", "Harvester"], top: 26.8, accel: 9.5, turn: 1.6, weight: 1.8 },
+  sled: { name: ["Traîneau à chiens", "Dog sled"], top: 26.15, accel: 15, turn: 1.88, weight: 0.95 },
 };
 export const VEHICLE_IDS = Object.keys(VEHICLES) as VehicleId[];
 

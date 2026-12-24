@@ -3,7 +3,8 @@
  * Sources (hors git), dans asets/kart/ :
  *   accueil.png (fond magenta) → public/games/kart.webp, 560 × 560 comme les autres jeux
  *   bonus.png (2 × 2, fond magenta) → public/kart/turbo|mud|bale|shield.webp
- *   circuits.png (3 bandes) → public/kart/ferme|neige|foret.webp
+ *   circuits.png (3 bandes) → public/kart/ferme|neige|foret.webp ; ecole.png → public/kart/ecole.webp
+ *   animalerie.png (fond magenta) → public/games/animalerie.webp (Ma petite animalerie)
  */
 const path = require("node:path"), fs = require("node:fs"), sharp = require("sharp");
 const SRC = path.join(__dirname, "../asets/kart"), PUB = path.join(__dirname, "../public"), OUT = path.join(PUB, "kart");
@@ -30,7 +31,8 @@ async function cut(input) {
 
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
-  await (await cut(path.join(SRC, "accueil.png"))).resize(560, 560, { fit: "contain", background: "#0000" }).webp({ quality: 88 }).toFile(path.join(PUB, "games", "kart.webp"));
+  for (const [from, to] of [["accueil", "kart"], ["animalerie", "animalerie"]])
+    await (await cut(path.join(SRC, from + ".png"))).resize(560, 560, { fit: "contain", background: "#0000" }).webp({ quality: 88 }).toFile(path.join(PUB, "games", to + ".webp"));
   const { width: w, height: h } = await sharp(path.join(SRC, "bonus.png")).metadata(), W = w >> 1, H = h >> 1;
   for (const [i, name] of ["turbo", "mud", "bale", "shield"].entries()) {
     const cell = await sharp(path.join(SRC, "bonus.png")).extract({ left: (i % 2) * W, top: (i >> 1) * H, width: W, height: H }).png().toBuffer();
@@ -38,5 +40,6 @@ async function cut(input) {
   }
   for (const [i, name] of ["ferme", "neige", "foret"].entries())
     await sharp(path.join(SRC, "circuits.png")).extract({ left: [2, 522, 1032][i], top: 90, width: 494, height: 560 }).webp({ quality: 82 }).toFile(path.join(OUT, `${name}.webp`));
-  console.log("accueil, 4 bonus, 3 circuits : faits");
+  await sharp(path.join(SRC, "ecole.png")).resize(494, 560, { fit: "cover" }).webp({ quality: 82 }).toFile(path.join(OUT, "ecole.webp"));
+  console.log("2 accueils, 4 bonus, 4 circuits : faits");
 })().catch((e) => { console.error(e.message); process.exit(1); });

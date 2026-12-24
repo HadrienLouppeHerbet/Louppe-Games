@@ -1,11 +1,13 @@
 /** Course des engins de ferme : affichage 3D d'une course (caméra derrière l'engin suivi). */
 import * as THREE from "three";
-import { CHARGE, VEHICLES, type Race } from "@/lib/kart/sim";
+import { CHARGE, VEHICLES, type Race, type VehicleId } from "@/lib/kart/sim";
 import { angle, ground as hill, locate } from "@/lib/kart/track";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { box, tube, world } from "./models";
-import { materials, vehicle, type Rig } from "./vehicles";
+import { gallop, materials, SHADE, vehicle, type Rig } from "./vehicles";
 
+/** hauteur de la caméra : plus haut derrière les gros engins, pour voir la route */
+const CAMERA: Record<VehicleId, number> = { tractor: 5.7, harvester: 5.9, pickup: 5, quad: 4.8, sled: 5.6 };
 export const COLORS = [0xe53935, 0x1e88e5, 0xfdd835, 0x43a047, 0x8e24aa, 0xfb8c00];
 
 export function createView(canvas: HTMLCanvasElement, race: Race, follow: number, online?: { tags: (string | null)[]; drift: { x: number; z: number; h: number }[] }) {
@@ -43,6 +45,7 @@ export function createView(canvas: HTMLCanvasElement, race: Race, follow: number
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false, sizeAttenuation: false })); s.scale.set(0.2, 0.045, 1); scene.add(s); return s;
   });
   const up = new THREE.Vector3(0, 1, 0), turnQ = new THREE.Quaternion(), at = new THREE.Vector3(), scale = new THREE.Vector3(), HIDE = new THREE.Matrix4().makeScale(0, 0, 0);
+  const stride = race.karts.map((_, i) => i);
   const flip = race.karts.map(() => 0), clampTilt = (v: number) => Math.max(-0.3, Math.min(0.3, v));
   let next = 0, heading = race.karts[follow].heading, fov = 62, slow = 0, last = 0;
   const m = new THREE.Matrix4(), q = new THREE.Quaternion();
@@ -66,7 +69,7 @@ export function createView(canvas: HTMLCanvasElement, race: Race, follow: number
       race.karts.forEach((k, i) => {
         const r = rigs[i], y = ground(k.x, k.z), ahead = ground(k.x + Math.sin(k.heading), k.z + Math.cos(k.heading));
         r.group.position.set(k.x, y + 0.06 + k.y, k.z); tags[i]?.position.set(k.x, y + 4.9 + k.y, k.z);
-        r.shadow.position.y = 0.06 - k.y; r.shadow.scale.setScalar(1).multiply(new THREE.Vector3(1.45, 2.3, 1)).multiplyScalar(1 / (1 + k.y * 0.25));
+        r.shadow.position.y = 0.06 - k.y; r.shadow.scale.setScalar(1).multiply(new THREE.Vector3(...SHADE[k.vehicle], 1)).multiplyScalar(1 / (1 + k.y * 0.25));
         r.group.rotation.set(-Math.atan(ahead - y) - (k.y > 0 ? clampTilt(k.vy * 0.03) : 0), k.heading, 0, "YXZ");
         // figure en l'air : un tour complet sur soi-même
         flip[i] = k.trick ? Math.min(Math.PI * 2, flip[i] + dt * 11) : 0;
@@ -78,6 +81,7 @@ export function createView(canvas: HTMLCanvasElement, race: Race, follow: number
         const rear = k.vehicle === "harvester" ? 1 : -1;
         r.front.forEach((f) => (f.rotation.y = k.steer * 0.42 * rear));
         r.wheels.forEach((w) => (w.mesh.rotation.x += (k.speed * dt) / w.r));
+        stride[i] += k.speed * dt * 0.62; gallop(r, stride[i], Math.min(1, Math.abs(k.speed) / 9), k.steer);
         if (r.reel) r.reel.rotation.x += k.speed * dt * 0.5;
         r.flames.forEach((f, j) => { f.visible = k.boost > 0; f.scale.setScalar(0.8 + Math.sin(now * 0.06 + j) * 0.25); });
         r.sparks.forEach((s) => { s.visible = !!k.drift && k.charge > 0.25; (s.material as THREE.MeshBasicMaterial).color.setHex(k.charge > CHARGE[1] ? 0xff7a1a : k.charge > CHARGE[0] ? 0x4db8ff : 0xfff6c8); s.rotation.y = now * 0.03; s.scale.setScalar(0.6 + Math.random() * 0.8); });
@@ -101,7 +105,7 @@ export function createView(canvas: HTMLCanvasElement, race: Race, follow: number
       // école : la caméra reste entre les murs
       let px = cx, pz = cz;
       if (race.track.theme === "school") { const l = locate(race.track, cx, cz, k.at), s = race.track.samples[l.i], over = l.side - Math.max(-s.left - 0.1, Math.min(s.right + 0.1, l.side)); px += Math.cos(s.heading) * over; pz -= Math.sin(s.heading) * over; }
-      camera.position.set(px, Math.max(ground(cx, cz) + 1.6, ground(k.x, k.z) + 4 + k.y * 0.6), pz);
+      camera.position.set(px, Math.max(ground(cx, cz) + 2.2, ground(k.x, k.z) + CAMERA[k.vehicle] + k.y * 0.6), pz);
       camera.lookAt(k.x + Math.sin(heading) * 6, ground(k.x, k.z) + 1.5 + k.y * 0.6, k.z + Math.cos(heading) * 6);
       const want = (camera.aspect < 1 ? 76 : 60) + (k.speed / VEHICLES[k.vehicle].top) * 8 + (k.boost > 0 ? 9 : 0) + (k.draft > 0.7 ? 3 : 0);
       fov += (want - fov) * Math.min(1, dt * 4);

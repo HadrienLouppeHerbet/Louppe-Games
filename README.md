@@ -126,7 +126,7 @@ du temps, sauf si l'hôte la passe : ~9 min par année au tempo normal, ~6 min e
 - **Revoir une partie** : les 500 dernières parties à deux, en lecture automatique (un coup toutes les 5 s, en boucle) ou coup par coup ; aussi depuis Profil → Mes parties.
 
 ### 🏁 Grand Prix de la ferme
-- Course en 3D (three.js, chargé seulement sur cette page) : 4 circuits (`lib/kart/track.ts`), dont l'école d'après la visite filmée (`components/kart/school.ts`), 4 engins de même niveau, 3 forces de robots.
+- Course en 3D (three.js, chargé seulement sur cette page) : 4 circuits (`lib/kart/track.ts`), dont l'école d'après la visite filmée (`components/kart/school.ts`), 5 engins de même niveau (dont un traîneau à chiens), 3 forces de robots.
 - Dérapage qui charge un turbo, aspiration, départ canon, figures sur les tremplins ; caisses bonus : turbo, boue, botte de foin, bouclier.
 - Conduite à pas fixe (`lib/kart/sim.ts`), sans `Math.sin` & co (`lib/kart/math.ts`) : le serveur rejoue la course pour vérifier chaque temps. Si la conduite ou un circuit change, augmenter `RULES` (`lib/kart/race.ts`).
 - À plusieurs (`/kart/multi`, 2 à 6 joueurs) : salles et course calculées par le serveur en direct `ds-live` (`lib/kart/live/hub.ts`, 60 pas/s, 20 états/s en binaire). Le navigateur calcule en avance et se recale (`client.ts`). En local : `npm run live` en plus de `npm run dev`. Une mise en ligne coupe les courses en cours. Pas de points ni de record.

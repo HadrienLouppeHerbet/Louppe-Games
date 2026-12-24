@@ -154,7 +154,7 @@ export class KartHub {
     const seed = (this.opts.seed?.() ?? Math.floor(Math.random() * 2 ** 32)) >>> 0, riders: KartStart["riders"] = [];
     // robots devant, joueurs derrière dans un ordre tiré au sort : personne n'est avantagé à chaque fois
     const extra = room.bots ? MAX_KARTS - here.length : 0;
-    for (let i = 0; i < extra; i++) riders.push({ id: null, name: BOTS[i], vehicle: VEHICLE_IDS[(i + seed) % 4], skill: LEVELS[room.level] + (2 - i) * 0.015 });
+    for (let i = 0; i < extra; i++) riders.push({ id: null, name: BOTS[i], vehicle: VEHICLE_IDS[(i + seed) % VEHICLE_IDS.length], skill: LEVELS[room.level] + (2 - i) * 0.015 });
     const order = here.map((s, i) => [s, Math.imul(seed ^ (i * 7919), 2654435761) >>> 0] as const).sort((a, b) => a[1] - b[1]);
     for (const [s] of order) { s.kart = riders.length; s.queue = []; s.code = NEUTRAL; s.margin = 0; s.ready = false; s.heard = this.now(); riders.push({ id: s.id, name: shortName(s.name), vehicle: s.car }); }
     room.start = { circuit: room.circuit, seed, riders };

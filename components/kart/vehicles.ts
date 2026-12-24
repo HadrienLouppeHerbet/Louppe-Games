@@ -74,6 +74,19 @@ function wheelParts(r: number, w: number, hub: number, lugs: number): { matte: P
   return { matte, gloss };
 }
 
+const egg = (w: number, h: number, d: number, color: number, x: number, y: number, z: number, rx = 0) => part(new THREE.SphereGeometry(1, 14, 10).scale(w, h, d), color, x, y, z, rx);
+/** Chien de traîneau (sans ses pattes) : masque blanc, oreilles droites, queue en boucle, harnais de la couleur du joueur. */
+function husky(x: number, z: number, fur: number, harness: number): Part[] {
+  const W = 0xf7f8fa;
+  return [
+    egg(0.24, 0.24, 0.5, fur, x, 0.74, z), egg(0.2, 0.2, 0.42, W, x, 0.67, z + 0.06), egg(0.2, 0.25, 0.2, W, x, 0.82, z + 0.36), egg(0.18, 0.24, 0.17, fur, x, 0.93, z + 0.33),
+    egg(0.22, 0.2, 0.21, fur, x, 1.14, z + 0.5), egg(0.18, 0.15, 0.15, W, x, 1.09, z + 0.59), egg(0.095, 0.08, 0.16, W, x, 1.06, z + 0.73), ball(0.045, 0x1b1d22, x, 1.09, z + 0.88, 8), egg(0.045, 0.015, 0.07, 0xf0617c, x, 0.99, z + 0.79, 0.4),
+    ...[-1, 1].flatMap((s) => [part(new THREE.ConeGeometry(0.085, 0.22, 8), fur, x + s * 0.12, 1.38, z + 0.45, 0, 0, -s * 0.12), part(new THREE.ConeGeometry(0.045, 0.14, 6), 0xf3b7b0, x + s * 0.12, 1.36, z + 0.495, 0, 0, -s * 0.12), ball(0.037, 0x2f86d6, x + s * 0.085, 1.16, z + 0.705, 8), ball(0.018, 0x111318, x + s * 0.087, 1.16, z + 0.737, 6)]),
+    part(new THREE.TorusGeometry(0.15, 0.075, 7, 12, 4.2), fur, x, 1.05, z - 0.46, 0, HALF, 0), ball(0.09, W, x, 1.13, z - 0.33, 8),
+    part(new THREE.TorusGeometry(0.235, 0.035, 6, 16), harness, x, 0.8, z + 0.24, 0.25), part(new THREE.TorusGeometry(0.25, 0.03, 6, 16), harness, x, 0.74, z - 0.12),
+  ];
+}
+
 type Mats = { gloss: THREE.Material; matte: THREE.Material; glass: THREE.Material };
 /** Matières, avec les reflets d'une pièce éclairée (calculés une fois par écran). */
 export function materials(gl: THREE.WebGLRenderer): Mats {
@@ -86,13 +99,25 @@ export function materials(gl: THREE.WebGLRenderer): Mats {
   };
 }
 
-export type Rig = { group: THREE.Group; body: THREE.Group; front: THREE.Object3D[]; wheels: { mesh: THREE.Object3D; r: number }[]; reel?: THREE.Object3D; flames: THREE.Mesh[]; sparks: THREE.Mesh[]; shadow: THREE.Mesh };
+export type Rig = { group: THREE.Group; body: THREE.Group; front: THREE.Object3D[]; wheels: { mesh: THREE.Object3D; r: number }[]; reel?: THREE.Object3D; /** traîneau : pattes des chiens (sens et décalage de la foulée) */ legs: { mesh: THREE.Object3D; swing: number; phase: number }[]; pack: THREE.Object3D[]; flames: THREE.Mesh[]; sparks: THREE.Mesh[]; shadow: THREE.Mesh };
+
+/** taille de l'ombre au sol */
+const WIDE: [number, number] = [1.45, 2.3];
+export const SHADE: Record<VehicleId, [number, number]> = { tractor: WIDE, quad: WIDE, pickup: WIDE, harvester: WIDE, sled: [1.05, 2.7] };
+/** Foulée des chiens : `run` avance avec la distance, `speed` de 0 (arrêt) à 1 ; `turn` : l'attelage tourne vers la droite (> 0). */
+export function gallop(r: Rig, run: number, speed: number, turn: number) {
+  if (!r.pack.length) return;
+  const [team, ...rows] = r.pack;
+  team.rotation.y = -turn * 0.24;
+  rows.forEach((l, i) => { l.rotation.y = -turn * 0.14; l.position.y = Math.abs(Math.sin(run + i * 1.6)) * 0.13 * speed; l.rotation.x = Math.sin(run * 2 + i * 3.2) * 0.06 * speed; });
+  for (const l of r.legs) l.mesh.rotation.x = Math.sin(run + l.phase) * l.swing * 0.85 * speed;
+}
 
 /** `color` : peinture ; `cap` : casquette et liseré, pour reconnaître chacun. */
 export function vehicle(id: VehicleId, color: number, cap: number, mats: Mats): Rig {
   const gloss: Part[] = [], matte: Part[] = [], glass: Part[] = [], both = [-1, 1];
   // roues : x, z, rayon, largeur, jante, directrice
-  let w: [number, number, number, number, number, boolean][], tail: [number, number], reel: Part[] | undefined;
+  let w: [number, number, number, number, number, boolean][], tail: [number, number], reel: Part[] | undefined, dogs = false;
   if (id === "tractor") {
     gloss.push(side([[0.1, 0.95], [0.1, 1.72], [1.5, 1.62], [1.86, 1.4], [1.9, 0.92]], 0.9, color, 0, 0.16, 0.07), soft(0.96, 0.09, 1.5, cap, 0, 1.36, 0.95, 0.04), side([[-1.15, 0.8], [-1.2, 1.25], [0.15, 1.3], [0.2, 0.8]], 0.9, color, 0, 0.1));
     both.forEach((s) => { gloss.push(arch(-0.68, 0.92, 1.02, 22, 172, 0.58, color, s * 0.98), ...lamp(s * 0.27, 1.33, 1.93, 0.12), tube(0.09, 0.09, 0.05, 0xff3b30, s * 1.02, 1.66, -1.46, HALF, 0, 10)); matte.push(rod([s * 0.1, 0.62, 1.28], [s * 0.72, 0.6, 1.28], 0.09, DARK)); });
@@ -112,6 +137,18 @@ export function vehicle(id: VehicleId, color: number, cap: number, mats: Mats): 
     matte.push(soft(0.5, 0.2, 1, 0x1a1c21, 0, 1.24, -0.35, 0.09), soft(0.5, 0.4, 0.8, 0x4a4f5a, 0, 0.66, 0, 0.1), ...[0, 1, 2].map((i) => rod([-0.4, 1.27, -0.8 - i * 0.28], [0.4, 1.27, -0.8 - i * 0.28], 0.025, CHROME)), ...driver(1.42, -0.35, cap, [1.62, 0.33], 0.46));
     w = [[-0.74, -0.88, 0.54, 0.46, color, false], [0.74, -0.88, 0.54, 0.46, color, false], [-0.72, 0.88, 0.5, 0.36, color, true], [0.72, 0.88, 0.5, 0.36, color, true]];
     tail = [0.8, -1.55];
+  } else if (id === "sled") {
+    // traîneau en bois : patins recourbés, chargement bâché, conducteur debout à l'arrière ; les chiens sont ajoutés plus bas
+    const WOOD = 0xc98d4f, PALE = 0xe6b878;
+    both.forEach((s) => {
+      gloss.push(soft(0.12, 0.07, 2.5, color, s * 0.56, 0.05, -0.85, 0.03), rod([s * 0.56, 0.07, 0.35], [s * 0.53, 0.28, 0.72], 0.05, color), rod([s * 0.53, 0.28, 0.72], [s * 0.42, 0.62, 0.78], 0.05, color), rod([s * 0.42, 0.62, 0.78], [s * 0.5, 0.86, 0.3], 0.05, color));
+      matte.push(rod([s * 0.5, 0.88, 0.3], [s * 0.5, 0.98, -0.9], 0.045, WOOD), rod([s * 0.5, 0.98, -0.9], [s * 0.42, 1.5, -1.2], 0.045, WOOD), ...[0.2, -0.35, -0.9].map((z) => rod([s * 0.56, 0.08, z], [s * 0.5, 0.92, z - 0.04], 0.04, WOOD)), soft(0.2, 0.05, 0.7, DARK, s * 0.4, 0.13, -1.6, 0.02));
+    });
+    matte.push(...[0, 1, 2, 3, 4].map((i) => soft(0.2, 0.05, 1.5, PALE, -0.42 + i * 0.21, 0.42, -0.25, 0.02)), rod([-0.42, 1.5, -1.2], [0.42, 1.5, -1.2], 0.05, WOOD), rod([-0.4, 0.62, 0.78], [0.4, 0.62, 0.78], 0.05, WOOD), ...[0.2, -0.9].map((z) => rod([-0.54, 0.38, z], [0.54, 0.38, z], 0.045, WOOD)));
+    gloss.push(soft(0.86, 0.5, 1.12, color, 0, 0.7, -0.3, 0.2), soft(0.9, 0.07, 1.14, cap, 0, 0.72, -0.3, 0.03), ...[-0.62, 0.02].map((z) => soft(0.89, 0.53, 0.07, cap, 0, 0.7, z, 0.03)), ...lamp(0, 0.7, 0.86, 0.1));
+    matte.push(tube(0.17, 0.17, 0.86, CREAM, 0, 1.08, -0.62, 0, HALF, 14), ...[-0.25, 0.25].map((x) => tube(0.18, 0.18, 0.06, 0x8a5a33, x, 1.08, -0.62, 0, HALF, 14)));
+    matte.push(...driver(1.08, -1.6, cap, [1.52, -1.2], 0.3).slice(0, -2), ...both.flatMap((s) => [rod([s * 0.16, 1.05, -1.6], [s * 0.3, 0.62, -1.5], 0.14, 0x35548c), rod([s * 0.3, 0.62, -1.5], [s * 0.38, 0.3, -1.62], 0.12, 0x35548c), soft(0.2, 0.2, 0.36, 0x4a2f1e, s * 0.39, 0.23, -1.56, 0.07)]));
+    w = []; tail = [0.55, -2]; dogs = true;
   } else if (id === "pickup") {
     // vieille camionnette décapotable : pare-brise, arceau, foin dans la benne
     gloss.push(side([[0.45, 0.55], [0.5, 1.22], [1.55, 1.16], [1.9, 0.98], [1.92, 0.55]], 1.5, color, 0, 0.2, 0.09), side([[-0.55, 0.55], [-0.55, 1.15], [0.55, 1.15], [0.55, 0.55]], 1.62, color, 0, 0.08), soft(1.6, 0.16, 1.5, color, 0, 0.72, -1.2, 0.05), soft(1.62, 0.5, 0.12, color, 0, 1.02, -1.92, 0.05), soft(0.16, 0.04, 1.2, cap, -0.2, 1.24, 1.05, 0.02, 0.05), soft(0.16, 0.04, 1.2, cap, 0.2, 1.24, 1.05, 0.02, 0.05));
@@ -141,6 +178,21 @@ export function vehicle(id: VehicleId, color: number, cap: number, mats: Mats): 
   group.add(body);
   const drum = reel && new THREE.Mesh(mergeGeometries(reel), mats.matte);
   if (drum) { drum.position.set(0, 0.8, 2.2); body.add(drum); }
+  const legs: Rig["legs"] = [], pack: THREE.Object3D[] = [];
+  if (dogs) {
+    // deux rangées de deux chiens, attelées au nez du traîneau : tout l'attelage pivote dans les virages
+    const team = new THREE.Group(); team.position.z = 0.7; body.add(team); pack.push(team);
+    const rope = 0x3a3f4a, FUR = [0x6d7684, 0x3b3f49, 0xb0713c, 0x8d96a5];
+    team.add(new THREE.Mesh(mergeGeometries([rod([0, 0.6, 0.05], [0, 0.72, 1.95], 0.025, rope), ...[0.42, 1.68].flatMap((z) => both.map((s) => rod([0, 0.64 + z * 0.04, z - 0.35], [s * 0.4, 0.78, z - 0.12], 0.02, rope)))]), mats.matte));
+    [0.42, 1.68].forEach((z, row) => {
+      const line = new THREE.Group(); line.position.z = z; team.add(line); pack.push(line);
+      line.add(new THREE.Mesh(mergeGeometries(both.flatMap((s, i) => husky(s * 0.42, 0, FUR[row * 2 + i], cap))), mats.matte));
+      [[0.28, 1], [-0.32, -1]].forEach(([at, swing]) => {
+        const mesh = new THREE.Mesh(mergeGeometries(both.flatMap((s, i) => [-0.12, 0.12].flatMap((x) => [rod([s * 0.42 + x, 0, 0], [s * 0.42 + x, -0.34, -0.04], 0.07, FUR[row * 2 + i]), rod([s * 0.42 + x, -0.32, -0.04], [s * 0.42 + x, -0.54, 0.02], 0.055, 0xf7f8fa), egg(0.075, 0.05, 0.1, 0xf7f8fa, s * 0.42 + x, -0.57, 0.05)]))), mats.matte);
+        mesh.position.set(0, 0.63, at); line.add(mesh); legs.push({ mesh, swing, phase: row * 1.6 });
+      });
+    });
+  }
   const front: THREE.Object3D[] = [], done = new Map<string, THREE.BufferGeometry>();
   const wheels = w.map(([x, z, r, width, hub, steers]) => {
     const key = `${r}/${width}`, pivot = new THREE.Group();
@@ -154,10 +206,10 @@ export function vehicle(id: VehicleId, color: number, cap: number, mats: Mats): 
     const f = new THREE.Mesh(new THREE.ConeGeometry(r, h, 10), new THREE.MeshBasicMaterial({ color: c }));
     f.rotation.x = -HALF; f.position.set(x, tail[0], tail[1] - h / 2); f.visible = false; body.add(f); return f;
   }));
-  const sparks = both.map((x) => { const s = new THREE.Mesh(new THREE.OctahedronGeometry(0.3), new THREE.MeshBasicMaterial({ color: 0x5bc8ff })); s.position.set(x, 0.25, Math.min(w[0][1], w[2][1]) - 0.7); s.visible = false; group.add(s); return s; });
+  const sparks = both.map((x) => { const s = new THREE.Mesh(new THREE.OctahedronGeometry(0.3), new THREE.MeshBasicMaterial({ color: 0x5bc8ff })); s.position.set(x, 0.25, (w.length ? Math.min(w[0][1], w[2][1]) : -1.2) - 0.7); s.visible = false; group.add(s); return s; });
   const shadow = new THREE.Mesh(new THREE.CircleGeometry(1, 24), new THREE.MeshBasicMaterial({ color: 0, transparent: true, opacity: 0.3, depthWrite: false }));
-  shadow.rotation.x = -HALF; shadow.scale.set(1.45, 2.3, 1); shadow.position.y = 0.06; group.add(shadow);
-  return { group, body, front, wheels, reel: drum, flames, sparks, shadow };
+  shadow.rotation.x = -HALF; shadow.scale.set(...SHADE[id], 1); shadow.position.y = 0.06; group.add(shadow);
+  return { group, body, front, wheels, reel: drum, legs, pack, flames, sparks, shadow };
 }
 
 /** Photos des engins pour le menu, faites avec les vrais modèles 3D. */
@@ -169,8 +221,9 @@ export function portraits(ids: VehicleId[], color: Record<VehicleId, [number, nu
   for (const id of ids) {
     const rig = vehicle(id, ...color[id], mats), tall = id === "tractor" || id === "harvester";
     rig.front.forEach((f) => (f.rotation.y = id === "harvester" ? -0.3 : 0.35));
+    gallop(rig, 0.9, 0.8, -0.6);
     scene.add(rig.group);
-    camera.position.set(6.2, 4.1, 7.6).multiplyScalar(id === "harvester" ? 1.12 : tall ? 1.02 : 0.88); camera.lookAt(0, tall ? 1.45 : 1.15, 0.1);
+    camera.position.set(6.2, 4.1, 7.6).multiplyScalar(id === "harvester" ? 1.12 : tall ? 1.02 : id === "sled" ? 0.92 : 0.88); camera.lookAt(0, tall ? 1.45 : id === "sled" ? 1 : 1.15, id === "sled" ? 0.45 : 0.1);
     gl.render(scene, camera);
     out[id] = canvas.toDataURL("image/webp", 0.9);
     scene.remove(rig.group);

@@ -3,7 +3,7 @@ import { COUNTDOWN, createRace, DT, ranking, step, VEHICLE_IDS, type Input, type
 import { buildTrack, TRACKS, type TrackDef } from "./track.ts";
 
 /** À augmenter si la conduite ou un circuit change : une page restée ouverte sur l'ancienne version ne donne plus de record. */
-export const RULES = 1;
+export const RULES = 2;
 export const LEVELS = { easy: 0.86, normal: 0.94, hard: 1 } as const;
 export type Level = keyof typeof LEVELS;
 export const LEVEL_NAMES: Record<Level, [string, string]> = { easy: ["Facile", "Easy"], normal: ["Normal", "Normal"], hard: ["Difficile", "Hard"] };
@@ -18,7 +18,7 @@ export const MAX_STEPS = 8 * 60 * 60;
 export const circuitOf = (id: string): TrackDef | undefined => TRACKS.find((t) => t.id === id);
 export function newRace(s: Setup, name: string): Race {
   const others = VEHICLE_IDS.filter((v) => v !== s.car), base = LEVELS[s.level];
-  return createRace(buildTrack(circuitOf(s.circuit)!), [...BOTS.map((n, i) => ({ name: n, vehicle: others[i % 3], skill: base + (2 - i) * 0.015 })), { name, vehicle: s.car }], s.seed);
+  return createRace(buildTrack(circuitOf(s.circuit)!), [...BOTS.map((n, i) => ({ name: n, vehicle: others[i % others.length], skill: base + (2 - i) * 0.015 })), { name, vehicle: s.car }], s.seed);
 }
 export const encode = (i: Input) => i.gas + 1 + 3 * (i.steer + 1) + (i.drift ? 9 : 0) + (i.use ? 18 : 0);
 export const decode = (c: number): Input => ({ gas: (c % 3) - 1, steer: (Math.floor(c / 3) % 3) - 1, drift: Math.floor(c / 9) % 2 === 1, use: c >= 18 });

@@ -6,8 +6,8 @@ import { LEVEL_NAMES, LEVELS, type Level } from "@/lib/kart/race";
 import { VEHICLE_IDS, VEHICLES, type VehicleId } from "@/lib/kart/sim";
 import { buildTrack, TRACKS, type TrackDef } from "@/lib/kart/track";
 
-const PAINT: Record<VehicleId, [number, number]> = { tractor: [0xe53935, 0x1e88e5], quad: [0xfb8c00, 0x43a047], pickup: [0x1e88e5, 0xfdd835], harvester: [0x43a047, 0xe53935] };
-export const EMOJI: Record<VehicleId, string> = { tractor: "🚜", quad: "🏍️", pickup: "🚚", harvester: "🌾" };
+const PAINT: Record<VehicleId, [number, number]> = { tractor: [0xe53935, 0x1e88e5], quad: [0xfb8c00, 0x43a047], pickup: [0x1e88e5, 0xfdd835], harvester: [0x43a047, 0xe53935], sled: [0x8e24aa, 0xfdd835] };
+export const EMOJI: Record<VehicleId, string> = { tractor: "🚜", quad: "🏍️", pickup: "🚚", harvester: "🌾", sled: "🐕" };
 
 const DIFF: Record<string, number> = { ferme: 1, neige: 2, foret: 3, ecole: 2 };
 /** Le plan du circuit, dessiné d'après le vrai tracé. */

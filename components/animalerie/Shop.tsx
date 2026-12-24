@@ -5,7 +5,6 @@ import type { Session } from "@/lib/client";
 import { useLang } from "@/lib/i18n";
 import { awayGain, buyUp, fromSave, has, newGame, openPads, progress, short, step, toSave, UP_MAX, upCost, UPS, type Game, type Save, type Up } from "@/lib/animalerie/game";
 import { writeSave } from "./store";
-import { poster } from "./models";
 import { createView, YAW } from "./view";
 
 type Hud = { money: number; tip: string; up: Record<Up, number>; progress: number; staff: boolean; full: boolean };
@@ -35,7 +34,7 @@ export default function Shop({ save, slot, session, onQuit }: { save: Save | nul
     game.current = g; g.money += gain; setAway(gain);
     let view: ReturnType<typeof createView>;
     try { view = createView(canvas.current!, g, lang); } catch { setFailed(true); return; }
-    if (process.env.NODE_ENV !== "production") (window as unknown as { __shop: unknown }).__shop = { g, view, poster };
+    if (process.env.NODE_ENV !== "production") (window as unknown as { __shop: unknown }).__shop = { g, view };
     zoom.current = view.zoom;
     let raf = 0, last = 0, rest = 0, shown = 0, kept = performance.now(), sent = kept, built = g.built.length, over = false;
     const store = async (server: boolean) => { kept = performance.now(); if (server) sent = kept; const ok = await writeSave(session, slot, toSave(g), server); if (!over) setSafe(ok); };
