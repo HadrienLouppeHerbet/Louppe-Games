@@ -1,5 +1,27 @@
 /** Traductions anglaises des messages d'erreur du serveur (le français reste la référence). */
 const EXACT: Record<string, string> = {
+  "Ce n'est pas à toi de choisir le mot.": "It's not your turn to choose the word.",
+  "Mot inconnu.": "Unknown word.",
+  "Trop tard : le tour est fini.": "Too late: the turn is over.",
+  "C'est toi qui dessines !": "You are the one drawing!",
+  "Tu as déjà trouvé !": "You already found it!",
+  "Doucement !": "Slow down!",
+  "Pas d'insultes ni de gros mots.": "No insults or swear words.",
+  "Aucun dessin à effacer.": "No drawing to erase.",
+  "La partie n'a pas commencé.": "The game hasn't started.",
+  "Ce n'est pas toi qui dessines.": "You are not the one drawing.",
+  "Dessin invalide.": "Invalid drawing.",
+  "Dessin trop chargé : efface-le pour continuer.": "Drawing too large: clear it to continue.",
+  "Choisis d'abord ton équipe.": "Choose your team first.",
+  "Ton équipe a déjà un chef.": "Your team already has a chief.",
+  "Ce n'est pas à toi de donner l'indice.": "It's not your turn to give the clue.",
+  "L'indice doit être un seul mot.": "The clue must be a single word.",
+  "Choisis un nombre de 1 à 9.": "Choose a number from 1 to 9.",
+  "Ce n'est pas le tour de ton équipe.": "It's not your team's turn.",
+  "Le chef ne peut pas deviner.": "The chief can't guess.",
+  "Trop tard : le temps est écoulé.": "Too late: time is up.",
+  "Tu ne peux pas contester ta réponse.": "You can't challenge your own answer.",
+  "Réponse inconnue.": "Unknown answer.",
   "Accès réservé au formateur.": "Teachers only.",
   "Le jeu a été mis à jour : recharge la page (F5) pour jouer.": "The game has been updated: reload the page (F5) to play.",
   "Course inconnue.": "Unknown race.",
@@ -168,6 +190,8 @@ const EXACT: Record<string, string> = {
 };
 
 const PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
+  [/^Remplis toutes les catégories avec un mot en (.)\.$/, (m) => `Fill in every category with a word starting with ${m[1]}.`],
+  [/^Ton indice ressemble trop à « (.+) », qui est sur la grille\.$/, (m) => `Your clue is too close to “${m[1]}”, which is on the grid.`],
   [/^Choisis exactement (\d+) cartes\.$/, (m) => `Pick exactly ${m[1]} cards.`],
   [/^Les (\d+) cartes doivent être différentes\.$/, (m) => `The ${m[1]} cards must be different.`],
   [/^Il faut au moins (\d+) joueurs \(sans compter le MJ\)\.$/, (m) => `At least ${m[1]} players are needed (not counting the game master).`],

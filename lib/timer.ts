@@ -38,6 +38,10 @@ export const TEMPO: Record<string, { base: number; per: "turn" | "plan" | "phase
   rummy: { base: 75, per: "turn" },
   alpage: { base: 120, per: "turn" },
   train: { base: 60, per: "plan" },
+  // jeux d'ambiance : le chrono fait partie du jeu, pas de « sans limite »
+  gribouille: { base: 80, per: "turn", ids: ["rapide", "normal", "lent"] },
+  petitbac: { base: 90, per: "turn", ids: ["rapide", "normal", "lent"] },
+  codes: { base: 90, per: "turn", ids: ["rapide", "normal", "lent"] },
   // chaque étape finit avec son chrono : pas de « sans limite »
   rural: { base: 0, per: "phase", ids: ["rapide", "normal", "lent"] },
   chess: { base: 0, per: "game", def: "libre" },

@@ -78,6 +78,20 @@ Le formateur peut le remplacer.
 - L'écart entre l'annonce et les plis faits = vies perdues. Le dernier en vie gagne, ou le plus de vies au bout de 10 minutes (15 au tempo tranquille ; pas de fin au temps contre les robots ou sans limite).
 - Une carte de moins à chaque manche ; à 1 carte, on voit celle des autres, pas la sienne.
 
+### 🎨 Gribouille
+- Chacun son tour, un joueur choisit un mot parmi 3 et le dessine ; les autres l'écrivent (accents, articles et pluriels ignorés ; « presque » dit au joueur seul).
+- Trouver : 50 à 100 points selon la vitesse, +20 pour le premier ; dessinateur : jusqu'à 100 selon la part de joueurs qui trouvent. Sans dessin au bout de 25 s, le tour passe.
+- Le dessin est gardé à part de la salle (`lib/gribouille/store.ts`), envoyé et lu par petits bouts ; galerie à la fin. L'hôte et le formateur peuvent effacer un dessin ou passer un tour.
+- Mots : `lib/party/words.ts` ; listes du formateur : bouton « Mes listes de mots » (`lib/party/lists.ts`).
+
+### 📝 Petit Bac
+- Une lettre, 3 à 8 catégories (au choix ou écrites par le créateur). « Stop ! » quand tout est rempli : 15 s pour les autres.
+- Une réponse est refusée si plus de la moitié des autres la contestent ; l'hôte et le formateur peuvent trancher. 10 points, 5 si partagée, 15 si on est seul à avoir répondu.
+
+### 🦊 Mission Codée
+- Renards contre Hiboux, 25 mots : 9 pour l'équipe qui commence, 8 pour l'autre, 7 neutres, 1 piège. Le chef donne un mot et un nombre ; un mot est retourné quand plus de la moitié de l'équipe le choisit.
+- Écran de classe sans les couleurs secrètes ; la page du formateur, elle, les montre.
+
 ### 🎩 Président
 - 52 cartes, du 3 (faible) au 2 (fort). Vider sa main le premier = président.
 - On pose 1 à 4 cartes de même valeur ; les autres posent autant de cartes, de force égale ou supérieure, ou passent jusqu'au tas suivant.
