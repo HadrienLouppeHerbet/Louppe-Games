@@ -68,6 +68,6 @@ function Lobby({ live, room }: { live: KartLive; room: KartRoom }) {
       <button className="btn ghost" onClick={() => live.send({ t: "leave" })}>← {t("Quitter la salle", "Leave the room")}</button>
       {host ? <button className="btn" disabled={few} onClick={() => { landscape(true); live.send({ t: "start" }); }}>▶ {t("Lancer la course", "Start the race")}</button> : <span className="pulse">{t("L'hôte va lancer la course…", "The host will start the race…")}</span>}
     </div>
-    {host && few && <p className="small muted">{t("Il faut au moins 2 joueurs : dis aux autres d'ouvrir « Courir à plusieurs ».", "You need at least 2 players: tell the others to open \"Race with friends\".")}</p>}
+    {host && few && <p className="small muted">{t("Il faut au moins 2 joueurs : dis aux autres d'ouvrir le Grand Prix et de choisir « À plusieurs ».", "You need at least 2 players: tell the others to open the Grand Prix and pick \"With friends\".")}</p>}
   </>;
 }
