@@ -90,14 +90,18 @@ test("cote Elo selon l'écart de niveau, et points « tous les jeux » au-dessus
   assert.ok(ratingAfter(900,1300,"win")-900>ratingAfter(1300,900,"win")-1300);
 });
 
-test("écran de victoire : normal, ou « Cheh Chloé » si Hadrien bat Chloé", () => {
+test("écran de victoire : normal, « Cheh Chloé » si Hadrien bat Chloé, « Cheh Mr Louppe » si Chloé bat Hadrien", () => {
   const h = {id:"h",name:"Hadrien Louppe-Herbet"}, c = {id:"c",name:"chloé ouvier"}, x = {id:"x",name:"Léo"};
   assert.equal(victoryImage([x,c],"x"), "/chess/victoire/normal-blancs.webp");
   assert.equal(victoryImage([x,c],"c"), "/chess/victoire/normal-noirs.webp");
   assert.equal(victoryImage([x,c],null), null);
   assert.equal(victoryImage([h,c],"h"), "/chess/victoire/cheh-blancs.webp");
   assert.equal(victoryImage([c,{...h,name:"HADRIEN LOUPPE HERBET"}],"h"), "/chess/victoire/cheh-noirs.webp");
-  assert.equal(victoryImage([h,c],"c"), "/chess/victoire/normal-noirs.webp");
+  // Chloé bat Hadrien : « Cheh Mr Louppe », scuba dance
+  assert.equal(victoryImage([h,c],"c"), "/chess/victoire/scuba-noirs.webp");
+  assert.equal(victoryImage([c,h],"c"), "/chess/victoire/scuba-blancs.webp");
+  assert.equal(victoryImage([c,x],"c"), "/chess/victoire/normal-blancs.webp");
+  assert.equal(victoryImage([x,h],"x"), "/chess/victoire/normal-blancs.webp");
   assert.equal(victoryImage([h,x],"h"), "/chess/victoire/normal-blancs.webp");
 });
 

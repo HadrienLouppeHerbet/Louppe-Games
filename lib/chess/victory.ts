@@ -10,12 +10,14 @@ const chloe = (p?: P) => is(p, "chloe", "ouvier");
 
 /**
  * Image de victoire, ou null pour une partie nulle.
- * « Cheh Chloé » seulement quand Hadrien Louppe-Herbet bat Chloé Ouvier ; sinon l'écran normal.
+ * « Cheh Chloé » seulement quand Hadrien Louppe-Herbet bat Chloé Ouvier ; dans l'autre sens, « Cheh Mr Louppe »,
+ * animé : Chloé fait la scuba dance (scripts/echecs-scuba.cjs) ; sinon l'écran normal.
  */
 export function victoryImage(players: P[], winner: string | null): string | null {
   const i = players.findIndex(p => p.id === winner);
   if (i < 0) return null;
   const color = i === 0 ? "blancs" : "noirs";
-  const cheh = hadrien(players[i]) && chloe(players[1 - i]);
-  return `/chess/victoire/${cheh ? "cheh" : "normal"}-${color}.webp`;
+  const won = players[i], lost = players[1 - i];
+  const kind = hadrien(won) && chloe(lost) ? "cheh" : chloe(won) && hadrien(lost) ? "scuba" : "normal";
+  return `/chess/victoire/${kind}-${color}.webp`;
 }

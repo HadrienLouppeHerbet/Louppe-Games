@@ -160,7 +160,10 @@ export default function Board({room, act, screen, replay}: {room: RoomView; act?
     {!screen && player(flip ? 1 : 0)}
     {party && trophy && <div className="ch-win" role="dialog" aria-label="Victoire" onClick={()=>setParty(false)}>
       <figure>
-        <img src={trophy} alt={short(winner?.name ?? "") + " gagne"}/>
+        <picture>
+          {trophy.includes("scuba") && <source media="(prefers-reduced-motion: reduce)" srcSet={trophy.replace(".webp", "-fixe.webp")}/>}
+          <img src={trophy} alt={short(winner?.name ?? "") + " gagne"}/>
+        </picture>
         <figcaption>{short(winner?.name ?? "")} gagne · {room.reason}</figcaption>
         <button type="button" className="btn" onClick={()=>setParty(false)}>Voir l'échiquier</button>
       </figure>
