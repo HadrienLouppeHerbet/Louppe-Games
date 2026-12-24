@@ -9,7 +9,7 @@ export type Level = keyof typeof LEVELS;
 export const LEVEL_NAMES: Record<Level, [string, string]> = { easy: ["Facile", "Easy"], normal: ["Normal", "Normal"], hard: ["Difficile", "Hard"] };
 /** le joueur part dernier de la grille */
 export const ME = 5;
-const BOTS = ["Ada", "Max", "Zoé", "Tom", "Lou"];
+export const BOTS = ["Ada", "Max", "Zoé", "Tom", "Lou"];
 export type Setup = { circuit: string; car: VehicleId; level: Level; seed: number };
 /** commandes : [pas, code], notées seulement quand elles changent */
 export type Log = [number, number][];

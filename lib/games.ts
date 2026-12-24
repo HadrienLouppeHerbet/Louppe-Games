@@ -215,11 +215,11 @@ export const GAMES: GameInfo[] = [
   },
   {
     slug: "kart",
-    category: "action", players: [1, 1], alone: true,
+    category: "action", players: [1, 6], alone: true,
     name: "Grand Prix de la ferme",
     subject: "Course",
     description:
-      "Une course en 3D au volant d'un tracteur, d'un quad, d'une camionnette ou d'une moissonneuse ! 3 circuits, 5 robots à battre, des dérapages, des sauts et des bonus.",
+      "Une course en 3D au volant d'un tracteur, d'un quad, d'une camionnette ou d'une moissonneuse ! 4 circuits, seul contre les robots ou jusqu'à 6 joueurs en ligne, avec des dérapages, des sauts et des bonus.",
     short: "Course en 3D : dérape, saute, bats le record !",
     emoji: "🏁",
     image: "/games/kart.webp",
@@ -227,7 +227,7 @@ export const GAMES: GameInfo[] = [
     en: {
       name: "Farm Grand Prix",
       subject: "Racing",
-      description: "A 3D race driving a tractor, a quad bike, a pickup truck or a harvester! 3 tracks, 5 robots to beat, drifts, jumps and items.",
+      description: "A 3D race driving a tractor, a quad bike, a pickup truck or a harvester! 4 tracks, alone against robots or up to 6 players online, with drifts, jumps and items.",
       short: "3D racing: drift, jump and beat the record!",
     },
   },

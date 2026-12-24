@@ -1,6 +1,6 @@
 /**
  * Course des engins de ferme : la conduite. Calcul pur, à pas fixe (60 fois par seconde), sans affichage :
- * les mêmes entrées donnent la même course (tests, et plus tard courses en ligne).
+ * les mêmes entrées donnent la même course (tests, vérification des temps, courses en ligne : lib/kart/live).
  */
 import { cos, hypot, sin, atan2 } from "./math.ts";
 import { angle, locate, type Track } from "./track.ts";
@@ -135,7 +135,7 @@ function drive(r: Race, k: Kart, input: Input) {
   let top = v.top;
   if (k.bot) {
     // les robots attendent à peine un joueur en retard, et se pressent à peine s'il est devant : les écarts se gagnent
-    const human = r.karts.find((o) => !o.bot);
+    const human = r.karts.reduce<Kart | null>((a, o) => (o.bot || (a && progress(r, a) >= progress(r, o)) ? a : o), null); // à plusieurs : le joueur en tête
     top *= k.bot.skill * (human ? clamp(1 + (progress(r, human) - progress(r, k)) * 0.0004, 0.96, 1.025) : 1);
   }
   k.grass = !air && Math.abs(k.side) > here.road;

@@ -9,6 +9,7 @@
  */
 import { createServer } from "node:http";
 import { WebSocketServer, type WebSocket } from "ws";
+import { kartServer } from "../../kart/live/server.ts";
 import { tagServer } from "../../tagtag/server.ts";
 import { LiveHub } from "./hub.ts";
 import { LIVE_PATH, LIVE_PORT, type ServerMsg } from "./protocol.ts";
@@ -18,6 +19,8 @@ const PORT = Number(process.env.DS_LIVE_PORT) || LIVE_PORT;
 /** essais en local : DS_LIVE_MIN=1 pour lancer une partie seul */
 const hub = new LiveHub({ minPlayers: Number(process.env.DS_LIVE_MIN) || undefined });
 
+const kart = kartServer();
+
 const http = createServer((req, res) => {
   const url = (req.url ?? "").split("?")[0];
   const json = (code: number, body: unknown) => {
@@ -25,7 +28,7 @@ const http = createServer((req, res) => {
     res.end(JSON.stringify(body));
   };
   if (req.method === "GET" && url === `${LIVE_PATH}/rooms`) return json(200, { rooms: hub.summaries() });
-  if (req.method === "GET" && url === `${LIVE_PATH}/health`) return json(200, { ok: true, rooms: hub.rooms.size, conns: hub.conns.size });
+  if (req.method === "GET" && url === `${LIVE_PATH}/health`) return json(200, { ok: true, rooms: hub.rooms.size, conns: hub.conns.size, kart: { rooms: kart.hub.rooms.size, conns: kart.hub.conns.size } });
   json(404, { error: "Introuvable." });
 });
 
@@ -33,6 +36,7 @@ const wss = new WebSocketServer({ noServer: true, maxPayload: 4096 });
 const tag = tagServer();
 http.on("upgrade", (req, socket, head) => {
   if (req.url === `${LIVE_PATH}/tag-tag`) return tag.handleUpgrade(req, socket, head, ws => tag.emit("connection", ws));
+  if (req.url === `${LIVE_PATH}/kart`) return kart.wss.handleUpgrade(req, socket, head, (ws) => kart.wss.emit("connection", ws));
   if ((req.url ?? "").split("?")[0] !== `${LIVE_PATH}/ws`) return socket.destroy();
   wss.handleUpgrade(req, socket, head, (ws) => wss.emit("connection", ws));
 });

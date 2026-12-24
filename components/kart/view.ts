@@ -8,7 +8,7 @@ import { materials, vehicle, type Rig } from "./vehicles";
 
 export const COLORS = [0xe53935, 0x1e88e5, 0xfdd835, 0x43a047, 0x8e24aa, 0xfb8c00];
 
-export function createView(canvas: HTMLCanvasElement, race: Race, follow: number) {
+export function createView(canvas: HTMLCanvasElement, race: Race, follow: number, online?: { tags: (string | null)[]; drift: { x: number; z: number; h: number }[] }) {
   const gl = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
   const ground = (x: number, z: number) => hill(x, z) * race.track.relief, snow = race.track.theme === "snow";
   let ratio = Math.min(window.devicePixelRatio || 1, 1.75);
@@ -32,6 +32,16 @@ export function createView(canvas: HTMLCanvasElement, race: Race, follow: number
   const dc = dot.getContext("2d")!; dc.fillStyle = "#fff"; dc.beginPath(); dc.arc(16, 16, 14, 0, 7); dc.fill();
   const flakes = snow ? new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({ color: 0xffffff, size: 0.2, map: new THREE.CanvasTexture(dot), alphaTest: 0.4, transparent: true, opacity: 0.9 })) : null, fall = Float32Array.from({ length: 1500 }, () => Math.random() * 50);
   if (flakes) { flakes.geometry.setAttribute("position", new THREE.BufferAttribute(new Float32Array(1500), 3)); flakes.frustumCulled = false; scene.add(flakes); }
+  // à plusieurs : le nom des autres joueurs au-dessus de leur engin
+  const tags = (online?.tags ?? []).map((name, i) => {
+    if (!name || i === follow) return null;
+    const cv = document.createElement("canvas"); cv.width = 320; cv.height = 72;
+    const c = cv.getContext("2d")!; c.font = "800 40px sans-serif"; c.textAlign = "center"; c.textBaseline = "middle";
+    const w = Math.min(310, c.measureText(name).width + 40); c.fillStyle = "#0b1a38cc"; c.beginPath(); c.roundRect(160 - w / 2, 6, w, 60, 30); c.fill();
+    c.fillStyle = "#" + COLORS[i % 6].toString(16).padStart(6, "0"); c.fillRect(160 - w / 2 + 24, 58, w - 48, 5); c.fillStyle = "#fff"; c.fillText(name, 160, 35, 280);
+    const map = new THREE.CanvasTexture(cv); map.colorSpace = THREE.SRGBColorSpace;
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false, sizeAttenuation: false })); s.scale.set(0.2, 0.045, 1); scene.add(s); return s;
+  });
   const up = new THREE.Vector3(0, 1, 0), turnQ = new THREE.Quaternion(), at = new THREE.Vector3(), scale = new THREE.Vector3(), HIDE = new THREE.Matrix4().makeScale(0, 0, 0);
   const flip = race.karts.map(() => 0), clampTilt = (v: number) => Math.max(-0.3, Math.min(0.3, v));
   let next = 0, heading = race.karts[follow].heading, fov = 62, slow = 0, last = 0;
@@ -45,6 +55,9 @@ export function createView(canvas: HTMLCanvasElement, race: Race, follow: number
     /** nombre d'objets et de triangles dessinés (essais) */
     cost: () => `${gl.info.render.calls} dessins, ${gl.info.render.triangles} triangles`,
     draw(now: number) {
+      // recalage sur le serveur : l'écart est montré puis s'efface, sans toucher au calcul de la course
+      const true_ = online && race.karts.map((k) => [k.x, k.z, k.heading]);
+      if (online) race.karts.forEach((k, i) => { const d = online.drift[i]; k.x += d.x; k.z += d.z; k.heading += d.h; });
       const dt = Math.min(0.1, (now - last) / 1000 || 0.016); last = now;
       // appareil lent : on baisse la finesse de l'image plutôt que la fluidité
       slow = dt > 0.028 ? slow + 1 : Math.max(0, slow - 0.5);
@@ -52,7 +65,7 @@ export function createView(canvas: HTMLCanvasElement, race: Race, follow: number
       for (const s of spin) s.rotation.z += dt * 0.7;
       race.karts.forEach((k, i) => {
         const r = rigs[i], y = ground(k.x, k.z), ahead = ground(k.x + Math.sin(k.heading), k.z + Math.cos(k.heading));
-        r.group.position.set(k.x, y + 0.06 + k.y, k.z);
+        r.group.position.set(k.x, y + 0.06 + k.y, k.z); tags[i]?.position.set(k.x, y + 4.9 + k.y, k.z);
         r.shadow.position.y = 0.06 - k.y; r.shadow.scale.setScalar(1).multiply(new THREE.Vector3(1.45, 2.3, 1)).multiplyScalar(1 / (1 + k.y * 0.25));
         r.group.rotation.set(-Math.atan(ahead - y) - (k.y > 0 ? clampTilt(k.vy * 0.03) : 0), k.heading, 0, "YXZ");
         // figure en l'air : un tour complet sur soi-même
@@ -100,6 +113,7 @@ export function createView(canvas: HTMLCanvasElement, race: Race, follow: number
         a.needsUpdate = true;
       }
       gl.render(scene, camera);
+      if (true_) race.karts.forEach((k, i) => { [k.x, k.z, k.heading] = true_[i]; });
     },
     dispose() { watch.disconnect(); scene.traverse((o) => { const x = o as THREE.Mesh; x.geometry?.dispose(); }); gl.dispose(); },
   };
