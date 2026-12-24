@@ -214,6 +214,24 @@ export const GAMES: GameInfo[] = [
       description: "Challenge a friend or a computer opponent on an animal chessboard." },
   },
   {
+    slug: "kart",
+    category: "action", players: [1, 1], alone: true,
+    name: "Grand Prix de la ferme",
+    subject: "Course",
+    description:
+      "Une course en 3D au volant d'un tracteur, d'un quad, d'une camionnette ou d'une moissonneuse ! 3 circuits, 5 robots à battre, des dérapages, des sauts et des bonus.",
+    short: "Course en 3D : dérape, saute, bats le record !",
+    emoji: "🏁",
+    image: "/games/kart.webp",
+    solo: true,
+    en: {
+      name: "Farm Grand Prix",
+      subject: "Racing",
+      description: "A 3D race driving a tractor, a quad bike, a pickup truck or a harvester! 3 tracks, 5 robots to beat, drifts, jumps and items.",
+      short: "3D racing: drift, jump and beat the record!",
+    },
+  },
+  {
     slug: "dog-shepherd",
     category: "action", players: [2, 4], alone: true,
     name: "Dog Shepherd",

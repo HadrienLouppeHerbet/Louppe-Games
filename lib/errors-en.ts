@@ -1,6 +1,12 @@
 /** Traductions anglaises des messages d'erreur du serveur (le français reste la référence). */
 const EXACT: Record<string, string> = {
   "Accès réservé au formateur.": "Teachers only.",
+  "Le jeu a été mis à jour : recharge la page (F5) pour jouer.": "The game has been updated: reload the page (F5) to play.",
+  "Course inconnue.": "Unknown race.",
+  "Course invalide.": "Invalid race.",
+  "Course introuvable ou déjà terminée.": "Race not found or already finished.",
+  "Cette course n'est pas la tienne.": "This race is not yours.",
+  "Course pas terminée.": "Race not finished.",
   "Action inconnue.": "Unknown action.",
   "Action réservée au maître du jeu.": "Only the game master can do that.",
   "Aucun tour à passer.": "No turn to skip.",

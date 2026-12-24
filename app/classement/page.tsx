@@ -8,6 +8,7 @@ import { PLAYED_GAMES as GAMES } from "@/lib/games";
 import { useLang } from "@/lib/i18n";
 import { Modal } from "@/components/common";
 import DogTimes from "@/components/dogshepherd/Times";
+import KartTimes from "@/components/kart/Times";
 import { ALL, avgPlace, CLASS_TOP, classRanking, placeOf, studentRanking, type Place, type Stats } from "@/lib/leaderView";
 import { GAME_COEF, coefOf } from "@/lib/gameCoef";
 import { POINTS_PER_ROUND } from "@/lib/tagtag/rules";
@@ -104,7 +105,7 @@ export default function Classement() {
             )}
 
             {/* podium du jeu choisi */}
-            <section aria-label={t("Podium", "Podium")}>
+            {game === "kart" ? <KartTimes /> : <section aria-label={t("Podium", "Podium")}>
               <div className="lbx-sub">
                 <b>{t("Le podium", "The podium")}</b>
                 <span>{game === ALL ? t("tous les jeux", "all games") : gameName(game)}</span>
@@ -135,7 +136,7 @@ export default function Classement() {
                   })}
                 </div>
               )}
-            </section>
+            </section>}
 
             {/* Échecs : la liste complète, classée à la cote */}
             {game === "chess" && rankingFor(game).length > 0 && (
@@ -192,7 +193,7 @@ export default function Classement() {
                       {place ? (
                         <span><b>{place.me.rank}<sup>{ord(place.me.rank)}</sup></b> {place.me.pts} {unit}</span>
                       ) : (
-                        <span><b>—</b> {t("pas joué", "not played")}</span>
+                        <span><b>—</b> {g.slug === "kart" ? t("voir les temps", "see the times") : t("pas joué", "not played")}</span>
                       )}
                     </button>
                   ))}

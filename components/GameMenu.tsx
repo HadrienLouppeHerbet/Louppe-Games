@@ -67,7 +67,7 @@ export default function GameMenu({ session }: { session: Session }) {
           return {
             key: g.slug, name: txt.name, image: g.image, emoji: g.emoji, text: txt.short, href: SOON_GAMES.includes(g) ? undefined : `/${g.slug}`,
             button: SOON_GAMES.includes(g) ? t("Bientôt", "Soon") : t("Jouer", "Play"),
-            tags: <><span>{a === b ? t(`${a} joueurs`, `${a} players`) : t(`${a} à ${b} joueurs`, `${a} to ${b} players`)}</span>{g.alone && <span className="seul">{t("Seul", "Alone")}</span>}</>,
+            tags: <><span>{b === 1 ? t("1 joueur", "1 player") : a === b ? t(`${a} joueurs`, `${a} players`) : t(`${a} à ${b} joueurs`, `${a} to ${b} players`)}</span>{g.alone && <span className="seul">{t("Seul", "Alone")}</span>}</>,
           };
         })} />
       ) : (

@@ -37,6 +37,7 @@ Rural Empire : durée des étapes. L'Imposteur et Loup-Garou avancent avec l'hô
 | 🚜 Rural Empire | Histoire-Géo | 2 à 30, en équipes | ~9 min par année : 75 min pour 8 ans |
 | ♟️ Échecs | Stratégie | 2, ou seul contre un robot | 10 à 30 min |
 | 🐕 Dog Shepherd | Adresse | seul, ou 2 à 4 | 1 à 3 min par carte |
+| 🏁 Grand Prix de la ferme | Course | seul contre 5 robots | ~2 min 30 |
 | 🐈 Tag-Tag | Poursuite | 2 et plus, ou robots | ~4 min (3 manches de 60 s) |
 
 ### 🕵️ L'Imposteur
@@ -123,6 +124,13 @@ du temps, sauf si l'hôte la passe : ~9 min par année au tempo normal, ~6 min e
 - Contre un camarade : le niveau (Elo, 1000 au départ) monte ou baisse ; battre plus fort rapporte plus de points.
 - Contre un robot (débutant, facile, difficile) : pour s'entraîner, sans points.
 - **Revoir une partie** : les 500 dernières parties à deux, en lecture automatique (un coup toutes les 5 s, en boucle) ou coup par coup ; aussi depuis Profil → Mes parties.
+
+### 🏁 Grand Prix de la ferme
+- Course en 3D (three.js, chargé seulement sur cette page) : 3 circuits (`lib/kart/track.ts`), 4 engins de même niveau, 3 forces de robots.
+- Dérapage qui charge un turbo, aspiration, départ canon, figures sur les tremplins ; caisses bonus : turbo, boue, botte de foin, bouclier.
+- Conduite à pas fixe (`lib/kart/sim.ts`), sans `Math.sin` & co (`lib/kart/math.ts`) : le serveur rejoue la course pour vérifier chaque temps. Si la conduite ou un circuit change, augmenter `RULES` (`lib/kart/race.ts`).
+- Classement : le meilleur temps de chaque élève inscrit sur chaque circuit, sans points. Le formateur peut retirer un temps.
+- Images : `node scripts/kart-images.cjs` (sources ChatGPT dans `asets/kart/`).
 
 ### 🐕 Dog Shepherd
 - Tu es un chien de berger : place-toi derrière les brebis pour les pousser dans l'enclos.
