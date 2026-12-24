@@ -154,7 +154,7 @@ export default function AdminHome() {
                     {dev ? (
                       <span className="muted">Pas encore jouable (« Bientôt » sur l'accueil des élèves).</span>
                     ) : g.solo ? (
-                      <span className="muted">Jeu solo : chaque élève joue de son côté, classement par temps.</span>
+                      <span className="muted">{g.slug === "animalerie" ? "Jeu solo : chaque élève développe sa boutique, avec sauvegarde." : "Jeu solo : chaque élève joue de son côté, classement par temps."}</span>
                     ) : isLive(g.slug) ? (
                       <span className="muted">Jeu en direct : les élèves créent leurs salles, tu suis les parties en écran de classe.</span>
                     ) : !s ? (
@@ -172,7 +172,7 @@ export default function AdminHome() {
                   {dev ? (
                     <button className="btn fm-go" disabled>En cours de développement</button>
                   ) : (
-                    <Link className="btn fm-go" href={`/admin/${g.slug}`} tabIndex={center ? 0 : -1}>{g.solo ? "Voir le classement →" : isLive(g.slug) ? "Suivre les parties →" : "Gérer les salles →"}</Link>
+                    <Link className="btn fm-go" href={`/admin/${g.slug}`} tabIndex={center ? 0 : -1}>{g.slug === "animalerie" ? "Voir les boutiques →" : g.solo ? "Voir le classement →" : isLive(g.slug) ? "Suivre les parties →" : "Gérer les salles →"}</Link>
                   )}
                 </div>
               </article>

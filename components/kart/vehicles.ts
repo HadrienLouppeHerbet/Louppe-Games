@@ -13,7 +13,7 @@ const HALF = Math.PI / 2;
 const DARK = 0x2a2d35, RUBBER = 0x1d1f24, CHROME = 0xd7dde4, LAMP = 0xfff6cf, CREAM = 0xfff4dd, SKIN = 0xf2c096;
 
 /** Boîte aux bords arrondis. */
-const soft = (w: number, h: number, d: number, color: number, x: number, y: number, z: number, r = 0.08, rx = 0, rz = 0) =>
+export const soft = (w: number, h: number, d: number, color: number, x: number, y: number, z: number, r = 0.08, rx = 0, rz = 0) =>
   part(new RoundedBoxGeometry(w, h, d, 1, Math.min(r, w / 2.01, h / 2.01, d / 2.01)), color, x, y, z, rx, 0, rz);
 
 /** Profil vu de côté (z, y), aux coins arrondis, épaissi en largeur avec des bords adoucis. */
@@ -37,7 +37,7 @@ function arch(cz: number, cy: number, r: number, from: number, to: number, width
   return part(g, color, x, 0, 0, 0, -HALF);
 }
 const ring = (r: number, w: number, color: number, x: number, y: number, z: number, rx = 0, ry = 0) => part(new THREE.TorusGeometry(r, w, 6, 18), color, x, y, z, rx, ry);
-const rod = (a: [number, number, number], b: [number, number, number], r: number, color: number): Part => {
+export const rod = (a: [number, number, number], b: [number, number, number], r: number, color: number): Part => {
   const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), d = B.clone().sub(A), g = new THREE.CapsuleGeometry(r, d.length(), 2, 7);
   g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()));
   return part(g, color, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2);

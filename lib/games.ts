@@ -232,6 +232,24 @@ export const GAMES: GameInfo[] = [
     },
   },
   {
+    slug: "animalerie",
+    category: "action", players: [1, 1], alone: true,
+    name: "Ma petite animalerie",
+    subject: "Gestion",
+    description:
+      "Développe ton animalerie en 3D : nourris les lapins, les hamsters, les poissons ou les chiens, sers les clients, embauche des employés et agrandis la boutique. Un jeu solo, avec 3 parties à reprendre quand tu veux.",
+    short: "Soigne, vends, embauche : fais grandir ta boutique !",
+    emoji: "🐾",
+    image: "/games/animalerie.webp",
+    solo: true,
+    en: {
+      name: "My Little Pet Shop",
+      subject: "Management",
+      description: "Grow your own 3D pet shop: feed rabbits, hamsters, fish or dogs, serve customers, hire staff and expand the shop. A solo game with 3 saved games to resume whenever you like.",
+      short: "Care, sell, hire: grow your shop!",
+    },
+  },
+  {
     slug: "dog-shepherd",
     category: "action", players: [2, 4], alone: true,
     name: "Dog Shepherd",

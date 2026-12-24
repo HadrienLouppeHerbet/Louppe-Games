@@ -33,6 +33,7 @@ const EXACT: Record<string, string> = {
   "Choisis ton nom dans la liste.": "Pick your name in the list.",
   "Trop d'essais. Réessaie dans 15 minutes ou demande à ton formateur de réinitialiser ton mot de passe.": "Too many tries. Try again in 15 minutes or ask your teacher to reset your password.",
   "Mot de passe incorrect.": "Wrong password.",
+  "Sauvegarde invalide.": "Invalid save.",
   "Réservé aux élèves inscrits.": "For registered students only.",
   "Le mot de passe doit contenir au moins 4 caractères.": "The password must be at least 4 characters long.",
   "Le mot de passe est trop long.": "The password is too long.",

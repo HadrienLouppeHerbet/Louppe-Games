@@ -1,0 +1,102 @@
+"use client";
+/** Ma petite animalerie : une partie (commandes, argent, améliorations, sauvegarde automatique). */
+import { useEffect, useRef, useState } from "react";
+import type { Session } from "@/lib/client";
+import { useLang } from "@/lib/i18n";
+import { awayGain, buyUp, fromSave, has, newGame, openPads, progress, short, step, toSave, UP_MAX, upCost, UPS, type Game, type Save, type Up } from "@/lib/animalerie/game";
+import { writeSave } from "./store";
+import { poster } from "./models";
+import { createView, YAW } from "./view";
+
+type Hud = { money: number; tip: string; up: Record<Up, number>; progress: number; staff: boolean; full: boolean };
+const DT = 1 / 60;
+
+export default function Shop({ save, slot, session, onQuit }: { save: Save | null; slot: number; session: Session | null; onQuit: () => void }) {
+  const { t, lang } = useLang(), en = lang === "en", L = en ? 1 : 0;
+  const canvas = useRef<HTMLCanvasElement>(null), knob = useRef<HTMLDivElement>(null), game = useRef<Game | null>(null);
+  const keys = useRef<Record<string, boolean>>({}), stick = useRef<{ id: number; x: number; y: number; dx: number; dy: number } | null>(null), paused = useRef(false), quit = useRef<() => Promise<unknown>>(async () => {}), zoom = useRef<(k: number) => void>(() => {});
+  const [hud, setHud] = useState<Hud | null>(null), [panel, setPanel] = useState<"ups" | "pause" | null>(null), [failed, setFailed] = useState(false), [safe, setSafe] = useState(true), [away, setAway] = useState(0);
+  paused.current = panel !== null || away > 0;
+
+  useEffect(() => {
+    const names: Record<string, string> = { ArrowLeft: "l", ArrowRight: "r", ArrowUp: "u", ArrowDown: "d", KeyA: "l", KeyD: "r", KeyW: "u", KeyS: "d" };
+    const press = (on: boolean) => (e: KeyboardEvent) => {
+      if (on && e.code === "Escape") return setPanel((p) => (p ? null : "pause"));
+      const k = names[e.code]; // par la place de la touche : ZQSD marche aussi sur un clavier français
+      if (k) { keys.current[k] = on; e.preventDefault(); }
+    };
+    const down = press(true), up = press(false), blur = () => { keys.current = {}; stick.current = null; };
+    window.addEventListener("keydown", down); window.addEventListener("keyup", up); window.addEventListener("blur", blur);
+    return () => { window.removeEventListener("keydown", down); window.removeEventListener("keyup", up); window.removeEventListener("blur", blur); };
+  }, []);
+
+  useEffect(() => {
+    const g = save ? fromSave(save) : newGame(), gain = save ? awayGain(save) : 0;
+    game.current = g; g.money += gain; setAway(gain);
+    let view: ReturnType<typeof createView>;
+    try { view = createView(canvas.current!, g, lang); } catch { setFailed(true); return; }
+    if (process.env.NODE_ENV !== "production") (window as unknown as { __shop: unknown }).__shop = { g, view, poster };
+    zoom.current = view.zoom;
+    let raf = 0, last = 0, rest = 0, shown = 0, kept = performance.now(), sent = kept, built = g.built.length, over = false;
+    const store = async (server: boolean) => { kept = performance.now(); if (server) sent = kept; const ok = await writeSave(session, slot, toSave(g), server); if (!over) setSafe(ok); };
+    quit.current = () => store(true);
+    const frame = (now: number) => {
+      raf = requestAnimationFrame(frame);
+      const dt = Math.min(0.1, (now - last) / 1000 || 0); last = now;
+      if (!paused.current) {
+        const k = keys.current, s = stick.current, sx = s ? s.dx : (k.r ? 1 : 0) - (k.l ? 1 : 0), sz = s ? s.dy : (k.d ? 1 : 0) - (k.u ? 1 : 0);
+        const move = { x: sx * Math.cos(YAW) + sz * Math.sin(YAW), z: -sx * Math.sin(YAW) + sz * Math.cos(YAW) };
+        for (rest += dt; rest >= DT; rest -= DT) step(g, DT, move);
+      }
+      view.draw(now);
+      if (now - shown > 100) {
+        shown = now; const h = view.help();
+        setHud({ money: Math.floor(g.money), tip: h ? h.text[L] : "", up: { ...g.up }, progress: progress(g.built), staff: has(g, "soigneur") || has(g, "menage"), full: !openPads(g).length });
+      }
+      // dans ce navigateur toutes les 5 s ; sur le serveur toutes les 30 s et à chaque nouveauté
+      if (g.built.length !== built) { built = g.built.length; store(true); } else if (now - sent > 30000) store(true); else if (now - kept > 5000) store(false);
+    };
+    store(true);
+    raf = requestAnimationFrame(frame);
+    const hide = () => { if (document.hidden) { store(true); setPanel((p) => p ?? "pause"); } }, leave = () => { store(true); };
+    document.addEventListener("visibilitychange", hide); window.addEventListener("pagehide", leave);
+    return () => { over = true; cancelAnimationFrame(raf); document.removeEventListener("visibilitychange", hide); window.removeEventListener("pagehide", leave); view.dispose(); };
+    // une partie par affichage : la page change la clé pour en ouvrir une autre
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const drag = {
+    onPointerDown: (e: React.PointerEvent) => { if (stick.current) return; (e.target as HTMLElement).setPointerCapture?.(e.pointerId); stick.current = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0 }; const k = knob.current!; k.style.display = "block"; k.style.left = `${e.clientX}px`; k.style.top = `${e.clientY}px`; (k.firstChild as HTMLElement).style.transform = ""; },
+    onPointerMove: (e: React.PointerEvent) => { const s = stick.current; if (!s || s.id !== e.pointerId) return; const x = e.clientX - s.x, y = e.clientY - s.y, l = Math.hypot(x, y), k = Math.min(1, l / 48) / (l || 1); s.dx = l < 8 ? 0 : x * k; s.dy = l < 8 ? 0 : y * k; (knob.current!.firstChild as HTMLElement).style.transform = `translate(${s.dx * 40}px, ${s.dy * 40}px)`; },
+    onPointerUp: (e: React.PointerEvent) => { if (stick.current?.id === e.pointerId) { stick.current = null; knob.current!.style.display = "none"; } },
+    onPointerCancel: () => { stick.current = null; knob.current!.style.display = "none"; }, onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
+    onWheel: (e: React.WheelEvent) => zoom.current(e.deltaY > 0 ? 1.08 : 0.93),
+  };
+  const leave = async () => { await quit.current(); onQuit(); };
+  const buy = (u: Up) => { const g = game.current!; if (buyUp(g, u)) setHud((h) => h && { ...h, money: Math.floor(g.money), up: { ...g.up } }); };
+  const ups = (Object.keys(UPS) as Up[]).filter((u) => u !== "staff" || hud?.staff), can = !!hud && ups.some((u) => hud.up[u] < UP_MAX && hud.money >= upCost(u, hud.up[u]));
+
+  return (
+    <div className="an-game">
+      <canvas ref={canvas} className="an-canvas" {...drag} />
+      <div ref={knob} className="an-stick"><i /></div>
+      {!hud && !failed && <div className="an-load">🐾</div>}
+      {failed && <div className="an-panel"><h2>{t("La 3D ne marche pas sur cet appareil.", "3D doesn't work on this device.")}</h2><button className="btn" onClick={onQuit}>{t("Retour", "Back")}</button></div>}
+      {hud && <>
+        <div className="an-money"><i />{short(hud.money, en)}</div>
+        <div className="an-prog" title={t("Avancement de la boutique", "Shop progress")}><em style={{ width: `${hud.progress}%` }} /><span>{hud.progress} %</span></div>
+        <button className="an-pause" aria-label="Pause" onClick={(e) => { e.currentTarget.blur(); setPanel("pause"); }}>⏸</button>
+        <button className={"an-ups" + (can ? " on" : "")} onClick={(e) => { e.currentTarget.blur(); setPanel("ups"); }}>⬆ {t("Améliorer", "Upgrade")}</button>
+        {hud.tip && !panel && <div className="an-tip">{hud.tip}</div>}
+        {!safe && <div className="an-warn">⚠ {t("Sauvegarde impossible pour l'instant, on réessaie…", "Can't save right now, retrying…")}</div>}
+      </>}
+      {panel === "ups" && hud && <div className="an-panel wide"><h2>{t("Améliorer", "Upgrade")}</h2>
+        <ul>{ups.map((u) => { const l = hud.up[u], c = upCost(u, l), max = l >= UP_MAX; return <li key={u}><span className="ic">{UPS[u].icon}</span><span><b>{UPS[u].name[L]}</b><small>{UPS[u].what[L]}</small><span className="lv" aria-label={t(`Niveau ${l} sur ${UP_MAX}`, `Level ${l} of ${UP_MAX}`)}>{Array.from({ length: UP_MAX }, (_, i) => <i key={i} className={i < l ? "on" : ""} />)}</span></span>
+          <button className="an-buy" disabled={max || hud.money < c} onClick={() => buy(u)}>{max ? "MAX" : <><i />{short(c, en)}</>}</button></li>; })}</ul>
+        <button className="btn" onClick={() => setPanel(null)}>▶ {t("Continuer", "Resume")}</button></div>}
+      {panel === "pause" && <div className="an-panel"><h2>Pause</h2><p>{t("Ta partie est enregistrée toute seule.", "Your game saves by itself.")}</p>
+        <button className="btn" onClick={() => setPanel(null)}>▶ {t("Continuer", "Resume")}</button><button className="btn ghost" onClick={leave}>{t("Enregistrer et quitter", "Save and quit")}</button></div>}
+      {away > 0 && !panel && <div className="an-panel"><h2>{t("Bon retour !", "Welcome back!")}</h2><p>{t("Pendant ton absence, tes employés ont gagné", "While you were away, your staff earned")}</p><div className="an-gain"><i />{short(away, en)}</div><button className="btn" onClick={() => setAway(0)}>{t("Merci !", "Thanks!")}</button></div>}
+    </div>
+  );
+}

@@ -133,6 +133,11 @@ du temps, sauf si l'hôte la passe : ~9 min par année au tempo normal, ~6 min e
 - Classement : le meilleur temps de chaque élève inscrit sur chaque circuit, sans points. Le formateur peut retirer un temps.
 - Images : `node scripts/kart-images.cjs` (sources ChatGPT dans `asets/kart/`).
 
+### 🐾 Ma petite animalerie
+- Jeu de gestion solo en 3D (three.js) : on nourrit, on porte, on vend, on débloque 6 espèces, des employés et l'agrandissement (environ 1 h 15 pour tout débloquer).
+- Règles sans affichage dans `lib/animalerie/game.ts` (testées avec un joueur automatique), affichage dans `components/animalerie/`.
+- 3 parties par élève, enregistrées toutes seules : dans le navigateur, et sur le serveur pour les inscrits (`lib/animalerie/saves.ts`). La plus récente gagne. Pas de points ; le formateur voit l'avancement de chacun.
+
 ### 🐕 Dog Shepherd
 - Tu es un chien de berger : place-toi derrière les brebis pour les pousser dans l'enclos.
 - Aboie (Espace) pour les faire courir plus vite.

@@ -54,7 +54,7 @@ export default function Classement() {
 
   const current = placeOf(rankingFor(game), myId);
   const podium = rankingFor(game).slice(0, 3);
-  const perGame = GAMES.map((g) => ({ g, place: placeOf(rankingFor(g.slug), myId) }));
+  const perGame = GAMES.filter((g) => g.slug !== "animalerie").map((g) => ({ g, place: placeOf(rankingFor(g.slug), myId) }));
   const best = perGame.filter((x) => x.place).sort((a, b) => a.place!.me.rank - b.place!.me.rank || b.place!.me.pts - a.place!.me.pts)[0]?.g.slug;
 
   const gameName = (slug: string) => {

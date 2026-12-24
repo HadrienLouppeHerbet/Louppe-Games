@@ -1,0 +1,50 @@
+"use client";
+/** Ma petite animalerie (jeu solo) : reprendre une de ses 3 parties ou en commencer une. */
+import dynamic from "next/dynamic";
+import { useEffect, useState } from "react";
+import { eraseSave, loadSaves, type Saves } from "@/components/animalerie/store";
+import AnimalerieRules from "@/components/animalerie/Rules";
+import { GameBar } from "@/components/common";
+import StudentBar from "@/components/StudentBar";
+import { INFO, progress, short, SPECIES } from "@/lib/animalerie/game";
+import { useSession } from "@/lib/client";
+import { useLang } from "@/lib/i18n";
+
+const Shop = dynamic(() => import("@/components/animalerie/Shop"), { ssr: false, loading: () => <div className="an-game"><div className="an-load">🐾</div></div> });
+
+export default function AnimaleriePage() {
+  const { t, lang } = useLang(), en = lang === "en", { session } = useSession();
+  const [saves, setSaves] = useState<Saves | null>(null), [offline, setOffline] = useState(false), [play, setPlay] = useState<number | null>(null), [sure, setSure] = useState<number | null>(null), [err, setErr] = useState("");
+  useEffect(() => {
+    if (!session || play !== null) return;
+    let on = true;
+    loadSaves(session).then((r) => { if (on) { setSaves(r.saves); setOffline(r.offline); } });
+    return () => { on = false; };
+  }, [session, play]);
+  if (play !== null && saves) return <Shop save={saves[play]} slot={play} session={session} onQuit={() => { setSaves(null); setPlay(null); }} />;
+  const erase = (i: number) => eraseSave(session, i).then(() => { setErr(""); setSure(null); setSaves((s) => s && s.map((x, k) => (k === i ? null : x))); }, (e: Error) => setErr(e.message));
+  const newest = saves?.reduce((best, s, i) => (s && (best < 0 || s.at > saves[best]!.at) ? i : best), -1) ?? -1;
+  return (
+    <><StudentBar session={session} />
+    <main className="container an-menu">
+      <GameBar slug="animalerie" session={session} rules={<AnimalerieRules />} />
+      <p>{t("Nourris les animaux, sers les clients et agrandis ta boutique. Ta partie s'enregistre toute seule.", "Feed the animals, serve the customers and grow your shop. Your game saves by itself.")}</p>
+      {!saves && <p className="muted pulse">{t("Chargement…", "Loading…")}</p>}
+      {saves && <div className="an-slots">{saves.map((s, i) => (
+        <section key={i} className={i === newest ? "last" : ""}>
+          <h2>{t("Partie", "Game")} {i + 1}</h2>
+          {s ? <>
+            <div className="an-pets">{SPECIES.map((x) => <span key={x} className={s.built.includes(x) ? "" : "off"} title={INFO[x].name[en ? 1 : 0]}>{INFO[x].icon}</span>)}</div>
+            <div className="an-bar"><em style={{ width: `${progress(s.built)}%` }} /></div>
+            <p><b>{progress(s.built)} %</b> · {short(s.money, en)} {t("pièces", "coins")} · {t(`${s.served} client${s.served > 1 ? "s" : ""}`, `${s.served} customer${s.served === 1 ? "" : "s"}`)}</p>
+            <small>{new Date(s.at).toLocaleString(en ? "en-GB" : "fr-FR", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })}</small>
+            {sure === i ? <div className="an-sure"><span>{t("Effacer pour toujours ?", "Delete forever?")}</span><button className="btn danger small" onClick={() => erase(i)}>{t("Effacer", "Delete")}</button><button className="btn ghost small" onClick={() => setSure(null)}>{t("Annuler", "Cancel")}</button></div>
+              : <><button className="btn an-go" onClick={() => setPlay(i)}>▶ {t("Reprendre", "Resume")}</button><button className="an-del" onClick={() => setSure(i)}>{t("Effacer", "Delete")}</button></>}
+          </> : <><div className="an-empty">🐾</div><button className="btn an-go" onClick={() => setPlay(i)}>{t("Nouvelle partie", "New game")}</button></>}
+        </section>))}</div>}
+      {err && <div className="error">{err}</div>}
+      {offline && <p className="small">⚠ {t("Serveur injoignable : voici les parties gardées sur cet appareil.", "Server unreachable: these are the games kept on this device.")}</p>}
+      {session && !session.student?.id && <p className="small muted">{t("Sans compte élève, tes parties restent sur cet appareil. Avec un compte, tu les retrouves partout.", "Without a student account, your games stay on this device. With an account, you find them everywhere.")}</p>}
+    </main></>
+  );
+}
