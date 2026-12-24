@@ -24,7 +24,7 @@ export default function KartTimes({ circuit, remove, all }: { circuit?: string; 
   return (
     <section className="card stack">
       <h2 style={{ margin: 0, fontSize: "1.15rem" }}>🏁 {t("Meilleurs temps", "Best times")}{circuit && ` · ${TRACKS.find((x) => x.id === circuit)!.name[L]}`}</h2>
-      {!circuit && <div className="rank-tabs" style={{ gridTemplateColumns: "repeat(3, 1fr)" }}>{TRACKS.map((x) => <button key={x.id} className={tab === x.id ? "active" : ""} onClick={() => setTab(x.id)}>{x.name[L]}</button>)}</div>}
+      {!circuit && <div className="rank-tabs" style={{ gridTemplateColumns: "repeat(2, 1fr)" }}>{TRACKS.map((x) => <button key={x.id} className={tab === x.id ? "active" : ""} onClick={() => setTab(x.id)}>{x.name[L]}</button>)}</div>}
       {err && <div className="error">{err}</div>}
       {!data && !err && <p className="muted pulse">{t("Chargement…", "Loading…")}</p>}
       {data && !rows.length && <p className="muted" style={{ margin: 0 }}>{t("Pas encore de temps sur ce circuit : à toi d'ouvrir le tableau !", "No time on this track yet: be the first!")}</p>}

@@ -7,11 +7,11 @@ import { atan2, cos, hypot, sin } from "./math.ts";
 /** place sur le tour (0 à 1) et écart au milieu de la route (m, positif à droite) */
 export type Spot = { at: number; side: number };
 /** Bout de circuit différent : route plus étroite ou plus large, barrière plus loin d'un côté (raccourci dans l'herbe) */
-export type Zone = { from: number; to: number; road?: number; left?: number; right?: number };
+export type Zone = { from: number; to: number; road?: number; left?: number; right?: number; };
 export type TrackDef = {
   id: string; name: [string, string]; laps: number;
   /** décor ; hauteur des collines ; adhérence (1 : normale) ; les flaques sont en boue (freinent) ou en glace (glissent) */
-  theme: "farm" | "forest" | "snow"; relief: number; grip: number; slick: "mud" | "ice";
+  theme: "farm" | "forest" | "snow" | "school"; relief: number; grip: number; slick: "mud" | "ice";
   /** points de passage du milieu de la route */
   points: [number, number][];
   /** demi-largeur de la route, puis distance de la barrière */
@@ -80,7 +80,25 @@ export const SNOW: TrackDef = {
   crates: [0.025, 0.175, 0.35, 0.56, 0.7, 0.84],
 };
 
-export const TRACKS = [FARM, FOREST, SNOW];
+/**
+ * L'école : une visite guidée. L'allée, le parc, la cour, puis l'intérieur (foyer, couloirs, classe, salle informatique, salon) et retour par la cour.
+ * Sol plat (relief 0) ; couloirs étroits à angle droit, sol lisse.
+ */
+export const SCHOOL: TrackDef = {
+  id: "ecole", name: ["Les couloirs de l'école", "The school corridors"], laps: 3, road: 5.4, wall: 8, theme: "school", relief: 0, grip: 0.9, slick: "ice",
+  points: ([
+    [0, -90], [0, -50], [0, -10], [0, 30], [0, 72], [14, 110], [48, 128], [88, 118], [126, 130], [166, 124], [188, 98], [188, 66], [178, 42], [156, 36], [130, 36], [104, 36], [76, 36], [54, 36],
+    ...arc(46, 20, 16, 0, -180), [66, 4], [92, 4], [120, 4], [148, 4], [172, 2], [186, -14], [178, -32], [156, -37], [130, -37], [104, -37], [80, -37], [66, -43], [60, -58], [60, -82], [66, -98], [80, -104], [104, -104], [128, -105], [146, -115], [150, -131], [138, -146], [116, -149], [88, -145], [56, -154], [20, -146], [3, -122],
+  ] as [number, number][]).map(([x, z]) => [-x, z]),
+  zones: [{ from: 0.345, to: 0.735, left: 6.8, right: 6.8 }], // à l'intérieur : les murs (décor : components/kart/school.ts)
+  pads: [{ at: 0.05, side: 3 }, { at: 0.185, side: -3 }, { at: 0.395, side: 0 }, { at: 0.535, side: 3 }, { at: 0.675, side: -3 }, { at: 0.885, side: 0 }],
+  mud: [{ at: 0.085, side: 2.5 }, { at: 0.27, side: -2.5 }, { at: 0.44, side: 2 }, { at: 0.58, side: -2 }, { at: 0.715, side: 2 }, { at: 0.775, side: -2 }, { at: 0.95, side: 2 }],
+  bales: [{ at: 0.065, side: -2.5 }, { at: 0.235, side: 2 }, { at: 0.425, side: -2.5 }, { at: 0.52, side: -2.5 }, { at: 0.56, side: 2.5 }, { at: 0.655, side: 2 }, { at: 0.7, side: -2.5 }, { at: 0.87, side: 2.5 }],
+  jumps: [{ at: 0.105, water: 8 }, { at: 0.805, water: 8 }],
+  crates: [0.03, 0.17, 0.38, 0.5, 0.625, 0.75, 0.9],
+};
+
+export const TRACKS = [FARM, FOREST, SNOW, SCHOOL];
 
 /** Collines douces : la même hauteur sert au sol, à la route et aux engins. */
 export const ground = (x: number, z: number) =>

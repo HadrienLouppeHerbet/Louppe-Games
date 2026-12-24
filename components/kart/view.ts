@@ -1,7 +1,7 @@
 /** Course des engins de ferme : affichage 3D d'une course (caméra derrière l'engin suivi). */
 import * as THREE from "three";
 import { CHARGE, VEHICLES, type Race } from "@/lib/kart/sim";
-import { angle, ground as hill } from "@/lib/kart/track";
+import { angle, ground as hill, locate } from "@/lib/kart/track";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { box, tube, world } from "./models";
 import { materials, vehicle, type Rig } from "./vehicles";
@@ -85,7 +85,10 @@ export function createView(canvas: HTMLCanvasElement, race: Race, follow: number
       const k = race.karts[follow], look = k.finish !== null ? k.heading + Math.PI * 0.8 : k.heading + angle(k.course - k.heading) * 0.5;
       heading = angle(heading + angle(look - heading) * Math.min(1, dt * (k.finish !== null ? 1.2 : 5.5)));
       const back = 7.6 + (k.boost > 0 ? 1.1 : 0), cx = k.x - Math.sin(heading) * back, cz = k.z - Math.cos(heading) * back;
-      camera.position.set(cx, Math.max(ground(cx, cz) + 1.6, ground(k.x, k.z) + 4 + k.y * 0.6), cz);
+      // école : la caméra reste entre les murs
+      let px = cx, pz = cz;
+      if (race.track.theme === "school") { const l = locate(race.track, cx, cz, k.at), s = race.track.samples[l.i], over = l.side - Math.max(-s.left - 0.1, Math.min(s.right + 0.1, l.side)); px += Math.cos(s.heading) * over; pz -= Math.sin(s.heading) * over; }
+      camera.position.set(px, Math.max(ground(cx, cz) + 1.6, ground(k.x, k.z) + 4 + k.y * 0.6), pz);
       camera.lookAt(k.x + Math.sin(heading) * 6, ground(k.x, k.z) + 1.5 + k.y * 0.6, k.z + Math.cos(heading) * 6);
       const want = (camera.aspect < 1 ? 76 : 60) + (k.speed / VEHICLES[k.vehicle].top) * 8 + (k.boost > 0 ? 9 : 0) + (k.draft > 0.7 ? 3 : 0);
       fov += (want - fov) * Math.min(1, dt * 4);
