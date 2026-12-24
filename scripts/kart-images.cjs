@@ -4,6 +4,7 @@
  *   accueil.png (fond magenta) → public/games/kart.webp, 560 × 560 comme les autres jeux
  *   bonus.png (2 × 2, fond magenta) → public/kart/turbo|mud|bale|shield.webp
  *   circuits.png (3 bandes) → public/kart/ferme|neige|foret.webp ; ecole.png → public/kart/ecole.webp
+ *   solo.png, multi.png → public/kart/solo|multi.webp (menu « Seul ou à plusieurs ? »)
  *   animalerie.png (fond magenta) → public/games/animalerie.webp (Ma petite animalerie)
  */
 const path = require("node:path"), fs = require("node:fs"), sharp = require("sharp");
@@ -41,5 +42,6 @@ async function cut(input) {
   for (const [i, name] of ["ferme", "neige", "foret"].entries())
     await sharp(path.join(SRC, "circuits.png")).extract({ left: [2, 522, 1032][i], top: 90, width: 494, height: 560 }).webp({ quality: 82 }).toFile(path.join(OUT, `${name}.webp`));
   await sharp(path.join(SRC, "ecole.png")).resize(494, 560, { fit: "cover" }).webp({ quality: 82 }).toFile(path.join(OUT, "ecole.webp"));
-  console.log("2 accueils, 4 bonus, 4 circuits : faits");
+  for (const name of ["solo", "multi"]) await sharp(path.join(SRC, name + ".png")).resize(900, 600, { fit: "cover" }).webp({ quality: 84 }).toFile(path.join(OUT, name + ".webp"));
+  console.log("2 accueils, 4 bonus, 4 circuits, 2 choix du menu : faits");
 })().catch((e) => { console.error(e.message); process.exit(1); });
