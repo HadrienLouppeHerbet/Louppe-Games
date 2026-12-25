@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { advance, AWAY_MS, BEASTS, BOT_DELAY_MS, botStep, buy, cardOf, CARDS, COURAGE, createRoom, createSolo, currentId, endTurn, give, HAND, HERO_IDS, hit, join, kick, LEVEL_IDS, LEVELS, marketCards, pick, play, playAll, priceOf, refresh, replaySolo, REST, skipBots, starter, startGame, STEPS, take, TURN_MS, viewFor, type HeroId, type Player, type Room } from "../lib/veilleurs/logic.ts";
+import { changes } from "../lib/veilleurs/effects.ts";
 import { errorEn } from "../lib/errors-en.ts";
 
 function rng(seed: number) {
@@ -222,4 +223,33 @@ test("parties de robots : toujours finies, de plus en plus dures", () => {
     return won / 90;
   });
   assert.ok(rate[0] > 0.9 && rate[1] < rate[0] && rate[2] < rate[1] && rate[2] > 0.2, rate.join());
+});
+
+test("effets : chaque changement est vu une fois, rien quand rien ne bouge", () => {
+  const r = table(["healer", "smith"]), [a, b] = r.players;
+  calm(r);
+  const snap = () => structuredClone(viewFor(r, a.id, false));
+  let old = snap();
+  const seen = () => { const now = snap(), l = changes(old, now, a.id).map((e) => e.k); old = now; return l; };
+  assert.deepEqual(seen(), []);
+  hold(a, "match.a");
+  playAll(r, a.id);
+  assert.deepEqual(seen(), ["card"]);
+  hit(r, a.id, 0);
+  assert.deepEqual(seen(), ["hit"]);
+  r.turn.light = 9;
+  hit(r, a.id, 0);
+  assert.deepEqual(seen(), ["beat"]);
+  r.queue = ["bear"];
+  endTurn(r, a.id);
+  assert.deepEqual(seen(), ["come", "night"]);
+  r.foes = [{ kind: "bear", hp: 13, max: 13, at: 1 }, null, null];
+  old = snap();
+  r.nights = ["path0"];
+  endTurn(r, b.id);
+  assert.deepEqual(seen(), ["strike", "lamps", "night", "turn"]);
+  r.lamps = 1; r.foes[0]!.at = 1; r.nights = ["path0"];
+  old = snap();
+  endTurn(r, a.id);
+  assert.ok(seen().includes("lose"));
 });

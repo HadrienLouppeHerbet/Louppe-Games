@@ -6,6 +6,8 @@ import Confetti from "@/components/Confetti";
 import { Modal, RestartIn } from "@/components/common";
 import { fxText, HeroLine, FxIcons, Pic, VeCard, VeilleursRules } from "@/components/veilleurs/Rules";
 import { BEASTS, cardOf, COURAGE, HERO_IDS, HEROES, kind, LEVELS, NIGHTS, PATHS, REFRESH, STEPS, TRAITS, type RoomView } from "@/lib/veilleurs/logic";
+import { changes, type Effect } from "@/lib/veilleurs/effects";
+import { playEffects, setSound, sleep, soundOn, wake } from "@/components/veilleurs/sound";
 import { useLang } from "@/lib/i18n";
 
 type Act = (b: Record<string, unknown>) => Promise<void>;
@@ -23,6 +25,38 @@ function useLeft(at: number | null, serverNow: number) {
   return at === null ? null : Math.max(0, Math.ceil((at - now - offset) / 1000));
 }
 
+/** Effets en cours : ce qui vient de changer dans la partie, joué en son et montré un court moment. */
+function useEffects(room: RoomView, me: string) {
+  const last = useRef(room), n = useRef(0);
+  const [live, setLive] = useState<(Effect & { key: number })[]>([]);
+  const [sound, setOn] = useState(true);
+  useEffect(() => {
+    setOn(soundOn());
+    window.addEventListener("pointerdown", wake);
+    window.addEventListener("keydown", wake);
+    return () => {
+      window.removeEventListener("pointerdown", wake);
+      window.removeEventListener("keydown", wake);
+      sleep();
+    };
+  }, []);
+  useEffect(() => {
+    const list = changes(last.current, room, me);
+    last.current = room;
+    if (!list.length) return;
+    playEffects(list);
+    const fresh = list.map((e) => ({ ...e, key: ++n.current })), max = n.current;
+    setLive((l) => [...l, ...fresh].slice(-30));
+    // pas de nettoyage au rendu suivant : chaque effet va au bout de son animation
+    setTimeout(() => setLive((l) => l.filter((e) => e.key > max || e.key <= max - fresh.length)), list.some((e) => e.k === "boss") ? 2400 : 1300);
+  }, [room, me]);
+  const toggle = () => {
+    setSound(!sound);
+    setOn(!sound);
+  };
+  return { live, sound, toggle };
+}
+
 /** Paysage de nuit, derrière le plateau. */
 const Scene = () => (
   <svg className="ve-scene" viewBox="0 0 400 300" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
@@ -33,6 +67,7 @@ const Scene = () => (
     <path d="M0 190 70 120 120 165 190 100 260 170 320 125 400 185V300H0Z" fill="#26345f" />
     <path d="M0 225Q90 175 190 215T400 200V300H0Z" fill="#1c2a45" />
     <path d="M0 258Q120 225 230 252T400 240V300H0Z" fill="#132033" />
+    <g className="ve-mist" fill="#cdd8ff"><ellipse cx="90" cy="215" rx="130" ry="13" /><ellipse cx="310" cy="238" rx="150" ry="15" /><ellipse cx="180" cy="265" rx="170" ry="14" /></g>
   </svg>
 );
 
@@ -47,6 +82,7 @@ export function VeilleursTableApp({ room, act }: { room: RoomView; act: Act }) {
   const [tips, setTips] = useState(true);
   useEffect(() => { try { setTips(localStorage["lg:veilleurs:tips"] !== "0"); } catch {} }, []);
   const toggleTips = () => { setTips(!tips); try { localStorage["lg:veilleurs:tips"] = tips ? "0" : "1"; } catch {} };
+  const { live, sound, toggle } = useEffects(room, me.id);
   const crown = useRef<HTMLSpanElement>(null);
   const left = useLeft(room.actBy, room.serverNow);
   const over = room.phase === "end", myTurn = room.current === me.id;
@@ -70,9 +106,10 @@ export function VeilleursTableApp({ room, act }: { room: RoomView; act: Act }) {
   const header = (
     <header className={`ve-top ${myTurn ? "mine" : ""}`}>
       <Link className="ve-back" href="/veilleurs" aria-label={t("Retour aux tables", "Back to tables")}>‹</Link>
-      <h1>{over ? t("Partie terminée", "Game over") : room.phase === "pick" ? t("Choisis ton héros", "Pick your hero") : myTurn ? t("À toi de jouer !", "Your turn!") : t(`${nm(room.current)} joue…`, `${nm(room.current)} is playing…`)}</h1>
+      <h1>{over ? t("Partie terminée", "Game over") : room.phase === "pick" ? t("Choisis ton héros", "Pick your hero") : myTurn ? t("À toi !", "Your turn!") : t(`${nm(room.current)} joue…`, `${nm(room.current)} is playing…`)}</h1>
       {left !== null && !over && (myTurn || room.phase === "pick") && <b className={`ve-left ${left <= 10 ? "low" : ""}`}>{left} s</b>}
       {room.phase === "play" && <button className={`ve-help ${tips ? "on" : "off"}`} aria-pressed={tips} onClick={toggleTips} aria-label={t("Conseils du jeu", "Game advice")}>💡</button>}
+      <button className={`ve-help ${sound ? "on" : "off"}`} aria-pressed={sound} onClick={toggle} aria-label={t("Sons", "Sounds")}>{sound ? "🔊" : "🔇"}</button>
       <button className="ve-help" onClick={() => setPanel("log")} aria-label={t("Journal de la partie", "Game log")}>📖</button>
       <button className="ve-help" onClick={() => setPanel("rules")} aria-label={t("Règles du jeu", "Game rules")}>?</button>
     </header>
@@ -146,6 +183,7 @@ export function VeilleursTableApp({ room, act }: { room: RoomView; act: Act }) {
     : t("Finis ton tour.", "End your turn.");
   const night = room.night ? NIGHTS[room.night] : null;
   const card = zoom && "card" in zoom ? zoom : null, foe = zoom && "foe" in zoom ? room.foes[zoom.foe] : null, who = zoom && "player" in zoom ? by(zoom.player) : null;
+  const struck = live.some((e) => e.k === "lamps" && e.n < 0);
   const tapFoe = (i: number) => (myTurn && light ? run({ action: "hit", path: i }) : setZoom({ foe: i }));
 
   return (
@@ -156,26 +194,31 @@ export function VeilleursTableApp({ room, act }: { room: RoomView; act: Act }) {
           <button key={p.id} type="button" className={room.current === p.id ? "turn" : ""} onClick={() => setZoom({ player: p.id })}>
             <span className="ve-face" style={{ background: HEROES[p.hero!].color }}><Pic key={p.hero} name={p.hero!} e={HEROES[p.hero!].e} /></span>
             <span><b>{nm(p.id)}{p.away && " 💤"}</b><small className={p.courage <= 3 ? "low" : ""}>❤️ {p.courage}/{COURAGE}</small></span>
+            {live.map((e) => e.k === "courage" && e.id === p.id && <em key={e.key} className={`ve-float ${e.n < 0 ? "bad" : "good"}`} aria-hidden="true">{e.n > 0 ? "+" : "−"}{Math.abs(e.n)} ❤️</em>)}
           </button>
         ))}
       </nav>
 
       <main className="ve-val">
-        <section className="ve-village" aria-label={t(`Village : ${room.lamps} lanternes sur ${room.maxLamps}`, `Village: ${room.lamps} of ${room.maxLamps} lanterns`)}>
+        <section className={`ve-village ${struck ? "struck" : ""}`} aria-label={t(`Village : ${room.lamps} lanternes sur ${room.maxLamps}`, `Village: ${room.lamps} of ${room.maxLamps} lanterns`)}>
           <span className="ve-houses"><Pic name="village" e="🏘️" /></span>
           <div className="ve-lamps" aria-hidden="true">{Array.from({ length: room.maxLamps }, (_, i) => <i key={i} className={i < room.lamps ? "" : "out"}><Pic name="lantern" e="🏮" /></i>)}</div>
           <small>🌟 {room.beaten}/{room.total}</small>
+          {live.map((e) => e.k === "lamps" && <em key={e.key} className={`ve-float ${e.n < 0 ? "bad" : "good"}`} aria-hidden="true">{e.n > 0 ? "+" : "−"}{Math.abs(e.n)} 🏮</em>)}
         </section>
         <div className="ve-paths">
           {PATHS.map((path, i) => {
-            const f = room.foes[i], b = f && BEASTS[f.kind];
+            const f = room.foes[i], b = f && BEASTS[f.kind], fx = live.filter((e) => "path" in e && e.path === i), lit = fx.some((e) => e.k === "hit");
             return (
-              <button key={i} type="button" className={`ve-path ${f && myTurn && light ? "can" : ""} ${f?.at === 1 ? "near" : ""} ${hint?.a === "hit" && hint.path === i ? "tip" : ""}`} disabled={!f || busy} onClick={() => tapFoe(i)}
+              <button key={i} type="button" className={`ve-path ${f && myTurn && light ? "can" : ""} ${f?.at === 1 ? "near" : ""} ${lit ? "lit" : ""} ${hint?.a === "hit" && hint.path === i ? "tip" : ""}`} disabled={!f || busy} onClick={() => tapFoe(i)}
                 aria-label={f && b ? `${path.name[L]} : ${b.name[L]}, ${t(`force ${f.hp}, à ${f.at} pas du village`, `strength ${f.hp}, ${f.at} steps from the village`)}` : `${path.name[L]} : ${t("vide", "empty")}`}>
                 {Array.from({ length: STEPS }, (_, k) => (
                   <span key={k} className="ve-cell">{f && b && f.at === k + 1 ? <span key={`${f.kind}${f.at}`} className={`ve-foe ${f.kind === "boss" ? "boss" : ""}`}><Pic name={f.kind} e={b.e} /></span> : <i>{k === STEPS - 1 && !f ? path.e : "·"}</i>}</span>
                 ))}
                 {f && b ? <span className="ve-info"><b>{path.e} {b.name[L]}</b><span className="ve-hp"><i style={{ width: `${(100 * f.hp) / f.max}%` }} /><em>🔆 {f.hp}</em></span><small>{"🏮".repeat(b.bite)}{b.trait && ` ${TRAITS[b.trait].e}`}</small></span> : <span className="ve-info"><small>{t("chemin calme", "quiet path")}</small></span>}
+                {fx.map((e) => e.k === "hit" ? <em key={e.key} className="ve-float light" aria-hidden="true">−{e.n} 🔆</em>
+                  : e.k === "beat" ? <span key={e.key} className="ve-gone" aria-hidden="true"><Pic name={e.foe} e={BEASTS[e.foe].e} /><b>🌟</b></span>
+                  : e.k === "strike" ? <span key={e.key} className="ve-strike" aria-hidden="true"><Pic name={e.foe} e={BEASTS[e.foe].e} /></span> : null)}
               </button>
             );
           })}
@@ -195,11 +238,11 @@ export function VeilleursTableApp({ room, act }: { room: RoomView; act: Act }) {
 
       <footer className="ve-foot">
         {errBox}
-        {myTurn ? <p className="ve-status" role="status"><b className="ve-pool">🌰 {nuts}</b><span>{status}</span><b className="ve-pool">🔆 {light}</b></p>
+        {myTurn ? <p className="ve-status" role="status"><b key={`n${nuts}`} className="ve-pool">🌰 {nuts}</b><span>{status}</span><b key={`l${light}`} className="ve-pool">🔆 {light}</b></p>
           : <ul className="ve-feed" aria-live="polite">{room.log.slice(-3).map((l, i, a) => <li key={room.logged - a.length + i}>{l[L]}</li>)}</ul>}
         {advice && <p className="ve-advice">💡 {advice}</p>}
         <div className="ve-hand" style={{ "--n": Math.max(5, hand.length) } as React.CSSProperties}>
-          {hand.map((c) => <button key={c} type="button" className={myTurn ? "ok" : ""} disabled={busy} onClick={() => setZoom({ card: c, from: "hand" })}><VeCard c={c} /></button>)}
+          {hand.map((c, i) => <button key={c} type="button" style={{ "--i": i } as React.CSSProperties} className={myTurn ? "ok" : ""} disabled={busy} onClick={() => setZoom({ card: c, from: "hand" })}><VeCard c={c} /></button>)}
           {!hand.length && <span className="ve-none">{t("Toutes tes cartes sont jouées.", "All your cards are played.")}</span>}
         </div>
         <div className="ve-btns">
@@ -212,6 +255,8 @@ export function VeilleursTableApp({ room, act }: { room: RoomView; act: Act }) {
         </div>
       </footer>
 
+      {struck && <span className="ve-alarm" aria-hidden="true" />}
+      {live.map((e) => e.k === "boss" && <div key={e.key} className="ve-boss" role="status"><Pic name="boss" e="🌫️" /><b>{t("La Grande Brume arrive !", "The Great Mist is here!")}</b></div>)}
       {card && (
         <Modal title={cardOf(card.card).name[L]} onClose={() => setZoom(null)}>
           <div className="ve-zoom">
