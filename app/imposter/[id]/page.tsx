@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
+import { SoundButton, useGameSounds } from "@/components/Sound";
 import StudentBar from "@/components/StudentBar";
 import { Lobby, RestartIn } from "@/components/common";
 import { HostBar } from "@/components/HostRoom";
@@ -36,6 +37,8 @@ function GameScreen() {
     creds === undefined ? null : () => api<{ room: RoomView }>(url).then((d) => d.room),
     POLL.play,
   );
+
+  useGameSounds("imposter", room);
 
   // Identifiants plus valables (retiré de la salle…)
   useEffect(() => {
@@ -80,6 +83,7 @@ function GameScreen() {
               <div className="row">
                 {room.me && <span className="badge gold">⭐ {room.players.find((p) => p.id === room.me!.id)?.score ?? 0} pts</span>}
                 {room.phase !== "lobby" && room.phase !== "end" && <span className="badge">{t("Manche", "Round")} {room.round}</span>}
+                {room.me && !tv && <SoundButton />}
                 <ImposterTools room={room} myName={room.me?.name ?? session?.student?.name} />
               </div>
             </div>

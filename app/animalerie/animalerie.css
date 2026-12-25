@@ -37,3 +37,5 @@
 @media (max-width:420px){.an-ups{padding:0 13px;font-size:.95rem}.an-money{min-width:100px;font-size:1.35rem}}
 @media (max-height:430px){.an-panel{padding:10px 16px;gap:6px}.an-panel li{padding:4px 10px}}
 @media (prefers-reduced-motion:reduce){.an-ups.on{animation:none}}
+
+.an-sound{top:68px}

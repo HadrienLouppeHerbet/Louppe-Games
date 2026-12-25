@@ -7,6 +7,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Modal } from "@/components/common";
+import { SoundButton } from "@/components/Sound";
 import { HostBar } from "@/components/HostRoom";
 import { StepTimer } from "@/components/StepTimer";
 import type { Session } from "@/lib/client";
@@ -229,6 +230,7 @@ function AppMenu({ room, team, act, session, canManage, onClose }: { room: RoomV
         {all && <Board room={room} meTeam={room.me?.teamId} />}
         <HostBar slug="rural" room={room} session={session} act={act} minPlayers={2} buttons={[]} />
         <div className="row">
+          <SoundButton label />
           <button className="btn ghost small" onClick={() => setRules(!rules)}>📜 {rules ? "Cacher les règles" : "Règles du jeu"}</button>
           <Link className="btn ghost small" href="/rural">← Salles</Link>
           <Link className="btn ghost small" href="/jeux">Tous les jeux</Link>

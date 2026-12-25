@@ -16,7 +16,7 @@ body:has(.ve-app) .chat-panel { top: calc(58px + env(safe-area-inset-top, 0px));
 .ve-top h1 { flex: 1; min-width: 0; margin: 0; font: 800 clamp(1rem, 4.4vw, 1.3rem) var(--font-nunito), system-ui, sans-serif; color: var(--ink); text-shadow: none; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ve-back { font-size: 1.9rem; line-height: 1; padding: 4px 8px; color: var(--ink); text-decoration: none; }
 .ve-left { font-variant-numeric: tabular-nums; white-space: nowrap; } .ve-left.low { color: #b3261e; }
-.ve-help { flex: none; width: 36px; height: 36px; border-radius: 50%; border: 2px solid var(--ink); background: transparent; color: var(--ink); font-size: 1rem; font-weight: 800; cursor: pointer; } .ve-help.on { background: #fff; } .ve-help.off { opacity: .45; }
+.ve-help { flex: none; width: 36px; height: 36px; border-radius: 50%; border: 2px solid var(--ink); background: transparent; color: var(--ink); font-size: 1rem; font-weight: 800; cursor: pointer; } .ve-help[aria-pressed=true] { background: #fff; } .ve-help[aria-pressed=false] { opacity: .45; }
 
 .ve-players { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 5px; padding: 5px 6px; width: min(1100px, 100%); margin: 0 auto; box-sizing: border-box; }
 .ve-players button { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 3px 5px; border: 2.5px solid transparent; border-radius: 12px; background: var(--panel); color: #fff; text-align: left; cursor: pointer; } .ve-players .turn { border-color: var(--gold); }

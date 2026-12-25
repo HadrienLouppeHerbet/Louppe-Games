@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { Countdown, Lobby, Modal, RestartIn, RulesButton, useGameRoom } from "@/components/common";
+import { SoundButton } from "@/components/Sound";
 import StudentBar from "@/components/StudentBar";
 import { amHost, HostBar } from "@/components/HostRoom";
 import RoomChat from "@/components/RoomChat";
@@ -37,6 +38,7 @@ export default function TrainGame() {
               <div className="row">
                 {room.level === "4e" && <span className="badge">💬 {t("Niveau 4e", "Year 8 level")}</span>}
                 {room.phase !== "lobby" && room.phase !== "end" && <span className="badge gold">{t("Manche", "Round")} {room.round}</span>}
+                <SoundButton />
                 <RulesButton><TrainRules /></RulesButton>
               </div>
             </div>

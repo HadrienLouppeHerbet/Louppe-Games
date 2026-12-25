@@ -7,6 +7,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import AvatarView from "@/components/AvatarView";
 import Confetti from "@/components/Confetti";
+import { SoundButton } from "@/components/Sound";
 import { Countdown, Modal, RestartIn } from "@/components/common";
 import { Heart, TarotCard, TarotRules } from "@/components/tarot/Cards";
 import { EXCUSE, type RoomView } from "@/lib/tarot/logic";
@@ -101,6 +102,7 @@ export function TarotTableApp({ room, act }: { room: RoomView; act: Act }) {
       <Link className="ta-back" href="/tarot" aria-label={t("Retour aux tables", "Back to tables")}>‹</Link>
       <h1>{room.phase === "end" ? t("Partie terminée", "Game over") : <>{t("Manche", "Round")} {room.round} <small>{cardsWord(room.cards)}</small></>}</h1>
       {room.phase !== "end" && room.deadline !== null && <Clock endsAt={room.deadline} serverNow={room.serverNow} />}
+      <SoundButton className="ta-help" />
       <button className="ta-help" onClick={() => setRules(true)} aria-label={t("Règles du jeu", "Game rules")}>?</button>
     </header>
   );

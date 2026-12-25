@@ -9,6 +9,9 @@ import { useLang } from "@/lib/i18n";
 import { mapById } from "@/lib/dogshepherd/maps";
 import { CONTEST, createGame, formatTime, step, TICK_RATE, TUNING, type DogKind, type Game, type Input, type InputLog, type Mode, type Tight } from "@/lib/dogshepherd/sim";
 import { drawScene, loadSprites, type Sprites } from "./render";
+import { SoundButton } from "@/components/Sound";
+import { listen, play } from "@/lib/sound/engine";
+import { dogCues, dogEnd } from "@/lib/sound/live";
 import { useHand } from "./hand";
 
 
@@ -50,7 +53,10 @@ export default function Play({ runId, seed, mapId, mode, dog, tight, onEnd, onQu
 
   // 3, 2, 1… puis la partie démarre (le chrono ne tourne qu'à partir de là)
   useEffect(() => {
-    if (!sprites || countdown <= 0 || portrait) return;
+    listen();
+    if (!sprites || portrait) return;
+    if (countdown <= 0) return;
+    play(["tick"]);
     const h = setTimeout(() => setCountdown((c) => c - 1), 700);
     return () => clearTimeout(h);
   }, [sprites, countdown, portrait]);
@@ -98,6 +104,7 @@ export default function Play({ runId, seed, mapId, mode, dog, tight, onEnd, onQu
   // boucle de jeu
   useEffect(() => {
     if (!sprites || countdown > 0) return;
+    play(["go"]);
     const cv = canvas.current!;
     const ctx = cv.getContext("2d")!;
     const g = createGame({ mapId, mode, seed, dogs: [dog], tight });
@@ -159,7 +166,9 @@ export default function Play({ runId, seed, mapId, mode, dog, tight, onEnd, onQu
           log.push([g.tick, inp.x, inp.y, inp.bark ? 1 : 0]);
           lastKey = key;
         }
-        for (const e of step(g, [inp]))
+        const ev = step(g, [inp]);
+        play(dogCues(ev), 250);
+        for (const e of ev)
           if (e.type === "gate") {
             const s = g.sheep.find((x) => x.id === e.sheep);
             if (s) pops.push({ x: s.x, y: s.y, t: g.tick });
@@ -187,6 +196,7 @@ export default function Play({ runId, seed, mapId, mode, dog, tight, onEnd, onQu
         ended = true;
         over.current = true;
         // laisse finir l'explosion ou la brebis qui rentre avant l'écran de fin
+        play([dogEnd(g.over, null)]);
         endTimer = setTimeout(() => onEnd({ log, game: g }), 700);
       }
     };
@@ -251,6 +261,7 @@ export default function Play({ runId, seed, mapId, mode, dog, tight, onEnd, onQu
         {hud.lost > 0 && <span className="ds-chip lost" title={t("Brebis perdues", "Sheep lost")}>💀 {hud.lost}</span>}
         {hud.wolves > 0 && <span className="ds-chip lost">🐺 {t("Loup !", "Wolf!")}</span>}
         <span className="ds-chip time" title={def.course ? t("Temps restant", "Time left") : undefined}>⏱ {hud.time}</span>
+        <SoundButton />
         <button className="btn ghost small" onClick={onQuit}>{t("Quitter", "Quit")}</button>
       </div>
       <div className="ds-stage" ref={wrap}>

@@ -81,7 +81,7 @@
 .ds-playing { max-width: none; height: 100dvh; padding: 8px 12px; display: flex; flex-direction: column; }
 .ds-play { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
 .ds-hud { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-.ds-hud .btn { margin-left: auto; }
+.ds-hud .btn { margin-left: auto; } .ds-hud .btn + .btn { margin-left: 0; }
 .ds-chip { padding: 6px 12px; border-radius: 999px; background: var(--glass); border: 1px solid var(--glass-line); font-weight: 800; font-size: 1.05rem; }
 .ds-chip.lost { border-color: var(--holly); color: #ffd0d6; }
 .ds-chip.time { font-variant-numeric: tabular-nums; }

@@ -7,7 +7,8 @@ import { Modal, RestartIn } from "@/components/common";
 import { fxText, HeroLine, FxIcons, Pic, Sprite, VeCard, VeilleursRules } from "@/components/veilleurs/Rules";
 import { BEASTS, cardOf, COURAGE, HERO_IDS, hasTrait, HEROES, kind, LEVELS, NIGHT_SHOW_MS, NIGHTS, PATHS, REFRESH, STEPS, TRAITS, type RoomView } from "@/lib/veilleurs/logic";
 import { changes, type Effect } from "@/lib/veilleurs/effects";
-import { playEffects, setSound, sleep, soundOn, wake } from "@/components/veilleurs/sound";
+import { SoundButton } from "@/components/Sound";
+import { playEffects } from "@/components/veilleurs/sound";
 import { useLang } from "@/lib/i18n";
 
 type Act = (b: Record<string, unknown>) => Promise<void>;
@@ -58,17 +59,6 @@ function useNightCard(fresh: RoomView) {
 function useEffects(room: RoomView, me: string) {
   const last = useRef(room), n = useRef(0);
   const [live, setLive] = useState<(Effect & { key: number })[]>([]);
-  const [sound, setOn] = useState(true);
-  useEffect(() => {
-    setOn(soundOn());
-    window.addEventListener("pointerdown", wake);
-    window.addEventListener("keydown", wake);
-    return () => {
-      window.removeEventListener("pointerdown", wake);
-      window.removeEventListener("keydown", wake);
-      sleep();
-    };
-  }, []);
   useEffect(() => {
     const list = changes(last.current, room, me);
     last.current = room;
@@ -79,11 +69,7 @@ function useEffects(room: RoomView, me: string) {
     // pas de nettoyage au rendu suivant : chaque effet va au bout de son animation
     setTimeout(() => setLive((l) => l.filter((e) => e.key > max || e.key <= max - fresh.length)), list.some((e) => e.k === "boss") ? 2400 : list.some((e) => e.k === "lamps" || e.k === "courage") ? 2000 : 1300);
   }, [room, me]);
-  const toggle = () => {
-    setSound(!sound);
-    setOn(!sound);
-  };
-  return { live, sound, toggle };
+  return live;
 }
 
 /** Place d'une créature sur son chemin, à `at` pas du village : la même pour les trois chemins. */
@@ -115,7 +101,7 @@ export function VeilleursTableApp({ room: fresh, act }: { room: RoomView; act: A
   const [tips, setTips] = useState(true);
   useEffect(() => { try { setTips(localStorage["lg:veilleurs:tips"] !== "0"); } catch {} }, []);
   const toggleTips = () => { setTips(!tips); try { localStorage["lg:veilleurs:tips"] = tips ? "0" : "1"; } catch {} };
-  const { live, sound, toggle } = useEffects(room, me.id);
+  const live = useEffects(room, me.id);
   const crown = useRef<HTMLSpanElement>(null);
   const left = useLeft(room.actBy, room.serverNow);
   const over = room.phase === "end", myTurn = room.current === me.id;
@@ -142,7 +128,7 @@ export function VeilleursTableApp({ room: fresh, act }: { room: RoomView; act: A
       <h1>{over ? t("Partie terminée", "Game over") : room.phase === "pick" ? t("Choisis ton héros", "Pick your hero") : myTurn ? t("À toi !", "Your turn!") : t(`${nm(room.current)} joue…`, `${nm(room.current)} is playing…`)}</h1>
       {left !== null && !over && (myTurn || room.phase === "pick") && <b className={`ve-left ${left <= 10 ? "low" : ""}`}>{left} s</b>}
       {room.phase === "play" && <button className={`ve-help ${tips ? "on" : "off"}`} aria-pressed={tips} onClick={toggleTips} aria-label={t("Conseils du jeu", "Game advice")}>💡</button>}
-      <button className={`ve-help ${sound ? "on" : "off"}`} aria-pressed={sound} onClick={toggle} aria-label={t("Sons", "Sounds")}>{sound ? "🔊" : "🔇"}</button>
+      <SoundButton className="ve-help" />
       <button className="ve-help" onClick={() => setPanel("log")} aria-label={t("Journal de la partie", "Game log")}>📖</button>
       <button className="ve-help" onClick={() => setPanel("rules")} aria-label={t("Règles du jeu", "Game rules")}>?</button>
     </header>

@@ -7,6 +7,7 @@
  */
 import Link from "next/link";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { SoundButton } from "@/components/Sound";
 import { Countdown, Modal } from "@/components/common";
 import AvatarView from "@/components/AvatarView";
 import { nameOf, rankOf, RummyRules } from "@/components/rummy/Cards";
@@ -496,6 +497,7 @@ export function RummyTableApp({ room, act }: { room: RoomView; act: Act }) {
         <Link href="/rummy" className="rm-back" aria-label={t("Retour aux tables", "Back to tables")}>‹</Link>
         <h1>{roundName(room.round, lang)}</h1>
         <button className="rm-pill" onClick={() => setModal("scores")} title={t("Voir les scores", "See the scores")}>{room.round}/{room.rounds}</button>
+        <SoundButton className="rm-round" />
         <button className="rm-round" onClick={() => setModal("rules")} aria-label={t("Règles", "Rules")}>?</button>
       </header>
 

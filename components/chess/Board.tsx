@@ -10,6 +10,7 @@ import Material from "./Material";
 import ScreenSide from "./ScreenSide";
 import { material } from "@/lib/chess/material";
 import { withoutSurname as short } from "@/lib/firstName";
+import { SoundButton } from "@/components/Sound";
 import { fmt, useClock, type Time } from "./useClock";
 import { KINDS, type Kind } from "@/lib/chess/review";
 import { useLang } from "@/lib/i18n";
@@ -119,6 +120,7 @@ export default function Board({room, act, screen, replay, onReview, mark}: {room
     </div>;
   }
   const table = <section className={"ch-table" + (screen ? " ch-screen" : "")}>
+    {room.me && act && !screen && !replay && <SoundButton className="ch-sound" />}
     <div className="ch-status" role="status">{room.phase === "end" ? (winner ? short(winner.name) + " gagne · " : "Partie nulle · ") + room.reason :
       busy ? "Coup en cours…" : (checked ? "Échec ! " : "") + (mine ? "À toi de jouer" : thinking ? "Le robot réfléchit…" : "Au tour de " + short(active?.name ?? ""))}</div>
     {/* score en direct : valeur des pièces de chaque camp (sur l'écran de classe, les pièces prises sont dans les panneaux) */}

@@ -72,3 +72,5 @@
 .kt-room{max-width:760px;margin:14px auto;text-align:left}.kt-room h2{margin:0}
 .kt-check{display:flex;gap:10px;align-items:center;justify-content:center;font-weight:800;cursor:pointer}.kt-check input{width:22px;height:22px}
 .kt-foot{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;align-items:center;margin:14px 0}
+
+.kt-sound{right:64px}@media (max-width:640px){.kt-sound{display:none}}

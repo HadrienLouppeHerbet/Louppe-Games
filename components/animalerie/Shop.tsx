@@ -4,6 +4,9 @@ import { useEffect, useRef, useState } from "react";
 import type { Session } from "@/lib/client";
 import { useLang } from "@/lib/i18n";
 import { awayGain, buyUp, fromSave, has, newGame, openPads, progress, short, step, toSave, UP_MAX, upCost, UPS, type Game, type Save, type Up } from "@/lib/animalerie/game";
+import { SoundButton } from "@/components/Sound";
+import { listen, play } from "@/lib/sound/engine";
+import { shopCues } from "@/lib/sound/live";
 import { writeSave } from "./store";
 import { createView, YAW } from "./view";
 
@@ -47,6 +50,7 @@ export default function Shop({ save, slot, session, onQuit }: { save: Save | nul
         const move = { x: sx * Math.cos(YAW) + sz * Math.sin(YAW), z: -sx * Math.sin(YAW) + sz * Math.cos(YAW) };
         for (rest += dt; rest >= DT; rest -= DT) step(g, DT, move);
       }
+      play(shopCues(g.events), 90); // avant l'affichage, qui vide la liste
       view.draw(now);
       if (now - shown > 100) {
         shown = now; const h = view.help();
@@ -55,6 +59,7 @@ export default function Shop({ save, slot, session, onQuit }: { save: Save | nul
       // dans ce navigateur toutes les 5 s ; sur le serveur toutes les 30 s et à chaque nouveauté
       if (g.built.length !== built) { built = g.built.length; store(true); } else if (now - sent > 30000) store(true); else if (now - kept > 5000) store(false);
     };
+    listen();
     store(true);
     raf = requestAnimationFrame(frame);
     const hide = () => { if (document.hidden) { store(true); setPanel((p) => p ?? "pause"); } }, leave = () => { store(true); };
@@ -84,6 +89,7 @@ export default function Shop({ save, slot, session, onQuit }: { save: Save | nul
       {hud && <>
         <div className="an-money"><i />{short(hud.money, en)}</div>
         <div className="an-prog" title={t("Avancement de la boutique", "Shop progress")}><em style={{ width: `${hud.progress}%` }} /><span>{hud.progress} %</span></div>
+        <SoundButton className="an-pause an-sound" />
         <button className="an-pause" aria-label="Pause" onClick={(e) => { e.currentTarget.blur(); setPanel("pause"); }}>⏸</button>
         <button className={"an-ups" + (can ? " on" : "")} onClick={(e) => { e.currentTarget.blur(); setPanel("ups"); }}>⬆ {t("Améliorer", "Upgrade")}</button>
         {hud.tip && !panel && <div className="an-tip">{hud.tip}</div>}

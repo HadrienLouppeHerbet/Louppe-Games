@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import AvatarView from "@/components/AvatarView";
 import Confetti from "@/components/Confetti";
 import { Modal, RestartIn } from "@/components/common";
+import { SoundButton } from "@/components/Sound";
 import { AlpageBoard, COLORS, type Mode } from "@/components/alpage/Board";
 import { DiceRoll, useRoll } from "@/components/alpage/Dice";
 import { useMapZoom } from "@/components/alpage/zoom";
@@ -107,6 +108,7 @@ export function AlpageTableApp({ room, act }: { room: RoomView; act: Act }) {
       <Link className="al-back" href="/alpage" aria-label={t("Retour aux tables", "Back to tables")}>‹</Link>
       <h1>{room.phase === "end" ? t("Partie terminée", "Game over") : room.turn === 0 ? t("Mise en place", "Setup") : myTurn ? t("À toi !", "Your turn!") : t(`Tour de ${short(cur)}`, `${short(cur)}'s turn`)}</h1>
       {room.phase !== "end" && gameLeft !== null && <span className="al-clock" title={t("Temps restant de la partie", "Time left in the game")}>⏱ {mmss(gameLeft)}</span>}
+      <SoundButton className="al-help" />
       <button className="al-help" onClick={() => setPanel("log")} aria-label={t("Journal de la partie", "Game log")}>📖</button>
       <button className="al-help" onClick={() => setPanel("rules")} aria-label={t("Règles du jeu", "Game rules")}>?</button>
     </header>

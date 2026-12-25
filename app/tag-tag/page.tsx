@@ -10,6 +10,9 @@ import { motion } from "@/lib/tagtag/motion";
 import { DEFAULT_MAP, mapById, playableMaps } from "@/lib/tagtag/maps";
 import { POINTS_PER_ROUND, PTS_PER_SECOND, SEEN_BONUS, VISION } from "@/lib/tagtag/rules";
 import { coefOf } from "@/lib/gameCoef";
+import { SoundButton } from "@/components/Sound";
+import { listen, play } from "@/lib/sound/engine";
+import { tagCues } from "@/lib/sound/live";
 import { renderer } from "./draw";
 import { CAT_PORTRAIT, portrait, saveModel, savedModel } from "./persos";
 import { mfrRenderer, zoneRenderer } from "./drawMfr";
@@ -108,6 +111,12 @@ export default function Tag() {
       socket.current?.close();
     };
   }, []);
+  const heard = useRef<Frame | null>(null);
+  useEffect(listen, []);
+  useEffect(() => {
+    if (heard.current && state && heard.current.room.code === state.room.code) play(tagCues(heard.current, state));
+    heard.current = state;
+  }, [state]);
   const r = state?.room,
     me = state?.me,
     host = !r?.teacher && r?.players[0]?.n === me;
@@ -477,6 +486,7 @@ function Arena({ frame, send, message }: { frame: Frame; send: (m: object) => vo
           >
             ×
           </button>
+          <SoundButton className="ttSound" />
           <b>
             {t("Manche", "Round")} {r.round}/{r.rounds}
           </b>

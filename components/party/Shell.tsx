@@ -8,6 +8,7 @@ import { Lobby, Modal, RulesButton, useGameRoom } from "@/components/common";
 import Confetti from "@/components/Confetti";
 import { amHost, HostBar, type HostButton } from "@/components/HostRoom";
 import RoomChat from "@/components/RoomChat";
+import { SoundButton } from "@/components/Sound";
 import StudentBar from "@/components/StudentBar";
 import type { AvatarConfig } from "@/lib/avatar/avatar";
 import { api, POLL, usePoll, useSession } from "@/lib/client";
@@ -96,6 +97,7 @@ export function PartyRoom<V extends PartyV>({ slug, min, rules, quick, buttons, 
           <Link className="pt-back" href={`/${slug}`} aria-label={t("Retour", "Back")}>‹</Link>
           <h1>{lang === "fr" ? game.name : game.en.name}<small>{info(room)}</small></h1>
           <Clock room={room} />
+          <SoundButton className="pt-ico" />
           <button className="pt-ico" onClick={() => setHelp(true)} aria-label={t("Règles", "Rules")}>?</button>
           <button className="pt-ico" onClick={() => setHost(true)} aria-label={boss ? t("Gérer la salle", "Manage the room") : t("Quitter", "Leave")}>{boss ? "⚙" : "🚪"}</button>
         </header>

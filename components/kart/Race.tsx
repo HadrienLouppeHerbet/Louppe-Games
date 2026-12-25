@@ -10,6 +10,9 @@ import { botInput, DT, ranking, step, type Input, type ItemId, type VehicleId } 
 import { NetRace } from "@/lib/kart/live/client";
 import type { KartLive } from "@/lib/kart/live/useKartLive";
 import type { TrackDef } from "@/lib/kart/track";
+import { SoundButton } from "@/components/Sound";
+import { createMotor, listen, play } from "@/lib/sound/engine";
+import { kartCues, kartMark } from "@/lib/sound/live";
 import { COLORS, createView } from "./view";
 
 export const clock = (s: number) => `${Math.floor(s / 60)}:${(s % 60).toFixed(2).padStart(5, "0")}`;
@@ -69,7 +72,9 @@ export default function Race({ car, level, circuit, onQuit, live }: { car: Vehic
     if (process.env.NODE_ENV !== "production") (window as unknown as { __kart: unknown }).__kart = { race, net, keys: keys.current, view, bot: () => botInput(race, me) };
     const xs = track.samples.map((s) => s.x), zs = track.samples.map((s) => s.z), x0 = Math.min(...xs), z0 = Math.min(...zs), size = Math.max(Math.max(...xs) - x0, Math.max(...zs) - z0) + 30;
     if (net) { live!.onSnap.current = (b) => net.snap(b); live!.send({ t: "ready" }); }
-    let raf = 0, last = 0, rest = 0, shown = 0, wrong = 0;
+    let raf = 0, last = 0, rest = 0, shown = 0, wrong = 0, heard = kartMark(race.time, me);
+    listen();
+    const motor = createMotor();
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame);
       const dt = Math.min(0.1, (now - last) / 1000 || 0); last = now;
@@ -87,6 +92,10 @@ export default function Race({ car, level, circuit, onQuit, live }: { car: Vehic
         }
       }
       view.draw(now);
+      const mark = kartMark(race.time, me);
+      if (!net || net.now) play(kartCues(heard, mark, ranking(race).indexOf(me) + 1), 350);
+      heard = mark;
+      motor.set(me.speed / 35, !!me.drift && me.y === 0, !paused.current && me.finish === null && (!net || net.now > 0));
       if (needle.current) needle.current.style.width = `${Math.min(100, (Math.abs(me.speed) / 35) * 100)}%`;
       if (now - shown < 90) return;
       shown = now;
@@ -106,7 +115,7 @@ export default function Race({ car, level, circuit, onQuit, live }: { car: Vehic
       for (const k of race.karts) { c.beginPath(); c.arc(px(k.x), pz(k.z), k === me ? 11 : 7, 0, 7); c.fillStyle = css(COLORS[k.id]); c.fill(); c.lineWidth = 3; c.strokeStyle = k === me ? "#111" : "#fff"; c.stroke(); }
     };
     raf = requestAnimationFrame(frame);
-    return () => { cancelAnimationFrame(raf); if (live) live.onSnap.current = null; view.dispose(); };
+    return () => { cancelAnimationFrame(raf); motor.stop(); if (live) live.onSnap.current = null; view.dispose(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [run, begin]);
 
@@ -133,6 +142,7 @@ export default function Race({ car, level, circuit, onQuit, live }: { car: Vehic
       <div className="kt-info"><b>{t("Tour", "Lap")} {hud.lap}/{circuit.laps}</b><span>{clock(hud.time)}</span></div>
       <canvas ref={map} className="kt-map" width={220} height={220} />
       <div className="kt-speed"><b>{hud.speed}</b> km/h<i><em ref={needle} /></i></div>
+      <SoundButton className="kt-pause kt-sound" />
       <button className="kt-pause" aria-label="Pause" onClick={(e) => { e.currentTarget.blur(); setPause(true); }}>⏸</button>
       {!done && <button key={"i" + hud.item} className={"kt-item" + (hud.item ? " on" : "")} aria-label={hud.item ? ITEMS[hud.item].name[lang === "en" ? 1 : 0] : t("Pas de bonus", "No item")} {...hold("use", false)}>
         {hud.item && <img src={`/kart/${hud.item}.webp`} alt="" draggable={false} />}{hud.item && <small>{ITEMS[hud.item].name[lang === "en" ? 1 : 0]}{!coarse && <kbd>{t("Entrée", "Enter")}</kbd>}</small>}</button>}
@@ -144,9 +154,9 @@ export default function Race({ car, level, circuit, onQuit, live }: { car: Vehic
         <div><button className="small" {...hold("down")}>{t("Frein", "Brake")}</button><button className="drift" {...hold("drift")}>{t("Dérape", "Drift")}</button></div>
       </div>}
       {pause && live && !done && <div className="kt-panel"><h2>{t("La course continue !", "The race goes on!")}</h2>
-        <button className="btn" onClick={() => setPause(false)}>▶ {t("Reprendre", "Back to the race")}</button><button className="btn ghost" onClick={onQuit}>{t("Abandonner et quitter", "Give up and leave")}</button></div>}
+        <button className="btn" onClick={() => setPause(false)}>▶ {t("Reprendre", "Back to the race")}</button><SoundButton className="btn ghost" label /><button className="btn ghost" onClick={onQuit}>{t("Abandonner et quitter", "Give up and leave")}</button></div>}
       {pause && !live && !done && <div className="kt-panel"><h2>Pause</h2>
-        <button className="btn" onClick={() => setPause(false)}>▶ {t("Continuer", "Resume")}</button><button className="btn ghost" onClick={again}>{t("Recommencer", "Restart")}</button><button className="btn ghost" onClick={onQuit}>{t("Menu", "Menu")}</button></div>}
+        <button className="btn" onClick={() => setPause(false)}>▶ {t("Continuer", "Resume")}</button><SoundButton className="btn ghost" label /><button className="btn ghost" onClick={again}>{t("Recommencer", "Restart")}</button><button className="btn ghost" onClick={onQuit}>{t("Menu", "Menu")}</button></div>}
       {done && <div className="kt-panel"><h2>{place === 1 ? t("🏆 Victoire !", "🏆 You win!") : t(`Arrivée : ${place}${nth}`, `Finished ${place}${nth}`)}</h2>
         <ol>{(live?.result?.map((r) => ({ id: r.kart, name: r.name, time: r.time === null ? null : r.time / 100, me: begin?.riders[r.kart].id === live.you!.id })) ?? done).map((d) => <li key={d.id} className={d.me ? "me" : ""}><span>{d.name}</span><span>{d.time === null ? "…" : clock(d.time)}</span></li>)}</ol>
         {typeof kept === "string" ? <p className="kt-saved small">{kept}</p> : kept && (kept.helped

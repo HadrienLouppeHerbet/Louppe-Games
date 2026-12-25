@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import AvatarView from "@/components/AvatarView";
 import Confetti from "@/components/Confetti";
 import { Modal, RestartIn } from "@/components/common";
+import { SoundButton } from "@/components/Sound";
 import { SillonCard, SillonsRules } from "@/components/sillons/Cards";
 import { familyOf, NAMES, PTS, type Kind, type RoomView } from "@/lib/sillons/logic";
 import { useLang } from "@/lib/i18n";
@@ -68,6 +69,7 @@ export function SillonsTableApp({ room, act }: { room: RoomView; act: Act }) {
     <header className="si-top">
       <Link className="si-back" href="/sillons" aria-label={t("Retour aux tables", "Back to tables")}>‹</Link>
       <h1>{over ? t("Course terminée", "Race over") : t(`Arrivée à ${room.goal}`, `Finish at ${room.goal}`)}</h1>
+      <SoundButton className="si-help" />
       <button className="si-help" onClick={() => setPanel("log")} aria-label={t("Journal de la partie", "Game log")}>📖</button>
       <button className="si-help" onClick={() => setPanel("rules")} aria-label={t("Règles du jeu", "Game rules")}>?</button>
     </header>

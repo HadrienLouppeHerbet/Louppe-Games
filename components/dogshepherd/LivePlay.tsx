@@ -14,6 +14,9 @@ import { applySnapshot, SNAP_EVERY, type LiveRoom, type LiveSnap, type LiveStart
 import type { Live } from "@/lib/dogshepherd/live/useLive";
 import { createGame, DUEL, formatTime, keepDogOut, TICK_RATE, TUNING, type Game } from "@/lib/dogshepherd/sim";
 import { drawScene, loadSprites, PLAYER_COLORS, TEAM_COLORS, type Sprites } from "./render";
+import { SoundButton } from "@/components/Sound";
+import { listen, play } from "@/lib/sound/engine";
+import { dogCues, dogEnd } from "@/lib/sound/live";
 import { useHand } from "./hand";
 
 /** part de la largeur de la carte visible à l'écran (zoom ×1,8) */
@@ -84,6 +87,8 @@ export default function LivePlay({ live, start, room, you, onQuit }: { live: Liv
   // boucle d'affichage
   useEffect(() => {
     if (!sprites) return;
+    listen();
+    play(["go"]);
     const cv = canvas.current!, mc = mini.current!;
     const ctx = cv.getContext("2d")!, mctx = mc.getContext("2d")!;
     const g: Game = createGame({ mapId: start.map, mode: start.mode, seed: start.seed, dogs: start.dogs, teams: start.teams });
@@ -92,6 +97,7 @@ export default function LivePlay({ live, start, room, you, onQuit }: { live: Liv
     let barkCd = 0;
     const take = (s: LiveSnap) => {
       applySnapshot(g, s);
+      play(dogCues(s.ev), 250);
       const myId = g.dogs[me]?.id;
       if (s.ev.some((e) => e.type === "bark" && e.dog === myId)) barkCd = TUNING.barkCooldown;
       snapAt = performance.now();
@@ -278,8 +284,14 @@ export default function LivePlay({ live, start, room, you, onQuit }: { live: Liv
     setJoy(null);
   };
 
-  if (err) return <div className="error">{err}</div>;
   const over = live.over;
+  useEffect(() => {
+    if (over) play([dogEnd(over, duel ? start.teams[me] : null)]);
+    // une seule fois par partie
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [over]);
+
+  if (err) return <div className="error">{err}</div>;
   const myTeam = start.teams[me] ?? 0;
   const host = room.players.find((p) => p.host)?.id === you;
   const offline = room.players.filter((p) => !p.online);
@@ -302,6 +314,7 @@ export default function LivePlay({ live, start, room, you, onQuit }: { live: Liv
         <span className="ds-chip time" title={duel ? t("Temps restant", "Time left") : undefined}>⏱ {hud.time}</span>
         {live.status !== "open" && <span className="ds-chip lost pulse">📡 {t("Reconnexion…", "Reconnecting…")}</span>}
         {offline.length > 0 && <span className="ds-chip lost">🔌 {offline.map((p) => p.name.split(" ")[0]).join(", ")}</span>}
+        <SoundButton />
         <button className="btn ghost small" onClick={onQuit}>{t("Quitter", "Quit")}</button>
       </div>
       <div className="ds-stage ds-live-stage" ref={wrap}>

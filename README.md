@@ -41,6 +41,13 @@ Rural Empire : durée des étapes. L'Imposteur et Loup-Garou avancent avec l'hô
 | 🏁 Grand Prix de la ferme | Course | seul contre 5 robots | ~2 min 30 |
 | 🐈 Tag-Tag | Poursuite | 2 et plus, ou robots | ~4 min (3 manches de 60 s) |
 
+### 🔊 Les sons (tous les jeux)
+
+- Bruitages fabriqués par le navigateur : aucun fichier, aucune musique existante (`lib/sound/engine.ts`).
+- Bouton 🔊 / 🔇 dans chaque jeu ; un seul réglage pour tout le site, gardé sur l'appareil (`components/Sound.tsx`).
+- Jeux à salles : `lib/sound/cues.ts` compare deux états de la salle et choisit les sons. Un son ne doit jamais trahir un secret (rôle, imposteur…) : c'est testé (`tests/sound.test.ts`).
+- Jeux d'action : `lib/sound/live.ts`. L'écran de classe reste muet.
+
 ### 🕵️ L'Imposteur
 - Tout le monde reçoit le même mot anglais, **sauf l'imposteur**.
 - Chacun son tour, on donne un indice en anglais (sans dire le mot).
@@ -116,7 +123,7 @@ Le formateur peut le remplacer.
 - Coin du feu : laisser une carte à un camarade, une fois par tour. À 0 courage : une lanterne s'éteint. 6 héros, chacun son pouvoir.
 - 3 niveaux (nuit douce, longue nuit, nuit noire), force des créatures réglée selon le nombre de joueurs sur des parties de robots.
 - Images : `node scripts/veilleurs-images.cjs` (sources ChatGPT dans `asets/veilleurs/`).
-- Sons et animations : `lib/veilleurs/effects.ts` compare deux états de la partie ; bruitages fabriqués par le navigateur (`components/veilleurs/sound.ts`), bouton 🔊 en haut.
+- Sons et animations : `lib/veilleurs/effects.ts` compare deux états de la partie ; bruitages communs à tous les jeux (`lib/sound/engine.ts`).
 - Plateau : `public/veilleurs/val.webp` ; créatures animées : `public/veilleurs/anim/` (3 lignes de 5 images : attente, éblouie, disparition), découpées par `scripts/veilleurs-images.cjs`.
 
 ### 🚜 Mille Sillons

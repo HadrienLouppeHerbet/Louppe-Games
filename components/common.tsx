@@ -13,6 +13,7 @@ import type { AvatarConfig } from "@/lib/avatar/avatar";
 import { CATEGORIES, LAST_CAT, PLAYED_GAMES as GAMES } from "@/lib/games";
 import TeacherPanel from "@/components/TeacherPanel";
 import { HostCreate } from "@/components/HostRoom";
+import { useGameSounds } from "@/components/Sound";
 
 /** Nombre de places à partir duquel une salle est « sans limite » (L'Imposteur, NO_LIMIT). */
 const NO_LIMIT = 99;
@@ -263,6 +264,7 @@ export function useGameRoom<V extends { me: unknown }>(slug: string, id: string,
   const url = `/api/${slug}/rooms/${id}` + (creds ? `?pid=${creds.pid}&token=${creds.token}` : "");
   const [ms, setMs] = useState(POLL.play);
   const poll = usePoll(creds === undefined ? null : () => api<{ room: V }>(url).then((d) => d.room), ms);
+  useGameSounds(slug, poll.data);
   const phase = (poll.data as { phase?: unknown } | null)?.phase;
   const hurry = !!poll.data && !!quick?.(poll.data);
   useEffect(() => setMs(hurry ? POLL.bot : roomPollMs(phase)), [phase, hurry]);

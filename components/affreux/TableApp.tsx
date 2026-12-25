@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import AvatarView from "@/components/AvatarView";
 import Confetti from "@/components/Confetti";
 import { Modal, RestartIn } from "@/components/common";
+import { SoundButton } from "@/components/Sound";
 import { AffreuxCard, AffreuxRules, Goal, PestHelp, Pic, picOf, SHORT, SlotIcon, SLOTS } from "@/components/affreux/Cards";
 import { inPlace, tell, toPlace, type Line } from "@/components/affreux/events";
 import { BROOM, cardOf, CONTROL, covered, DATA, hunters, kind, LIGHT, VILLAINS, type Event, type Hint, type Player as Raw, type RoomView, type VillainId } from "@/lib/affreux/logic";
@@ -81,6 +82,7 @@ export function AffreuxTableApp({ room, act }: { room: RoomView; act: Act }) {
       <Link className="af-back" href="/affreux" aria-label={t("Retour aux tables", "Back to tables")}>‹</Link>
       <h1>{over ? t("Partie terminée", "Game over") : room.phase === "pick" ? t("Choisis ton affreux", "Pick your villain") : myTurn ? t("À toi de jouer !", "Your turn!") : t(`${nm(room.current)} joue…`, `${nm(room.current)} is playing…`)}</h1>
       {room.phase === "play" && <button className={`af-help tip ${tips ? "on" : ""}`} aria-pressed={tips} onClick={toggleTips} aria-label={t("Conseils du jeu", "Game advice")}>💡</button>}
+      <SoundButton className="af-help" />
       <button className="af-help" onClick={() => setPanel("log")} aria-label={t("Journal de la partie", "Game log")}>📖</button>
       <button className="af-help" onClick={() => setPanel("rules")} aria-label={t("Règles du jeu", "Game rules")}>?</button>
     </header>

@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import AvatarView from "@/components/AvatarView";
 import Confetti from "@/components/Confetti";
 import { Modal, RestartIn } from "@/components/common";
+import { SoundButton } from "@/components/Sound";
 import { PlayingCard, PresidentRules, titleAt, TITLES } from "@/components/president/Cards";
 import { valueOf, VALUES, VALUES_EN, type RoomView } from "@/lib/president/logic";
 import { useLang } from "@/lib/i18n";
@@ -67,6 +68,7 @@ export function PresidentTableApp({ room, act }: { room: RoomView; act: Act }) {
     <header className="pr-top">
       <Link className="pr-back" href="/president" aria-label={t("Retour aux tables", "Back to tables")}>‹</Link>
       <h1>{over ? t("Partie terminée", "Game over") : t(`Manche ${room.round} sur ${room.rounds}`, `Round ${room.round} of ${room.rounds}`)}</h1>
+      <SoundButton className="pr-help" />
       <button className="pr-help" onClick={() => setPanel("log")} aria-label={t("Journal de la partie", "Game log")}>📖</button>
       <button className="pr-help" onClick={() => setPanel("rules")} aria-label={t("Règles du jeu", "Game rules")}>?</button>
     </header>

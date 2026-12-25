@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { SoundButton, useGameSounds } from "@/components/Sound";
 import StudentBar from "@/components/StudentBar";
 import { Lobby, RestartIn } from "@/components/common";
 import { HostBar } from "@/components/HostRoom";
@@ -23,6 +24,8 @@ export default function WerewolfGame() {
 
   const url = `/api/werewolf/rooms/${id}` + (creds ? `?pid=${creds.pid}&token=${creds.token}` : "");
   const { data: room, error, setData } = usePoll(creds === undefined ? null : () => api<{ room: RoomView }>(url).then((d) => d.room), POLL.play);
+
+  useGameSounds("werewolf", room);
 
   // identifiants plus valables (retiré de la salle…)
   useEffect(() => {
@@ -56,7 +59,10 @@ export default function WerewolfGame() {
           <>
             <div className="row between">
               <h1 style={{ margin: 0, fontSize: "clamp(2rem, 6vw, 3rem)" }}>{room.name}</h1>
+              <div className="row">
               {room.isGm ? <span className="badge gold">🎩 {t("Maître du jeu", "Game master")}</span> : room.gmName ? <span className="badge">{t("MJ", "GM")} : {room.gmName}</span> : null}
+              {(room.me || room.isGm) && <SoundButton />}
+              </div>
             </div>
             <RoomChat game="werewolf" room={room} act={act} />
             <HostBar slug="werewolf" room={room} session={session} act={act} minPlayers={5} />
