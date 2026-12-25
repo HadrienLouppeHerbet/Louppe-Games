@@ -33,6 +33,7 @@ Rural Empire : durée des étapes. L'Imposteur et Loup-Garou avancent avec l'hô
 | 🎩 Président | Stratégie | 3 à 7, robots possibles, ou seul contre 3 robots | ~4 min par manche (3, 5 ou 8) |
 | 🚜 Mille Sillons | Stratégie | 2 à 6, robots possibles, ou seul contre 2 robots | ~15 min (estimé) |
 | 😈 Les Affreux | Stratégie | 2 ou 3, robots possibles, ou seul contre 1 ou 2 robots | ~20 min (estimé) |
+| 🏮 Les Veilleurs du Val | Coopération | 2 à 4, robots possibles, ou seul avec 1 à 3 robots | 25 à 40 min (estimé) |
 | 🏔️ Terres d'Alpage | Stratégie | 2 à 4, robots possibles, ou seul contre 2 robots | 45 min à 1 h (limite réglable) |
 | 🚜 Rural Empire | Histoire-Géo | 2 à 30, en équipes | ~9 min par année : 75 min pour 8 ans |
 | ♟️ Échecs | Stratégie | 2, ou seul contre un robot | 10 à 30 min |
@@ -107,6 +108,14 @@ Le formateur peut le remplacer.
 - Équilibre réglé sur 5 400 parties de robots, toutes les rencontres : à 3, chaque méchant gagne 28 à 38 % des parties ; à 2, 42 à 70 % (la comtesse est la plus forte en duel) ; environ 17 tours par joueur.
 - Aide au joueur : but en 3 lignes au début, étapes du tour, conseil 💡 (`hintFor` : le coup qu’un robot jouerait), écran qui suit le joueur actif, résumé « Pendant ce temps… » (`feed`), « Passer » contre des robots seuls (`skipBots`).
 - Images : `node scripts/affreux-images.cjs` (sources ChatGPT dans `asets/affreux/`).
+
+### 🏮 Les Veilleurs du Val
+- Coopératif : toute la table gagne ou perd ensemble. Jeu de construction de paquet, univers et règles à nous (`lib/veilleurs/data.ts`).
+- Des créatures de brume descendent 3 chemins vers le village. Arrivées, elles éteignent des lanternes puis repartent au bout du chemin. Plus de lanterne = perdu ; toutes dispersées, Grande Brume comprise = gagné.
+- À son tour : une carte Nuit, puis on joue ses 5 cartes. Les noisettes achètent au marché, la lumière disperse les créatures. Tout est défaussé à la fin du tour.
+- Coin du feu : laisser une carte à un camarade, une fois par tour. À 0 courage : une lanterne s'éteint. 6 héros, chacun son pouvoir.
+- 3 niveaux (nuit douce, longue nuit, nuit noire), force des créatures réglée selon le nombre de joueurs sur des parties de robots.
+- Images : `node scripts/veilleurs-images.cjs` (sources ChatGPT dans `asets/veilleurs/`).
 
 ### 🚜 Mille Sillons
 - Course de tracteurs à 106 cartes : distances, attaques, réparations, 4 atouts. 6 cartes en main, on en pioche une, on en joue ou on en jette une.

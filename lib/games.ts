@@ -187,6 +187,23 @@ export const GAMES: GameInfo[] = [
     },
   },
   {
+    slug: "veilleurs",
+    category: "plateau", players: [2, 4], alone: true,
+    name: "Les Veilleurs du Val",
+    subject: "Coopération",
+    description:
+      "Tous ensemble contre la brume ! Choisis ton héros, améliore ton paquet de cartes, aide tes camarades et disperse les créatures avant que les lanternes du village s'éteignent.",
+    short: "Tous ensemble, protégez les lanternes du village !",
+    emoji: "🏮",
+    image: "/games/veilleurs.webp",
+    en: {
+      name: "Watchers of the Vale",
+      subject: "Teamwork",
+      description: "All together against the mist! Pick your hero, improve your deck of cards, help your teammates and dispel the creatures before the village lanterns go out.",
+      short: "All together, protect the village lanterns!",
+    },
+  },
+  {
     slug: "tarot",
     category: "cartes", players: [2, 7], alone: true,
     name: "Tarot africain",

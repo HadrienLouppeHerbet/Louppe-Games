@@ -1,0 +1,94 @@
+/* Les Veilleurs du Val : écran du joueur (components/veilleurs/TableApp.tsx). Plein écran, sans défilement. */
+.ve-app {
+  --gold: #ffcf5c; --cream: #fff7e6; --ink: #1b2238; --panel: rgba(14, 21, 44, .88); --card: 64px;
+  position: fixed; inset: 0; z-index: 40; height: 100dvh; display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto auto auto; overflow: hidden; color: #fff; background: #17224a;
+  font-family: var(--font-nunito), system-ui, sans-serif; touch-action: manipulation;
+}
+.ve-app.plain { display: flex; flex-direction: column; }
+.ve-app > :not(.ve-scene) { position: relative; } .ve-app > .modal { position: fixed; }
+.ve-scene { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ve-app button { font-family: inherit; } .ve-app p { margin: 0; }
+body:has(.ve-app) { overflow: hidden; }
+body:has(.ve-app) .chat-fab { top: calc(6px + env(safe-area-inset-top, 0px)); bottom: auto; right: 10px; width: 40px; height: 40px; font-size: 1.1rem; border-width: 2px; }
+body:has(.ve-app) .chat-panel { top: calc(58px + env(safe-area-inset-top, 0px)); bottom: auto; right: 10px; }
+.ve-top { display: flex; align-items: center; gap: 7px; min-height: 48px; padding: env(safe-area-inset-top, 0px) 58px 0 8px; background: var(--cream); color: var(--ink); }
+.ve-top.mine { background: var(--gold); }
+.ve-top h1 { flex: 1; min-width: 0; margin: 0; font: 800 clamp(1rem, 4.4vw, 1.3rem) var(--font-nunito), system-ui, sans-serif; color: var(--ink); text-shadow: none; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ve-back { font-size: 1.9rem; line-height: 1; padding: 4px 8px; color: var(--ink); text-decoration: none; }
+.ve-left { font-variant-numeric: tabular-nums; white-space: nowrap; } .ve-left.low { color: #b3261e; }
+.ve-help { flex: none; width: 36px; height: 36px; border-radius: 50%; border: 2px solid var(--ink); background: transparent; color: var(--ink); font-size: 1rem; font-weight: 800; cursor: pointer; } .ve-help.on { background: #fff; } .ve-help.off { opacity: .45; }
+
+.ve-players { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 5px; padding: 5px 6px; width: min(1100px, 100%); margin: 0 auto; box-sizing: border-box; }
+.ve-players button { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 3px 5px; border: 2.5px solid transparent; border-radius: 12px; background: var(--panel); color: #fff; text-align: left; cursor: pointer; } .ve-players .turn { border-color: var(--gold); }
+.ve-players button > span:last-child { min-width: 0; } .ve-players b, .ve-players small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .ve-players b { font-size: .84rem; } .ve-players small { font-size: .74rem; font-weight: 700; } .ve-players .low { color: #ffb4ab; }
+.ve-face { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; font-size: 1.25rem; }
+
+/* le val : village à gauche, 3 chemins */
+.ve-val { min-height: 0; display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 6px; padding: 0 6px; width: min(1100px, 100%); margin: 0 auto; box-sizing: border-box; }
+.ve-village { min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border-radius: 14px; background: var(--panel); overflow: hidden; } .ve-houses { font-size: 2.1rem; line-height: 1; } .ve-village small { font-weight: 800; }
+.ve-lamps { display: grid; grid-template-columns: repeat(2, 1fr); font-size: 1.15rem; line-height: 1.25; } .ve-lamps i { font-style: normal; filter: drop-shadow(0 0 5px #ffb52e); transition: filter .5s, opacity .5s; } .ve-lamps .out { filter: grayscale(1); opacity: .3; }
+.ve-paths { min-height: 0; display: grid; grid-template-rows: repeat(3, minmax(0, 1fr)); gap: 5px; }
+.ve-path { position: relative; min-height: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(104px, 1.7fr); align-items: center; padding: 0 6px 0 0; border: 2.5px solid #ffffff22; border-radius: 14px; background: linear-gradient(90deg, #6b5a3ccc, #39415fcc 60%, #232c4fcc); color: #fff; cursor: pointer; overflow: hidden; }
+.ve-path.near { border-color: #ff8a7a; } .ve-path.can { border-color: var(--gold); animation: ve-pulse 1.2s infinite; } .ve-path.tip { border-color: #7be495; }
+.ve-cell { display: grid; place-items: center; } .ve-cell i { font-style: normal; opacity: .5; font-size: 1.4rem; }
+.ve-foe { font-size: clamp(1.7rem, 5.4vh, 3rem); line-height: 1; filter: drop-shadow(0 0 7px #cfd8ffaa); animation: ve-in .4s ease-out; } .ve-foe.boss { font-size: clamp(2.2rem, 7vh, 4rem); }
+.ve-info { min-width: 0; display: flex; flex-direction: column; gap: 2px; text-align: left; } .ve-info b { font-size: .78rem; line-height: 1.1; } .ve-info small { font-size: .74rem; }
+.ve-hp { position: relative; height: 15px; border-radius: 8px; background: #0008; overflow: hidden; } .ve-hp i { position: absolute; inset: 0 auto 0 0; background: #c0453a; transition: width .4s; } .ve-hp em { position: relative; display: block; font: 800 .72rem/15px var(--font-nunito), system-ui, sans-serif; text-align: center; }
+.ve-night { justify-self: center; margin: 5px 6px 0 !important; padding: 3px 12px; border-radius: 999px; background: #3b2f63f0; font-size: .8rem; text-align: center; animation: ve-in .4s; }
+
+/* cartes */
+.ve-card { position: relative; width: var(--card); height: calc(var(--card) * 1.3); box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 3px 2px; border: 3px solid #7d8597; border-radius: 9px; background: var(--cream); color: var(--ink); }
+.ve-card.ami { border-color: #2f8f5b; } .ve-card.objet { border-color: #3a74c4; } .ve-card.ruse { border-color: #8a4fc0; }
+.ve-pic { font-size: calc(var(--card) * .4); line-height: 1.1; } .ve-card i { font-style: normal; font-weight: 800; font-size: max(9px, calc(var(--card) * .135)); line-height: 1; text-align: center; }
+.ve-fxs { display: flex; flex-wrap: wrap; justify-content: center; column-gap: 2px; font-weight: 900; font-size: max(9.5px, calc(var(--card) * .165)); line-height: 1.1; } .ve-fxs em { font-style: normal; } .ve-fx { white-space: nowrap; }
+.ve-price { position: absolute; top: -6px; left: -6px; min-width: 21px; line-height: 21px; border-radius: 50%; background: var(--gold); color: #3b2a00; font-size: .8rem; text-align: center; box-shadow: 0 0 0 1.5px #3b2a00; }
+
+.ve-shop { display: flex; justify-content: center; gap: 7px; padding: 9px 6px 6px; } .ve-market { display: grid; grid-template-columns: repeat(6, auto); gap: 6px; } .ve-market button, .ve-hand button { padding: 0; border: 0; border-radius: 9px; background: none; cursor: pointer; } .ve-market button:not(.ok) .ve-card { filter: brightness(.78); }
+.ve-shop { --card: min(76px, calc((100vw - 96px) / 6 - 6px)); } .ve-market .ok .ve-card { box-shadow: 0 0 0 2px var(--gold); } .ve-market .tip .ve-card { box-shadow: 0 0 0 3px #7be495, 0 0 12px #7be495; }
+.ve-side { display: grid; gap: 5px; width: 70px; } .ve-fire { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 2px; border: 2px solid #ffffff33; border-radius: 10px; background: var(--panel); color: #fff; cursor: pointer; font-size: 1.05rem; line-height: 1.1; } .ve-fire small { font-size: .62rem; font-weight: 700; } .ve-fire:disabled { opacity: .65; cursor: default; } .ve-fire.can { border-color: #ff9d3c; opacity: 1; animation: ve-pulse 1.2s infinite; }
+
+.ve-foot { display: flex; flex-direction: column; gap: 5px; width: min(1100px, 100%); margin: 0 auto; box-sizing: border-box; padding: 6px 8px calc(8px + env(safe-area-inset-bottom, 0px)); border-radius: 16px 16px 0 0; background: var(--panel); }
+.ve-status { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-weight: 700; font-size: .88rem; text-align: center; } .ve-pool { padding: 2px 10px; border-radius: 999px; background: var(--cream); color: var(--ink); font-size: 1.02rem; white-space: nowrap; }
+.ve-advice { align-self: center; padding: 2px 11px; border-radius: 10px; background: #e3f8e7; color: #14401d; font-weight: 700; font-size: .8rem; text-align: center; }
+.ve-feed, .ve-log { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; } .ve-feed li { padding: 2px 9px; border-radius: 8px; background: #ffffff1a; font-weight: 700; font-size: .8rem; animation: ve-in .3s; }
+.ve-hand { --card: min(82px, calc((min(1100px, 100vw) - 24px) / var(--n) - 5px)); display: flex; justify-content: center; gap: 5px; min-height: calc(var(--card) * 1.3); } .ve-hand .ok:hover { transform: translateY(-3px); } .ve-none { align-self: center; opacity: .8; font-weight: 700; font-size: .85rem; }
+.ve-btns { display: flex; gap: 7px; } .ve-btns:empty { display: none; }
+.ve-btn { flex: 1; min-height: 44px; padding: 5px 12px; display: grid; place-items: center; border: 0; border-radius: 13px; background: var(--gold, #ffcf5c); color: #1b2238; font: 800 1rem var(--font-nunito), system-ui, sans-serif; text-align: center; text-decoration: none; cursor: pointer; } .ve-btn.light { background: #fff7e6; } .ve-btn:disabled { opacity: .55; cursor: default; }
+.ve-err { border: 0; border-radius: 10px; padding: 8px; background: #b3261e; color: #fff; font-weight: 700; cursor: pointer; }
+.ve-app :is(button, a):focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+
+/* dessins : à la taille de l'emoji qu'ils remplacent, un peu plus grands */
+.ve-img { width: 1.35em; height: 1.35em; object-fit: contain; vertical-align: middle; user-select: none; } .ve-pic, .ve-foe, .ve-houses { display: grid; place-items: center; }
+.ve-face { overflow: hidden; } .ve-face .ve-img { width: 100%; height: 100%; } .ve-lamps { gap: 1px 4px; } .ve-lamps i { display: grid; place-items: center; }
+.ve-hearth { display: flex; align-items: center; } .ve-portrait { font-size: 5.6rem; line-height: 1.2; } .ve-legend li > b.ve-big { width: 56px; font-size: 2.3rem; } .ve-pick .ve-pic { font-size: 3.4rem; }
+
+/* téléphone : marché sur 2 rangées, cartes couchées (dessin à gauche, nom et effet à droite) */
+@media (max-width: 899px), (max-height: 520px) {
+  .ve-market { flex: 1; min-width: 0; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px 6px; }
+  .ve-market .ve-card { width: 100%; height: 45px; display: grid; grid-template: minmax(0, 1fr) auto / 25px minmax(0, 1fr); align-items: center; padding: 1px 2px; }
+  .ve-market .ve-pic { grid-row: 1 / 3; font-size: 1.2rem; } .ve-market .ve-card i { font-size: 10px; } .ve-market .ve-fxs { flex-wrap: nowrap; font-size: 10px; column-gap: 1px; }
+  .ve-market .ve-price { top: -7px; left: -5px; min-width: 18px; line-height: 18px; font-size: .72rem; }
+  .ve-side { width: 62px; }
+}
+
+/* loupe, règles */
+.ve-zoom { --card: 124px; --cream: #fff7e6; --ink: #1b2238; --gold: #ffcf5c; display: flex; flex-direction: column; align-items: center; gap: 10px; padding-top: 8px; text-align: center; } .ve-zoom .ve-btn { flex: none; width: 100%; } .ve-row { --card: 70px; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.ve-legend { list-style: none; padding: 0; } .ve-legend li { display: flex; align-items: center; gap: 9px; margin: 6px 0; } .ve-legend li > b { flex: none; width: 30px; font-size: 1.3rem; text-align: center; } .ve-heroline b, .ve-heroline small { display: block; }
+
+/* choix du héros, fin */
+.ve-pick { flex: 1; min-height: 0; overflow: auto; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); align-content: safe center; gap: 8px; width: min(720px, 100%); margin: 0 auto; padding: 10px; box-sizing: border-box; } .ve-pick > :is(p, .ve-err) { grid-column: 1 / -1; text-align: center; font-weight: 700; }
+.ve-pick > button:not(.ve-err) { --card: 100px; display: flex; align-items: center; gap: 10px; padding: 8px 12px; border: 3px solid #ffffff40; border-radius: 16px; background: var(--c); color: #fff; text-align: left; cursor: pointer; } .ve-pick b { display: block; font-size: 1.02rem; } .ve-pick small { display: block; font-size: .84rem; line-height: 1.25; } .ve-pick em { display: inline-block; margin-top: 3px; padding: 0 9px; border-radius: 99px; background: #fff; color: #1b2238; font-style: normal; font-weight: 800; font-size: .8rem; } .ve-pick button:disabled:not(.on) { filter: brightness(.6); } .ve-pick .on { border-color: var(--gold) !important; }
+.ve-end { flex: 1; min-height: 0; overflow: auto; width: min(520px, 100%); margin: 0 auto; padding: 14px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: safe center; gap: 10px; text-align: center; } .ve-end h2 { margin: 0; color: #fff; font: 800 1.6rem var(--font-nunito), system-ui, sans-serif; } .ve-crown { font-size: 5rem; line-height: 1; } .ve-end .ve-btn { flex: 1; }
+.ve-end ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; } .ve-end li { display: flex; align-items: center; gap: 10px; padding: 6px 12px; border-radius: 12px; background: var(--panel); } .ve-end li b { flex: 1; text-align: left; } .ve-end .me { outline: 2px solid var(--gold); }
+
+@keyframes ve-pulse { 50% { box-shadow: 0 0 0 4px #ffcf5c77; } }
+@keyframes ve-in { from { opacity: 0; transform: translateX(16px); } }
+@media (max-height: 700px) and (orientation: portrait) {
+  .ve-top { min-height: 42px; } .ve-shop { padding: 7px 6px 4px; } .ve-hand { --card: min(56px, calc((100vw - 24px) / var(--n) - 5px)); } .ve-btn { min-height: 38px; } .ve-foot { gap: 4px; padding-top: 4px; } .ve-houses { display: none; } .ve-lamps { font-size: 1rem; }
+}
+@media (min-width: 900px) and (min-height: 521px) { .ve-val { grid-template-columns: 130px minmax(0, 1fr); } .ve-info b { font-size: 1rem; } .ve-lamps { font-size: 1.7rem; } .ve-houses { font-size: 3.4rem; } .ve-shop { --card: 82px; } .ve-side { width: 96px; } .ve-fire small { font-size: .74rem; } .ve-foot { max-width: 760px; } }
+@media (orientation: landscape) and (max-height: 520px) {
+  .ve-app:not(.plain) { grid-template: auto auto minmax(0, 1fr) auto auto / minmax(0, 1fr) min(46vw, 400px); } .ve-top { grid-column: 1 / 3; min-height: 36px; } .ve-help { width: 30px; height: 30px; } .ve-players { grid-column: 1; padding: 3px 5px; } .ve-face { width: 24px; height: 24px; font-size: 1rem; } .ve-val { grid-column: 1; grid-row: 3 / 5; } .ve-houses { display: none; } .ve-night { grid-column: 1; grid-row: 5; font-size: .7rem; margin: 3px !important; }
+  .ve-shop { grid-column: 2; grid-row: 2 / 4; align-self: start; } .ve-side { width: 62px; } .ve-foot { grid-column: 2; grid-row: 3 / 6; align-self: end; } .ve-hand { --card: min(52px, calc((min(46vw, 400px) - 20px) / var(--n) - 5px)); } .ve-btn { min-height: 34px; font-size: .85rem; } .ve-status { font-size: .74rem; } .ve-advice { font-size: .7rem; } .ve-feed li { font-size: .7rem; }
+}
+@media (prefers-reduced-motion: reduce) { .ve-app * { animation-duration: .01s !important; } }

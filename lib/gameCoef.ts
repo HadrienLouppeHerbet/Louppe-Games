@@ -14,8 +14,9 @@
  * Président ×2 le 23/12/2026 (5 manches : 15 à 20 min estimées, pas mesurées).
  * Mille Sillons ×2 le 23/12/2026 (15 à 20 min estimées, pas mesurées). Les Affreux ×2 le même jour (~20 min estimées).
  * Gribouille, Petit Bac et Mission Codée ×2 le 24/12/2026 (10 à 15 min estimées, pas mesurées).
+ * Les Veilleurs du Val ×2 le 25/12/2026 (25 à 40 min estimées, pas mesurées ; jeu coopératif : toute la table gagne ou perd).
  * Un jeu absent de la liste compte ×1. Fichier sans code serveur : importable par la page Classement.
  * Pour changer un coefficient, monter aussi la version de BACKFILL (lib/history.ts) pour recalculer les points.
  */
-export const GAME_COEF: Record<string, number> = { imposter: 1, rural: 2, train: 2, werewolf: 3, rummy: 4, tarot: 2, president: 2, sillons: 2, affreux: 2, gribouille: 2, petitbac: 2, codes: 2, alpage: 5, "tag-tag": 2 };
+export const GAME_COEF: Record<string, number> = { imposter: 1, rural: 2, train: 2, werewolf: 3, rummy: 4, tarot: 2, president: 2, sillons: 2, affreux: 2, veilleurs: 2, gribouille: 2, petitbac: 2, codes: 2, alpage: 5, "tag-tag": 2 };
 export const coefOf = (game: string) => GAME_COEF[game] ?? 1;
