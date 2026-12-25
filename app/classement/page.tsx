@@ -28,6 +28,11 @@ type Step = Stats & { id: string; name: string; rank: number; avatar?: LeaderRow
  */
 export default function Classement() {
   const { session } = useSession();
+  // réservé aux élèves inscrits et au formateur
+  const away = !!session && !session.student?.id && !session.admin;
+  useEffect(() => {
+    if (away) window.location.replace(session?.student ? "/jeux" : "/");
+  }, [away, session]);
   const { t, lang } = useLang();
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -77,7 +82,7 @@ export default function Classement() {
           </div>
         </header>
 
-        {error && <div className="error">{error}</div>}
+        {error && !away && <div className="error">{error}</div>}
         {!data && !error && <p className="muted pulse center">{t("Chargement…", "Loading…")}</p>}
 
         {data && (

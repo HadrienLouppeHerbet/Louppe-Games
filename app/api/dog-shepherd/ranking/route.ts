@@ -1,4 +1,4 @@
-import { currentStudent, isAdmin, isStaff } from "@/lib/auth";
+import { canSeeRankings, currentStudent, isAdmin, isStaff, NO_RANKING } from "@/lib/auth";
 import { contestRanking, inProgress, progress, ranking, removeBest } from "@/lib/dogshepherd/records";
 import { CONTEST_MAPS } from "@/lib/dogshepherd/maps";
 import { ALL_MODES, MODES, type Mode } from "@/lib/dogshepherd/sim";
@@ -14,6 +14,7 @@ export const dynamic = "force-dynamic";
  */
 export async function GET() {
   return handle(async () => {
+    if (!(await canSeeRankings())) return fail(NO_RANKING, 403);
     const [school, me, staff] = await Promise.all([getSchool(), currentStudent(), isStaff()]);
     const students = new Map(school.students.map((s) => [s.id, s]));
     const classes = new Map(school.classes.map((c) => [c.id, c.name]));

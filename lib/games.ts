@@ -33,6 +33,11 @@ export type GameInfo = {
   en: { name: string; subject: string; description: string; short: string };
 };
 
+/** Jeux qui ont une illustration pleine de boîte (public/games/boites) ; les autres montrent leur médaillon. */
+const BOXED = ["affreux", "alerte", "alpage", "chess", "rural", "train", "veilleurs"];
+export const coverOf = (g: GameInfo): { src: string; full: boolean } | null =>
+  BOXED.includes(g.slug) ? { src: `/games/boites/${g.slug}.webp`, full: true } : g.image ? { src: g.image, full: false } : null;
+
 export const GAMES: GameInfo[] = [
   {
     slug: "imposter",

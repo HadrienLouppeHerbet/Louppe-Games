@@ -145,7 +145,7 @@ function Welcome({ list, onPick }: { list: PlayerListItem[]; onPick: (id: string
   return (
     <section className="st-pane st-empty">
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={IMG + "mascot-empty.webp"} alt="" />
+      <img src="/themes/boutique/d2.webp" alt="" />
       <h2>Choisis un élève</h2>
       <p className="muted">Tape son prénom, son nom ou sa classe dans la recherche en haut.</p>
       {top.length > 0 && (
@@ -214,7 +214,7 @@ function Player({ p }: { p: PlayerStats }) {
       {s.total === 0 && s.totalMinutes === 0 ? (
         <section className="st-pane st-empty">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={IMG + "mascot-empty.webp"} alt="" />
+          <img src="/themes/boutique/d2.webp" alt="" />
           <h2>Pas encore de partie</h2>
           <p className="muted">Les statistiques apparaîtront dès que {p.name} aura joué.</p>
         </section>

@@ -1,15 +1,15 @@
 /* Classement du formateur : complète le style du tableau de bord (../stats/stats.css). */
 .lb-filters { display: flex; flex-direction: column; gap: 14px; }
 .lb-games { display: flex; flex-wrap: wrap; gap: 8px; }
-.lb-games button { appearance: none; cursor: pointer; min-height: 40px; padding: 0 14px; border-radius: 999px; font: 800 .95rem var(--text); color: #f2f7ff; background: rgba(7, 20, 49, .6); border: 1px solid rgba(156, 195, 255, .4); display: inline-flex; align-items: center; gap: 6px; }
+.lb-games button { appearance: none; cursor: pointer; min-height: 40px; padding: 0 14px; border-radius: 999px; font: 800 .95rem var(--text); color: #f2f7ff; background: rgb(var(--deep) / .6); border: 1px solid rgb(var(--tint) / .4); display: inline-flex; align-items: center; gap: 6px; }
 .lb-games button small { font-weight: 700; color: #9cc3ff; }
-.lb-games button.on { border-color: #ffd56b; background: rgba(255, 213, 107, .15); color: #ffd56b; }
-.lb-games button.on small { color: #ffd56b; }
+.lb-games button.on { border-color: var(--glow); background: rgb(var(--gl) / .15); color: var(--glow); }
+.lb-games button.on small { color: var(--glow); }
 .lb-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .lb-tools select, .lb-tools input { width: auto; min-width: 200px; }
 .lb-tools .btn { margin-left: auto; }
 .lb-who { display: inline-flex; align-items: center; gap: 10px; }
-.st-rank .lb-pts { color: #ffd56b; font-size: 1.1rem; }
+.st-rank .lb-pts { color: var(--glow); font-size: 1.1rem; }
 .st-rank .lb-game-col { font-size: .9rem; white-space: nowrap; }
 .st-rank th.lb-game-col { max-width: 110px; overflow: hidden; text-overflow: ellipsis; }
 .lb-how ul { margin: 12px 0 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; color: #cfe0ff; }

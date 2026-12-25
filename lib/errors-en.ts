@@ -57,6 +57,8 @@ const EXACT: Record<string, string> = {
   "Mot de passe incorrect.": "Wrong password.",
   "Sauvegarde invalide.": "Invalid save.",
   "Réservé aux élèves inscrits.": "For registered students only.",
+  "Les classements sont réservés aux élèves inscrits.": "Leaderboards are for registered students only.",
+  "Thème inconnu.": "Unknown theme.",
   "Le mot de passe doit contenir au moins 4 caractères.": "The password must be at least 4 characters long.",
   "Le mot de passe est trop long.": "The password is too long.",
   "Choisis ta classe.": "Pick your class.",

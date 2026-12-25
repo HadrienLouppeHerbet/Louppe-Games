@@ -1,6 +1,6 @@
 /* Espace formateur, Rami : mains des joueurs (components/rummy/AdminHands.tsx), écran de PC */
 .adm-rummy { gap: 10px; }
-.adm-hand { padding: 10px 12px; border-radius: 12px; background: rgba(156, 195, 255, 0.07); border: 1px solid var(--glass-line); display: flex; flex-direction: column; gap: 8px; }
+.adm-hand { padding: 10px 12px; border-radius: 12px; background: rgb(var(--tint) / 0.07); border: 1px solid var(--glass-line); display: flex; flex-direction: column; gap: 8px; }
 .adm-hand.playing { border-color: #ffd43b; box-shadow: 0 0 0 1px #ffd43b inset; }
 .adm-hand-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .adm-push { margin-left: auto; }

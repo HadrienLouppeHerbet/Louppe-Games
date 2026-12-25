@@ -7,10 +7,10 @@
 .ds-choice, .ds-map {
   appearance: none; font: inherit; color: var(--snow); cursor: pointer;
   display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 8px;
-  background: rgba(4, 14, 38, 0.45); border: 2px solid var(--glass-line); border-radius: 14px;
+  background: rgb(var(--deep) / 0.45); border: 2px solid var(--glass-line); border-radius: 14px;
 }
 .ds-choice:hover, .ds-map:hover { border-color: var(--ice); }
-.ds-choice.active, .ds-map.active { border-color: var(--glow); background: rgba(255, 213, 107, 0.14); box-shadow: 0 0 18px rgba(255, 213, 107, 0.35); }
+.ds-choice.active, .ds-map.active { border-color: var(--glow); background: rgb(var(--gl) / 0.14); box-shadow: 0 0 18px rgb(var(--gl) / 0.35); }
 /* l'image entière en largeur (tête comprise), rognée seulement en hauteur autour du chien */
 .ds-dog { width: 100%; max-width: 170px; aspect-ratio: 2 / 1; object-fit: cover; object-position: 50% 88%; }
 .ds-mode { padding: 12px 8px; }
@@ -54,12 +54,12 @@
 .ds-progress { font-size: .78rem; font-weight: 800; color: var(--muted); }
 .ds-progress.full { color: var(--green); }
 
-.ds-result.win { border-color: var(--glow); box-shadow: 0 0 30px rgba(255, 213, 107, 0.35); }
+.ds-result.win { border-color: var(--glow); box-shadow: 0 0 30px rgb(var(--gl) / 0.35); }
 .ds-result-stats { display: flex; gap: 22px; justify-content: center; font-size: 1.3rem; flex-wrap: wrap; }
 
 .ds-rank { list-style: none; margin: 0; padding: 0; }
 .ds-rank li { display: flex; align-items: center; gap: 10px; padding: 7px 6px; border-bottom: 1px solid var(--glass-line); }
-.ds-rank li.me { background: rgba(255, 213, 107, 0.14); border-radius: 10px; }
+.ds-rank li.me { background: rgb(var(--gl) / 0.14); border-radius: 10px; }
 .ds-rank .pos { width: 28px; text-align: center; font-weight: 800; }
 .ds-rank .who { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ds-rank .time { font-variant-numeric: tabular-nums; font-weight: 800; }
@@ -69,9 +69,9 @@
 .ds-page .rank-tabs, .ds-tabs3 { grid-template-columns: repeat(3, 1fr); }
 .ds-tabs4 { grid-template-columns: repeat(4, 1fr); }
 .ds-rank .score { font-weight: 800; color: var(--glow); font-variant-numeric: tabular-nums; }
-.ds-mine { background: rgba(4, 14, 38, 0.45); border: 1px solid var(--glass-line); border-radius: 12px; padding: 10px 12px; }
+.ds-mine { background: rgb(var(--deep) / 0.45); border: 1px solid var(--glass-line); border-radius: 12px; padding: 10px 12px; }
 .ds-mine-maps { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-.ds-mine-maps span { font-size: .78rem; padding: 3px 8px; border-radius: 999px; background: rgba(156, 195, 255, 0.12); color: var(--muted); font-variant-numeric: tabular-nums; }
+.ds-mine-maps span { font-size: .78rem; padding: 3px 8px; border-radius: 999px; background: rgb(var(--tint) / 0.12); color: var(--muted); font-variant-numeric: tabular-nums; }
 .ds-mine-maps span.ok { background: rgba(79, 214, 154, 0.18); color: var(--snow); }
 .ds-mine-maps b { font-weight: 700; }
 .ds-rules ul { margin: 0; padding-left: 20px; }
@@ -95,14 +95,14 @@
 .ds-touchzone { position: fixed; inset: 0; z-index: 5; touch-action: none; -webkit-user-select: none; user-select: none; }
 .ds-hud { position: relative; z-index: 10; }
 .ds-joy { position: fixed; z-index: 6; border-radius: 50%; background: rgba(255, 255, 255, 0.16); border: 2px solid rgba(255, 255, 255, 0.45); display: grid; place-items: center; pointer-events: none; }
-.ds-knob { width: 50px; height: 50px; border-radius: 50%; background: rgba(255, 213, 107, 0.9); box-shadow: 0 2px 10px rgba(0, 0, 0, .4); }
+.ds-knob { width: 50px; height: 50px; border-radius: 50%; background: rgb(var(--gl) / 0.9); box-shadow: 0 2px 10px rgba(0, 0, 0, .4); }
 .ds-bark {
   --cd: 0;
   position: fixed; right: max(16px, env(safe-area-inset-right)); bottom: 16px; z-index: 10;
   appearance: none; border: 0; font: inherit; font-weight: 900; font-size: 1.05rem; color: #2a1a05;
   width: 96px; height: 96px; border-radius: 50%; touch-action: none; -webkit-user-select: none; user-select: none;
   background: conic-gradient(rgba(0, 0, 0, .35) calc(var(--cd) * 360deg), var(--glow) 0);
-  box-shadow: 0 4px 0 #b9741c; opacity: .92;
+  box-shadow: 0 4px 0 var(--glow-edge); opacity: .92;
 }
 .ds-bark:disabled { opacity: .5; }
 /* gaucher : bouton Ouaf en bas à gauche */

@@ -1,0 +1,104 @@
+/*
+ * Les cinq thèmes de la ludothèque (lib/themes.ts), choisis sur le profil : html[data-theme].
+ * Images : public/themes/<thème>/ (faites avec ChatGPT). Un même jeu de variables pour tous ; les pages s'en servent sans connaître le thème.
+ * --deep, --panel, --line, --tint, --gl : couleurs en « r g b », pour les transparences : rgb(var(--deep) / .5)
+ */
+
+/* Vieille boutique : bois sombre, tapisserie verte */
+:root, [data-theme="boutique"] {
+  --bg: #1c4428; --deep: 24 11 4; --panel: 52 26 13; --line: 232 200 150; --tint: 226 186 128; --gl: 255 215 118;
+  --snow: #fff6e6; --muted: #e3cda8; --soft: #f3e3c6; --ice: #e6b872; --glow: #ffd776; --glow-2: #f0a93a; --glow-edge: #a8651c; --card-a: #663a18; --card-b: #2c150a;
+  --type: var(--font-paytone), sans-serif; --hw: 400; --ui: var(--font-outfit), sans-serif;
+  /* ludothèque : encre des panneaux, choix actif, plaques, traits, texte sur le décor, boutons, enseigne, étiquette des boîtes, tiroirs */
+  --p-ink: #2b1a0b; --p-ink2: #59412a; --ac: #1f5c38; --acc: #fff; --rg: #ffd76a; --dk: #3a1d0e; --ln: #8a5a2b; --on: #fff; --go-ink: #fff; --sign-ink: #fff;
+  --bt: 88%; --bl: 6%; --br: 10%; --dr: #4d2712; --dc: #fff; --ra: 5px; --sign-ar: 508 / 246; --decor-y: 60%;
+  --t-decor: url(/themes/boutique/decor.webp); --t-bouton: url(/themes/boutique/bouton.webp); --t-plateau: url(/themes/boutique/plateau.webp); --t-feuille: url(/themes/boutique/feuille.webp); --t-enseigne: url(/themes/boutique/enseigne.webp); --t-prix: url(/themes/boutique/prix.webp); --t-tiroir: url(/themes/boutique/tiroir.webp); --t-etagere: url(/themes/boutique/etagere.webp);
+  --t-d1: url(/themes/boutique/d1.webp); --t-d2: url(/themes/boutique/d2.webp); --t-d3: url(/themes/boutique/d3.webp);
+  --c-cartes: url(/themes/boutique/cat-cartes.webp); --c-plateau: url(/themes/boutique/cat-plateau.webp); --c-ambiance: url(/themes/boutique/cat-ambiance.webp); --c-action: url(/themes/boutique/cat-action.webp); --c-seul: url(/themes/boutique/cat-seul.webp); --c-favoris: url(/themes/boutique/cat-favoris.webp);
+}
+
+/* Cabane dans les arbres : planches claires, cordes et feuilles */
+[data-theme="cabane"] {
+  --bg: #b87434; --deep: 38 20 6; --panel: 70 39 15; --line: 240 208 156; --tint: 224 176 110; --gl: 255 205 110;
+  --snow: #fff5e2; --muted: #ecd3ab; --soft: #f7e6c9; --ice: #f0c07c; --glow: #ffcf6e; --glow-2: #ffa53d; --glow-edge: #a8541a; --card-a: #7f4e22; --card-b: #3c210b;
+  --type: var(--font-lilita), sans-serif; --hw: 400; --ui: var(--font-nunito), sans-serif;
+  /* ludothèque : encre des panneaux, choix actif, plaques, traits, texte sur le décor, boutons, enseigne, étiquette des boîtes, tiroirs */
+  --p-ink: #2b1a0b; --p-ink2: #5a4025; --ac: #2f6b1f; --acc: #fff; --rg: #ffd76a; --dk: #4a2a10; --ln: #a8743a; --on: #2b1a0b; --go-ink: #2b1000; --sign-ink: #2b1a0b;
+  --bt: 87%; --bl: 6%; --br: 10%; --dr: #f0c88c; --dc: #2b1a0b; --ra: 12px; --sign-ar: 496 / 272; --decor-y: 60%;
+  --t-decor: url(/themes/cabane/decor.webp); --t-bouton: url(/themes/cabane/bouton.webp); --t-plateau: url(/themes/cabane/plateau.webp); --t-feuille: url(/themes/cabane/feuille.webp); --t-enseigne: url(/themes/cabane/enseigne.webp); --t-prix: url(/themes/cabane/prix.webp); --t-tiroir: url(/themes/cabane/tiroir.webp);
+  --t-d1: url(/themes/cabane/d1.webp); --t-d2: url(/themes/cabane/d2.webp); --t-d3: url(/themes/cabane/d3.webp);
+  --c-cartes: url(/themes/cabane/cat-cartes.webp); --c-plateau: url(/themes/cabane/cat-plateau.webp); --c-ambiance: url(/themes/cabane/cat-ambiance.webp); --c-action: url(/themes/cabane/cat-action.webp); --c-seul: url(/themes/cabane/cat-seul.webp); --c-favoris: url(/themes/cabane/cat-favoris.webp);
+}
+
+/* Repaire de joueurs : nuit bleue et néons */
+[data-theme="repaire"] {
+  --bg: #0a1238; --deep: 5 9 30; --panel: 11 18 48; --line: 42 212 239; --tint: 120 190 255; --gl: 255 138 208;
+  --snow: #f3f6ff; --muted: #a9c3ee; --soft: #cfdcff; --ice: #2ad4ef; --glow: #ff9ad8; --glow-2: #ff6fc0; --glow-edge: #a01566; --card-a: #1c3a8f; --card-b: #0a1238;
+  --type: var(--font-russo), sans-serif; --hw: 400; --ui: var(--font-exo), sans-serif;
+  /* ludothèque : encre des panneaux, choix actif, plaques, traits, texte sur le décor, boutons, enseigne, étiquette des boîtes, tiroirs */
+  --p-ink: #fff; --p-ink2: #d5e2ff; --ac: #c4107a; --acc: #fff; --rg: #ff8ad0; --dk: #0b1230; --ln: #2ad4ef; --on: #fff; --go-ink: #fff; --sign-ink: #fff;
+  --bt: 87%; --bl: 6%; --br: 10%; --dr: #141a33; --dc: #fff; --ra: 8px; --sign-ar: 510 / 262; --decor-y: 60%;
+  --t-decor: url(/themes/repaire/decor.webp); --t-bouton: url(/themes/repaire/bouton.webp); --t-plateau: url(/themes/repaire/plateau.webp); --t-feuille: url(/themes/repaire/feuille.webp); --t-enseigne: url(/themes/repaire/enseigne.webp); --t-prix: url(/themes/repaire/prix.webp); --t-tiroir: url(/themes/repaire/tiroir.webp);
+  --t-d1: url(/themes/repaire/d1.webp); --t-d2: url(/themes/repaire/d2.webp); --t-d3: url(/themes/repaire/d3.webp);
+  --c-cartes: url(/themes/repaire/cat-cartes.webp); --c-plateau: url(/themes/repaire/cat-plateau.webp); --c-ambiance: url(/themes/repaire/cat-ambiance.webp); --c-action: url(/themes/repaire/cat-action.webp); --c-seul: url(/themes/repaire/cat-seul.webp); --c-favoris: url(/themes/repaire/cat-favoris.webp);
+}
+
+/* Jouets en bois : chambre claire, bleu, jaune et rouge */
+[data-theme="jouets"] {
+  --bg: #f8dfc0; --deep: 10 38 74; --panel: 20 66 118; --line: 190 220 255; --tint: 170 210 255; --gl: 255 214 84;
+  --snow: #ffffff; --muted: #cfe2f8; --soft: #e3eefb; --ice: #9fd0ff; --glow: #ffd654; --glow-2: #ffb92e; --glow-edge: #a8641a; --card-a: #2a6db5; --card-b: #123f70;
+  --type: var(--font-fredoka), sans-serif; --hw: 700; --ui: var(--font-fredoka), sans-serif;
+  /* ludothèque : encre des panneaux, choix actif, plaques, traits, texte sur le décor, boutons, enseigne, étiquette des boîtes, tiroirs */
+  --p-ink: #2b1a0b; --p-ink2: #59412a; --ac: #c42a1c; --acc: #fff; --rg: #ffd76a; --dk: #174f8a; --ln: #e0a860; --on: #2b1a0b; --go-ink: #fff; --sign-ink: #fff;
+  --bt: 86%; --bl: 6%; --br: 10%; --dr: #f7bd2c; --dc: #2b1a0b; --ra: 16px; --sign-ar: 501 / 262; --decor-y: 75%;
+  --t-decor: url(/themes/jouets/decor.webp); --t-bouton: url(/themes/jouets/bouton.webp); --t-plateau: url(/themes/jouets/plateau.webp); --t-feuille: url(/themes/jouets/feuille.webp); --t-enseigne: url(/themes/jouets/enseigne.webp); --t-prix: url(/themes/jouets/prix.webp); --t-tiroir: url(/themes/jouets/tiroir.webp); --t-etagere: url(/themes/jouets/etagere.webp);
+  --t-d1: url(/themes/jouets/d1.webp); --t-d2: url(/themes/jouets/d2.webp); --t-d3: url(/themes/jouets/d3.webp);
+  --c-cartes: url(/themes/jouets/cat-cartes.webp); --c-plateau: url(/themes/jouets/cat-plateau.webp); --c-ambiance: url(/themes/jouets/cat-ambiance.webp); --c-action: url(/themes/jouets/cat-action.webp); --c-seul: url(/themes/jouets/cat-seul.webp); --c-favoris: url(/themes/jouets/cat-favoris.webp);
+}
+
+/* Bibliothèque enchantée : pierre bleue, grimoires et rubans */
+[data-theme="bibliotheque"] {
+  --bg: #0d1640; --deep: 9 14 48; --panel: 16 28 74; --line: 214 178 100; --tint: 150 175 240; --gl: 244 208 110;
+  --snow: #fff8ea; --muted: #c7cff0; --soft: #dde3fa; --ice: #a9bdf5; --glow: #f4d06e; --glow-2: #e0a93a; --glow-edge: #94671a; --card-a: #2a479c; --card-b: #101c4a;
+  --type: var(--font-berkshire), sans-serif; --hw: 400; --ui: var(--font-alegreya), sans-serif;
+  /* ludothèque : encre des panneaux, choix actif, plaques, traits, texte sur le décor, boutons, enseigne, étiquette des boîtes, tiroirs */
+  --p-ink: #fff; --p-ink2: #dbe6ff; --ac: #1d4e9e; --acc: #fff; --rg: #ffd76a; --dk: #101c4a; --ln: #c99a3a; --on: #fff; --go-ink: #2b1a0b; --sign-ink: #fff;
+  --bt: 79.5%; --bl: 9%; --br: 9%; --dr: #4a2a1a; --dc: #fff; --ra: 10px; --sign-ar: 475 / 261; --decor-y: 55%;
+  --t-decor: url(/themes/bibliotheque/decor.webp); --t-bouton: url(/themes/bibliotheque/bouton.webp); --t-plateau: url(/themes/bibliotheque/plateau.webp); --t-feuille: url(/themes/bibliotheque/feuille.webp); --t-enseigne: url(/themes/bibliotheque/enseigne.webp); --t-prix: url(/themes/bibliotheque/prix.webp); --t-tiroir: url(/themes/bibliotheque/tiroir.webp);
+  --t-d1: url(/themes/bibliotheque/d1.webp); --t-d2: url(/themes/bibliotheque/d2.webp); --t-d3: url(/themes/bibliotheque/d3.webp);
+  --c-cartes: url(/themes/bibliotheque/cat-cartes.webp); --c-plateau: url(/themes/bibliotheque/cat-plateau.webp); --c-ambiance: url(/themes/bibliotheque/cat-ambiance.webp); --c-action: url(/themes/bibliotheque/cat-action.webp); --c-seul: url(/themes/bibliotheque/cat-seul.webp); --c-favoris: url(/themes/bibliotheque/cat-favoris.webp);
+}
+
+:root {
+  --white: var(--snow); --ink: var(--snow); --gold-soft: var(--glow);
+  --glass: rgb(var(--panel) / .9); --glass-line: rgb(var(--line) / .4); --navy-600: rgb(var(--line) / .28);
+}
+
+/* ---------- décor fixe ; voilé partout sauf dans la ludothèque et à la connexion, pour que les textes restent lisibles ---------- */
+.decor { position: fixed; inset: 0; z-index: 0; pointer-events: none; background: var(--bg) var(--t-decor) center var(--decor-y) / cover; }
+.decor::after { content: ""; position: absolute; inset: 0; background: rgb(var(--deep) / .8); }
+body:has(.lib, .login) .decor::after { display: none; }
+
+/* ---------- barre du haut des élèves (Jeux, Classement, Profil, Quitter) ---------- */
+.nv { display: flex; gap: 6px; }
+.nv > * { appearance: none; border: 1px solid transparent; background: transparent; cursor: pointer; display: flex; align-items: center; gap: 7px; min-height: 40px; padding: 0 12px; border-radius: var(--ra); color: var(--snow); font: 700 .95rem var(--ui); text-decoration: none; white-space: nowrap; }
+.nv > *:hover { background: rgb(var(--line) / .16); }
+.nv > .active { background: var(--ac); color: var(--acc); border-color: var(--rg); }
+.nv > *:focus-visible { outline: 3px solid var(--rg); outline-offset: 2px; }
+.ic { width: 21px; height: 21px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.topbar { font-family: var(--ui); }
+.theme-dossier .nv > * { color: var(--ink); font-family: var(--type); }
+.theme-dossier .nv > *:hover { background: rgba(0, 0, 0, .08); }
+.mbar { background: var(--dk); border-top: 2px solid var(--ln); border-radius: 0; }
+.mbar > * { color: #fff; font-family: var(--ui); font-size: .8rem; border-radius: 0; }
+.mbar > .active { background: var(--ac); color: var(--acc); }
+@media (max-width: 640px) { .mbar { padding: 0 0 env(safe-area-inset-bottom); } .mbar > * { min-height: 64px; } }
+
+/* bouton principal : relief simple, dans les couleurs du thème */
+.btn { border-radius: var(--ra); box-shadow: 0 3px 0 var(--glow-edge); }
+.btn:hover { box-shadow: 0 3px 0 var(--glow-edge); }
+.btn:active { box-shadow: 0 1px 0 var(--glow-edge); }
+.btn.secondary, .btn.ghost, .btn.secondary:hover, .btn.ghost:hover { box-shadow: none; }
+.btn.small { border-radius: var(--ra); }
+.card { border-radius: calc(var(--ra) + 6px); border-width: 2px; }
+.rl-banner { border-radius: calc(var(--ra) + 6px); border-width: 2px; }

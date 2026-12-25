@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { rememberChessSet } from "@/components/chess/chessSet";
+import { rememberTheme } from "@/components/theme";
 import { setFor } from "@/lib/chess/sets";
 
 /** Langue des messages d'erreur renvoyés par le serveur (mise à jour par LangProvider). */
@@ -95,7 +96,7 @@ export function usePoll<T>(fn: (() => Promise<T>) | null, ms: number) {
 }
 
 export type Session = {
-  student: { prenom: string; nom: string; name: string; id?: string; classe?: string; avatar?: import("@/lib/avatar/avatar").AvatarConfig | null; chessSet?: import("@/lib/chess/sets").ChessSet; favs?: string[]; mustChange?: boolean } | null;
+  student: { prenom: string; nom: string; name: string; id?: string; classe?: string; avatar?: import("@/lib/avatar/avatar").AvatarConfig | null; chessSet?: import("@/lib/chess/sets").ChessSet; theme?: import("@/lib/themes").ThemeId; favs?: string[]; mustChange?: boolean } | null;
   admin: boolean;
   /** compte formateur ou élève de la classe Formateur : crée et pilote les salles */
   staff: boolean;
@@ -112,7 +113,9 @@ export function useSession() {
     () =>
       api<Session>("/api/session")
         .then((s) => {
-          // thème des pièces d'échecs : celui du compte (élève inscrit), classique pour un invité
+          // thème du site : celui choisi, sinon (ou si personne n'est connecté) celui par défaut
+          rememberTheme(s.student?.theme);
+          // thème des pièces d'échecs : celui choisi ; par défaut, classique pour un invité
           if (s.student) rememberChessSet(setFor(s.student));
           setSession(s);
           return s;

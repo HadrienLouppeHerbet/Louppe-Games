@@ -2,8 +2,10 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import type { AvatarConfig } from "./avatar/avatar.ts";
 import type { ChessSet } from "./chess/sets.ts";
+import { decodeGuest, encodeGuest, newGuest, type GuestCookie } from "./guest.ts";
 import { getSchool, isStaffClass } from "./school.ts";
 import { kv } from "./store.ts";
+import type { ThemeId } from "./themes.ts";
 import { verifyTotp } from "./totp.ts";
 
 export const ADMIN_COOKIE = "lg_admin";
@@ -95,9 +97,12 @@ export type Student = {
   /** élève inscrit uniquement */
   id?: string;
   classe?: string;
+  /** inscrit : le sien (null : pas encore créé) ; invité : tiré au hasard à la connexion */
   avatar?: AvatarConfig | null;
-  /** thème des pièces d'échecs (élève inscrit) */
+  /** thème des pièces d'échecs */
   chessSet?: ChessSet;
+  /** thème du site choisi sur le profil (absent : thème par défaut) */
+  theme?: ThemeId;
   /** jeux favoris (élève inscrit) */
   favs?: string[];
   /** mot de passe réinitialisé par le formateur : à changer avant de jouer */
@@ -146,18 +151,21 @@ export async function currentStudent(): Promise<Student | null> {
     const st = school.students.find((x) => x.id === regId);
     if (st) {
       const classe = school.classes.find((c) => c.id === st.classId)?.name;
-      return { prenom: st.prenom, nom: st.nom, name: st.name, id: st.id, classe, avatar: st.avatar, favs: st.favs ?? [], ...(st.chessSet ? { chessSet: st.chessSet } : {}), ...(st.mustChange ? { mustChange: true } : {}) };
+      return { prenom: st.prenom, nom: st.nom, name: st.name, id: st.id, classe, avatar: st.avatar, favs: st.favs ?? [], ...(st.chessSet ? { chessSet: st.chessSet } : {}), ...(st.theme ? { theme: st.theme } : {}), ...(st.mustChange ? { mustChange: true } : {}) };
     }
   }
-  const raw = jar.get(STUDENT_COOKIE)?.value;
-  if (!raw) return null;
-  try {
-    const { prenom, nom } = JSON.parse(decodeURIComponent(raw));
-    return makeStudent(String(prenom), String(nom));
-  } catch {
-    return null;
-  }
+  const g = decodeGuest(jar.get(STUDENT_COOKIE)?.value);
+  const s = g && makeStudent(g.prenom, g.nom);
+  if (!g || !s) return null;
+  return { ...s, avatar: g.avatar, ...(g.theme ? { theme: g.theme } : {}), ...(g.chessSet ? { chessSet: g.chessSet } : {}) };
 }
+
+/**
+ * Peut voir les classements (noms et points des élèves) : un élève inscrit ou le formateur.
+ * Les invités n'y ont pas accès, ni les visiteurs non connectés.
+ */
+export const canSeeRankings = async () => (await isAdmin()) || !!(await currentStudent())?.id;
+export const NO_RANKING = "Les classements sont réservés aux élèves inscrits.";
 
 /* ------------------- Formateur (compte formateur ou classe « Formateur ») ------------------- */
 
@@ -175,14 +183,23 @@ export const isStaff = async () => (await isAdmin()) || (await isStaffStudent())
 
 const cookieOpts = (maxAge: number) => ({ httpOnly: true, sameSite: "lax" as const, secure: process.env.NODE_ENV === "production", path: "/", maxAge });
 
+const GUEST_AGE = 60 * 60 * 12;
 /** Ouvre la session élève (invité : prénom + nom ; inscrit : en plus l'identifiant signé). */
 export async function setStudentSession(s: { prenom: string; nom: string }, registeredId?: string) {
   const jar = await cookies();
   jar.delete(ADMIN_COOKIE); // se connecter en joueur ferme la session admin
-  const age = registeredId ? 60 * 60 * 24 * 30 : 60 * 60 * 12;
-  jar.set(STUDENT_COOKIE, encodeURIComponent(JSON.stringify({ prenom: s.prenom, nom: s.nom })), cookieOpts(age));
+  const age = registeredId ? 60 * 60 * 24 * 30 : GUEST_AGE;
+  jar.set(STUDENT_COOKIE, encodeGuest(newGuest(s)), cookieOpts(age));
   if (registeredId) jar.set(REGISTERED_COOKIE, registeredCookieValue(registeredId), cookieOpts(age));
   else jar.delete(REGISTERED_COOKIE);
+}
+
+/** Invité connecté : enregistre son thème ou ses pièces d'échecs dans son cookie ; renvoie ce qu'il avait avant. */
+export async function updateGuest(patch: Partial<Pick<GuestCookie, "theme" | "chessSet">>): Promise<GuestCookie | null> {
+  const jar = await cookies();
+  const before = decodeGuest(jar.get(STUDENT_COOKIE)?.value);
+  if (before) jar.set(STUDENT_COOKIE, encodeGuest({ ...before, ...patch }), cookieOpts(GUEST_AGE));
+  return before;
 }
 
 export async function clearStudentSession() {

@@ -1,28 +1,31 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import AvatarView from "@/components/AvatarView";
 import Piece from "@/components/chess/Piece";
 import { rememberChessSet, useChessSet } from "@/components/chess/chessSet";
 import { CHESS_SETS, type ChessSet } from "@/lib/chess/sets";
 import { InstallButton } from "@/components/InstallApp";
 import { LegalLinks } from "@/components/Legal";
+import { Cover, Deco, Icon, LibHead, Shelves } from "@/components/Library";
 import StudentBar from "@/components/StudentBar";
+import { rememberTheme, useTheme } from "@/components/theme";
+import { ordinal, useMyRank } from "@/components/useMyRank";
 import { Modal } from "@/components/common";
-import { allowsHat, animalOf, ANIMALS, hatOf, HATS, randomAvatar, type AvatarConfig } from "@/lib/avatar/avatar";
+import { allowsHat, animalOf, ANIMALS, avatarLabel, hatOf, HATS, randomAvatar, type AvatarConfig } from "@/lib/avatar/avatar";
 import { downloadAvatar } from "@/lib/avatar/render";
 import { PLAYED_GAMES as GAMES } from "@/lib/games";
 import type { HistoryEntry } from "@/lib/history";
-import type { LeaderRow } from "@/lib/points";
 import { api, useAdminAway, useSession, type Session } from "@/lib/client";
-import { ALL, placeOf, studentRanking } from "@/lib/leaderView";
-import { useLang } from "@/lib/i18n";
+import { ALL } from "@/lib/leaderView";
+import { LangSwitch, useLang } from "@/lib/i18n";
+import { THEMES, type ThemeId } from "@/lib/themes";
 
 /*
- * Page profil (maquette « Créateur de perso ») :
- * - « Mon perso » : l'avatar sur son piédestal, la plaque au nom de l'élève, ses points et l'écart avec la place au-dessus ;
- * - « Mes parties » : l'historique ;
- * - l'éditeur ne s'ouvre qu'avec « Modifier mon perso » : flèches ◀ ▶ pour faire défiler les choix d'une catégorie,
+ * Page profil, tout sur un écran (app/library.css) :
+ * - élève inscrit : son perso, ses points, ses dernières parties, puis ses réglages (thème du site, pièces d'échecs, langue, mot de passe) ;
+ * - invité : un perso tiré au hasard à la connexion, le thème, les pièces d'échecs et la langue ;
+ * - l'éditeur de perso ne s'ouvre qu'avec « Modifier mon perso » : flèches ◀ ▶ pour faire défiler les choix d'une catégorie,
  *   ronds des catégories en bas, « Voir tout » pour la grille complète.
  */
 
@@ -31,165 +34,206 @@ type Student = NonNullable<NonNullable<Session>["student"]>;
 export default function Profil() {
   const { session } = useSession();
   useAdminAway(session);
-  const { t } = useLang();
   const student = session?.student;
-
-  if (session && student?.id) return <ProfilBody key={student.id} session={session} student={student} />;
+  useEffect(() => {
+    if (session && !session.student && !session.admin) window.location.replace("/");
+  }, [session]);
+  if (session && student) return <ProfilBody key={student.id ?? "invite"} session={session} student={student} />;
   return (
     <>
-      <StudentBar session={session} back={{ href: "/jeux", label: t("← Jeux", "← Games") }} />
-      <main className="container stack" style={{ maxWidth: 560 }}>
-        {!session && <p className="muted pulse center">{t("Chargement…", "Loading…")}</p>}
-        {session && (
-          <div className="card center stack">
-            <h2 style={{ margin: 0 }}>🪪 {t("Réservé aux élèves inscrits", "For registered students only")}</h2>
-            <p className="muted" style={{ margin: 0 }}>
-              {t("Pour créer ton avatar, déconnecte-toi puis choisis « Élève inscrit » sur la page de connexion.", "To create your avatar, log out and choose \"Registered student\" on the login page.")}
-            </p>
-          </div>
-        )}
-      </main>
+      <StudentBar session={session} />
+      <main className="lib" />
     </>
   );
 }
 
 function ProfilBody({ session, student }: { session: Session; student: Student }) {
-  const { t } = useLang();
-  const [tab, setTab] = useState<"perso" | "parties">("perso");
+  const { t, lang } = useLang();
   const [editing, setEditing] = useState(false);
   /** dernier avatar enregistré (null : pas encore d'avatar) */
-  const [current, setCurrent] = useState<AvatarConfig | null>(student.avatar ?? null);
-  const [msg, setMsg] = useState<string | null>(null);
+  const [avatar, setAvatar] = useState<AvatarConfig | null>(student.avatar ?? null);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const r = useMyRank(student);
+  const member = !!student.id;
+  // un message reste quelques secondes
+  useEffect(() => {
+    if (!msg) return;
+    const id = setTimeout(() => setMsg(null), 5000);
+    return () => clearTimeout(id);
+  }, [msg]);
 
   if (editing)
     return (
       <Editor
-        initial={current}
+        initial={avatar}
         onCancel={() => setEditing(false)}
         onSaved={(av) => {
-          setCurrent(av);
+          setAvatar(av);
           setEditing(false);
-          setTab("perso");
-          setMsg(t("Avatar enregistré ! Il te suivra dans tous les jeux.", "Avatar saved! It will follow you in every game."));
+          setMsg({ ok: true, text: t("Avatar enregistré ! Il te suivra dans tous les jeux.", "Avatar saved! It will follow you in every game.") });
         }}
       />
     );
 
   return (
     <>
-      <StudentBar session={session} back={{ href: "/jeux", label: t("← Jeux", "← Games") }} />
-      <ProfilTabs tab={tab} setTab={setTab} />
-      <main className="container pf-main">
-        {tab === "perso" ? (
-          <Showcase
-            student={student}
-            avatar={current}
-            msg={msg}
-            onEdit={() => {
-              setMsg(null);
-              setEditing(true);
-            }}
-          />
-        ) : (
-          <History />
+      <StudentBar session={session} />
+      <main className={`lib lib-me ${member ? "" : "is-guest"}`}>
+        <Shelves />
+        <LibHead title={student.name}>{r && <span className="head-pts">{r.pts} pts</span>}</LibHead>
+        <section className="pan me-card">
+          <div className="me-name"><h2>{student.name}</h2><p>{member ? student.classe : t("Invité", "Guest")}</p></div>
+          <div className="me-figure">{avatar ? <AvatarView avatar={avatar} size="100%" /> : <span className="hero-new">?</span>}</div>
+          <div className="me-act">
+            {member ? (
+              <>
+                <p className="me-rank">{student.classe}{r?.rank ? `, ${ordinal(r.rank, lang)}` : ""}</p>
+                <button className="btn" onClick={() => { setMsg(null); setEditing(true); }}>{avatar ? t("Modifier mon perso", "Edit my character") : t("Créer mon perso", "Create my character")}</button>
+                {avatar && <button className="btn ghost small me-save" onClick={() => downloadAvatar(avatar).catch((e: Error) => setMsg({ ok: false, text: e.message }))}><Icon n="bas" />{t("Télécharger l'image", "Download the picture")}</button>}
+              </>
+            ) : (
+              <p>{avatar && avatarLabel(avatar, lang)}</p>
+            )}
+          </div>
+        </section>
+
+        {member ? <Points r={r} /> : null}
+        {member ? <LastGames /> : (
+          <section className="sheet me-games me-guest">
+            <h2>{t("Tu joues en invité", "You're playing as a guest")}</h2>
+            <p>{t("Ton perso a été tiré au hasard : il te suit dans tous les jeux jusqu'à ta déconnexion.", "Your character was picked at random: it follows you in every game until you log out.")}</p>
+            <p>{t("Avec un compte membre MFR, tu crées ton perso, tu gagnes des points, tu entres au classement et tu gardes tes parties.", "With an MFR member account, you create your character, earn points, join the ranking and keep your games.")}</p>
+          </section>
         )}
+
+        <div className="me-side">
+          <ThemeCard chosen={student.theme} say={setMsg} />
+          <ChessSetCard say={setMsg} />
+          <div className="me-tools">
+            <div className="drawer me-lang"><span>{t("Langue", "Language")}</span><LangSwitch /></div>
+            {member && <PasswordButton say={setMsg} />}
+            <InstallButton />
+            <DataButton member={member} />
+          </div>
+        </div>
+        {msg && <div className={`me-msg ${msg.ok ? "" : "bad"}`} role="status">{msg.text}</div>}
+        <Deco />
       </main>
     </>
   );
 }
 
-/** Onglets du profil : en bas de l'écran sur ordinateur, en haut sur téléphone (la barre du bas y est celle du site). */
-function ProfilTabs({ tab, setTab }: { tab: "perso" | "parties"; setTab: (t: "perso" | "parties") => void }) {
-  const { t } = useLang();
+type Say = (m: { ok: boolean; text: string } | null) => void;
+
+function Points({ r }: { r: ReturnType<typeof useMyRank> }) {
+  const { t, lang } = useLang();
+  const on = r && r.rank !== null ? Math.max(1, Math.round(r.progress * 12)) : 0;
   return (
-      <nav className="pf-nav" aria-label={t("Profil", "Profile")}>
-        <button className={tab === "perso" ? "active" : ""} aria-current={tab === "perso" ? "page" : undefined} onClick={() => setTab("perso")}>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" /></svg>
-          {t("Mon perso", "My character")}
-        </button>
-        <button className={tab === "parties" ? "active" : ""} aria-current={tab === "parties" ? "page" : undefined} onClick={() => setTab("parties")}>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16H5z" /><path d="M9 8h6M9 12h6M9 16h4" /></svg>
-          {t("Mes parties", "My games")}
-        </button>
-      </nav>
+    <section className="plate me-points">
+      <h2>{r ? `${r.pts} pts` : "…"}</h2>
+      <p>
+        {!r ? "" : r.rank === null
+          ? t("Joue une partie à plusieurs pour gagner tes premiers points.", "Play a multiplayer game to earn your first points.")
+          : r.toNext === null
+            ? t("Tu es en tête de ta classe !", "You lead your class!")
+            : t(`${ordinal(r.rank, "fr")} de la classe, encore ${r.toNext.pts} pts pour la ${ordinal(r.toNext.rank, "fr")} place`, `${ordinal(r.rank, "en")} in class, ${r.toNext.pts} pts to reach ${ordinal(r.toNext.rank, "en")}`)}
+      </p>
+      <div className="steps" aria-hidden="true">{Array.from({ length: 12 }, (_, i) => <i key={i} className={i < on ? "on" : ""} />)}</div>
+    </section>
   );
 }
 
-/** Ma place dans ma classe, calculée comme sur la page Classement (points, puis victoires) ; null tant que ça charge. */
-function useMyRank(student: Student) {
-  const [rows, setRows] = useState<LeaderRow[] | null>(null);
-  useEffect(() => {
-    api<{ rows: LeaderRow[] }>("/api/classement").then((d) => setRows(d.rows), () => setRows([]));
-  }, []);
-  return useMemo(() => {
-    if (!rows) return null;
-    const place = placeOf(studentRanking(rows.filter((r) => r.classe === student.classe), ALL), student.id);
-    return { pts: place?.me.pts ?? 0, rank: place?.me.rank ?? null, toNext: place?.toNext ?? null, progress: place?.progress ?? 0 };
-  }, [rows, student]);
+/** Thème du site : appliqué et enregistré tout de suite. `chosen` : le choix enregistré (aucun : thème par défaut). */
+function ThemeCard({ chosen, say }: { chosen?: ThemeId; say: Say }) {
+  const { t, lang } = useLang();
+  const theme = useTheme();
+  const [saved, setSaved] = useState(chosen);
+  const [busy, setBusy] = useState(false);
+  async function choose(next: ThemeId) {
+    if (busy || next === saved) return;
+    const before = theme;
+    rememberTheme(next);
+    setBusy(true);
+    say(null);
+    try {
+      await api("/api/profil", { body: { action: "theme", theme: next } });
+      setSaved(next);
+    } catch (e) {
+      rememberTheme(before);
+      say({ ok: false, text: (e as Error).message });
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <section className="plate me-themes">
+      <h2>{t("Mon thème", "My theme")}</h2>
+      <div className="picks" role="radiogroup" aria-label={t("Thème du site", "Site theme")}>
+        {THEMES.map((x) => (
+          <button key={x.id} type="button" role="radio" aria-checked={theme === x.id} disabled={busy} onClick={() => choose(x.id)}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={`/themes/${x.id}/apercu.webp`} alt="" />
+            <span>{x[lang]}</span>
+          </button>
+        ))}
+      </div>
+    </section>
+  );
 }
 
-function Showcase({ student, avatar, msg, onEdit }: { student: Student; avatar: AvatarConfig | null; msg: string | null; onEdit: () => void }) {
+/** Thème des pièces d'échecs : enregistré tout de suite, utilisé dans toutes les parties d'échecs. */
+function ChessSetCard({ say }: { say: Say }) {
   const { t, lang } = useLang();
-  const r = useMyRank(student);
-  const [err, setErr] = useState<string | null>(null);
-  const ordinal = (n: number) => (lang === "fr" ? (n === 1 ? "1re" : `${n}e`) : `#${n}`);
-
+  const set = useChessSet();
+  const [busy, setBusy] = useState(false);
+  async function choose(next: ChessSet) {
+    if (busy || next === set) return;
+    const before = set;
+    rememberChessSet(next);
+    setBusy(true);
+    say(null);
+    try {
+      await api("/api/profil", { body: { action: "chessSet", set: next } });
+    } catch (e) {
+      rememberChessSet(before);
+      say({ ok: false, text: (e as Error).message });
+    } finally {
+      setBusy(false);
+    }
+  }
   return (
-    <div className="pf-show">
-      <div className="pf-stage">
-        <div className="pf-pedestal" aria-hidden="true" />
-        {avatar ? (
-          <div className="pf-figure"><AvatarView avatar={avatar} size="100%" /></div>
-        ) : (
-          <div className="pf-figure pf-empty">?</div>
-        )}
-      </div>
-      <div className="pf-plate"><h1>{student.name}</h1></div>
-      <div className="pf-sub">
-        {student.classe}
-        {r?.rank && <> · {t(`${ordinal(r.rank)} de la classe`, `${ordinal(r.rank)} in class`)}</>}
-      </div>
-
-      {r && (
-        <div className="pf-points">
-          <div className="row between">
-            <b className="gold">{r.pts} pts</b>
-            <span className="small muted">
-              {r.rank === null
-                ? t("Joue une partie à plusieurs pour gagner tes premiers points", "Play a multiplayer game to earn your first points")
-                : r.toNext === null
-                  ? t("Tu es en tête de ta classe !", "You lead your class!")
-                  : t(`encore ${r.toNext.pts} pts pour la ${ordinal(r.toNext.rank)} place`, `${r.toNext.pts} pts to reach ${ordinal(r.toNext.rank)}`)}
-            </span>
-          </div>
-          <div className="pf-bar"><div style={{ width: `${r.rank === null ? 0 : Math.max(4, Math.round(r.progress * 100))}%` }} /></div>
-        </div>
-      )}
-
-      <div className="pf-actions">
-        <button className="btn" onClick={onEdit}>{avatar ? `✏️ ${t("Modifier mon perso", "Edit my character")}` : `🎨 ${t("Créer mon perso", "Create my character")}`}</button>
-        {avatar && (
-          <button
-            className="btn secondary pf-icon"
-            aria-label={t("Télécharger en PNG", "Download as PNG")}
-            title={t("Télécharger en PNG", "Download as PNG")}
-            onClick={() => downloadAvatar(avatar).catch((e: Error) => setErr(e.message))}
-          >
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11" /><path d="M7 10l5 5 5-5" /><path d="M5 20h14" /></svg>
+    <section className="plate me-chess">
+      <h2>{t("Mes pièces d'échecs", "My chess pieces")}</h2>
+      <div className="picks" role="radiogroup" aria-label={t("Pièces d'échecs", "Chess pieces")}>
+        {CHESS_SETS.map((s) => (
+          <button key={s.id} type="button" role="radio" aria-checked={set === s.id} disabled={busy} onClick={() => choose(s.id)}>
+            <Piece type="k" color="w" set={s.id} />
+            <span>{s[lang]}</span>
           </button>
-        )}
+        ))}
       </div>
-      {msg && <div className="notice small">{msg}</div>}
-      {err && <div className="error">{err}</div>}
+    </section>
+  );
+}
 
-      <ChessSetCard />
-      <InstallButton />
-      <PasswordCard />
-      <p className="small muted center" style={{ margin: 0 }}>
-        {t("Pour consulter, corriger ou supprimer tes données, demande à ton formateur.", "To see, correct or delete your data, ask your teacher.")}
-      </p>
-      <LegalLinks />
-    </div>
+/** Ses données personnelles : à qui demander, et les pages légales. */
+function DataButton({ member }: { member: boolean }) {
+  const { t } = useLang();
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" className="drawer" onClick={() => setOpen(true)}><Icon n="donnees" /><span>{t("Mes données", "My data")}</span></button>
+      {open && (
+        <Modal title={t("Mes données", "My data")} onClose={() => setOpen(false)}>
+          <p style={{ margin: 0 }}>
+            {member
+              ? t("Pour consulter, corriger ou supprimer tes données, demande à ton formateur.", "To see, correct or delete your data, ask your teacher.")
+              : t("En invité, ton nom, ton perso et tes choix restent dans ce navigateur, 12 heures au plus.", "As a guest, your name, character and choices stay in this browser, for 12 hours at most.")}
+          </p>
+          <LegalLinks />
+        </Modal>
+      )}
+    </>
   );
 }
 
@@ -315,16 +359,45 @@ function Editor({ initial, onCancel, onSaved }: { initial: AvatarConfig | null; 
 /** `opponent` : adversaire d'une partie d'échecs à revoir (null : un invité) */
 type Played = HistoryEntry & { opponent?: string | null };
 
-function History() {
+/** « Mes parties » : les dernières, puis « Toutes mes parties » ouvre l'historique complet. */
+function LastGames() {
   const { t, lang } = useLang();
   const [data, setData] = useState<{ history: Played[] } | null>(null);
   const [error, setError] = useState<Error | null>(null);
+  const [all, setAll] = useState(false);
   useEffect(() => {
     api<{ history: Played[] }>("/api/profil").then(setData, setError);
   }, []);
+  const last = data?.history.slice(0, 5) ?? [];
+  return (
+    <section className="sheet me-games">
+      <h2>{t("Mes parties", "My games")}</h2>
+      {error && <p>{error.message}</p>}
+      {!data && !error && <p className="pulse">{t("Chargement…", "Loading…")}</p>}
+      {data && !last.length && <p>{t("Aucune partie terminée pour l'instant. À toi de jouer !", "No finished game yet. Go play!")}</p>}
+      <ul>
+        {last.map((h, i) => {
+          const g = GAMES.find((x) => x.slug === h.game);
+          return (
+            <li key={i}>
+              {g && <Cover game={g} />}
+              <span><b>{g ? (lang === "en" ? g.en.name : g.name) : h.game}</b><small>{h.result === "win" ? t("Gagné", "Won") : h.result === "draw" ? t("Égalité", "Draw") : t("Perdu", "Lost")}</small></span>
+              {typeof h.points === "number" && !h.guests && <strong>{h.points < 0 ? "−" + -h.points : "+" + h.points} pts</strong>}
+            </li>
+          );
+        })}
+      </ul>
+      {!!last.length && <button type="button" className="btn ghost small me-all" onClick={() => setAll(true)}>{t("Toutes mes parties", "All my games")}</button>}
+      {all && data && <Modal title={t("Mes parties", "My games")} onClose={() => setAll(false)}><History data={data} /></Modal>}
+    </section>
+  );
+}
+
+function History({ data }: { data: { history: Played[] } }) {
+  const { t, lang } = useLang();
   // un onglet par jeu déjà joué (dans l'ordre du site), plus « Tous »
   const [tab, setTab] = useState<string>(ALL);
-  const all = data?.history ?? [];
+  const all = data.history;
   const played = [...new Set([...GAMES.map((g) => g.slug), ...all.map((h) => h.game)])]
     .map((slug) => ({ slug, n: all.filter((h) => h.game === slug).length }))
     .filter((g) => g.n > 0);
@@ -335,9 +408,8 @@ function History() {
     return g ? (lang === "en" ? g.en.name : g.name) : slug;
   };
   return (
-    <div className="card stack">
+    <div className="stack">
       <div className="row between">
-        <h2 style={{ margin: 0 }}>📜 {t("Mes parties", "My games")}</h2>
         {list.length > 0 && (
           <span className="badge gold">
             {t(`${list.length} partie${list.length > 1 ? "s" : ""} · ${wins} victoire${wins > 1 ? "s" : ""}`, `${list.length} game${list.length > 1 ? "s" : ""} · ${wins} win${wins > 1 ? "s" : ""}`)}
@@ -353,9 +425,6 @@ function History() {
           ))}
         </div>
       )}
-      {error && <div className="error">{error.message}</div>}
-      {!data && !error && <p className="muted pulse">{t("Chargement…", "Loading…")}</p>}
-      {data && list.length === 0 && <p className="muted" style={{ margin: 0 }}>{t("Aucune partie terminée pour l'instant. À toi de jouer !", "No finished game yet. Go play!")}</p>}
       {list.map((h, i) => (
         <div key={i} className="row between history-row">
           <span>
@@ -380,50 +449,7 @@ function History() {
   );
 }
 
-/** Thème des pièces d'échecs : enregistré tout de suite sur le compte, utilisé dans toutes les parties d'échecs. */
-function ChessSetCard() {
-  const { t, lang } = useLang();
-  const set = useChessSet();
-  const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-
-  async function choose(next: ChessSet) {
-    if (busy || next === set) return;
-    const before = set;
-    rememberChessSet(next);
-    setBusy(true);
-    setMsg(null);
-    try {
-      await api("/api/profil", { body: { action: "chessSet", set: next } });
-      setMsg({ ok: true, text: t("Pièces enregistrées : tu les verras dans tes parties d'échecs.", "Pieces saved: you'll see them in your chess games.") });
-    } catch (e) {
-      rememberChessSet(before);
-      setMsg({ ok: false, text: (e as Error).message });
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <div className="card pf-chess">
-      <h3>♟️ {t("Mes pièces d'échecs", "My chess pieces")}</h3>
-      <div className="pf-chess-sets">
-        {CHESS_SETS.map((s) => (
-          <button key={s.id} type="button" className={`pf-chess-set ${set === s.id ? "active" : ""}`} aria-pressed={set === s.id} disabled={busy} onClick={() => choose(s.id)}>
-            <span className="pf-chess-pieces" aria-hidden="true">
-              <Piece type="k" color="w" set={s.id} />
-              <Piece type="q" color="b" set={s.id} />
-            </span>
-            {lang === "en" ? s.en : s.fr}
-          </button>
-        ))}
-      </div>
-      {msg && <div className={msg.ok ? "notice small" : "error"}>{msg.text}</div>}
-    </div>
-  );
-}
-
-function PasswordCard() {
+function PasswordButton({ say }: { say: Say }) {
   const { t } = useLang();
   const [open, setOpen] = useState(false);
   const [oldPw, setOld] = useState("");
@@ -439,7 +465,8 @@ function PasswordCard() {
     setBusy(true);
     try {
       await api("/api/profil", { body: { action: "password", old: oldPw, new: pw } });
-      setMsg({ ok: true, text: t("Mot de passe changé.", "Password changed.") });
+      say({ ok: true, text: t("Mot de passe changé.", "Password changed.") });
+      setOpen(false);
       setOld("");
       setPw("");
       setPw2("");
@@ -450,15 +477,12 @@ function PasswordCard() {
     }
   }
 
-  if (!open)
-    return (
-      <div className="center">
-        <button className="btn ghost small" onClick={() => setOpen(true)}>🔑 {t("Changer mon mot de passe", "Change my password")}</button>
-      </div>
-    );
+  const button = <button type="button" className="drawer" onClick={() => setOpen(true)}><Icon n="cle" /><span>{t("Mot de passe", "Password")}</span></button>;
+  if (!open) return button;
   return (
-    <form className="card narrow-card" onSubmit={submit}>
-      <h3 style={{ marginTop: 0 }}>🔑 {t("Changer mon mot de passe", "Change my password")}</h3>
+    <>{button}
+    <Modal title={t("Changer mon mot de passe", "Change my password")} onClose={() => setOpen(false)}>
+    <form onSubmit={submit}>
       <div className="field">
         <label htmlFor="old">{t("Mot de passe actuel", "Current password")}</label>
         <input id="old" type="password" value={oldPw} autoComplete="current-password" onChange={(e) => setOld(e.target.value)} />
@@ -474,5 +498,6 @@ function PasswordCard() {
       {msg && <div className={msg.ok ? "notice small" : "error"} style={{ marginTop: 12 }}>{msg.text}</div>}
       <button className="btn" style={{ marginTop: 14 }} disabled={busy || !oldPw || !pw || !pw2}>{t("Changer", "Change")}</button>
     </form>
+    </Modal></>
   );
 }

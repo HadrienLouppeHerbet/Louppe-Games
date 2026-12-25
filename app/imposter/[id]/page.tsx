@@ -84,7 +84,7 @@ function GameScreen() {
                 {room.me && <span className="badge gold">⭐ {room.players.find((p) => p.id === room.me!.id)?.score ?? 0} pts</span>}
                 {room.phase !== "lobby" && room.phase !== "end" && <span className="badge">{t("Manche", "Round")} {room.round}</span>}
                 {room.me && !tv && <SoundButton />}
-                <ImposterTools room={room} myName={room.me?.name ?? session?.student?.name} />
+                <ImposterTools room={room} myName={room.me?.name ?? session?.student?.name} roomOnly={!session?.student?.id && !session?.staff} />
               </div>
             </div>
             {!tv && <RoomChat game="imposter" room={room} act={act} />}

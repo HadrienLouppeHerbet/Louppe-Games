@@ -29,7 +29,7 @@ export default function KartSolo() {
       <CarPick value={car} onPick={setCar} />
       <LevelPick value={level} onPick={setLevel} />
       <button className="btn kt-go" onClick={() => { landscape(true); setPlay(true); }}>▶ {t("Départ", "Start")}</button>
-      <KartTimes circuit={circuit.id} />
+      {session?.student?.id && <KartTimes circuit={circuit.id} />}
     </main></>
   );
 }

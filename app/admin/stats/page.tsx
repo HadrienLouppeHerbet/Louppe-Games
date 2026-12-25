@@ -9,6 +9,8 @@ import AdminGate from "@/components/AdminGate";
 import { api } from "@/lib/client";
 import { PLAYED_GAMES } from "@/lib/games";
 import type { Dashboard, Period, StudentStat } from "@/lib/dashboard";
+import type { ThemeStats } from "@/lib/themeStats";
+import { DEFAULT_THEME, THEMES } from "@/lib/themes";
 import "./stats.css";
 
 const IMG = "/admin-stats/";
@@ -27,11 +29,11 @@ export default function AdminStats() {
 }
 
 function Stats() {
-  const [data, setData] = useState<Dashboard | null>(null);
+  const [data, setData] = useState<(Dashboard & { themes: ThemeStats }) | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [month, setMonth] = useState(false);
   useEffect(() => {
-    api<Dashboard>("/api/admin/stats").then(setData, (e: Error) => setErr(e.message));
+    api<Dashboard & { themes: ThemeStats }>("/api/admin/stats").then(setData, (e: Error) => setErr(e.message));
   }, []);
   const p = data ? (month ? data.month : data.week) : null;
   return (
@@ -61,6 +63,7 @@ function Stats() {
         {err && <div className="error">{err}</div>}
         {!p && !err && <p className="muted pulse">Chargement…</p>}
         {p && <Board p={p} month={month} since={data!.since} />}
+        {data && <Themes s={data.themes} />}
       </main>
     </div>
   );
@@ -85,7 +88,7 @@ function Board({ p, month, since }: { p: Period; month: boolean; since: string |
     return (
       <section className="st-pane st-empty">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={IMG + "mascot-empty.webp"} alt="" />
+        <img src="/themes/boutique/d2.webp" alt="" />
         <h2>Pas encore de partie sur cette période</h2>
         <p className="muted">Les chiffres apparaîtront dès que des élèves inscrits joueront.</p>
       </section>
@@ -205,6 +208,38 @@ function Board({ p, month, since }: { p: Period; month: boolean; since: string |
         </div>
       </section>
     </>
+  );
+}
+
+/** Thèmes du site choisis par les joueurs (hors thème par défaut) : inscrits et invités. */
+function Themes({ s }: { s: ThemeStats }) {
+  const rows = THEMES.map((t) => ({ ...t, m: s.members[t.id], g: s.guests[t.id] })).sort((a, b) => b.m + b.g - a.m - a.g);
+  const total = rows.reduce((n, r) => n + r.m + r.g, 0);
+  const max = Math.max(1, ...rows.map((r) => r.m + r.g));
+  return (
+    <section className="st-pane st-themes">
+      <div className="st-head">
+        <h2>Thèmes choisis par les joueurs</h2>
+        <span className="st-chip">{total === 0 ? "Aucun choix pour l'instant" : `${nb(total)} choix`}</span>
+      </div>
+      <div className="st-theme-list">
+        {rows.map((r) => (
+          <div key={r.id} className="st-theme">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={`/themes/${r.id}/apercu.webp`} alt="" />
+            <div className="st-game-mid">
+              <div className="st-game-name">{r.fr} <small>{r.m} inscrit{r.m > 1 ? "s" : ""}, {r.g} invité{r.g > 1 ? "s" : ""}</small></div>
+              <div className="st-track"><div style={{ width: `${((r.m + r.g) / max) * 100}%` }} /></div>
+            </div>
+            <b>{nb(r.m + r.g)}<small>{total ? `${Math.round(((r.m + r.g) / total) * 100)} %` : ""}</small></b>
+          </div>
+        ))}
+      </div>
+      <p className="st-note">
+        Seuls les joueurs qui ont choisi eux-mêmes un thème sont comptés. {s.untouched > 0 && <>{nb(s.untouched)} inscrit{s.untouched > 1 ? "s n'ont" : " n'a"} encore rien choisi et {s.untouched > 1 ? "voient" : "voit"} « {THEMES.find((t) => t.id === DEFAULT_THEME)!.fr} », le thème par défaut. </>}
+        La classe Formateur n'est pas comptée.
+      </p>
+    </section>
   );
 }
 

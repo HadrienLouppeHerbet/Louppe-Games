@@ -67,7 +67,6 @@ function Solo() {
   }
   return (
     <div className="card stack">
-      <h2 style={{ margin: 0 }}>🤖 {t("Jouer avec des robots", "Play with robots")}</h2>
       <p className="small muted" style={{ margin: 0 }}>{t("Ils sont dans ton équipe. Pas de limite de temps. Pas de points au classement.", "They are on your team. No time limit. No leaderboard points.")}</p>
       {err && <div className="error">{err}</div>}
       {session?.student ? (

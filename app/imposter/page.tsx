@@ -52,7 +52,7 @@ export default function ImposterRooms() {
         "Everyone gets the same secret word in English… except the imposter. Give clues in English and unmask them!",
       )}
       rules={<Rules />}
-      extra={<RankButton myName={session?.student?.name} />}
+      extra={session?.student?.id ? <RankButton myName={session.student.name} /> : undefined}
     />
   );
 }

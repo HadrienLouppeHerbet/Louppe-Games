@@ -1,9 +1,8 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { GameBar } from "@/components/common";
+import { PlayPage, type RoomTab } from "@/components/common";
 import WerewolfRules from "@/components/werewolf/Rules";
-import StudentBar from "@/components/StudentBar";
 import TeacherPanel from "@/components/TeacherPanel";
 import { HostCreate } from "@/components/HostRoom";
 import { api, loadCreds, saveCreds, useAdminAway, usePoll, useSession, POLL } from "@/lib/client";
@@ -77,30 +76,20 @@ export default function WerewolfRooms() {
 
   const rooms = data?.rooms ?? [];
   const openCount = rooms.filter((r) => r.phase === "lobby" && !(r.players >= r.maxPlayers && r.hasGm)).length;
-  const [picked, setTab] = useState<"join" | "create" | null>(null);
+  const [picked, setTab] = useState<RoomTab | null>(null);
   // par défaut, comme les autres jeux : « Rejoindre » s'il y a une salle ouverte, sinon « Créer »
-  const tab = picked ?? (data && openCount === 0 ? "create" : "join");
+  const tab: RoomTab = picked ?? (data && openCount === 0 ? "create" : "join");
 
   return (
-    <>
-      <StudentBar session={session} />
-      <main className={`container narrow stack rl-page rl-on-${tab}`}>
-        <GameBar slug="werewolf" session={session} rules={<WerewolfRules />} />
-        {err && <div className="error">{err}</div>}
-        <div className="rl-tabs" role="tablist">
-          <button role="tab" aria-selected={tab === "join"} className={tab === "join" ? "active" : ""} onClick={() => setTab("join")}>
-            {t("Rejoindre", "Join")} {openCount > 0 && <span className="rl-count">{openCount}</span>}
-          </button>
-          <button role="tab" aria-selected={tab === "create"} className={tab === "create" ? "active" : ""} onClick={() => setTab("create")}>{t("Créer", "Create")}</button>
-        </div>
-        {tab === "create" && (session?.student ? (
-          <div className="card stack"><HostCreate slug="werewolf" session={session} min={5} max={20} def={8} onCreated={(r) => join(r as RoomSummary)} inline /></div>
-        ) : session?.staff ? (
+    <PlayPage slug="werewolf" session={session} rules={<WerewolfRules />} tab={tab} setTab={setTab} openCount={openCount}
+      create={session && (session.student ? (
+          <HostCreate slug="werewolf" session={session} min={5} max={20} def={8} onCreated={(r) => join(r as RoomSummary)} inline />
+        ) : session.staff ? (
           <TeacherPanel slug="werewolf" session={session} reload={reload} />
         ) : (
-          <p className="card muted">{t("Connecte-toi pour créer ta salle.", "Log in to create your room.")}</p>
-        ))}
-        {tab === "join" && <div className="card">
+          <p className="muted">{t("Connecte-toi pour créer ta salle.", "Log in to create your room.")}</p>
+      ))}
+      join={<div>
           {error && <div className="error">{error.message}</div>}
           {!data && !error && <p className="muted pulse">{t("Chargement…", "Loading…")}</p>}
           {data && rooms.length === 0 && <p className="muted">{session?.student && !session.staff ? t("Aucune salle n'est ouverte pour l'instant. Attends ton formateur ou crée ta salle !", "No room is open yet. Wait for your teacher or create your room!") : t("Aucune salle n'est ouverte pour l'instant. Attends ton formateur !", "No room is open yet. Wait for your teacher!")}</p>}
@@ -140,9 +129,8 @@ export default function WerewolfRooms() {
               </div>
             );
           })}
-        </div>}
-      </main>
-
+        </div>}>
+      {err && <div className="error lib-error" role="alert">{err}</div>}
       {ask && (
         <div className="modal" role="dialog" aria-modal="true" aria-labelledby="gm-q">
           <div className="card stack center" style={{ maxWidth: 420, width: "100%" }}>
@@ -162,6 +150,6 @@ export default function WerewolfRooms() {
           </div>
         </div>
       )}
-    </>
+    </PlayPage>
   );
 }

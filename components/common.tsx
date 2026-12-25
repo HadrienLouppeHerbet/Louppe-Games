@@ -5,6 +5,8 @@ import FavButton, { favsOf } from "@/components/FavButton";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
+import { Cover, Deco, LibHead } from "@/components/Library";
 import StudentBar from "@/components/StudentBar";
 import { api, loadCreds, POLL, roomPollMs, saveCreds, useAdminAway, usePoll, useSession, type Session } from "@/lib/client";
 import { useLang } from "@/lib/i18n";
@@ -20,7 +22,7 @@ const NO_LIMIT = 99;
 
 type Summary = { id: string; name: string; players: number; maxPlayers: number; phase: string; solo?: boolean; host?: string | null };
 
-/** Fenêtre modale simple (Échap / clic dehors pour fermer). */
+/** Fenêtre modale simple (Échap / clic dehors pour fermer), posée sur la page entière et non dans le panneau qui l'ouvre. */
 export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
   const { t } = useLang();
   useEffect(() => {
@@ -28,7 +30,7 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
     window.addEventListener("keydown", k);
     return () => window.removeEventListener("keydown", k);
   }, [onClose]);
-  return (
+  return createPortal(
     <div className="modal" role="dialog" aria-modal="true" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div className="card stack modal-box">
         <div className="row between">
@@ -37,7 +39,8 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
         </div>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
@@ -59,23 +62,13 @@ export function RulesButton({ children }: { children: React.ReactNode }) {
 export function GameBar({ slug, session, rules, extra, back, title }: {
   slug: string; session: Session | null; rules: React.ReactNode; extra?: React.ReactNode; back?: { href: string; label: string }; title?: string;
 }) {
-  const { t, lang } = useLang();
+  const { lang } = useLang();
   const game = GAMES.find((g) => g.slug === slug)!;
-  // la catégorie d'où l'on vient (favoris et « Je joue seul » compris), sinon celle du jeu
-  const [cat, setCat] = useState<string>(game.category);
-  useEffect(() => {
-    if (!session) return;
-    let from: string | null = null;
-    try {
-      from = sessionStorage.getItem(LAST_CAT);
-    } catch {}
-    if ((from === "favoris" && favsOf(session).includes(slug)) || (from === "seul" && game.alone)) setCat(from);
-  }, [session, slug, game]);
-  const label = cat === "favoris" ? t("Mes favoris", "My favourites") : cat === "seul" ? t("Je joue seul", "Playing alone") : CATEGORIES.find((c) => c.key === cat)![lang];
+  const home = useBackCat(slug, session);
   return (
     <section className="rl-banner">
       <div className="rl-banner-text">
-        <Link className="rl-back" href={back?.href ?? `/jeux?cat=${cat}`}>‹ {back?.label ?? label}</Link>
+        <Link className="rl-back" href={back?.href ?? home.href}>‹ {back?.label ?? home.label}</Link>
         <h1>{title ?? (lang === "fr" ? game.name : game.en.name)}</h1>
         <div className="rl-tools">
           <RulesButton>{rules}</RulesButton>
@@ -89,10 +82,84 @@ export function GameBar({ slug, session, rules, extra, back, title }: {
   );
 }
 
-type RoomTab = "join" | "create" | "solo";
+/** Retour vers la catégorie d'où l'on vient. */
+function useBackCat(slug: string, session: Session | null) {
+  const { t, lang } = useLang();
+  const game = GAMES.find((g) => g.slug === slug)!;
+  // la catégorie d'où l'on vient (favoris et « Je joue seul » compris), sinon celle du jeu
+  const [cat, setCat] = useState<string>(game.category);
+  useEffect(() => {
+    if (!session) return;
+    let from: string | null = null;
+    try {
+      from = sessionStorage.getItem(LAST_CAT);
+    } catch {}
+    if ((from === "favoris" && favsOf(session).includes(slug)) || (from === "seul" && game.alone)) setCat(from);
+  }, [session, slug, game]);
+  const label = cat === "favoris" ? t("Mes favoris", "My favourites") : cat === "seul" ? t("Je joue seul", "Playing alone") : CATEGORIES.find((c) => c.key === cat)![lang];
+  return { href: `/jeux?cat=${cat}`, label };
+}
+
+export type RoomTab = "join" | "create" | "solo";
 
 /**
- * Page « liste des salles » d'un jeu : un bandeau illustré, puis trois onglets
+ * Page de lancement d'un jeu : sa couverture, puis « Rejoindre », « Créer une salle » et « Avec des robots ».
+ * Ordinateur : les panneaux sont côte à côte ; téléphone : un onglet pour chacun (`tab` : celui affiché).
+ */
+export function PlayPage({ slug, session, rules, extra, tab, setTab, openCount, join, create, solo, children }: {
+  slug: string; session: Session | null; rules: React.ReactNode; extra?: React.ReactNode;
+  tab: RoomTab; setTab: (t: RoomTab) => void;
+  /** salles qui attendent des joueurs */
+  openCount: number;
+  join: React.ReactNode; create?: React.ReactNode; solo?: React.ReactNode;
+  /** message d'erreur, fenêtres */
+  children?: React.ReactNode;
+}) {
+  const { t, lang } = useLang();
+  const game = GAMES.find((g) => g.slug === slug)!;
+  const txt = lang === "fr" ? game : game.en;
+  const panes = [
+    { id: "join" as const, short: t("Rejoindre", "Join"), title: t("Rejoindre", "Join"), node: join },
+    { id: "create" as const, short: t("Créer", "Create"), title: t("Créer une salle", "Create a room"), node: create },
+    { id: "solo" as const, short: t("Robots", "Robots"), title: t("Avec des robots", "With robots"), node: solo },
+  ].filter((p) => p.node);
+  return (
+    <>
+      <StudentBar session={session} />
+      <main className={`lib lib-play rl-on-${tab}`} data-panes={panes.map((p) => p.id).join(" ")}>
+        <i className="book" aria-hidden="true" />
+        <LibHead title={txt.name} back={useBackCat(slug, session)}>
+          <p className="play-short lib-short">{txt.short}</p>
+          <div className="lib-tools">
+            <RulesButton>{rules}</RulesButton>
+            <FavButton slug={slug} session={session} />
+            {extra}
+          </div>
+        </LibHead>
+        <span className="frame play-cover"><Cover game={game} /></span>
+        <p className="play-short play-short-m">{txt.short}</p>
+        <div className="lib-tabs" role="tablist">
+          {panes.map((p) => (
+            <button key={p.id} type="button" role="tab" aria-selected={tab === p.id} onClick={() => setTab(p.id)}>
+              {p.short} {p.id === "join" && openCount > 0 && <span className="rl-count">{openCount}</span>}
+            </button>
+          ))}
+        </div>
+        {panes.map((p) => (
+          <section key={p.id} className={`pan pane pane-${p.id} ${tab === p.id ? "on" : ""}`} aria-label={p.title}>
+            <h2>{p.title}</h2>
+            <div className="pane-in">{p.node}</div>
+          </section>
+        ))}
+        {children}
+        <Deco />
+      </main>
+    </>
+  );
+}
+
+/**
+ * Page « liste des salles » d'un jeu (PlayPage) :
  * « Rejoindre » (les salles), « Créer » (sa salle d'élève, ou le lien formateur) et « Robots » (`solo`, si le jeu en a).
  * `extra` : boutons propres au jeu, à la suite de « Règles » et « Favori ».
  */
@@ -172,26 +239,9 @@ export function RoomList({ slug, rules, extra, solo, hosting, create }: {
   const tab: RoomTab = picked ?? (data && openCount === 0 && canCreate ? "create" : "join");
 
   return (
-    <>
-      <StudentBar session={session} />
-      <main className={`container narrow stack rl-page rl-on-${tab}`}>
-        <GameBar slug={slug} session={session} rules={rules} extra={extra} />
-        {err && <div className="error">{err}</div>}
-
-        <div className="rl-tabs" role="tablist">
-          <button role="tab" aria-selected={tab === "join"} className={tab === "join" ? "active" : ""} onClick={() => setTab("join")}>
-            {t("Rejoindre", "Join")} {openCount > 0 && <span className="rl-count">{openCount}</span>}
-          </button>
-          {canCreate && (
-            <button role="tab" aria-selected={tab === "create"} className={tab === "create" ? "active" : ""} onClick={() => setTab("create")}>{t("Créer", "Create")}</button>
-          )}
-          {solo && (
-            <button role="tab" aria-selected={tab === "solo"} className={tab === "solo" ? "active" : ""} onClick={() => setTab("solo")}>{t("Robots", "Robots")}</button>
-          )}
-        </div>
-
-        {tab === "create" && (
-          <div className="card stack">
+    <PlayPage slug={slug} session={session} rules={rules} extra={extra} tab={tab} setTab={setTab} openCount={openCount} solo={solo}
+      create={canCreate && session && (
+          <div className="stack">
             {/* un formateur qui a un nom de joueur crée sa table comme un élève (il en est l'hôte) */}
             {session?.student && create ? (
               create(join)
@@ -203,11 +253,9 @@ export function RoomList({ slug, rules, extra, solo, hosting, create }: {
               <p className="muted" style={{ margin: 0 }}>{t("Connecte-toi pour créer ta salle.", "Log in to create your room.")}</p>
             )}
           </div>
-        )}
-        {tab === "solo" && solo}
-
-        {tab === "join" && (
-        <div className="card">
+      )}
+      join={
+        <div>
           {error && <div className="error">{error.message}</div>}
           {!data && !error && <p className="muted pulse">{t("Chargement…", "Loading…")}</p>}
           {data && rooms.length === 0 && <p className="muted">{hosting && session?.student ? t("Aucune salle n'est ouverte pour l'instant. Attends ton formateur ou crée ta salle !", "No room is open yet. Wait for your teacher or create your room!") : t("Aucune salle n'est ouverte pour l'instant. Attends ton formateur !", "No room is open yet. Wait for your teacher!")}</p>}
@@ -248,12 +296,12 @@ export function RoomList({ slug, rules, extra, solo, hosting, create }: {
             );
           })}
           {data && rooms.length === 0 && hosting && session?.student && (
-            <button className="btn" style={{ marginTop: 8 }} onClick={() => setTab("create")}>{t("Créer ma salle", "Create my room")}</button>
+            <button className="btn phone-only" style={{ marginTop: 8 }} onClick={() => setTab("create")}>{t("Créer ma salle", "Create my room")}</button>
           )}
         </div>
-        )}
-      </main>
-    </>
+      }>
+      {err && <div className="error lib-error" role="alert">{err}</div>}
+    </PlayPage>
   );
 }
 

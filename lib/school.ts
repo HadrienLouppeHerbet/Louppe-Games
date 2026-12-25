@@ -10,6 +10,7 @@ import { decrypt, dedicatedKey, encrypt } from "./crypto.ts";
 import { PLAYED_GAMES } from "./games.ts";
 import { GameError } from "./imposter/logic.ts";
 import { kv, withLock } from "./store.ts";
+import { isTheme, type ThemeId } from "./themes.ts";
 
 export type Classe = { id: string; name: string; createdAt: number };
 export type Registered = {
@@ -23,6 +24,8 @@ export type Registered = {
   avatar: AvatarConfig | null;
   /** thème des pièces d'échecs (absent : thème par défaut) */
   chessSet?: ChessSet;
+  /** thème du site choisi sur le profil (absent : jamais choisi, thème par défaut) */
+  theme?: ThemeId;
   /** jeux favoris (adresses, dans l'ordre d'ajout) */
   favs?: string[];
   createdAt: number;
@@ -41,6 +44,7 @@ function decode(st: StoredStudent): Registered {
   const { enc, prenom, nom, name, ...fields } = st;
   // un avatar de l'ancien pack (ou devenu invalide) est simplement oublié : l'élève en recrée un
   const rest = { ...fields, avatar: cleanAvatar(fields.avatar) };
+  if (!isTheme(rest.theme)) delete rest.theme;
   if (enc) {
     const plain = decrypt(enc);
     if (plain) return { ...rest, ...(JSON.parse(plain) as { prenom: string; nom: string; name: string }) };
@@ -290,6 +294,17 @@ export async function setChessSet(id: string, set: unknown) {
     if (!st) throw new GameError("Élève introuvable.");
     st.chessSet = set;
     return set;
+  });
+}
+
+/** Thème du site choisi sur le profil. */
+export async function setTheme(id: string, theme: unknown) {
+  if (!isTheme(theme)) throw new GameError("Thème inconnu.");
+  return mutate((s) => {
+    const st = s.students.find((x) => x.id === id);
+    if (!st) throw new GameError("Élève introuvable.");
+    st.theme = theme;
+    return theme;
   });
 }
 

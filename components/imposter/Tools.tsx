@@ -6,7 +6,7 @@ import { useLang } from "@/lib/i18n";
 import { MIN_PLAYERS, POINTS, type RankRow, type RoomView } from "@/lib/imposter/logic";
 
 /** Boutons « Classement » et « Règles », disponibles à tout moment dans L'Imposteur. */
-export default function ImposterTools({ room, myName }: { room?: RoomView | null; myName?: string | null }) {
+export default function ImposterTools({ room, myName, roomOnly }: { room?: RoomView | null; myName?: string | null; /** invité : les points de sa salle, pas le classement général */ roomOnly?: boolean }) {
   const { t } = useLang();
   const [open, setOpen] = useState<"rank" | "rules" | null>(null);
 
@@ -31,7 +31,7 @@ export default function ImposterTools({ room, myName }: { room?: RoomView | null
               <h2 style={{ margin: 0 }}>{open === "rank" ? `🏆 ${t("Classement", "Leaderboard")}` : `📜 ${t("Règles du jeu", "Game rules")}`}</h2>
               <button className="btn ghost small" onClick={() => setOpen(null)} aria-label={t("Fermer", "Close")}>✕</button>
             </div>
-            {open === "rank" ? <Ranking room={room} myName={myName} /> : <Rules />}
+            {open === "rank" ? <Ranking room={room} myName={myName} roomOnly={roomOnly} /> : <Rules />}
             {open === "rules" && room?.french && (
               <p className="notice small">{t("Dans cette salle créée par un élève, le mot secret et les indices sont en français.", "In this room created by a student, the secret word and the clues are in French.")}</p>
             )}
@@ -56,7 +56,7 @@ export function RankButton({ myName }: { myName?: string | null }) {
 
 const medal = (i: number) => (i === 0 ? "🥇" : i === 1 ? "🥈" : i === 2 ? "🥉" : `${i + 1}`);
 
-function Ranking({ room, myName }: { room?: RoomView | null; myName?: string | null }) {
+function Ranking({ room, myName, roomOnly }: { room?: RoomView | null; myName?: string | null; roomOnly?: boolean }) {
   const { t } = useLang();
   const [tab, setTab] = useState<"room" | "all">(room ? "room" : "all");
   const all = usePoll(tab === "all" ? () => api<{ rows: RankRow[] }>("/api/imposter/leaderboard").then((d) => d.rows) : null, 4000);
@@ -69,12 +69,12 @@ function Ranking({ room, myName }: { room?: RoomView | null; myName?: string | n
 
   return (
     <>
-      <div className="rank-tabs">
+      {!roomOnly && <div className="rank-tabs">
         <button className={tab === "room" ? "active" : ""} disabled={!room} onClick={() => setTab("room")}>
           {t("Cette salle", "This room")}{room ? ` (${room.name})` : ""}
         </button>
         <button className={tab === "all" ? "active" : ""} onClick={() => setTab("all")}>{t("Toutes les salles", "All rooms")}</button>
-      </div>
+      </div>}
       {tab === "all" && !all.data && !all.error && <p className="muted pulse">{t("Chargement…", "Loading…")}</p>}
       {tab === "all" && all.error && <div className="error">{all.error.message}</div>}
       {rows.length === 0 && (tab === "room" || all.data) && <p className="muted">{t("Personne n'a encore de points.", "Nobody has any points yet.")}</p>}

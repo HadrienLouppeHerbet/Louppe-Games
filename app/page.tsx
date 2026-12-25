@@ -29,20 +29,17 @@ function Login() {
   }, [session, tab, router]);
 
   return (
-    <main className="container narrow" style={{ paddingTop: 24 }}>
-      <div className="row" style={{ justifyContent: "flex-end" }}>
-        <LangSwitch />
-      </div>
-      <div className="center" style={{ marginBottom: 24 }}>
+    <main className="login">
+      <header className="login-head">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/icone.png" alt="" style={{ width: 110, height: 110, borderRadius: 24, boxShadow: "var(--shadow)" }} />
-        <h1 style={{ marginTop: 16 }}>
-          Louppe <span className="gold">Games</span>
-        </h1>
-        <p className="muted" style={{ margin: 0, fontSize: "1.05rem" }}>{t("Les jeux de la classe", "Class games")} ❄️</p>
-      </div>
+        <img src="/icone.png" alt="" />
+        <div className="sign"><h1>Louppe Games</h1></div>
+        <p className="plate">{t("Les jeux de la classe", "Class games")}</p>
+        {/* pas encore de profil à ouvrir ici : la langue se choisit aussi sur cette page */}
+        <LangSwitch />
+      </header>
 
-      <div className="card snowcap">
+      <div className="pan">
         <div className="tabs">
           <button className={tab === "eleve" ? "active" : ""} onClick={() => setTab("eleve")}>🎒 {t("Utilisateur", "User")}</button>
           <button className={tab === "formateur" ? "active" : ""} onClick={() => setTab("formateur")}>🎓 {t("Admin", "Admin")}</button>
@@ -53,7 +50,7 @@ function Login() {
       {session?.memoryStore && !session.production && (
         <p className="notice small" style={{ marginTop: 16 }}>{t("Mode local : mot de passe formateur par défaut « admin ».", "Local mode: default teacher password is \"admin\".")}</p>
       )}
-      <LegalLinks className="legal-footer" />
+      <LegalLinks className="legal-footer plate" />
     </main>
   );
 }
@@ -76,7 +73,7 @@ function StudentArea() {
     <>
       <div className="seg" role="tablist">
         <button type="button" className={mode === "invite" ? "active" : ""} onClick={() => choose("invite")}>👋 {t("Invité", "Guest")}</button>
-        <button type="button" className={mode === "inscrit" ? "active" : ""} onClick={() => choose("inscrit")}>🪪 {t("Membre MFR", "MFR member")}</button>
+        <button type="button" className={mode === "inscrit" ? "active" : ""} onClick={() => choose("inscrit")}>🏫 {t("Membre MFR", "MFR member")}</button>
       </div>
       {mode === "invite" ? <StudentLogin /> : <RegisteredLogin />}
     </>

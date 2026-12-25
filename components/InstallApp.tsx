@@ -8,6 +8,7 @@
  */
 import { useEffect, useState } from "react";
 import { Modal } from "@/components/common";
+import { Icon } from "@/components/Library";
 import { useLang } from "@/lib/i18n";
 
 type PromptEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: "accepted" | "dismissed" }> };
@@ -81,8 +82,8 @@ export function InstallButton() {
 
   return (
     <>
-      <button className="btn secondary" style={{ width: "min(100%, 420px)" }} onClick={install}>
-        📲 {t("Ajouter à l'écran d'accueil", "Add to home screen")}
+      <button type="button" className="drawer" onClick={install}>
+        <Icon n="bas" /><span>{t("Installer", "Install")}</span>
       </button>
       {done && <div className="notice small">{t("C'est fait : Louppe Games est sur ton écran d'accueil.", "Done: Louppe Games is on your home screen.")}</div>}
       {help && (

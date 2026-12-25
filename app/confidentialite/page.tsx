@@ -42,14 +42,14 @@ export default function Confidentialite() {
         <tbody>
           <tr>
             <td>Élève invité</td>
-            <td>Prénom et nom ; ce qui est saisi pendant les parties (indices, votes, choix de jeu).</td>
+            <td>Prénom et nom ; avatar tiré au hasard, thème du site et pièces d'échecs choisis (gardés dans son navigateur) ; ce qui est saisi pendant les parties (indices, votes, choix de jeu).</td>
             <td>Identifier le joueur dans la salle et faire fonctionner la partie.</td>
           </tr>
           <tr>
             <td>Élève inscrit</td>
             <td>
               Prénom, nom et classe ; mot de passe (enregistré uniquement sous forme chiffrée irréversible, jamais lisible) ;
-              avatar choisi ; jeux favoris ; historique des 100 dernières parties (jeu, salle, date, résultat) ;
+              avatar choisi ; thème du site et pièces d'échecs choisis ; jeux favoris ; historique des 100 dernières parties (jeu, salle, date, résultat) ;
               coups joués dans les parties d'échecs à deux, pour les revoir.
             </td>
             <td>Retrouver son compte, son avatar et ses résultats d'une séance à l'autre.</td>
@@ -73,6 +73,10 @@ export default function Confidentialite() {
       <p>
         Il est conseillé de ne saisir aucune information sensible (santé, opinions, coordonnées…) dans les zones de texte des jeux.
         Aucune décision automatisée ni aucun profilage n'est réalisé à partir de ces données.
+      </p>
+
+      <p>
+        Le formateur voit combien de joueurs ont choisi chaque thème du site : ce sont seulement des totaux, sans aucun nom.
       </p>
 
       <h2>3. Base légale</h2>
@@ -123,10 +127,10 @@ export default function Confidentialite() {
         strictement nécessaires à son fonctionnement, qui sont dispensés de consentement (article 82 de la loi Informatique et Libertés) :
       </p>
       <ul>
-        <li><code>lg_eleve</code>, <code>lg_inscrit</code> : garder l'élève connecté (12 heures pour un invité, 30 jours pour un inscrit).</li>
+        <li><code>lg_eleve</code>, <code>lg_inscrit</code> : garder l'élève connecté (12 heures pour un invité, 30 jours pour un inscrit) ; pour un invité, aussi son avatar, son thème et ses pièces d'échecs.</li>
         <li><code>lg_admin</code> : garder le formateur connecté (30 jours).</li>
         <li>
-          Stockage local du navigateur (sur ton appareil uniquement) : langue choisie, dernière classe et dernier compte utilisés,
+          Stockage local du navigateur (sur ton appareil uniquement) : langue et thème choisis, dernière classe et dernier compte utilisés,
           et identifiant de joueur dans une salle pour pouvoir y revenir.
         </li>
       </ul>
