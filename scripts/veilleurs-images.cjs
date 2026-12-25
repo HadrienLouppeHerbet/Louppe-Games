@@ -3,6 +3,7 @@
  * Sources (hors git, fond magenta), dans asets/veilleurs/ :
  *   accueil.png → public/games/veilleurs.webp, 560 × 560 comme les autres jeux
  *   creatures.png, heros.png, marche.png (4 × 4) → public/veilleurs/<dessin>.webp
+ *   nuits.png (2 × 4 scènes séparées par du magenta) → public/veilleurs/nuit-<carte>.webp
  *   plateau.png → public/veilleurs/val.webp
  *   anim1.png à anim7.png (5 × 6, deux créatures) → public/veilleurs/anim/<créature>.webp, 5 × 3 cases de 240 :
  *     attente, éblouie, disparition ; la première image sert aussi de portrait, public/veilleurs/<créature>.webp
@@ -130,6 +131,24 @@ async function anim(file, names, halo) {
   }
 }
 
+/** Scènes rectangulaires : dans chaque case, on garde le rectangle sans la bande magenta. */
+async function scenes(file, cols, rows, names) {
+  const src = path.join(SRC, file), { data, info: { width: w, height: h } } = await sharp(src).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+  const pink = (x, y) => { const i = (y * w + x) * 3; return Math.min(data[i], data[i + 2]) - data[i + 1] > 90; };
+  for (const [k, name] of names.entries()) {
+    const cx = Math.round(((k % cols) + 0.5) * (w / cols)), cy = Math.round((Math.floor(k / cols) + 0.5) * (h / rows));
+    // une ligne ou une colonne est une bande si elle est presque toute magenta
+    const rosy = (at) => { let c = 0; for (let i = -100; i <= 100; i += 4) if (at(i)) c++; return c > 40; };
+    let l = cx, r = cx, t = cy, b = cy;
+    while (l > 0 && !rosy((i) => pink(l - 1, cy + i))) l--;
+    while (r < w - 1 && !rosy((i) => pink(r + 1, cy + i))) r++;
+    while (t > 0 && !rosy((i) => pink(cx + i, t - 1))) t--;
+    while (b < h - 1 && !rosy((i) => pink(cx + i, b + 1))) b++;
+    await sharp(src).extract({ left: l + 4, top: t + 4, width: r - l - 7, height: b - t - 7 }).webp({ quality: 84 }).toFile(path.join(OUT, `nuit-${name}.webp`));
+    console.log(name, `${r - l}x${b - t}`);
+  }
+}
+
 (async () => {
   fs.mkdirSync(path.join(OUT, "anim"), { recursive: true });
   const a = await cut("accueil.png", false);
@@ -137,8 +156,9 @@ async function anim(file, names, halo) {
   await sheet("creatures.png", 4, 4, [...Array(14).fill(""), "lantern", "fire"]);
   await sheet("heros.png", 4, 4, ["smith", "healer", "shepherd", "bee", "inventor", "teller", "village", "nut", "match", "hammer", "tisane", "crook", "honey", "gear", "tale", "torch"]);
   await sheet("marche.png", 4, 4, ["basket", "soup", "boots", "mirror", "lamp", "bell", "beacon", "hen", "hedgehog", "goat", "donkey", "fireflies", "hearten", "plan", "feast", "dawn"]);
+  await scenes("nuits.png", 2, 4, ["path0", "path1", "path2", "surge", "fright", "chill", "gust", "calm"]);
   await sharp(path.join(SRC, "plateau.png")).webp({ quality: 80 }).toFile(path.join(OUT, "val.webp"));
   const pairs = [["puff", "soot"], ["whisper", "jingle"], ["creeper", "wolf"], ["bog", "scarecrow"], ["owl", "stag"], ["bear", "giant"], ["moon", "boss"]];
   for (const [i, names] of pairs.entries()) await anim(`anim${i + 1}.png`, names, i ? [] : [[0.165, 0.335], [0.655, 0.81]]);
-  console.log("accueil, 34 dessins, plateau, 14 créatures animées : faits");
+  console.log("accueil, 34 dessins, 8 cartes Nuit, plateau, 14 créatures animées : faits");
 })().catch((e) => { console.error(e.message); process.exit(1); });

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { advance, AWAY_MS, BEASTS, BOT_DELAY_MS, botStep, buy, cardOf, CARDS, COURAGE, createRoom, createSolo, currentId, endTurn, give, HAND, HERO_IDS, hit, join, kick, LEVEL_IDS, LEVELS, marketCards, pick, play, playAll, priceOf, refresh, replaySolo, REST, skipBots, starter, startGame, STEPS, take, TURN_MS, viewFor, type HeroId, type Player, type Room } from "../lib/veilleurs/logic.ts";
+import { advance, AWAY_MS, BEASTS, BOT_DELAY_MS, botStep, buy, cardOf, CARDS, COURAGE, createRoom, createSolo, currentId, endTurn, give, HAND, HERO_IDS, NIGHT_MS, hit, join, kick, LEVEL_IDS, LEVELS, marketCards, pick, play, playAll, priceOf, refresh, replaySolo, REST, skipBots, starter, startGame, STEPS, take, TURN_MS, viewFor, type HeroId, type Player, type Room } from "../lib/veilleurs/logic.ts";
 import { changes } from "../lib/veilleurs/effects.ts";
 import { errorEn } from "../lib/errors-en.ts";
 
@@ -169,8 +169,9 @@ test("temps : un absent est joué par le jeu ; sans limite, on attend", () => {
   assert.equal(advance(r, t0 + TURN_MS - 1), false);
   assert.equal(advance(r, t0 + TURN_MS), true);
   assert.ok(r.players[0].away && currentId(r) === r.players[1].id);
-  advance(r, t0 + 2 * TURN_MS);
-  assert.equal(r.actBy, t0 + 2 * TURN_MS + AWAY_MS);
+  assert.equal(r.actBy, t0 + 2 * TURN_MS + NIGHT_MS, "le temps de lire la carte Nuit est rendu au joueur");
+  advance(r, t0 + 2 * TURN_MS + NIGHT_MS);
+  assert.equal(r.actBy, t0 + 2 * TURN_MS + 2 * NIGHT_MS + AWAY_MS);
   const free = table(["healer", "smith"], "libre");
   assert.equal(advance(free, 1e12), false);
 });

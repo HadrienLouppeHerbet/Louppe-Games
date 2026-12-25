@@ -19,6 +19,8 @@ export * from "./data.ts";
 export const MIN_PLAYERS = 2, MAX_PLAYERS = 4;
 export const HAND = 5, COURAGE = 10, REST = 5, STEPS = 3, MARKET = 6, REFRESH = 1;
 export const TURN_MS = 75_000, AWAY_MS = 3000, BOT_DELAY_MS = 1600;
+/** Carte Nuit : l'écran la montre NIGHT_SHOW_MS avant ses effets ; le temps du tour et les robots attendent NIGHT_MS. */
+export const NIGHT_MS = 4500, NIGHT_SHOW_MS = 3800;
 export const BOT_NAMES = ["Robot Max", "Robot Ada", "Robot Léo"];
 
 export type Player = {
@@ -328,7 +330,7 @@ export function endTurn(r: Room, id: string, now = Date.now(), rng: Rng = Math.r
   r.turnIdx = (r.turnIdx + 1) % r.order.length;
   r.turns++;
   nightfall(r, rng);
-  if (r.phase === "play") clock(r, now);
+  if (r.phase === "play") clock(r, now + NIGHT_MS);
 }
 function finish(r: Room, won: boolean) {
   Object.assign(r, { phase: "end", won, actBy: null });

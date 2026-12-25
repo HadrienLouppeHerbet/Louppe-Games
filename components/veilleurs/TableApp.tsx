@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import Confetti from "@/components/Confetti";
 import { Modal, RestartIn } from "@/components/common";
 import { fxText, HeroLine, FxIcons, Pic, Sprite, VeCard, VeilleursRules } from "@/components/veilleurs/Rules";
-import { BEASTS, cardOf, COURAGE, HERO_IDS, HEROES, kind, LEVELS, NIGHTS, PATHS, REFRESH, STEPS, TRAITS, type RoomView } from "@/lib/veilleurs/logic";
+import { BEASTS, cardOf, COURAGE, HERO_IDS, hasTrait, HEROES, kind, LEVELS, NIGHT_SHOW_MS, NIGHTS, PATHS, REFRESH, STEPS, TRAITS, type RoomView } from "@/lib/veilleurs/logic";
 import { changes, type Effect } from "@/lib/veilleurs/effects";
 import { playEffects, setSound, sleep, soundOn, wake } from "@/components/veilleurs/sound";
 import { useLang } from "@/lib/i18n";
@@ -23,6 +23,35 @@ function useLeft(at: number | null, serverNow: number) {
     return () => clearInterval(id);
   }, []);
   return at === null ? null : Math.max(0, Math.ceil((at - now - offset) / 1000));
+}
+
+/** Carte Nuit : tant qu'elle est montrée, l'écran garde l'état d'avant ; ses effets partent ensuite. */
+function useNightCard(fresh: RoomView) {
+  const [shown, setShown] = useState(fresh);
+  const [card, setCard] = useState<RoomView | null>(null);
+  const latest = useRef(fresh);
+  latest.current = fresh;
+  const close = () => {
+    setShown(latest.current);
+    setCard(null);
+  };
+  useEffect(() => {
+    if (card && fresh.phase !== "pick") return;
+    if (shown.phase === "play" && fresh.phase !== "pick" && fresh.turns > shown.turns && fresh.night) {
+      setCard(fresh);
+      playEffects([{ k: "night" }]);
+    } else {
+      setShown(fresh);
+      setCard(null);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fresh]);
+  useEffect(() => {
+    if (!card) return;
+    const id = setTimeout(close, NIGHT_SHOW_MS);
+    return () => clearTimeout(id);
+  }, [card]);
+  return { room: shown, card, close };
 }
 
 /** Effets en cours : ce qui vient de changer dans la partie, joué en son et montré un court moment. */
@@ -44,11 +73,11 @@ function useEffects(room: RoomView, me: string) {
     const list = changes(last.current, room, me);
     last.current = room;
     if (!list.length) return;
-    playEffects(list);
+    playEffects(list.filter((e) => e.k !== "night"));
     const fresh = list.map((e) => ({ ...e, key: ++n.current })), max = n.current;
     setLive((l) => [...l, ...fresh].slice(-30));
     // pas de nettoyage au rendu suivant : chaque effet va au bout de son animation
-    setTimeout(() => setLive((l) => l.filter((e) => e.key > max || e.key <= max - fresh.length)), list.some((e) => e.k === "boss") ? 2400 : 1300);
+    setTimeout(() => setLive((l) => l.filter((e) => e.key > max || e.key <= max - fresh.length)), list.some((e) => e.k === "boss") ? 2400 : list.some((e) => e.k === "lamps" || e.k === "courage") ? 2000 : 1300);
   }, [room, me]);
   const toggle = () => {
     setSound(!sound);
@@ -74,7 +103,8 @@ const Scene = () => (
   </svg>
 );
 
-export function VeilleursTableApp({ room, act }: { room: RoomView; act: Act }) {
+export function VeilleursTableApp({ room: fresh, act }: { room: RoomView; act: Act }) {
+  const { room, card: event, close: closeEvent } = useNightCard(fresh);
   const { t, lang } = useLang();
   const L = lang === "fr" ? 0 : 1;
   const me = room.me!, mine = room.players.find((p) => p.id === me.id)!;
@@ -89,7 +119,7 @@ export function VeilleursTableApp({ room, act }: { room: RoomView; act: Act }) {
   const crown = useRef<HTMLSpanElement>(null);
   const left = useLeft(room.actBy, room.serverNow);
   const over = room.phase === "end", myTurn = room.current === me.id;
-  useEffect(() => setZoom(null), [room.current, room.phase]);
+  useEffect(() => setZoom(null), [room.current, room.phase, event]);
 
   async function run(body: Record<string, unknown>) {
     setErr(null);
@@ -186,6 +216,19 @@ export function VeilleursTableApp({ room, act }: { room: RoomView; act: Act }) {
     : t("Finis ton tour.", "End your turn.");
   const night = room.night ? NIGHTS[room.night] : null;
   const card = zoom && "card" in zoom ? zoom : null, foe = zoom && "foe" in zoom ? room.foes[zoom.foe] : null, who = zoom && "player" in zoom ? by(zoom.player) : null;
+  const drawn = event?.night ? NIGHTS[event.night] : null;
+  const nightCard = event && drawn && (
+    <button type="button" className="ve-event" onClick={closeEvent} autoFocus>
+      <span className="ve-evcard" role="status">
+        <small>🌙 {event.current === me.id ? t("Ton tour commence", "Your turn begins") : t(`Le tour de ${nm(event.current)} commence`, `${nm(event.current)}'s turn begins`)}</small>
+        <span className="ve-evpic"><Pic name={`nuit-${event.night}`} e={drawn.e} /></span>
+        <b>{drawn.name[L]}</b>
+        <span>{event.night!.startsWith("path") && !event.foes[Number(event.night![4])] ? t("Ouf ! Aucune créature sur ce chemin.", "Phew! No creature on this path.") : event.night === "fright" || event.night === "gust" ? (event.current === me.id ? (event.night === "gust" ? t("Tu perds une carte de ta main, au hasard.", "You discard a random card.") : t("Tu perds 2 courages.", "You lose 2 courage.")) : drawn.text[L].replace(/^Le joueur|^The player/, nm(event.current))) : drawn.text[L]}</span>
+        {hasTrait(event, "scare") && <em>{TRAITS.scare.e} {event.current === me.id ? t("Une créature t'effraie : −1 courage.", "A creature scares you: −1 courage.") : t(`Une créature effraie ${nm(event.current)} : −1 courage.`, `A creature scares ${nm(event.current)}: −1 courage.`)}</em>}
+        <i>{t("Toucher pour continuer", "Tap to continue")}</i>
+      </span>
+    </button>
+  );
   const struck = live.some((e) => e.k === "lamps" && e.n < 0);
   const tapFoe = (i: number) => (myTurn && light ? run({ action: "hit", path: i }) : setZoom({ foe: i }));
 
@@ -259,6 +302,7 @@ export function VeilleursTableApp({ room, act }: { room: RoomView; act: Act }) {
         </div>
       </footer>
 
+      {nightCard}
       {struck && <span className="ve-alarm" aria-hidden="true" />}
       {live.map((e) => e.k === "boss" && <div key={e.key} className="ve-boss" role="status"><Sprite kind="boss" /><b>{t("La Grande Brume arrive !", "The Great Mist is here!")}</b></div>)}
       {card && (
