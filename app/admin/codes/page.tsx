@@ -1,6 +1,6 @@
 "use client";
 import SimpleAdmin, { type AdminDef } from "@/components/admin/SimpleAdmin";
-import { Bar, Grid, Log, Status } from "@/components/codes/Play";
+import { Bubble, Grid, Log } from "@/components/codes/Play";
 import { ScreenLink } from "@/components/party/Shell";
 import { ListsButton, WordPick } from "@/components/party/Words";
 import { MAX_PLAYERS, MIN_PLAYERS, SIZE, TEAMS, type RoomView } from "@/lib/codes/logic";
@@ -15,7 +15,7 @@ const def: AdminDef<RoomView, { packs: string[]; custom: string }> = {
   panel: (r, act, busy) => (
     <>
       <ScreenLink slug="codes" id={r.id} />
-      {r.phase !== "lobby" && <div className="card stack pt-codes"><p className="small muted" style={{ margin: 0 }}>Ici, tu vois toutes les couleurs : ne projette pas cette page, utilise l'écran de classe.</p><Bar room={r} /><Status room={r} /><Grid room={r} /><Log room={r} />{r.phase !== "end" && <button className="btn secondary small" disabled={busy} onClick={() => act({ action: "skip" })}>⏭ Passer ce tour</button>}</div>}
+      {r.phase !== "lobby" && <div className="card stack pt-codes"><p className="small muted" style={{ margin: 0 }}>Ici, tu vois toutes les couleurs : ne projette pas cette page, utilise l'écran de classe.</p>{([0, 1] as const).map((k) => <p key={k} style={{ margin: 0 }}><b>{TEAMS[k].emoji} {TEAMS[k].fr}</b> : {r.players.filter((p) => p.team === k).map((p) => p.name + (p.captain ? " (chef)" : "")).join(", ")}</p>)}<Bubble room={r} /><Grid room={r} /><Log room={r} />{r.phase !== "end" && <button className="btn secondary small" disabled={busy} onClick={() => act({ action: "skip" })}>⏭ Passer ce tour</button>}</div>}
     </>
   ),
 };

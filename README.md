@@ -100,6 +100,7 @@ Le formateur peut le remplacer.
 ### 🦊 Mission Codée
 - Renards contre Hiboux, 25 mots : 9 pour l'équipe qui commence, 8 pour l'autre, 7 neutres, 1 piège. Le chef donne un mot et un nombre ; un mot est retourné quand plus de la moitié de l'équipe le choisit.
 - Écran de classe sans les couleurs secrètes ; la page du formateur, elle, les montre.
+- Décor « Les toits » : le ciel prend la couleur de l'équipe qui joue (`components/codes/codes.css`) ; images : `scripts/codes-images.cjs` → `public/codes`.
 
 ### 🎩 Président
 - 52 cartes, du 3 (faible) au 2 (fort). Vider sa main le premier = président.
