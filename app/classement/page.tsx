@@ -23,7 +23,7 @@ type Step = Stats & { id: string; name: string; rank: number; avatar?: LeaderRow
 /**
  * Classement, tout sur un écran : sa place dans le classement regardé (tous les jeux ou le jeu choisi),
  * le podium de ce classement (toucher une marche : parties et classement moyen du joueur),
- * puis sa place dans chaque jeu (toucher une tuile affiche le podium de ce jeu).
+ * puis sa place dans les jeux où l'on est classé (toucher une tuile affiche le podium de ce jeu).
  * Vue « Classes » : même page, pour les classes et la sienne.
  */
 export default function Classement() {
@@ -59,8 +59,12 @@ export default function Classement() {
 
   const current = placeOf(rankingFor(game), myId);
   const podium = rankingFor(game).slice(0, 3);
-  const perGame = GAMES.filter((g) => g.slug !== "animalerie").map((g) => ({ g, place: placeOf(rankingFor(g.slug), myId) }));
-  const best = perGame.filter((x) => x.place).sort((a, b) => a.place!.me.rank - b.place!.me.rank || b.place!.me.pts - a.place!.me.pts)[0]?.g.slug;
+  // seulement les jeux où l'on est classé : les autres encombraient la page
+  const perGame = GAMES.filter((g) => g.slug !== "animalerie").flatMap((g) => {
+    const place = placeOf(rankingFor(g.slug), myId);
+    return place ? [{ g, place }] : [];
+  });
+  const best = [...perGame].sort((a, b) => a.place.me.rank - b.place.me.rank || b.place.me.pts - a.place.me.pts)[0]?.g.slug;
 
   const gameName = (slug: string) => {
     const g = GAMES.find((x) => x.slug === slug)!;
@@ -181,7 +185,7 @@ export default function Classement() {
             {game === "kart" && view === "eleves" && <KartTimes />}
 
             {/* sa place dans chaque jeu */}
-            {data.registered && (
+            {data.registered && (perGame.length > 0 || game !== ALL) && (
               <section>
                 <div className="lbx-sub">
                   <b>{view === "eleves" ? t("Ta place dans chaque jeu", "Your place in each game") : t("Ta classe dans chaque jeu", "Your class in each game")}</b>
@@ -197,11 +201,7 @@ export default function Classement() {
                       onClick={() => setGame(game === g.slug ? ALL : g.slug)}
                     >
                       <span className="lbx-tile-name">{best === g.slug && <span className="lbx-star" title={t("Ton meilleur jeu", "Your best game")} aria-label={t("ton meilleur jeu", "your best game")}>★ </span>}{gameName(g.slug)}</span>
-                      {place ? (
-                        <span><b>{place.me.rank}<sup>{ord(place.me.rank)}</sup></b> {place.me.pts} {unit}</span>
-                      ) : (
-                        <span><b>—</b> {t("pas joué", "not played")}</span>
-                      )}
+                      <span><b>{place.me.rank}<sup>{ord(place.me.rank)}</sup></b> {place.me.pts} {unit}</span>
                     </button>
                   ))}
                 </div>
