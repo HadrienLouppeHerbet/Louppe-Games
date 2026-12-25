@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import Confetti from "@/components/Confetti";
 import { Modal, RestartIn } from "@/components/common";
-import { fxText, HeroLine, FxIcons, Pic, VeCard, VeilleursRules } from "@/components/veilleurs/Rules";
+import { fxText, HeroLine, FxIcons, Pic, Sprite, VeCard, VeilleursRules } from "@/components/veilleurs/Rules";
 import { BEASTS, cardOf, COURAGE, HERO_IDS, HEROES, kind, LEVELS, NIGHTS, PATHS, REFRESH, STEPS, TRAITS, type RoomView } from "@/lib/veilleurs/logic";
 import { changes, type Effect } from "@/lib/veilleurs/effects";
 import { playEffects, setSound, sleep, soundOn, wake } from "@/components/veilleurs/sound";
@@ -56,6 +56,9 @@ function useEffects(room: RoomView, me: string) {
   };
   return { live, sound, toggle };
 }
+
+/** Place d'une créature sur son chemin, à `at` pas du village : la même pour les trois chemins. */
+const spot = (at: number) => ({ "--x": `${16 + at * 15}%` }) as React.CSSProperties;
 
 /** Paysage de nuit, derrière le plateau. */
 const Scene = () => (
@@ -200,28 +203,29 @@ export function VeilleursTableApp({ room, act }: { room: RoomView; act: Act }) {
       </nav>
 
       <main className="ve-val">
+        <div className="ve-board">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img className="ve-land" src="/veilleurs/val.webp" alt="" draggable={false} />
         <section className={`ve-village ${struck ? "struck" : ""}`} aria-label={t(`Village : ${room.lamps} lanternes sur ${room.maxLamps}`, `Village: ${room.lamps} of ${room.maxLamps} lanterns`)}>
-          <span className="ve-houses"><Pic name="village" e="🏘️" /></span>
           <div className="ve-lamps" aria-hidden="true">{Array.from({ length: room.maxLamps }, (_, i) => <i key={i} className={i < room.lamps ? "" : "out"}><Pic name="lantern" e="🏮" /></i>)}</div>
           <small>🌟 {room.beaten}/{room.total}</small>
           {live.map((e) => e.k === "lamps" && <em key={e.key} className={`ve-float ${e.n < 0 ? "bad" : "good"}`} aria-hidden="true">{e.n > 0 ? "+" : "−"}{Math.abs(e.n)} 🏮</em>)}
         </section>
-        <div className="ve-paths">
-          {PATHS.map((path, i) => {
-            const f = room.foes[i], b = f && BEASTS[f.kind], fx = live.filter((e) => "path" in e && e.path === i), lit = fx.some((e) => e.k === "hit");
-            return (
-              <button key={i} type="button" className={`ve-path ${f && myTurn && light ? "can" : ""} ${f?.at === 1 ? "near" : ""} ${lit ? "lit" : ""} ${hint?.a === "hit" && hint.path === i ? "tip" : ""}`} disabled={!f || busy} onClick={() => tapFoe(i)}
-                aria-label={f && b ? `${path.name[L]} : ${b.name[L]}, ${t(`force ${f.hp}, à ${f.at} pas du village`, `strength ${f.hp}, ${f.at} steps from the village`)}` : `${path.name[L]} : ${t("vide", "empty")}`}>
-                {Array.from({ length: STEPS }, (_, k) => (
-                  <span key={k} className="ve-cell">{f && b && f.at === k + 1 ? <span key={`${f.kind}${f.at}`} className={`ve-foe ${f.kind === "boss" ? "boss" : ""}`}><Pic name={f.kind} e={b.e} /></span> : <i>{k === STEPS - 1 && !f ? path.e : "·"}</i>}</span>
-                ))}
-                {f && b ? <span className="ve-info"><b>{path.e} {b.name[L]}</b><span className="ve-hp"><i style={{ width: `${(100 * f.hp) / f.max}%` }} /><em>🔆 {f.hp}</em></span><small>{"🏮".repeat(b.bite)}{b.trait && ` ${TRAITS[b.trait].e}`}</small></span> : <span className="ve-info"><small>{t("chemin calme", "quiet path")}</small></span>}
-                {fx.map((e) => e.k === "hit" ? <em key={e.key} className="ve-float light" aria-hidden="true">−{e.n} 🔆</em>
-                  : e.k === "beat" ? <span key={e.key} className="ve-gone" aria-hidden="true"><Pic name={e.foe} e={BEASTS[e.foe].e} /><b>🌟</b></span>
-                  : e.k === "strike" ? <span key={e.key} className="ve-strike" aria-hidden="true"><Pic name={e.foe} e={BEASTS[e.foe].e} /></span> : null)}
-              </button>
-            );
-          })}
+        {PATHS.map((path, i) => {
+          const f = room.foes[i], b = f && BEASTS[f.kind], fx = live.filter((e) => "path" in e && e.path === i);
+          const hit = fx.findLast((e) => e.k === "hit"), away = fx.some((e) => e.k === "strike");
+          return (
+            <button key={i} type="button" className={`ve-path p${i} ${f && myTurn && light ? "can" : ""} ${f?.at === 1 ? "near" : ""} ${hint?.a === "hit" && hint.path === i ? "tip" : ""}`} disabled={!f || busy} onClick={() => tapFoe(i)}
+              aria-label={f && b ? `${path.name[L]} : ${b.name[L]}, ${t(`force ${f.hp}, à ${f.at} pas du village`, `strength ${f.hp}, ${f.at} steps from the village`)}` : `${path.name[L]} : ${t("vide", "empty")}`}>
+              {Array.from({ length: STEPS }, (_, k) => <span key={k} className={`ve-step ${f?.at === k + 1 ? "on" : ""}`} style={spot(k + 1)}>{k + 1}</span>)}
+              {f && b && <span key={f.kind} className={`ve-foe ${f.kind === "boss" ? "boss" : ""} ${away ? "away" : ""}`} style={spot(f.at)}><Sprite key={hit?.key ?? 0} kind={f.kind} mode={hit ? "hit" : "idle"} /></span>}
+              {f && b ? <span className="ve-info"><b>{b.name[L]}</b><span><span className="ve-hp"><i style={{ width: `${(100 * f.hp) / f.max}%` }} /><em>🔆 {f.hp}</em></span><small>{"🏮".repeat(b.bite)}{b.trait && TRAITS[b.trait].e}</small></span></span> : <span className="ve-info calm"><small>{path.e} {t("chemin calme", "quiet path")}</small></span>}
+              {fx.map((e) => e.k === "hit" ? <em key={e.key} className="ve-float light" style={spot(f?.at ?? 1)} aria-hidden="true">−{e.n} 🔆</em>
+                : e.k === "beat" ? <span key={e.key} className={`ve-foe ve-gone ${e.foe === "boss" ? "boss" : ""}`} style={spot(e.at)} aria-hidden="true"><Sprite kind={e.foe} mode="gone" /></span>
+                : e.k === "strike" ? <span key={e.key} className={`ve-foe ve-strike ${e.foe === "boss" ? "boss" : ""}`} style={spot(e.at)} aria-hidden="true"><Sprite kind={e.foe} /></span> : null)}
+            </button>
+          );
+        })}
         </div>
       </main>
       {night && <p key={room.turns} className="ve-night">{night.e} <b>{night.name[L]}</b> · {night.text[L]}</p>}
@@ -256,7 +260,7 @@ export function VeilleursTableApp({ room, act }: { room: RoomView; act: Act }) {
       </footer>
 
       {struck && <span className="ve-alarm" aria-hidden="true" />}
-      {live.map((e) => e.k === "boss" && <div key={e.key} className="ve-boss" role="status"><Pic name="boss" e="🌫️" /><b>{t("La Grande Brume arrive !", "The Great Mist is here!")}</b></div>)}
+      {live.map((e) => e.k === "boss" && <div key={e.key} className="ve-boss" role="status"><Sprite kind="boss" /><b>{t("La Grande Brume arrive !", "The Great Mist is here!")}</b></div>)}
       {card && (
         <Modal title={cardOf(card.card).name[L]} onClose={() => setZoom(null)}>
           <div className="ve-zoom">
@@ -278,7 +282,7 @@ export function VeilleursTableApp({ room, act }: { room: RoomView; act: Act }) {
       {foe && (
         <Modal title={BEASTS[foe.kind].name[L]} onClose={() => setZoom(null)}>
           <div className="ve-zoom">
-            <span className="ve-portrait"><Pic name={foe.kind} e={BEASTS[foe.kind].e} /></span>
+            <span className="ve-portrait"><Sprite kind={foe.kind} /></span>
             <p>{t(`Encore ${foe.hp} lumières pour la disperser.`, `${foe.hp} more light to dispel it.`)}</p>
             <p>{t(`Au village, elle éteint ${BEASTS[foe.kind].bite} lanterne${BEASTS[foe.kind].bite > 1 ? "s" : ""}.`, `At the village, it puts out ${BEASTS[foe.kind].bite} lantern${BEASTS[foe.kind].bite > 1 ? "s" : ""}.`)}</p>
             {BEASTS[foe.kind].trait && <p>{TRAITS[BEASTS[foe.kind].trait!].e} {TRAITS[BEASTS[foe.kind].trait!].text[L]}</p>}

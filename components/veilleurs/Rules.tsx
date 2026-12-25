@@ -9,6 +9,10 @@ export function Pic({ name, e }: { name: string; e: string }) {
   // eslint-disable-next-line @next/next/no-img-element
   return bad ? <span aria-hidden="true">{e}</span> : <img className="ve-img" src={`/veilleurs/${name}.webp`} alt="" draggable={false} onError={() => setBad(true)} />;
 }
+/** Créature animée, public/veilleurs/anim/<kind>.webp : 5 images d'attente en boucle, 5 éblouie, 5 de disparition. */
+export function Sprite({ kind: k, mode = "idle" }: { kind: string; mode?: "idle" | "hit" | "gone" }) {
+  return <span className={`ve-sprite ${mode}`} style={{ backgroundImage: `url(/veilleurs/anim/${k}.webp)` }} aria-hidden="true" />;
+}
 /** Effet en symboles : 🌰2 🔆1… */
 export function FxIcons({ fx }: { fx: Fx }) {
   const list: [string, string][] = [];

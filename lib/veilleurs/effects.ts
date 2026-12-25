@@ -3,7 +3,7 @@ import type { RoomView } from "./logic.ts";
 
 export type Effect =
   | { k: "hit"; path: number; n: number }
-  | { k: "beat" | "strike"; path: number; foe: string }
+  | { k: "beat" | "strike"; path: number; foe: string; at: number }
   | { k: "move" | "push" | "come"; path: number }
   | { k: "boss" | "card" | "buy" | "fire" | "night" | "turn" | "win" | "lose" }
   | { k: "lamps"; n: number }
@@ -19,12 +19,12 @@ export function changes(a: View, b: View, me: string): Effect[] {
   const lamps = b.lamps - a.lamps;
   a.foes.forEach((f, path) => {
     const g = b.foes[path];
-    if (f && g?.kind !== f.kind) out.push({ k: "beat", path, foe: f.kind });
+    if (f && g?.kind !== f.kind) out.push({ k: "beat", path, foe: f.kind, at: f.at });
     if (g && f?.kind !== g.kind) out.push(g.kind === "boss" ? { k: "boss" } : { k: "come", path });
     if (!f || g?.kind !== f.kind) return;
     if (g.hp < f.hp) out.push({ k: "hit", path, n: f.hp - g.hp });
     if (g.at < f.at) out.push({ k: "move", path });
-    if (g.at > f.at) out.push(lamps < 0 ? { k: "strike", path, foe: f.kind } : { k: "push", path });
+    if (g.at > f.at) out.push(lamps < 0 ? { k: "strike", path, foe: f.kind, at: f.at } : { k: "push", path });
   });
   if (lamps) out.push({ k: "lamps", n: lamps });
   for (const p of b.players) {

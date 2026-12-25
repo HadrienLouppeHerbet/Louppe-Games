@@ -117,6 +117,7 @@ Le formateur peut le remplacer.
 - 3 niveaux (nuit douce, longue nuit, nuit noire), force des créatures réglée selon le nombre de joueurs sur des parties de robots.
 - Images : `node scripts/veilleurs-images.cjs` (sources ChatGPT dans `asets/veilleurs/`).
 - Sons et animations : `lib/veilleurs/effects.ts` compare deux états de la partie ; bruitages fabriqués par le navigateur (`components/veilleurs/sound.ts`), bouton 🔊 en haut.
+- Plateau : `public/veilleurs/val.webp` ; créatures animées : `public/veilleurs/anim/` (3 lignes de 5 images : attente, éblouie, disparition), découpées par `scripts/veilleurs-images.cjs`.
 
 ### 🚜 Mille Sillons
 - Course de tracteurs à 106 cartes : distances, attaques, réparations, 4 atouts. 6 cartes en main, on en pioche une, on en joue ou on en jette une.
