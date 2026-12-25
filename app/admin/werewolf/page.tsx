@@ -171,7 +171,7 @@ function RoomPanel({ id, onDeleted }: { id: string; onDeleted: () => void }) {
           )}
         </div>
       </div>
-      <GmConsole room={room} act={act} teacher />
+      {room.phase === "lobby" ? <GmConsole room={room} act={act} teacher /> : <div className="lg-frame pt-werewolf"><GmConsole room={room} act={act} teacher /></div>}
       {room.lastDeaths.length > 0 && room.phase === "night" && (
         <p className="small muted">Dernières victimes : {room.lastDeaths.map((d) => nameOf(room, d)).join(", ")}</p>
       )}

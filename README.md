@@ -64,7 +64,9 @@ indices écrits ou oraux, liste de mots perso (`mot ; mot proche ; catégorie`),
 - **Le jour**, le village débat puis vote pour éliminer un suspect.
 - Plus de loups → **le village gagne**. Autant de loups que de villageois → **les loups gagnent**.
 
-Un élève est le **maître du jeu** (le premier qui accepte) : il lit le texte et valide les choix.
+Un élève est le **maître du jeu** (le premier qui accepte) : il lit le texte, touche un joueur et valide.
+Écran « autour du feu » : la place du village passe du jour à la nuit, on vote en touchant un joueur ; tout tient sans défiler,
+même à 20 sur la plupart des téléphones (images : `scripts/werewolf-images.cjs`, placement : `lib/werewolf/ring.ts`).
 Le formateur peut le remplacer.
 
 ### 🤠 Le Dernier Wagon

@@ -439,7 +439,7 @@ export function viewFor(r: Room, viewerId: string | null, admin: boolean) {
     phase: r.phase,
     round: r.round,
     gmName: r.gm?.name ?? null,
-    gmId: admin ? r.gm?.id ?? null : null,
+    gmId: admin || isGm ? r.gm?.id ?? null : null,
     hasGm: !!r.gm,
     isGm,
     nightStep: all ? r.nightStep : null,

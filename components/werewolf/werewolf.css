@@ -1,0 +1,92 @@
+/* Loup-Garou : autour du feu, sur la place du village. Joueurs, maître du jeu et espace formateur. */
+.pt-werewolf { --ink: #1f1a2e; --cream: #fff8e8; --gold: #ffc93c; --blood: #b3261e; --night: #141a3d; --title: var(--font-grandstander), "Trebuchet MS", sans-serif; --pt-ink: #1f1a2e; --pt-paper: #fff8e8; --pt-main: #ffc93c; }
+.pt-app.pt-werewolf { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); background: #d9b58f; }
+.lg-main { min-height: 0; padding: 0 !important; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); } .lg-main > .pt-err { position: absolute; z-index: 5; left: 50%; bottom: 12px; transform: translateX(-50%); }
+
+/* En-tête posé sur le ciel */
+.pt-werewolf .pt-top { position: absolute; z-index: 3; left: 0; right: 0; top: 0; gap: 7px; min-height: 0; padding: calc(10px + env(safe-area-inset-top, 0px)) 10px 0; background: none; }
+.pt-werewolf .pt-top :is(.pt-back, .pt-ico, .chat-fab) { flex: none; position: relative; inset: auto; box-sizing: border-box; width: 44px; height: 44px; padding: 0; display: grid; place-items: center; border: 2px solid var(--ink); border-radius: 13px; background: var(--cream); color: var(--ink); font-size: 1.2rem; line-height: 1; box-shadow: none; }
+.pt-werewolf .pt-top .pt-back { font-size: 1.8rem; padding-bottom: 5px; } .pt-werewolf .chat-fab.has-unread { background: var(--gold); } .pt-werewolf .chat-panel { color: var(--snow); top: 64px; bottom: auto; right: 10px; }
+.pt-werewolf .pt-top h1 { display: flex; align-items: center; gap: 8px; } .pt-werewolf .pt-top h1 span { flex: none; padding: 11px 12px 9px; border-radius: 13px; background: var(--ink); color: #fff; font: 800 1.3rem/1 var(--title); }
+.pt-werewolf .pt-top h1 small { display: none; padding: 8px 14px; border: 2px solid var(--ink); border-radius: 13px; background: var(--cream); color: var(--ink); font: 700 1rem/1.3 var(--text); opacity: 1; }
+@media (min-width: 760px) { .pt-werewolf .pt-top { padding-left: 24px; padding-right: 24px; } .pt-werewolf .pt-top h1 small { display: block; } }
+
+/* La scène : elle s'adapte à son propre cadre (plein écran, ou une boîte dans l'espace formateur) */
+.lg-stage { position: relative; container-type: size; min-height: 0; height: 100%; overflow: hidden auto; color: var(--ink); font-family: var(--text); }
+.lg-stage p, .lg-stage h2 { margin: 0; text-shadow: none; } .pt-werewolf .lg-stage h2 { font: 800 1.3rem/1.15 var(--title); color: inherit; }
+.lg-in { position: relative; isolation: isolate; box-sizing: border-box; min-height: 100%; padding: 64px 10px calc(10px + env(safe-area-inset-bottom, 0px)); display: grid; grid-template: "say" auto "ring" minmax(250px, 1fr) "foot" auto / minmax(0, 1fr); gap: 6px; }
+.lg-frame .lg-in { padding-top: 10px; }
+.lg-sky { position: absolute; z-index: -1; inset: 0; min-height: 100%; overflow: hidden; pointer-events: none; }
+.lg-sky i { position: absolute; inset: 0; background-repeat: no-repeat; transition: opacity 1.4s ease-in-out; } .lg-sky .jour { background-image: url(/werewolf/jour.webp); } .lg-sky .nuit { background-image: url(/werewolf/nuit.webp); opacity: 0; }
+.night .lg-sky .nuit { opacity: 1; }
+
+/* L'annonce du village */
+.lg-say { grid-area: say; justify-self: center; box-sizing: border-box; width: min(640px, 100%); padding: 9px 16px; border: 2px solid var(--ink); border-radius: 18px; background: var(--cream); text-align: center; font-weight: 700; font-size: .95rem; line-height: 1.3; transition: background 1.4s, color 1.4s; }
+.lg-say small { font-size: .85rem; font-weight: 700; } .lg-say .lg-read { font-size: 1.05rem; line-height: 1.35; font-weight: 600; } .lg-say .lg-read b { font-weight: 800; } .lg-say .restart-in { font-size: .9rem; }
+.night .lg-say { background: var(--night); border-color: #6f7bc0; color: #fff; }
+
+/* Les joueurs */
+.lg-ring { grid-area: ring; position: relative; min-width: 0; }
+.lg-p { position: absolute; transform: translate(-50%, -50%); box-sizing: border-box; padding: 0; border: 0; border-radius: 14px; background: none; color: var(--ink); display: flex; flex-direction: column; align-items: center; font: 800 .92rem/1 var(--text); }
+button.lg-p { cursor: pointer; } button.lg-p:not(.chosen):hover .lg-name { background: var(--gold); }
+.lg-body { position: relative; flex: none; display: block; line-height: 0; transition: filter 1.2s; } .lg-body .avatar-view { overflow: visible; } .lg-body > span { position: relative; }
+.lg-none { display: grid; place-items: center; width: 78%; height: 78%; margin: 11%; border: 3px solid var(--ink); border-radius: 50%; background: #dcebf5; font: 800 calc(var(--b) * .4)/1 var(--title); }
+.lg-name { position: relative; flex: none; box-sizing: border-box; max-width: 100%; height: 22px; margin-top: -2px; padding: 0 8px; border: 2px solid var(--ink); border-radius: 99px; background: var(--cream); line-height: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lg-p.me .lg-name { background: var(--gold); }
+.lg-badge { position: absolute; right: -4%; bottom: 0; width: max(26px, 40%); height: max(26px, 40%); box-sizing: border-box; border: 2px solid var(--ink); border-radius: 50%; background: #c9b2ee; object-fit: cover; object-position: 50% 0; }
+.lg-tally { position: absolute; right: -12%; top: -6%; min-width: 24px; height: 24px; box-sizing: border-box; padding: 0 5px; border: 2px solid var(--ink); border-radius: 99px; background: var(--cream); font: 800 .85rem/20px var(--text); text-align: center; } .chosen .lg-tally { background: var(--blood); color: #fff; }
+.compact .lg-badge { width: 46%; height: 46%; right: -14%; } .compact .avatar-view { border-radius: 50%; }
+.lg-role { margin-top: 2px; max-width: 100%; padding: 2px 5px; border-radius: 6px; background: #fff8e8e6; font: 800 .74rem/1.2 var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lg-votes { display: flex; align-items: center; margin-top: 2px; } .lg-votes .pt-head { box-sizing: border-box; border: 2px solid var(--ink); background: #dcebf5; } .lg-votes .pt-head + .pt-head { margin-left: -7px; } .lg-votes b { margin-left: 2px; padding: 3px 5px; border-radius: 7px; background: var(--ink); color: #fff; font-size: .78rem; }
+.lg-p.chosen .lg-name { background: var(--blood); color: #fff; }
+.lg-p.chosen .lg-body::before { content: ""; position: absolute; left: 50%; bottom: -7%; width: 108%; height: 28%; transform: translateX(-50%); box-sizing: border-box; border: 3px solid var(--blood); border-radius: 50%; background: var(--gold); }
+.lg-p.dead .lg-body { opacity: .6; } .lg-p.dead .avatar-view, .lg-p.dead .lg-none { filter: grayscale(1) brightness(1.1); } .lg-p.dead .lg-name { background: #d9d5cf; }
+.lg-p.asleep .lg-body > :first-child { filter: brightness(.45) saturate(.7); } .lg-p.asleep.dead .lg-body { opacity: .35; }
+.night .lg-p:not(.me):not(.chosen):not(button) .lg-name { background: var(--night); border-color: #6f7bc0; color: #fff; }
+.night .lg-p.rest .lg-body > :first-child { filter: brightness(.6) saturate(.8); }
+
+@media (max-width: 380px) { .lg-card > .lg-art { width: 70px !important; } }
+
+/* En bas : ma carte et les votes, ou les boutons du maître du jeu */
+.lg-foot { grid-area: foot; min-width: 0; display: flex; flex-direction: column-reverse; gap: 7px; align-items: center; } .lg-foot > .pt-err { order: 1; }
+.lg-panel { box-sizing: border-box; border: 2px solid var(--ink); border-radius: 18px; background: var(--cream); font-weight: 700; font-size: .95rem; line-height: 1.3; }
+.lg-card { width: min(560px, 100%); min-height: 88px; display: flex; align-items: center; gap: 10px; padding: 0 10px 0 0; background: #4b2a86; color: #fff; } .lg-card.wolves { background: #7c1d1a; } .lg-card.hid { background: #3b3a52; } .lg-card.dead { background: #55525c; }
+.lg-card > div { flex: 1; min-width: 0; padding: 8px 0; } .lg-card h2 span { white-space: nowrap; } .lg-card p > span { display: block; } .lg-card p b { color: var(--gold); white-space: nowrap; } .pt-werewolf .lg-card h2 { font-size: 1.2rem; }
+.lg-card > .lg-art { flex: none; align-self: flex-end; width: 90px; height: 94px; margin-top: -14px; object-fit: contain; object-position: 50% 100%; } .lg-card.dead > .lg-art { filter: grayscale(1); }
+.lg-q { display: grid; place-items: center; font: 800 3.4rem/1 var(--title); }
+.lg-eye { flex: none; width: 46px; height: 46px; padding: 0; display: grid; place-items: center; border: 2px solid var(--ink); border-radius: 13px; background: var(--cream); color: var(--ink); cursor: pointer; }
+.lg-note { padding: 8px 14px; text-align: center; }
+.lg-count { padding: 6px 14px; display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 0 8px; border-radius: 99px; background: var(--ink); color: #fff; } .pt-werewolf .lg-count h2 { font-size: 1.05rem; }
+.lg-tools { width: min(560px, 100%); padding: 10px; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; } .lg-tools p { flex-basis: 100%; } .lg-tools .pt-btn { flex: 1 1 auto; border: 2px solid var(--ink); }
+.pt-werewolf .lg-tools .pt-btn.alt { background: #fff; } .pt-werewolf .lg-tools .pt-btn.on { background: #2c7a3f; color: #fff; outline: 0; }
+.lg-memo { min-height: 44px; padding: 0 10px; border: 0; background: none; color: var(--ink); font: 800 .95rem var(--text); text-decoration: underline; cursor: pointer; }
+.lg-stage :is(button):focus-visible { outline: 3px solid #1c5fd4; outline-offset: 2px; }
+
+/* Téléphone couché : le texte et les panneaux à gauche, le feu à droite */
+@container (min-width: 640px) and (max-height: 559px) {
+  .lg-in { grid-template: "say ring" auto "foot ring" minmax(0, 1fr) / minmax(260px, 40%) minmax(0, 1fr); } .lg-foot { justify-content: flex-start; } .lg-card { min-height: 0; } .lg-card > .lg-art { width: 70px; height: 74px; margin: 0; }
+}
+/* Grand écran : les panneaux se posent dans les coins du bas (mêmes seuils que Fire.tsx) */
+@container (min-width: 1000px) and (min-height: 560px) {
+  .lg-in { grid-template: "say" auto "ring" minmax(0, 1fr) / minmax(0, 1fr); padding: 74px 24px 14px; gap: 4px; }
+  .lg-say { padding: 10px 24px; border-width: 3px; border-radius: 24px; font-size: 1.15rem; } .pt-werewolf .lg-say h2 { font-size: 1.95rem; } .lg-say .lg-read { font-size: 1.3rem; }
+  .lg-say:has(.lg-read) { width: min(860px, 100%); }
+  .lg-foot { display: contents; } .lg-foot > .pt-err { position: absolute; z-index: 5; left: 50%; bottom: 20px; transform: translateX(-50%); }
+  .lg-panel { position: absolute; z-index: 1; bottom: 24px; width: 290px; border-width: 3px; border-radius: 22px; font-size: 1.08rem; }
+  .lg-card { left: 24px; display: block; padding: 0; } .lg-card > .lg-art { display: block; width: auto; max-width: 230px; height: 168px; margin: -64px auto 0; } .lg-card > .lg-q { display: grid; height: 104px; margin-top: 0; font-size: 5rem; }
+  .lg-card > div { padding: 12px 18px 16px; border-top: 3px solid var(--ink); } .pt-werewolf .lg-card h2 { font-size: 1.6rem; margin-bottom: 5px; } .lg-eye { position: absolute; right: 12px; top: 12px; }
+  .lg-note { right: 24px; padding: 16px 20px 18px; text-align: left; } .lg-count { display: block; border-radius: 22px; background: var(--cream); color: var(--ink); } .pt-werewolf .lg-count h2 { font-size: 1.6rem; margin-bottom: 5px; }
+  .lg-tools { flex-direction: column; align-items: stretch; text-align: center; padding: 14px; }
+  .lg-p { font-size: 1.15rem; } .lg-name { height: 32px; padding: 0 14px; line-height: 28px; } .lg-role { font-size: .95rem; padding: 3px 8px; } .lg-votes .pt-head + .pt-head { margin-left: -10px; }
+}
+
+/* Espace formateur : la scène dans un cadre */
+.lg-frame { height: min(780px, 86vh); min-height: 560px; border-radius: 18px; overflow: hidden; background: #d9b58f; }
+
+/* Aide, histoire, salon (fenêtres et cartes du site) */
+.lg-roles, .lg-story { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; } .lg-roles li, .lg-story li { display: flex; align-items: center; gap: 12px; } .lg-roles p { margin: 2px 0 0; } .lg-roles .off { opacity: .6; } .lg-story b { display: block; font-size: .85em; }
+.modal .lg-art { flex: none; width: 40px; height: 40px; object-fit: contain; } .modal .lg-roles .lg-art { width: 72px; height: 72px; }
+.lg-line { padding: 7px 0; border-bottom: 1px solid var(--navy-600); } .lg-line.out { opacity: .6; } .lg-line.out b { text-decoration: line-through; }
+.lg-cast { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; margin-top: 6px; } .lg-cast .lg-art { width: 44px; height: 44px; object-fit: contain; }
+/* Petit téléphone : le titre et cinq boutons sur une ligne. */
+@media (max-width: 420px) { .pt-werewolf .pt-top { gap: 5px; } .pt-werewolf .pt-top :is(.pt-back, .pt-ico, .chat-fab) { width: 40px; height: 40px; } .pt-werewolf .pt-top h1 span { padding: 10px 8px 8px; font-size: 1.05rem; } }
