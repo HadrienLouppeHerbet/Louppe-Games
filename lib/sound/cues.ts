@@ -5,6 +5,7 @@
  */
 import type { Cue } from "./engine.ts";
 import type { RoomView as Affreux } from "../affreux/logic.ts";
+import type { RoomView as Alerte } from "../alerte/logic.ts";
 import type { RoomView as Alpage } from "../alpage/logic.ts";
 import type { RoomView as Chess } from "../chess/logic.ts";
 import type { RoomView as Codes } from "../codes/logic.ts";
@@ -30,6 +31,21 @@ const affreux: Of<Affreux> = (a, b) => {
   const e = b.event, out: Cue[] = [];
   if (e && e.n !== a.event?.n) out.push(({ go: "steps", coins: "buy", play: "card", pest: "cackle", fight: "strike", throw: "discard", move: "steps" } as const)[e.type]);
   return b.phase === "end" ? [...out, end(b)] : [...out, ...(b.phase === "play" ? myTurn(a, b) : [])];
+};
+
+const alerte: Of<Alerte> = (a, b) => {
+  const out: Cue[] = [], cards = (v: Alerte) => sum(v.players.map((p) => p.cards)), total = (v: Alerte) => sum(Object.values(v.danger));
+  const news = b.news && b.news.n !== a.news?.n;
+  if (news) out.push(b.news!.storms ? "boss" : "bell");
+  if (b.hearts < a.hearts) out.push(["strike", 0.6]);
+  if (b.phase === "end") return [...out, [b.won ? "win" : "lose", 0.8]];
+  if (b.solved.length > a.solved.length) out.push("levelup");
+  if (b.safe.length > a.safe.length) out.push("relight");
+  if (b.posts.length > a.posts.length) out.push("build");
+  else if (!news && total(b) < total(a)) out.push("clean");
+  else if (!news && b.players.some((p) => p.at !== a.players.find((x) => x.id === p.id)?.at)) out.push("steps");
+  else if (!news && b.current === a.current && cards(b) === cards(a) && b.players.some((p) => p.cards !== a.players.find((x) => x.id === p.id)?.cards)) out.push("card");
+  return [...out, ...(b.phase === "play" ? myTurn(a, b) : [])];
 };
 
 const alpage: Of<Alpage> = (a, b) => {
@@ -190,7 +206,7 @@ const imposter: Of<Imposter> = (a, b) => {
   return out;
 };
 
-const GAMES = { affreux, alpage, chess, president, rummy, sillons, tarot, train, rural, gribouille, petitbac, codes, werewolf, imposter };
+const GAMES = { affreux, alerte, alpage, chess, president, rummy, sillons, tarot, train, rural, gribouille, petitbac, codes, werewolf, imposter };
 export type SoundGame = keyof typeof GAMES;
 type Any = { id: string; phase: string; players: unknown[] };
 

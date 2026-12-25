@@ -204,6 +204,23 @@ export const GAMES: GameInfo[] = [
     },
   },
   {
+    slug: "alerte",
+    category: "plateau", players: [2, 4], alone: true,
+    name: "Alerte au Val",
+    subject: "Coopération",
+    description:
+      "Incendies, inondations, troupeaux échappés… Le Val a besoin de vous ! Choisis ton métier, interviens avec ton équipe et trouvez les 4 solutions avant que tout déborde.",
+    short: "Tous ensemble, sauvez la vallée avant que tout déborde !",
+    emoji: "📻",
+    image: "/games/alerte.webp",
+    en: {
+      name: "Valley Alert",
+      subject: "Teamwork",
+      description: "Fires, floods, runaway herds… The valley needs you! Pick your job, step in with your team and find the 4 solutions before everything overflows.",
+      short: "All together, save the valley before it overflows!",
+    },
+  },
+  {
     slug: "tarot",
     category: "cartes", players: [2, 7], alone: true,
     name: "Tarot africain",

@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-const PROTECTED = ["/jeux", "/tag-tag", "/imposter", "/werewolf", "/train", "/rummy", "/tarot", "/president", "/sillons", "/affreux", "/veilleurs", "/gribouille", "/petitbac", "/codes", "/alpage", "/chess", "/profil", "/admin"];
+const PROTECTED = ["/jeux", "/tag-tag", "/imposter", "/werewolf", "/train", "/rummy", "/tarot", "/president", "/sillons", "/affreux", "/veilleurs", "/alerte", "/gribouille", "/petitbac", "/codes", "/alpage", "/chess", "/profil", "/admin"];
 
 /**
  * - Ancien site (Vercel) : toutes les pages affichent « Louppe Games a déménagé », sauf pour le formateur

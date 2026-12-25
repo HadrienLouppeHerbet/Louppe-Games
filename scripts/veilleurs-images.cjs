@@ -19,7 +19,7 @@ const around = (i, w, n) => [i % w > 0 && i - 1, i % w < w - 1 && i + 1, i >= w 
 
 /** Le magenta part (partout si `holes`, sinon seulement s'il est relié au bord) ; sur le contour, on retire la teinte rose. */
 async function cut(file, holes, halo = []) {
-  const { data, info: { width: w, height: h } } = await sharp(path.join(SRC, file)).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+  const { data, info: { width: w, height: h } } = await sharp(path.resolve(SRC, file)).removeAlpha().raw().toBuffer({ resolveWithObject: true });
   const n = w * h, rgba = Buffer.alloc(n * 4), bg = new Uint8Array(n), stack = [];
   const pink = (i) => Math.min(data[i * 3], data[i * 3 + 2]) - data[i * 3 + 1];
   // halo flou dessiné autour d'une créature éclairée : on l'enlève jusqu'au contour blanc, dans ces bandes seulement
@@ -40,7 +40,7 @@ async function cut(file, holes, halo = []) {
 const image = (rgba, width, height) => sharp(rgba, { raw: { width, height, channels: 4 } });
 
 /** Planche de `cols` × `rows` dessins : chaque tache d'un seul tenant va dans la case où tombe son centre. */
-async function sheet(file, cols, rows, names) {
+async function sheet(file, cols, rows, names, out = OUT) {
   const { rgba, w, h } = await cut(file, true), n = w * h, seen = new Uint8Array(n), cells = Array.from({ length: cols * rows }, () => []);
   for (let i = 0; i < n; i++) {
     if (seen[i] || rgba[i * 4 + 3] < 60) continue;
@@ -65,7 +65,7 @@ async function sheet(file, cols, rows, names) {
     if (!cells[i].length) throw new Error(`${file} : rien dans la case ${i + 1} (${name})`);
     const one = Buffer.alloc(n * 4);
     for (const p of cells[i].flat()) rgba.copy(one, p * 4, p * 4, p * 4 + 4);
-    await sharp(await image(one, w, h).png().toBuffer()).trim({ threshold: 1 }).resize({ width: 240, height: 240, fit: "inside" }).webp({ quality: 86 }).toFile(path.join(OUT, `${name}.webp`));
+    await sharp(await image(one, w, h).png().toBuffer()).trim({ threshold: 1 }).resize({ width: 240, height: 240, fit: "inside" }).webp({ quality: 86 }).toFile(path.join(out, `${name}.webp`));
   }
 }
 
@@ -132,8 +132,8 @@ async function anim(file, names, halo) {
 }
 
 /** Scènes rectangulaires : dans chaque case, on garde le rectangle sans la bande magenta. */
-async function scenes(file, cols, rows, names) {
-  const src = path.join(SRC, file), { data, info: { width: w, height: h } } = await sharp(src).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+async function scenes(file, cols, rows, names, out = path.join(OUT, "nuit-")) {
+  const src = path.resolve(SRC, file), { data, info: { width: w, height: h } } = await sharp(src).removeAlpha().raw().toBuffer({ resolveWithObject: true });
   const pink = (x, y) => { const i = (y * w + x) * 3; return Math.min(data[i], data[i + 2]) - data[i + 1] > 90; };
   for (const [k, name] of names.entries()) {
     const cx = Math.round(((k % cols) + 0.5) * (w / cols)), cy = Math.round((Math.floor(k / cols) + 0.5) * (h / rows));
@@ -144,12 +144,14 @@ async function scenes(file, cols, rows, names) {
     while (r < w - 1 && !rosy((i) => pink(r + 1, cy + i))) r++;
     while (t > 0 && !rosy((i) => pink(cx + i, t - 1))) t--;
     while (b < h - 1 && !rosy((i) => pink(cx + i, b + 1))) b++;
-    await sharp(src).extract({ left: l + 4, top: t + 4, width: r - l - 7, height: b - t - 7 }).webp({ quality: 84 }).toFile(path.join(OUT, `nuit-${name}.webp`));
+    await sharp(src).extract({ left: l + 4, top: t + 4, width: r - l - 7, height: b - t - 7 }).webp({ quality: 84 }).toFile(`${out}${name}.webp`);
     console.log(name, `${r - l}x${b - t}`);
   }
 }
 
-(async () => {
+module.exports = { cut, image, around, sheet, scenes };
+
+if (require.main === module) (async () => {
   fs.mkdirSync(path.join(OUT, "anim"), { recursive: true });
   const a = await cut("accueil.png", false);
   await sharp(await image(a.rgba, a.w, a.h).png().toBuffer()).trim({ threshold: 1 }).resize(560, 560, { fit: "contain", background: "#0000" }).webp({ quality: 88 }).toFile(path.join(PUB, "games", "veilleurs.webp"));

@@ -34,6 +34,7 @@ Rural Empire : durée des étapes. L'Imposteur et Loup-Garou avancent avec l'hô
 | 🚜 Mille Sillons | Stratégie | 2 à 6, robots possibles, ou seul contre 2 robots | ~15 min (estimé) |
 | 😈 Les Affreux | Stratégie | 2 ou 3, robots possibles, ou seul contre 1 ou 2 robots | ~20 min (estimé) |
 | 🏮 Les Veilleurs du Val | Coopération | 2 à 4, robots possibles, ou seul avec 1 à 3 robots | 25 à 40 min (estimé) |
+| 📻 Alerte au Val | Coopération | 2 à 4, robots possibles, ou seul avec 1 à 3 robots | 20 à 30 min (estimé) |
 | 🏔️ Terres d'Alpage | Stratégie | 2 à 4, robots possibles, ou seul contre 2 robots | 45 min à 1 h (limite réglable) |
 | 🚜 Rural Empire | Histoire-Géo | 2 à 30, en équipes | ~9 min par année : 75 min pour 8 ans |
 | ♟️ Échecs | Stratégie | 2, ou seul contre un robot | 10 à 30 min |
@@ -125,6 +126,13 @@ Le formateur peut le remplacer.
 - Images : `node scripts/veilleurs-images.cjs` (sources ChatGPT dans `asets/veilleurs/`).
 - Sons et animations : `lib/veilleurs/effects.ts` compare deux états de la partie ; bruitages communs à tous les jeux (`lib/sound/engine.ts`).
 - Plateau : `public/veilleurs/val.webp` ; créatures animées : `public/veilleurs/anim/` (3 lignes de 5 images : attente, éblouie, disparition), découpées par `scripts/veilleurs-images.cjs`.
+
+### 📻 Alerte au Val
+- Coopératif : toute la table gagne ou perd ensemble. Jeu d'urgence sur une carte, univers et règles à nous (`lib/alerte/data.ts`).
+- À son tour : 4 actions (bouger, intervenir, donner une carte, construire un poste, trouver une solution), puis 2 cartes et les alertes. Un lieu au niveau 3 qui s'aggrave déborde chez ses voisins et coûte un cœur.
+- Une solution : 4 cartes du même matériel, dans un poste. Les 4 solutions : gagné. Plus de cœur ou plus de cartes : perdu.
+- Le bulletin d'alerte est montré avant ses effets (`NEWS_SHOW_MS`). La météo annonce le prochain lieu touché.
+- Images : `node scripts/alerte-images.cjs` (sources ChatGPT dans `asets/alerte/`). Les lieux sont placés sur le dessin du plateau, en %, dans `lib/alerte/data.ts` ; chaque danger est une bande de 5 images animées.
 
 ### 🚜 Mille Sillons
 - Course de tracteurs à 106 cartes : distances, attaques, réparations, 4 atouts. 6 cartes en main, on en pioche une, on en joue ou on en jette une.
