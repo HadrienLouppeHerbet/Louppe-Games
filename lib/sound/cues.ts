@@ -167,7 +167,8 @@ const gribouille: Of<Gribouille> = (a, b) => {
 const petitbac: Of<PetitBac> = (a, b) => {
   if (b.phase === "end") return [end(b)];
   if (b.phase === "write" && (a.phase !== "write" || a.round !== b.round)) return ["reveal"];
-  if (b.phase === "vote" && a.phase !== "vote") return [b.stopBy ? "buzzer" : "bell"];
+  if (b.phase === "write" && b.stopBy && !a.stopBy) return ["buzzer"];
+  if (b.phase === "vote" && a.phase !== "vote") return [b.stopBy && !a.stopBy ? "buzzer" : "bell"];
   if (b.phase === "scores" && a.phase !== "scores") return ["round"];
   if (b.phase === "vote") {
     if (b.cat !== a.cat) return ["page"];

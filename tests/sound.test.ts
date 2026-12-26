@@ -141,8 +141,9 @@ test("Gribouille et Petit Bac", () => {
 
   const p = petitbac.createRoom({ ...o, cats: ["prenom", "animal", "ville"], rounds: 1 }); ["Ana", "Bob"].forEach((x) => petitbac.join(p, x)); petitbac.start(p, T); p.letter = "L";
   const [x, y] = p.players.map((q) => q.id), e = ear("petitbac", () => petitbac.viewFor(p, y));
-  petitbac.draft(p, y, ["Louis", "lapin", ""], 1); petitbac.stop(p, x, ["Luc", "lion", "Lyon"], T + 5000); e.listen(); petitbac.advance(p, p.endsAt!);
-  assert.deepEqual(e.listen(), ["buzzer"]);
+  petitbac.draft(p, y, ["Louis", "lapin", ""], 1); petitbac.stop(p, x, ["Luc", "lion", "Lyon"], T + 5000);
+  assert.deepEqual(e.listen(), ["buzzer"], "on entend le buzzer dès que quelqu'un dit stop"); petitbac.advance(p, p.endsAt!);
+  assert.deepEqual(e.listen(), ["bell"]);
   for (let i = 0; i < 9 && p.phase !== "end"; i++) { petitbac.advance(p, p.endsAt!); e.listen(); }
   has(e.heard, "page", "round", "lose");
 });

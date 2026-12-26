@@ -2,7 +2,8 @@
 import SimpleAdmin, { type AdminDef } from "@/components/admin/SimpleAdmin";
 import { nameOf, Scores, ScreenLink } from "@/components/party/Shell";
 import { CatPick } from "@/components/petitbac/CatPick";
-import { Rows, useCat } from "@/components/petitbac/Play";
+import { Rows } from "@/components/petitbac/Play";
+import { useCat } from "@/components/petitbac/Stage";
 import { DEFAULT_CATS, DEFAULT_ROUNDS, MAX_PLAYERS, MAX_ROUNDS, MIN_PLAYERS, type RoomView } from "@/lib/petitbac/logic";
 
 function Vote({ room, act, busy }: { room: RoomView; act: (b: Record<string, unknown>) => Promise<void>; busy: boolean }) {

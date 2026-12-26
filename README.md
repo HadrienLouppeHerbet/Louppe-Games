@@ -98,6 +98,7 @@ Le formateur peut le remplacer.
 ### 📝 Petit Bac
 - Une lettre, 3 à 8 catégories (au choix ou écrites par le créateur). « Stop ! » quand tout est rempli : 15 s pour les autres.
 - Une réponse est refusée si plus de la moitié des autres la contestent ; l'hôte et le formateur peuvent trancher. 10 points, 5 si partagée, 15 si on est seul à avoir répondu.
+- Décor « Le plateau télé » : pièces communes aux joueurs et à l'écran de classe dans `components/petitbac/Stage.tsx`, style dans `petitbac.css` ; images : `scripts/petitbac-images.cjs` → `public/petitbac`.
 
 ### 🦊 Mission Codée
 - Renards contre Hiboux, 25 mots : 9 pour l'équipe qui commence, 8 pour l'autre, 7 neutres, 1 piège. Le chef donne un mot et un nombre ; un mot est retourné quand plus de la moitié de l'équipe le choisit.
