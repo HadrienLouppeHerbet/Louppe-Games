@@ -34,22 +34,35 @@ export async function analyse(sans: string[], onStep: (share: number) => void, s
     await ask(["uci"], (l) => l === "uciok", 90_000);
     await ask(["setoption name Hash value 32", "ucinewgame", "isready"], (l) => l === "readyok", 30_000);
     // petite limite de temps par position : une longue partie ne prend pas plus d'une trentaine de secondes
+    /** meilleure suite après ces coups ; le moteur parle pour celui qui doit jouer : on ramène tout aux blancs */
+    const look = async (moves: string[], ms: number): Promise<Line> => {
+      let score: Score = { cp: 0 }, pv: string[] = [];
+      const sign = moves.length % 2 ? -1 : 1;
+      await ask([`position startpos${moves.length ? " moves " + moves.join(" ") : ""}`, `go depth ${DEPTH} movetime ${ms}`], (l) => {
+        const s = l.startsWith("info") && !/upperbound|lowerbound/.test(l) ? / score (cp|mate) (-?\d+).* pv (.+)$/.exec(l) : null;
+        if (s) { const v = Number(s[2]) * sign; score = s[1] === "cp" ? { cp: v } : { mate: v }; pv = s[3].trim().split(" "); }
+        if (l.startsWith("bestmove") && !pv.length) pv = [l.split(" ")[1]];
+        return l.startsWith("bestmove");
+      }, 30_000);
+      return { score, pv };
+    };
     const time = Math.round(Math.max(120, Math.min(500, 30_000 / ends.length))), lines: Line[] = [];
     for (let i = 0; i < ends.length; i++) {
-      let line = ends[i];
-      if (!line) {
-        let score: Score = { cp: 0 }, pv: string[] = [];
-        const sign = i % 2 ? -1 : 1; // le moteur parle pour celui qui doit jouer : on ramène tout aux blancs
-        await ask([`position startpos${i ? " moves " + ucis.slice(0, i).join(" ") : ""}`, `go depth ${DEPTH} movetime ${time}`], (l) => {
-          const s = l.startsWith("info") && !/upperbound|lowerbound/.test(l) ? / score (cp|mate) (-?\d+).* pv (.+)$/.exec(l) : null;
-          if (s) { const v = Number(s[2]) * sign; score = s[1] === "cp" ? { cp: v } : { mate: v }; pv = s[3].trim().split(" "); }
-          if (l.startsWith("bestmove") && !pv.length) pv = [l.split(" ")[1]];
-          return l.startsWith("bestmove");
-        }, 30_000);
-        line = { score, pv };
-      }
-      lines.push(line);
+      lines.push(ends[i] ?? await look(ucis.slice(0, i), time));
       onStep((i + 1) / ends.length);
+    }
+    // mat manqué ou laissé : la suite est montrée jusqu'au mat ; si le moteur l'a coupée avant, on la prolonge
+    const mating = (n: number) => Math.sign(lines[n]?.score.mate ?? 0);
+    for (let i = 0; i < ends.length; i++) {
+      if (ends[i] || !mating(i) || (mating(i) === mating(i + 1) && mating(i) === mating(i - 1))) continue;
+      const b = new Chess();
+      for (const u of [...ucis.slice(0, i), ...lines[i].pv]) b.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] });
+      for (let left = 6; left && !b.isGameOver(); left--) {
+        const more = await look([...ucis.slice(0, i), ...lines[i].pv], time);
+        if (mating(i) !== Math.sign(more.score.mate ?? 0)) break;
+        for (const u of more.pv) b.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] });
+        lines[i] = { ...lines[i], pv: [...lines[i].pv, ...more.pv] };
+      }
     }
     done.set(key, lines);
     return lines;

@@ -11,10 +11,12 @@ import type { ReplayGame } from "@/lib/chess/replays";
 import { useLang } from "@/lib/i18n";
 import { isBad, KINDS, review as judge, type Review, type Side } from "@/lib/chess/review";
 import Board from "./Board";
-import { Comment, Graph, Summary } from "./Review";
+import { Comment, Graph, MatePanel, Summary } from "./Review";
 import { analyse } from "./stockfish";
 
 const EVERY = 5000;
+/** suite d'un mat : un coup toutes les 2 secondes */
+const MATE_EVERY = 2000;
 
 /** `reviewNow` : le bilan se lance tout de suite ; `solo` : partie contre le robot (pas de conseils pour lui). */
 export default function ReplayPlayer({ game, reviewNow, solo }: { game: ReplayGame; reviewNow?: boolean; solo?: boolean }) {
@@ -29,6 +31,8 @@ export default function ReplayPlayer({ game, reviewNow, solo }: { game: ReplayGa
   const [report, setReport] = useState<Review | null>(null);
   const [failed, fail] = useState(false);
   const [side, setSide] = useState<Side>(game.mine ?? (game.winner === "w" ? "b" : "w"));
+  // mat manqué ou laissé, montré à la place de la partie : coups déjà joués, lecture en cours, recul
+  const [mate, setMate] = useState<{ step: number; run: boolean; back: boolean } | null>(null);
   const top = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -50,23 +54,39 @@ export default function ReplayPlayer({ game, reviewNow, solo }: { game: ReplayGa
 
   const go = useCallback((to: number | ((p: number) => number)) => {
     setAuto(false);
+    setMate(null);
     setAt((s) => {
       const n = Math.max(0, Math.min(total, typeof to === "number" ? to : to(s.ply)));
       return n === s.ply ? s : { ply: n, back: n < s.ply };
     });
   }, [total]);
 
+  const current = report?.moves[ply - 1], line = (mate && current?.mate) || null;
+  const steps = line?.moves.length ?? 0;
+  const goMate = useCallback((n: number) => setMate((s) => s && { step: Math.max(0, Math.min(steps, n)), run: false, back: n < s.step }), [steps]);
+  useEffect(() => {
+    if (!mate?.run || mate.step >= steps) return;
+    const timer = setTimeout(() => setMate({ step: mate.step + 1, run: true, back: false }), mate.step ? MATE_EVERY : 1000);
+    return () => clearTimeout(timer);
+  }, [mate, steps]);
+  /** la partie jusqu'au début de la suite, puis les coups du mat */
+  const before = line ? ply - 1 + line.skip : 0;
+  const shown = useMemo(() => (line ? positions([...game.moves.slice(0, before), ...line.moves.map((m) => m.san)]) : null), [line, before, game.moves]);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
       e.preventDefault();
-      go((p) => p + (e.key === "ArrowRight" ? 1 : -1));
+      const d = e.key === "ArrowRight" ? 1 : -1;
+      if (line && mate) goMate(mate.step + d);
+      else go((p) => p + d);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [go]);
+  }, [go, goMate, line, mate]);
 
   function toggle() {
+    setMate(null);
     // le premier coup part tout de suite, les suivants toutes les 5 secondes
     if (!auto) setAt({ ply: nextPly(ply, total), back: false });
     setAuto(!auto);
@@ -79,7 +99,6 @@ export default function ReplayPlayer({ game, reviewNow, solo }: { game: ReplayGa
   }
   const faults = report ? report.moves.flatMap((m, i) => (m.side === side && isBad(m.kind) ? [i + 1] : [])) : [];
   const nextFault = faults.find((n) => n > ply) ?? faults[0];
-  const current = report?.moves[ply - 1];
 
   const guest = t("Invité", "Guest");
   const players = [{ id: "w", name: game.white.name ?? guest }, { id: "b", name: game.black.name ?? guest }] as RoomView["players"];
@@ -91,6 +110,12 @@ export default function ReplayPlayer({ game, reviewNow, solo }: { game: ReplayGa
     moves: game.moves.slice(0, ply), last: all[ply].last, fen: all[ply].fen,
     winner: end ? game.winner : null, reason: end ? game.reason : "", gamesPlayed: 1,
     botIn: null, elo: null, drawOffer: null, clock: null, speed: "libre", left: null,
+  };
+
+  const at = line && mate && shown ? before + mate.step : null, mated = !!mate && mate.step === steps;
+  const board: RoomView = at === null || !line || !shown ? room : {
+    ...room, moves: [...game.moves.slice(0, before), ...line.moves.slice(0, at - before).map((m) => m.san)], last: shown[at].last, fen: shown[at].fen,
+    phase: mated ? "end" : "play", winner: mated ? ((before + steps) % 2 ? "w" : "b") : null, reason: mated ? "Échec et mat" : "",
   };
 
   return (
@@ -122,8 +147,9 @@ export default function ReplayPlayer({ game, reviewNow, solo }: { game: ReplayGa
         </div>
         {nextFault !== undefined && <button type="button" className="btn secondary small" onClick={() => go(nextFault)}>{t("Faute suivante", "Next mistake")} →</button>}
       </div>
-      {report && <Comment move={current} name={current ? players[current.side === "w" ? 0 : 1].name : ""} mine={!!current && current.side === game.mine} />}
-      <Board room={room} replay={back ? "still" : "glide"} mark={current ? { kind: current.kind, square: current.to, best: current.best } : null} />
+      {line && mate && current ? <MatePanel line={line} played={current.san} first={before} step={mate.step} go={goMate} close={() => setMate(null)} />
+        : report && <Comment move={current} name={current ? players[current.side === "w" ? 0 : 1].name : ""} mine={!!current && current.side === game.mine} onMate={() => { setAuto(false); setMate({ step: 0, run: true, back: false }); }} />}
+      <Board room={board} replay={line && mate ? (mate.back || !mate.step ? "still" : "glide") : back ? "still" : "glide"} mark={current && !line ? { kind: current.kind, square: current.to, best: current.best } : null} />
       {report && <Graph report={report} ply={ply} go={go} />}
       <div className="card ch-replay-moves" aria-label={t("Coups de la partie", "Moves")}>
         {game.moves.map((m, i) => (

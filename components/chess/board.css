@@ -172,6 +172,7 @@
 /* hauteur réservée : l'échiquier ne bouge pas d'un coup à l'autre */
 .ch-comment{display:flex;flex-wrap:wrap;align-items:center;align-content:center;gap:4px 12px;padding:10px 14px;min-height:92px;box-sizing:border-box}
 .ch-comment>b{white-space:nowrap}
+.ch-mate{border-color:#ffdb91;box-shadow:0 0 0 2px #ffdb91}.ch-mate>.ch-replay-moves,.ch-mate>.ch-replay-steps{width:100%}.ch-mate>.ch-replay-steps .btn:last-child{margin-left:auto}
 .ch-better i{font-style:normal;color:#4fd69a}
 .ch-graph{margin:16px 0 0}
 .ch-graph figcaption{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;margin-bottom:10px;font-variant-numeric:tabular-nums}

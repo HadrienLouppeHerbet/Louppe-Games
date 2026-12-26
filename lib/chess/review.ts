@@ -14,7 +14,9 @@ export type Line = { score: Score; pv: string[] };
 export type Kind = "book" | "great" | "best" | "excellent" | "good" | "forced" | "inaccuracy" | "mistake" | "blunder";
 export type Text = { fr: string; en: string };
 export type Tag = "missedMate" | "letMate" | "stalemate" | "hang" | "lose" | "missGain" | "opening" | "endgame" | "other";
-export type Reviewed = { san: string; side: Side; kind: Kind; to: string; /** chances de gagner perdues (0 à 100) */ loss: number; tag: Tag | null; best: { from: string; to: string; text: Text } | null; you: Text; other: Text };
+/** Mat manqué ou laissé, joué jusqu'au bout. `skip` : 0 si la suite part d'avant le coup joué (mat manqué), 1 si elle part d'après. */
+export type MateLine = { skip: 0 | 1; n: number; moves: { san: string; text: Text }[] };
+export type Reviewed = { san: string; side: Side; kind: Kind; to: string; /** chances de gagner perdues (0 à 100) */ loss: number; tag: Tag | null; best: { from: string; to: string; text: Text } | null; mate: MateLine | null; you: Text; other: Text };
 export type Advice = { title: Text; text: Text; plies: number[] };
 export type Review = { moves: Reviewed[]; /** chances des blancs après chaque demi-coup (0 à 100) */ graph: number[]; accuracy: Record<Side, number>; opening: Text | null; advice: Record<Side, Advice[]>; strengths: Record<Side, Text[]> };
 
@@ -66,17 +68,37 @@ function gain(fen: string, pv: string[], side: Side, from: number) {
   return (Math.abs(value - from) < Math.abs(pending - from) && pv.length >= 7 ? value : pending) - from;
 }
 
-type Said = { tag: Tag; you: Text; other: Text };
+/** La suite du moteur jusqu'au mat donné par `by` ; null si elle s'arrête avant ou ne va pas au mat. */
+export function mateLine(fen: string, pv: string[], by: Side, skip: 0 | 1): MateLine | null {
+  const c = new Chess(fen), moves: MateLine["moves"] = [];
+  for (const uci of pv) {
+    const m = tryMove(c, uci);
+    if (!m) return null;
+    moves.push({ san: m.san, text: say(m) });
+    if (c.isCheckmate()) return m.color === by ? { skip, n: Math.ceil(moves.length / 2), moves } : null;
+  }
+  return null;
+}
+
+type Said = { tag: Tag; you: Text; other: Text; mate?: MateLine | null };
 /** Pourquoi ce coup est moins bon : une phrase simple, pour son auteur (`you`) et pour les autres (`other`, à la suite de son nom). */
 function why(fen: string, played: Move, before: Line, after: Line, loss: number, ply: number): Said {
   const side = played.color, sign = side === "w" ? 1 : -1, was = balance(new Chess(fen), side);
   const mateFor = (s: Score) => (s.mate !== undefined && s.mate * sign > 0 ? Math.abs(s.mate) : 0), mateAgainst = (s: Score) => (s.mate !== undefined && s.mate * sign < 0 ? Math.abs(s.mate) : 0);
   const next = new Chess(fen); next.move(played.san);
   if (next.isStalemate()) return { tag: "stalemate", you: { fr: "L'adversaire n'a plus aucun coup possible sans être en échec : c'est pat, donc partie nulle.", en: "The opponent has no legal move and is not in check: stalemate, so a draw." }, other: { fr: "fait pat : partie nulle.", en: "gives stalemate: a draw." } };
-  const n = mateFor(before.score);
-  if (n && n <= 5 && !mateFor(after.score)) return { tag: "missedMate", you: { fr: `Il y avait échec et mat en ${n} coup${n > 1 ? "s" : ""} !`, en: `There was checkmate in ${n}!` }, other: { fr: `avait échec et mat en ${n} coup${n > 1 ? "s" : ""}.`, en: `had checkmate in ${n}.` } };
-  const m = mateAgainst(after.score);
-  if (m && !mateAgainst(before.score)) return { tag: "letMate", you: { fr: `Attention à ton roi : l'adversaire peut faire mat en ${m} coup${m > 1 ? "s" : ""}.`, en: `Watch your king: the opponent can checkmate in ${m}.` }, other: { fr: `laisse un mat en ${m} coup${m > 1 ? "s" : ""}.`, en: `allows checkmate in ${m}.` } };
+  let n = mateFor(before.score);
+  if (n && n <= 5 && !mateFor(after.score)) {
+    const mate = mateLine(fen, before.pv, side, 0);
+    n = mate?.n ?? n;
+    return { tag: "missedMate", mate, you: { fr: `Il y avait échec et mat en ${n} coup${n > 1 ? "s" : ""} !`, en: `There was checkmate in ${n}!` }, other: { fr: `avait échec et mat en ${n} coup${n > 1 ? "s" : ""}.`, en: `had checkmate in ${n}.` } };
+  }
+  let m = mateAgainst(after.score);
+  if (m && !mateAgainst(before.score)) {
+    const mate = mateLine(next.fen(), after.pv, side === "w" ? "b" : "w", 1);
+    m = mate?.n ?? m;
+    return { tag: "letMate", mate, you: { fr: `Attention à ton roi : l'adversaire peut faire mat en ${m} coup${m > 1 ? "s" : ""}.`, en: `Watch your king: the opponent can checkmate in ${m}.` }, other: { fr: `laisse un mat en ${m} coup${m > 1 ? "s" : ""}.`, en: `allows checkmate in ${m}.` } };
+  }
   // ce que l'adversaire gagne ensuite
   const lost = -gain(next.fen(), after.pv, side, was), reply = tryMove(new Chess(next.fen()), after.pv[0]);
   if (lost >= 1 && reply?.captured && VALUES[reply.captured] >= Math.min(3, lost)) {
@@ -150,7 +172,7 @@ export function review(sans: string[], lines: Line[]): Review {
     // meilleur coup juste après une faute adverse, sauf simple reprise
     if (kind === "best" && prev && (prev.kind === "mistake" || prev.kind === "blunder") && !(m.captured && prev.to === m.to && sans[i - 1].includes("x"))) kind = "great";
     const bad = isBad(kind), said = bad ? why(fen, m, lines[i], lines[i + 1], loss, i) : null;
-    moves.push({ san, side, kind, to: m.to, loss, tag: said?.tag ?? null, best: bad && target && !same ? { from: target.from, to: target.to, text: say(target) } : null,
+    moves.push({ san, side, kind, to: m.to, loss, tag: said?.tag ?? null, best: bad && target && !same ? { from: target.from, to: target.to, text: say(target) } : null, mate: said?.mate ?? null,
       you: said?.you ?? (c.isCheckmate() ? { fr: "Échec et mat, bravo !", en: "Checkmate, well done!" } : decided ? DECIDED : PRAISE[kind]!), other: said?.other ?? (c.isCheckmate() ? { fr: "fait échec et mat.", en: "gives checkmate." } : decided ? DECIDED_OTHER : PRAISE_OTHER[kind]!) });
   });
   const advise = (side: Side): Advice[] => {

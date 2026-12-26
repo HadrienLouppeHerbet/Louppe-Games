@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Chess } from "chess.js";
-import { chances, finished, isBad, review, type Line } from "../lib/chess/review.ts";
+import { chances, finished, isBad, mateLine, review, type Line } from "../lib/chess/review.ts";
 import { opening, OPENINGS } from "../lib/chess/openings.ts";
 import { DEFAULT_SET, setFor } from "../lib/chess/sets.ts";
 
@@ -47,6 +47,19 @@ test("mat manqué : signalé même si la partie reste gagnée ; pat : partie nul
   assert.equal(r.moves[6].tag, "missedMate"); assert.ok(isBad(r.moves[6].kind));
   assert.deepEqual(finished(new Chess("7k/5Q2/6K1/8/8/8/8/8 b - - 0 1")), { score: { cp: 0 }, pv: [] });
   assert.equal(finished(new Chess()), null);
+});
+test("mat manqué ou laissé : toute la suite est donnée, jusqu'au mat", () => {
+  const sans = ["e4", "f6", "d4", "g5", "a3"];
+  const r = review(sans, [cp(30), cp(60), cp(60), cp(60), mate(1, "d1h5"), cp(60)]);
+  assert.deepEqual(r.moves[4].mate?.moves.map((m) => m.san), ["Qh5#"]); assert.equal(r.moves[4].mate?.skip, 0);
+  assert.equal(r.moves[4].mate?.moves[0].text.fr, "dame d1 → h5");
+  const l = review(["f3", "e5", "g4"], [cp(30), cp(-60), cp(-60), mate(-1, "d8h4")]);
+  assert.equal(l.moves[2].tag, "letMate"); assert.equal(l.moves[2].mate?.skip, 1); assert.deepEqual(l.moves[2].mate?.moves.map((m) => m.san), ["Qh4#"]);
+  // mat en 2 : dame et roi ; la suite compte aussi la réponse de l'adversaire
+  const fen = "7k/8/5K2/8/8/8/8/6Q1 w - - 0 1", two = mateLine(fen, ["f6f7", "h8h7", "g1h1"], "w", 0);
+  assert.deepEqual([two?.n, two?.moves.length], [2, 3]);
+  assert.equal(mateLine(fen, ["f6f7", "h8h7"], "w", 0), null, "suite coupée avant le mat : rien à montrer");
+  assert.equal(mateLine(fen, ["f6f7", "a1a2"], "w", 0), null);
 });
 test("partie déjà perdue : pas de félicitations pour un coup quelconque", () => {
   const r = review(["a4", "e5"], [cp(-1500, "d2d4"), cp(-1600, "d7d5"), cp(-1500)]);

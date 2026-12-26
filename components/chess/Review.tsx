@@ -1,7 +1,7 @@
 "use client";
 /** Bilan d'une partie (lib/chess/review.ts) : résumé avec conseils, commentaire du coup affiché, courbe de l'avantage. */
 import { useState } from "react";
-import { isBad, KINDS, type Kind, type Review, type Reviewed, type Side } from "@/lib/chess/review";
+import { isBad, KINDS, type Kind, type MateLine, type Review, type Reviewed, type Side } from "@/lib/chess/review";
 import { useLang } from "@/lib/i18n";
 
 /** lignes du tableau : les noms proches sont regroupés, la partie se lit d'un coup d'œil */
@@ -54,7 +54,7 @@ export function Summary({ report, names, mine, solo, side, setSide, show }: { re
   );
 }
 
-export function Comment({ move, name, mine }: { move?: Reviewed; name: string; mine: boolean }) {
+export function Comment({ move, name, mine, onMate }: { move?: Reviewed; name: string; mine: boolean; onMate: () => void }) {
   const { t } = useLang();
   return (
     <div className="card ch-comment" aria-live="polite">
@@ -62,7 +62,31 @@ export function Comment({ move, name, mine }: { move?: Reviewed; name: string; m
         <b><Sign kind={move.kind} /> {t(KINDS[move.kind].fr, KINDS[move.kind].en)}</b>
         <span>{mine ? t(move.you.fr, move.you.en) : `${name} ${t(move.other.fr, move.other.en)}`}</span>
         {move.best && <span className="ch-better"><i aria-hidden="true">➜</i> {isBad(move.kind) && t("Mieux :", "Better:")} <b>{t(move.best.text.fr, move.best.text.en)}</b></span>}
+        {move.mate && <button type="button" className="btn small" onClick={onMate}>▶ {t(`Voir le mat en ${move.mate.n} coup${move.mate.n > 1 ? "s" : ""}`, `See the mate in ${move.mate.n}`)}</button>}
       </>}
+    </div>
+  );
+}
+
+/** Mat manqué ou laissé, joué sur l'échiquier à la place de la partie : `step` coups déjà joués. */
+export function MatePanel({ line, played, first, step, go, close }: { line: MateLine; played: string; /** numéro du premier demi-coup de la suite, à partir de 0 */ first: number; step: number; go: (n: number) => void; close: () => void }) {
+  const { t } = useLang();
+  const total = line.moves.length, now = line.moves[step - 1], white = (first + step - 1) % 2 === 0;
+  return (
+    <div className="card ch-comment ch-mate">
+      <b>♚ {t(`Mat en ${line.n} coup${line.n > 1 ? "s" : ""}`, `Mate in ${line.n}`)}</b>
+      <span role="status">{!now ? (line.skip ? t(`Après ${played}, voici la suite.`, `After ${played}, here is what follows.`) : t(`Au lieu de ${played}, voici la suite.`, `Instead of ${played}, here is what follows.`))
+        : <>{white ? t("Blancs", "White") : t("Noirs", "Black")} : <b>{t(now.text.fr, now.text.en)}</b>{step === total ? t(", échec et mat !", ", checkmate!") : now.san.endsWith("+") ? t(", échec", ", check") : ""}</>}</span>
+      <div className="ch-replay-moves">{line.moves.map((m, i) => (
+        <span key={i}>{(first + i) % 2 === 0 ? <i>{(first + i) / 2 + 1}.</i> : i === 0 && <i>{(first + 1) / 2}…</i>}
+          <button type="button" className={step === i + 1 ? "active" : ""} aria-current={step === i + 1 ? "step" : undefined} onClick={() => go(i + 1)}>{m.san}</button></span>
+      ))}</div>
+      <div className="ch-replay-steps">
+        <button type="button" className="btn secondary small" disabled={!step} onClick={() => go(step - 1)} aria-label={t("Coup précédent du mat", "Previous move of the mate")}>◀</button>
+        <b>{step} / {total}</b>
+        <button type="button" className="btn secondary small" disabled={step === total} onClick={() => go(step + 1)} aria-label={t("Coup suivant du mat", "Next move of the mate")}>▶</button>
+        <button type="button" className="btn secondary small" onClick={close}>✕ {t("Revenir à la partie", "Back to the game")}</button>
+      </div>
     </div>
   );
 }
