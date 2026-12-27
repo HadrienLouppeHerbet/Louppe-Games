@@ -7,15 +7,25 @@
 import { CAFE, DECOR, FAME, FEEDS, GUESTS, LATER, OPENING, PAD, PADS, PEN, PLACES, SHELF, SITES, SLOT, SLOTS, STREET, TABLE, YARD, type Box, type Pad, type Place, type Slot } from "./world.ts";
 export * from "./world.ts";
 
-export type Up = "speed" | "cap" | "pen" | "staff" | "price";
-export const UPS: Record<Up, { base: number; name: [string, string]; icon: string; what: [string, string] }> = {
+/** Trois améliorations pour toutes les boutiques, et trois propres à chacune (« a.soin »), à acheter sur place. */
+export type Up = "speed" | "cap" | "staff" | `${"a" | "s" | "e"}.${"soin" | "prix" | "plus"}`;
+export const UPS: Record<Up, { base: number; place?: Place; name: [string, string]; icon: string; what: [string, string] }> = {
   speed: { base: 50, icon: "👟", name: ["Baskets", "Trainers"], what: ["Tu marches plus vite", "You walk faster"] },
   cap: { base: 70, icon: "🎒", name: ["Gros bras", "Strong arms"], what: ["Tu portes un objet de plus", "You carry one more thing"] },
-  pen: { base: 150, icon: "🥕", name: ["Bons soins", "Good care"], what: ["Les petits arrivent plus vite", "Babies arrive faster"] },
-  price: { base: 180, icon: "🏷️", name: ["Belle vitrine", "Nice display"], what: ["Chaque animal rapporte plus", "Each animal earns more"] },
   staff: { base: 250, icon: "⚡", name: ["Formation", "Training"], what: ["Les employés vont plus vite et portent plus", "Staff are faster and carry more"] },
+  "a.soin": { place: "animalerie", base: 150, icon: "🥕", name: ["Bons soins", "Good care"], what: ["Les petits et les livraisons arrivent plus vite", "Babies and deliveries arrive faster"] },
+  "a.prix": { place: "animalerie", base: 180, icon: "🏷️", name: ["Belle vitrine", "Nice display"], what: ["Chaque article rapporte plus", "Each item earns more"] },
+  "a.plus": { place: "animalerie", base: 200, icon: "🧺", name: ["Grands paniers", "Big baskets"], what: ["Les clients achètent plus de choses", "Customers buy more things"] },
+  "s.soin": { place: "salon", base: 150, icon: "✂️", name: ["Gestes experts", "Expert hands"], what: ["Les soins sont plus rapides", "Treatments are faster"] },
+  "s.prix": { place: "salon", base: 180, icon: "🧴", name: ["Produits de luxe", "Luxury products"], what: ["Chaque soin rapporte plus", "Each treatment earns more"] },
+  "s.plus": { place: "salon", base: 200, icon: "💝", name: ["Pourboires", "Tips"], what: ["Les clients laissent un pourboire, plus gros si la notoriété est bonne", "Customers leave a tip, bigger with a good reputation"] },
+  "e.soin": { place: "elevage", base: 150, icon: "🍼", name: ["Nurserie", "Nursery"], what: ["Chiots et chatons arrivent plus vite", "Puppies and kittens arrive faster"] },
+  "e.prix": { place: "elevage", base: 180, icon: "🏅", name: ["Concours de beauté", "Pet shows"], what: ["Chaque animal se vend plus cher", "Each pet sells for more"] },
+  "e.plus": { place: "elevage", base: 200, icon: "🎈", name: ["Portes ouvertes", "Open days"], what: ["Les clients viennent plus souvent", "Customers come more often"] },
 };
 export const UP_MAX = 6;
+/** Niveau d'une amélioration propre à une boutique. */
+const own = (g: Game, p: Place, k: "soin" | "prix" | "plus") => g.up[`${SITES[p].key}.${k}` as Up];
 export const upCost = (u: Up, level: number) => Math.round((UPS[u].base * 2.3 ** level) / 5) * 5;
 
 /** Ce qu'on porte : l'identifiant d'une variété ou d'un article, « food » (croquettes) ou « savon ». */
@@ -44,7 +54,7 @@ const auto = (s: Slot) => s.kind === "goods" || s.kind === "cafe";
 /** Combien une vitrine, un rayon ou les tables du café peuvent recevoir. */
 export const shelfMax = (id: string) => (SLOT[id].kind === "cafe" ? CAFE.max : SHELF.max);
 const bay = (s: Slot): Bay => ({ food: auto(s) ? 0 : 4, ready: s.kind === "care" ? 0 : 2, t: 0, who: Array(s.seats).fill(0) });
-const NOBODY = (): Game => ({ money: 0, built: [], paid: {}, up: { speed: 0, cap: 0, pen: 0, staff: 0, price: 0 }, me: agent(0, 0), shops: {}, pens: {}, shelf: {}, served: 0, time: 0, earned: 0, rate: 0, count: 0, seed: 1, back: { t: 0, lock: "", n: 0, here: {} }, goto: null, events: [] });
+const NOBODY = (): Game => ({ money: 0, built: [], paid: {}, up: Object.fromEntries(Object.keys(UPS).map((u) => [u, 0])) as Record<Up, number>, me: agent(0, 0), shops: {}, pens: {}, shelf: {}, served: 0, time: 0, earned: 0, rate: 0, count: 0, seed: 1, back: { t: 0, lock: "", n: 0, here: {} }, goto: null, events: [] });
 export function newGame(seed = Math.floor(Math.random() * 1e9), start: Place = "animalerie"): Game {
   const g = { ...NOBODY(), seed };
   build(g, start); g.events = []; stand(g, start);
@@ -120,7 +130,7 @@ export const mySpeed = (g: Game) => 4.8 + g.up.speed * 0.45;
 const staffSpeed = (g: Game) => 3 + g.up.staff * 0.4;
 /** Le lieu tourne sans le joueur : caissier, soigneur et agent d'entretien au rez-de-chaussée. Seuls ces lieux font monter les prix. */
 export const alone = (g: Game, p: Place) => ["caissier", "soigneur", "menage"].every((x) => has(g, key(p, x)));
-export const priceOf = (g: Game, id: string) => Math.round(SLOT[id].price * (1 + g.up.price * 0.25) * FAME[Math.max(0, myPlaces(g).filter((p) => alone(g, p)).length - 1)]);
+export const priceOf = (g: Game, id: string) => Math.round(SLOT[id].price * (1 + own(g, SLOT[id].place, "prix") * 0.25) * FAME[Math.max(0, myPlaces(g).filter((p) => alone(g, p)).length - 1)]);
 
 /* --- murs, meubles et chemins --- */
 
@@ -357,11 +367,13 @@ function putBack(g: Game, p: Place | null, dt: number) {
 const seated = (g: Game, id: string) => { const s = SLOT[id]; return g.shops[s.place]!.clients.filter((c) => { if (c.at !== id || c.ride || c.f !== s.f) return false; const [x, z] = seatOf(s, c.seat); return Math.hypot(c.x - x, c.z - z) < 0.2; }); };
 /** Le prochain trajet utile de quelqu'un qui porte, dans un lieu (et à un étage) : employés, conseils au joueur, joueur automatique des essais. */
 export function errand(g: Game, a: Agent, cap: number, p: Place, f?: number, others: string[] = [], only?: Slot["kind"]): string | null {
-  const mine = mySlots(g, p, f).filter((s) => !only || s.kind === only), free = (goal: string) => !others.includes(goal), feed = SITES[p].feed;
+  const post = (goal: string) => goal.replace(/^(pen|pick|care|sell):/, "post:"), taken = others.map(post);
+  // un poste, c'est un enclos ou une table, quoi qu'on y fasse : une seule personne à la fois
+  const mine = mySlots(g, p, f).filter((s) => !only || s.kind === only), free = (goal: string) => !taken.includes(post(goal)), feed = SITES[p].feed;
   const thing = a.carry.find((c) => !FEEDS.includes(c)), hungry = mine.filter((s) => !auto(s) && g.pens[s.id].food <= PEN.food - PEN.sack).sort((x, y) => g.pens[x.id].food - g.pens[y.id].food);
   if (thing && SLOT[thing].kind === "yard") return "till:" + SLOT[thing].place;
-  if (thing) return "shelf:" + (mine.find((s) => a.carry.includes(s.id) && g.shelf[s.id] < shelfMax(s.id))?.id ?? thing);
-  if (a.carry.length) return hungry.length && a.carry.includes(feed) ? "pen:" + (hungry.find((s) => free("pen:" + s.id)) ?? hungry[0]).id : (a.carry = [], null);
+  if (thing) { const goal = "shelf:" + (mine.find((s) => a.carry.includes(s.id) && g.shelf[s.id] < shelfMax(s.id))?.id ?? thing); return free(goal) ? goal : null; }
+  if (a.carry.length) { if (!hungry.length || !a.carry.includes(feed)) { a.carry = []; return null; } const s = hungry.find((s) => free("pen:" + s.id)); return s ? "pen:" + s.id : null; }
   const wanted = (id: string) => g.shops[p]!.clients.reduce((n, c) => n + c.want.filter((w) => w === id).length, 0);
   const jobs = [
     ...mine.filter((s) => s.kind === "care" && g.pens[s.id].food >= 1 && seated(g, s.id).length).map((s) => ({ goal: "care:" + s.id, v: 5 + seated(g, s.id).length + s.price / 20 })),
@@ -384,6 +396,12 @@ export function spotOf(goal: string): [number, number, number] {
   return k === "shelf" ? [s.x, SHELF.z - 1.4, s.f] : [s.x + (k === "pen" ? -0.8 : 0.6), PEN.z + 2.2, s.f];
 }
 
+/** Où attend un employé sans travail, loin des postes et des autres. */
+export function restOf(p: Place, a: { kind: string; home: number; desk: number }): [number, number] {
+  if (a.kind === "serveur") return [22.1, -1.6];
+  if (p === "elevage") return [51.2 + a.desk * 2.3, 17.6];
+  return p === "salon" ? [[[2.7, 7.7], [7.4, 12.8], [3, 10.4]][a.home][a.desk], 46.1] : [[1.5, 9.2][a.desk], -1.6];
+}
 function keeper(g: Game, p: Place, a: Staff, dt: number) {
   const cap = staffCap(g), feed = SITES[p].feed;
   const done = (goal: string) => { const [k, id] = goal.split(":"), b = g.pens[id]; return k === "till" ? !leading(a).length : k === "sell" ? !b.ready || !callers(g, id).length || a.carry.length > 0 : k === "depot" ? a.carry.length >= cap || !sacksFor(g, p, Number(goal.split(":")[2])) : k === "pick" ? a.carry.length >= cap || !b.ready || !roomFor(g, id) : k === "care" ? !seated(g, id).length || b.food < 1 : k === "pen" ? !a.carry.includes(feed) || b.food > PEN.food - PEN.sack : !a.carry.includes(id) || g.shelf[id] >= shelfMax(id); };
@@ -392,7 +410,8 @@ function keeper(g: Game, p: Place, a: Staff, dt: number) {
     // toujours à son étage ; le serveur ne s'occupe que du café
     a.goal = errand(g, a, cap, p, a.home, others, a.kind === "serveur" ? "cafe" : undefined) ?? "";
   }
-  if (!a.goal) { a.moving = false; return; }
+  // rien à faire : il attend à l'écart, chacun à sa place, au lieu de gêner devant un poste
+  if (!a.goal) { const [x, z] = restOf(p, a); if (walk(g, a, x, z, a.home, staffSpeed(g), dt)) a.h = 0; return; }
   // côte à côte plutôt que l'un sur l'autre
   const [x, z, f] = spotOf(a.goal), side = a.desk * 0.7 - 0.35;
   if (walk(g, a, a.goal.startsWith("depot") || a.goal.startsWith("till") ? x : x + side, a.goal.startsWith("depot") ? z + side : z, f, staffSpeed(g), dt)) { a.h = a.goal.startsWith("shelf") || a.goal.startsWith("till") ? 0 : a.goal.startsWith("depot") ? -Math.PI / 2 : Math.PI; hands(g, a, p, cap, dt, a.goal); }
@@ -473,7 +492,7 @@ function care(g: Game, dt: number) {
     if (!worked || b.food < 1) continue;
     // grande table : tous ceux qui y sont avancent en même temps
     for (const c of on) {
-      c.busy += dt * (1 + g.up.pen * 0.3);
+      c.busy += dt * (1 + own(g, "salon", "soin") * 0.3);
       if (c.busy < s.time || b.food < 1) continue;
       g.events.push({ k: "drop", x: petX(s, c.seat), z: TABLE.z, f: s.f });
       b.food--; b.who[c.seat] = 0; c.at = ""; c.busy = c.wait = 0; c.clean++; c.bill += priceOf(g, s.id); c.want.splice(c.want.indexOf(s.id), 1);
@@ -489,12 +508,12 @@ function till(g: Game, p: Place, dt: number) {
     shop.pay[d.id] = (shop.pay[d.id] ?? 0) + dt;
     if (shop.pay[d.id] < 0.7 + Math.max(c.carry.length, c.clean) * 0.15) continue;
     shop.pay[d.id] = 0; q.shift(); c.state = "out"; g.served++;
-    const v = c.bill; rate(shop, c, p);
+    rate(shop, c, p); const v = Math.round(c.bill * (1 + (p === "salon" ? own(g, p, "plus") * 0.08 * note(shop) : 0)));
     shop.coins += v; g.earned += v; g.rate += v * 0.5; g.events.push({ k: "sale", x: d.x, z: d.z, f: d.f, v });
   }
 }
 
-export const maxClients = (g: Game, p: Place) => { const n = mySlots(g, p).reduce((k, s) => k + s.seats, 0); return p === "salon" ? Math.min(16, 2 + Math.round(n * 1.5)) : p === "elevage" ? 3 + n : Math.min(26, 2 + n * 2) + (has(g, key(p, "fontaine")) ? 4 : 0); };
+export const maxClients = (g: Game, p: Place) => { const n = mySlots(g, p).reduce((k, s) => k + s.seats, 0); return p === "salon" ? Math.min(16, 2 + Math.round(n * 1.5)) : p === "elevage" ? 3 + n + own(g, p, "plus") : Math.min(26, 2 + n * 2) + (has(g, key(p, "fontaine")) ? 4 : 0); };
 /** Fontaine et grandes décorations : elles attirent du monde. */
 const charm = (g: Game, p: Place) => (has(g, key(p, "fontaine")) ? 0.4 : 0) + Object.keys(DECOR).filter((id) => PAD[id].place === p && has(g, id)).length * 0.2;
 /** Ce qui arrive quand une zone est payée. */
@@ -512,9 +531,11 @@ function hire(g: Game, id: string) {
   const p = PAD[id];
   if (p && (p.kind === "caissier" || p.kind === "soigneur" || p.kind === "serveur" || p.kind === "menage")) g.shops[p.place]!.staff.push({ ...agent(p.x, p.z, p.f), kind: p.kind, goal: "", home: p.f, desk: Number(/\d$/.exec(id)?.[0] ?? 1) - 1 });
 }
+/** Celles d'une boutique ne s'achètent que dedans. */
+export const upHere = (g: Game, u: Up) => !UPS[u].place || placeAt(g, g.me.x, g.me.z) === UPS[u].place;
 export function buyUp(g: Game, u: Up) {
   const c = upCost(u, g.up[u]);
-  if (g.up[u] >= UP_MAX || g.money < c) return false;
+  if (g.up[u] >= UP_MAX || g.money < c || !upHere(g, u)) return false;
   g.money -= c; g.up[u]++; g.events.push({ k: "build", x: g.me.x, z: g.me.z, f: g.me.f });
   return true;
 }
@@ -523,8 +544,8 @@ function run(g: Game, p: Place, dt: number) {
   const site = SITES[p], shop = g.shops[p]!, me = g.me, mine = mySlots(g, p);
   shop.spawn -= dt;
   if (shop.spawn <= 0 && shop.clients.length < maxClients(g, p)) {
-    shop.spawn = (4.5 + rnd(g) * 3) / (1 + mine.length * 0.22 + charm(g, p)) / crowd(shop) * (p === "elevage" ? 1.4 : 1);
-    const n = p === "elevage" ? 1 : 1 + Math.floor(rnd(g) * Math.min(3, 1 + mine.length * 0.7)), id = ++g.count, want = Array.from({ length: n }, () => mine[Math.floor(rnd(g) * mine.length)].id);
+    shop.spawn = (4.5 + rnd(g) * 3) / (1 + mine.length * 0.22 + charm(g, p)) / crowd(shop) * (p === "elevage" ? 1.4 : 1) / (p === "elevage" ? 1 + own(g, p, "plus") * 0.12 : 1);
+    const n = p === "elevage" ? 1 : 1 + Math.floor(rnd(g) * Math.min(3, 1 + mine.length * 0.7) + (p === "animalerie" ? own(g, p, "plus") * 0.4 : 0)), id = ++g.count, want = Array.from({ length: n }, () => mine[Math.floor(rnd(g) * mine.length)].id);
     shop.clients.push({ ...agent(...site.ends[1 - (id % 2)]), id, look: Math.floor(rnd(g) * 1000), want: p === "salon" ? [...new Set(want)] : want, state: "shop", wait: 0, bill: 0, pet: p === "salon" ? GUESTS[Math.floor(rnd(g) * GUESTS.length)] : "", clean: 0, at: "", seat: 0, busy: 0, desk: "", by: null, lost: 0, missed: 0 });
   }
   for (const c of [...shop.clients]) client(g, p, c, dt);
@@ -536,7 +557,7 @@ function run(g: Game, p: Place, dt: number) {
   for (const s of shop.staff) {
     if (s.kind === "caissier") { if (walk(g, s, site.tills[s.desk], site.cash.z + 1.4, s.home, 3, dt)) s.h = Math.PI; }
     else if (s.kind !== "menage") keeper(g, p, s, dt);
-    else { const m = shop.mess[0]; if (walk(g, s, m?.x ?? (p === "salon" ? 9.5 : p === "elevage" ? 57 : site.cash.x + 15), m?.z ?? (p === "salon" ? 45.6 : p === "elevage" ? 15 : 7), 0, staffSpeed(g), dt)) s.h = Math.PI; clean(s); }
+    else { const m = shop.mess[0]; if (walk(g, s, m?.x ?? (p === "salon" ? 12.8 : p === "elevage" ? 57 : site.cash.x + 15), m?.z ?? (p === "salon" ? 46.1 : p === "elevage" ? 15 : 7), 0, staffSpeed(g), dt)) s.h = Math.PI; clean(s); }
   }
   if (shop.coins > 0 && me.f === 0 && Math.hypot(me.x - site.coins.x, me.z - site.coins.z) < 1.5) { g.money += shop.coins; g.events.push({ k: "coin", x: site.coins.x, z: site.coins.z, v: shop.coins }); shop.coins = 0; }
 }
@@ -554,7 +575,7 @@ export function step(g: Game, dt: number, move: { x: number; z: number }) {
     climb(g, move);
   }
   // enclos et livraisons
-  for (const s of mySlots(g)) { const b = g.pens[s.id]; if (s.kind !== "care" && b.ready < (s.kind === "yard" ? YARD.ready : PEN.ready) && (auto(s) || b.food >= 1)) { b.t += dt * (1 + g.up.pen * 0.3); if (b.t >= s.time) { b.t = 0; b.ready++; if (!auto(s)) b.food--; } } }
+  for (const s of mySlots(g)) { const b = g.pens[s.id]; if (s.kind !== "care" && b.ready < (s.kind === "yard" ? YARD.ready : PEN.ready) && (auto(s) || b.food >= 1)) { b.t += dt * (1 + own(g, s.place, "soin") * 0.3); if (b.t >= s.time) { b.t = 0; b.ready++; if (!auto(s)) b.food--; } } }
   if (g.shops.salon) care(g, dt);
   for (const p of myPlaces(g)) run(g, p, dt);
   if (!me.moving && !me.ride) for (const p of openPads(g)) if (p.f === me.f && Math.hypot(me.x - p.x, me.z - p.z) < 1.15 && g.money > 0) {
@@ -626,7 +647,8 @@ export function cleanSave(raw: unknown): Save | null {
   for (let again = true; again; ) { again = false; for (const id of wish) if (allowed(built, PAD[id])) { built.push(id, ...(isPlace(id) ? [SITES[id].first] : [])); again = true; } }
   const paid: Save["paid"] = {}, up = {} as Save["up"], pens: Save["pens"] = {}, shelf: Save["shelf"] = {};
   for (const p of PADS) if (!built.includes(p.id)) { const v = num(r.paid?.[p.id], costIn(built, p) - 1); if (v) paid[p.id] = v; }
-  for (const u of Object.keys(UPS) as Up[]) up[u] = Math.floor(num(r.up?.[u], UP_MAX));
+  // avant les améliorations par boutique, « soins » et « prix » valaient partout : chaque boutique garde le niveau
+  const was = (r.up ?? {}) as Record<string, unknown>; for (const u of Object.keys(UPS) as Up[]) up[u] = Math.floor(num(was[u] ?? (u.endsWith(".soin") ? was.pen : u.endsWith(".prix") ? was.price : 0), UP_MAX));
   for (const s of SLOTS) if (built.includes(s.id)) { const q = r.pens?.[s.id], b = bay(s); pens[s.id] = Array.isArray(q) ? [Math.floor(num(q[0], PEN.food)), Math.floor(num(q[1], PEN.ready + 3 + UP_MAX))] : [b.food, b.ready]; if (shown(s)) shelf[s.id] = Math.floor(num(r.shelf?.[s.id], shelfMax(s.id))); }
   const notes: Save["notes"] = {};
   for (const p of myPlaces({ built })) { const q = r.notes?.[p]; notes[p] = Array.isArray(q) ? [Math.max(LOW, num(q[0], 1)), Math.max(LOW, num(q[1], 1))] : [NOTE, NOTE]; }
@@ -634,7 +656,7 @@ export function cleanSave(raw: unknown): Save | null {
 }
 /** Prix complet du prochain achat : la zone la moins chère à débloquer, sinon l'amélioration la moins chère (0 : tout est acheté). */
 export function nextPrice(s: { built: string[]; up: Record<Up, number> }) {
-  const zones = PADS.filter((p) => allowed(s.built, p)).map((p) => costIn(s.built, p)), ups = (Object.keys(UPS) as Up[]).filter((u) => s.up[u] < UP_MAX).map((u) => upCost(u, s.up[u])), list = zones.length ? zones : ups;
+  const zones = PADS.filter((p) => allowed(s.built, p)).map((p) => costIn(s.built, p)), ups = (Object.keys(UPS) as Up[]).filter((u) => s.up[u] < UP_MAX && (!UPS[u].place || s.built.includes(UPS[u].place))).map((u) => upCost(u, s.up[u])), list = zones.length ? zones : ups;
   return list.length ? Math.min(...list) : 0;
 }
 /** Gain pendant l'absence : la moitié du rythme habituel, 2 h au plus, avec un caissier et un soigneur, et jamais plus que le prix du prochain achat. */

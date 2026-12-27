@@ -221,7 +221,7 @@ test("chaque employé reste à son étage, et les deux soigneurs d'un étage ne 
     for (let t = 0; t < 240; t += DT) {
       step(g, DT, STILL); g.events.length = 0;
       for (const s of shop.staff) assert.ok(s.f === s.home && !s.ride, `${s.kind} ${s.home}`);
-      for (const f of [0, 1, 2]) { const [a, b] = shop.staff.filter((s) => s.kind === "soigneur" && s.home === f); if (a.goal && b.goal) { busy++; if (a.goal === b.goal) same++; } if (a.moving && b.moving) { walks++; if (Math.hypot(a.x - b.x, a.z - b.z) < 0.8 && Math.cos(a.h - b.h) > 0.7) close++; } }
+      for (const f of [0, 1, 2]) { const [a, b] = shop.staff.filter((s) => s.kind === "soigneur" && s.home === f); if (t > 5 && !a.moving && !b.moving) assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > 1.2, `même poste : ${a.goal || "attend"} / ${b.goal || "attend"}`); if (a.goal && b.goal) { busy++; if (a.goal === b.goal) same++; } if (a.moving && b.moving) { walks++; if (Math.hypot(a.x - b.x, a.z - b.z) < 0.8 && Math.cos(a.h - b.h) > 0.7) close++; } }
     }
     assert.ok(same < busy * 0.15, `${p} : ${same} sur ${busy}`); assert.ok(close < walks * 0.1, `${p} collés : ${close} sur ${walks}`); assert.ok(g.served > 60, String(g.served));
   }
@@ -251,4 +251,14 @@ test("à 100 %, peu de place vide : meubles et espaces de service couvrent chaqu
     let empty = 0, n = 0; for (let x = s.x0 + 0.5; x < s.edge[1]; x += 0.5) for (let z = s.n + 0.5; z < s.s; z += 0.5) { n++; if (!things.some((b) => Math.abs(x - b.x) < b.w / 2 + 3 && Math.abs(z - b.z) < b.d / 2 + 3)) empty++; }
     assert.ok(empty / n < (p === "elevage" ? 0.18 : 0.12), `${p} ${f} : ${Math.round((empty / n) * 100)} % vide`);
   }
+});
+
+test("améliorations : trois pour toutes les boutiques, trois propres à chacune, achetées et utiles seulement là", () => {
+  const keys = Object.keys(UPS) as Up[]; assert.equal(keys.filter((u) => !UPS[u].place).length, 3); for (const p of PLACES) assert.equal(keys.filter((u) => UPS[u].place === p).length, 3);
+  const g = own(newGame(1), "salon"); g.money = 1e6; assert.ok(!buyUp(g, "s.prix"), "pas dans le salon"); assert.equal(g.money, 1e6); assert.ok(buyUp(g, "a.prix")); assert.ok(buyUp(g, "speed"));
+  assert.deepEqual([priceOf(g, "nain"), priceOf(g, "bain")], [Math.round(SLOT.nain.price * 1.25), SLOT.bain.price]); g.me.x = 7; g.me.z = 14; assert.ok(!buyUp(g, "a.prix"), "pas dans la rue"); g.me.z = 39; assert.ok(buyUp(g, "s.prix")); assert.ok(!buyUp(g, "a.prix"));
+  // parties d'avant : les niveaux de soins et de prix valaient partout, chaque boutique les garde
+  const s = cleanSave({ ...toSave(newGame(1), 5), up: { speed: 1, cap: 2, staff: 3, pen: 4, price: 5 } })!; assert.deepEqual([s.up["a.soin"], s.up["s.soin"], s.up["e.prix"], s.up["a.plus"], s.up.staff], [4, 4, 5, 0, 3]); assert.deepEqual(cleanSave(s), s);
+  // « plus » : paniers mieux remplis à l'animalerie, pourboires au salon, plus de monde à l'élevage
+  for (const p of PLACES) { const run = (n: number) => { const h = own(newGame(9, p), ...PADS.filter((x) => x.place === p).map((x) => x.id)); h.up.staff = 4; h.up[`${SITES[p].key}.plus` as Up] = n; h.me.x = 29; h.me.z = 14; until(h, 400); return h.earned; }, a = run(0), b = run(UP_MAX); console.log(p, "gain de « plus » :", (b / a).toFixed(2)); assert.ok(b > a * 1.05, `${p} ${a} ${b}`); }
 });

@@ -29,7 +29,7 @@
 .an-panel.wide{width:min(94vw,500px)}.an-panel h2,.an-panel p{margin:0}.an-panel p{font-weight:600}
 .an-panel ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 .an-panel li{display:grid;grid-template-columns:44px 1fr auto;gap:10px;align-items:center;padding:8px 10px;border-radius:14px;background:#ffffff14;text-align:left}
-.an-panel li .ic{font-size:2rem;text-align:center}.an-panel li b,.an-panel li small{display:block;line-height:1.2}.an-panel li small{font-weight:600;opacity:.85}
+.an-panel li .ic{font-size:2rem;line-height:1;text-align:center}.an-panel li b,.an-panel li small{display:block;line-height:1.2}.an-panel li small{font-weight:600;opacity:.85}
 .an-panel .lv{display:flex;gap:4px;margin-top:5px}.an-panel .lv i{width:16px;height:7px;border-radius:4px;background:#ffffff33}.an-panel .lv i.on{background:#6bcb77}
 .an-buy{display:flex;align-items:center;justify-content:center;gap:6px;min-width:98px;height:44px;border:0;border-radius:12px;background:#3fbf74;color:#08260f;font:inherit;cursor:pointer}
 .an-buy i{width:20px;height:20px;border-width:2px}.an-buy:disabled{background:#ffffff22;color:#ffffff99;cursor:default}
@@ -62,3 +62,8 @@
 .an-stars{position:relative;justify-self:center;font-size:2.6rem;line-height:1;letter-spacing:4px;color:#ffffff33}.an-stars em{position:absolute;inset:0 auto 0 0;overflow:hidden;white-space:nowrap;font-style:normal;color:#ffd23b}
 .an-note{display:grid;grid-template-columns:auto 1fr;gap:8px 12px;align-items:center;text-align:left}.an-note b{height:12px;border-radius:9px;background:#ffffff24;overflow:hidden}.an-note i{display:block;height:100%;background:#6bcb77}
 .an-solo{padding:10px 14px;border-radius:14px;background:#ff8a3d2e}.an-solo.ok{background:#3fbf7436}
+/* améliorations communes ou propres à la boutique ; qualité d'image */
+.an-group{display:grid;gap:8px}.an-group h3{margin:0;font-size:1rem;text-align:left}.an-group.own{padding-top:12px;border-top:3px solid #ffffff2e}.an-group.own h3{color:#ffe45e}.an-group.own li{background:#ffd23b24}
+.an-quality{display:grid;gap:8px;padding:12px;border-radius:14px;background:#ffffff14}.an-quality small{font-weight:600;min-height:2.6em}.an-quality div{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.an-quality button{min-height:44px;border:2px solid #ffffff40;border-radius:12px;background:none;color:#fff;font:inherit;cursor:pointer}.an-quality button[aria-pressed=true]{background:#ffd23b;border-color:#ffd23b;color:#3b2500}
+@media (max-height:430px){.an-quality small{min-height:0}}

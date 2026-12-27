@@ -19,12 +19,14 @@ const THEME: Record<Place, { tile: [string, string]; wood: string[]; wall: numbe
 };
 const iconOf = (o: Pad) => (o.kind === "soigneur" && o.place === "salon" ? "toiletteur" : o.kind === "slot" || o.kind === "place" || o.kind === "deco" ? o.id : o.kind);
 
-export function createView(canvas: HTMLCanvasElement, g: Game, lang: "fr" | "en") {
+/** Qualité d'image : « auto » s'adapte à l'appareil, « low » est la plus fluide, « hd » la plus belle. */
+export type Quality = "auto" | "low" | "hd";
+export function createView(canvas: HTMLCanvasElement, g: Game, lang: "fr" | "en", start: Quality = "auto") {
   const en = lang === "en", L = en ? 1 : 0, pics = icons();
   const gl = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
   gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.PCFSoftShadowMap;
   gl.toneMapping = THREE.NeutralToneMapping; gl.toneMappingExposure = 1.14;
-  let ratio = Math.min(window.devicePixelRatio || 1, 1.75), slow = 0, zoom = 1;
+  let quality = start; const sharp = () => Math.min(window.devicePixelRatio || 1, quality === "low" ? 1 : quality === "hd" ? 2.5 : 1.75); let ratio = sharp(), slow = 0, zoom = 1;
   const mats = materials(gl), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(30, 1, 1, 200);
   scene.background = new THREE.Color(0xa9d98a);
   const sun = new THREE.DirectionalLight(0xffe9c4, 2.75); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.035; sun.shadow.radius = 3.5;
@@ -275,17 +277,20 @@ export function createView(canvas: HTMLCanvasElement, g: Game, lang: "fr" | "en"
   const eye = new THREE.Vector3(g.me.x, g.me.f * H, g.me.z);
   const resize = () => { gl.setPixelRatio(ratio); gl.setSize(canvas.clientWidth, canvas.clientHeight, false); camera.aspect = canvas.clientWidth / Math.max(1, canvas.clientHeight); camera.updateProjectionMatrix(); };
   resize(); const watch = new ResizeObserver(resize); watch.observe(canvas);
+  const shade = (on: boolean) => { if (gl.shadowMap.enabled === on) return; gl.shadowMap.enabled = sun.castShadow = on; scene.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.Material | undefined; if (m && "needsUpdate" in m) m.needsUpdate = true; }); };
+  if (quality === "low") shade(false);
   let last = 0, frames = 0, helpAt = 0, help: ReturnType<typeof hint> = null;
 
   return {
     icons: pics,
     cost: () => `${gl.info.render.calls} dessins, ${gl.info.render.triangles} triangles, finesse ${ratio.toFixed(2)}, ombres ${gl.shadowMap.enabled}`,
+    quality(q: Quality) { quality = q; ratio = sharp(); slow = frames = 0; shade(q !== "low"); resize(); },
     zoom(k: number) { zoom = Math.max(0.7, Math.min(1.5, zoom * k)); },
     help: () => help,
     draw(now: number, still = false) {
       const raw = (now - last) / 1000 || 0.016, dt = Math.min(0.1, raw); last = now;
       // appareil lent : on baisse la finesse, puis on retire les ombres
-      if (++frames > 40 && raw < 0.5) { slow = Math.max(0, slow + (raw > 0.026 ? 1 : -0.6)); if (slow > 45) { slow = 0; if (ratio > 0.9) { ratio = Math.max(0.85, ratio * 0.8); resize(); } else if (gl.shadowMap.enabled) { gl.shadowMap.enabled = false; sun.castShadow = false; scene.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.Material | undefined; if (m && "needsUpdate" in m) m.needsUpdate = true; }); } } }
+      if (++frames > 40 && raw < 0.5 && quality === "auto") { slow = Math.max(0, slow + (raw > 0.026 ? 1 : -0.6)); if (slow > 45) { slow = 0; if (ratio > 0.9) { ratio = Math.max(0.85, ratio * 0.8); resize(); } else if (gl.shadowMap.enabled) shade(false); } }
       if (g.built.length !== built) rebuild();
       inside = placeAt(g, g.me.x, g.me.z); shown = level(g.me);
       for (const [p, list] of rooms) list.forEach((o, f) => { o.visible = seen(p, f); });
