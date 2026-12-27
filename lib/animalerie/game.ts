@@ -1,5 +1,5 @@
 /**
- * Ma petite animalerie : les règles, sans affichage (testable). On marche, on porte, on sert, on agrandit.
+ * La rue des animaux : les règles, sans affichage (testable). On marche, on porte, on sert, on agrandit.
  * Animalerie et élevage : nourriture (réserve) → enclos → petits → vitrines → clients → caisse → pièces → nouvelles zones et employés.
  * Rayons : les cartons arrivent seuls, on les range. Salon : on remplit la table de shampoing et on soigne l'animal du client.
  * Les lieux, les étages, les variétés et les prix sont dans world.ts.

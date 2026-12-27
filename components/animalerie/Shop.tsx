@@ -1,5 +1,5 @@
 "use client";
-/** Ma petite animalerie : une partie (commandes, argent, améliorations, sauvegarde automatique). */
+/** La rue des animaux : une partie (commandes, argent, améliorations, sauvegarde automatique). */
 import { useEffect, useRef, useState } from "react";
 import type { Session } from "@/lib/client";
 import { useLang } from "@/lib/i18n";

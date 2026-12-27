@@ -1,4 +1,4 @@
-/** Ma petite animalerie : animaux, personnages et meubles en 3D, construits avec des formes simples (aucun fichier à charger). */
+/** La rue des animaux : animaux, personnages et meubles en 3D, construits avec des formes simples (aucun fichier à charger). */
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { ball, box, part, tube, type Part } from "@/components/kart/models";

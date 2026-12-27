@@ -306,19 +306,19 @@ export const GAMES: GameInfo[] = [
   {
     slug: "animalerie",
     category: "action", players: [1, 1], alone: true,
-    name: "Ma petite animalerie",
+    name: "La rue des animaux",
     subject: "Gestion",
     description:
       "Animalerie, salon de toilettage ou élevage : choisis ton premier lieu, soigne les animaux, sers les clients, embauche, ajoute des étages et développe toute la rue en 3D. Un jeu solo, avec 3 parties à reprendre quand tu veux.",
-    short: "Soigne, vends, embauche : fais grandir ta boutique !",
+    short: "Soigne, vends, embauche : fais grandir ta rue !",
     emoji: "🐾",
     image: "/games/animalerie.webp",
     solo: true,
     en: {
-      name: "My Little Pet Shop",
+      name: "Animal Street",
       subject: "Management",
       description: "Pet shop, grooming salon or breeding farm: choose your first place, care for the animals, serve customers, hire staff, add floors and grow the whole street in 3D. A solo game with 3 saved games to resume whenever you like.",
-      short: "Care, sell, hire: grow your shop!",
+      short: "Care, sell, hire: grow your street!",
     },
   },
   {

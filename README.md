@@ -179,10 +179,10 @@ du temps, sauf si l'hôte la passe : ~9 min par année au tempo normal, ~6 min e
 - Classement : le meilleur temps de chaque élève inscrit sur chaque circuit, sans points. Le formateur peut retirer un temps.
 - Images : `node scripts/kart-images.cjs` (sources ChatGPT dans `asets/kart/`).
 
-### 🐾 Ma petite animalerie
-- Jeu de gestion solo en 3D (three.js) : on nourrit, on porte, on vend, on débloque 6 espèces, des employés et l'agrandissement (environ 1 h 15 pour tout débloquer).
+### 🐾 La rue des animaux
+- Jeu de gestion solo en 3D (three.js) : on nourrit, on porte, on vend, on débloque des variétés, des étages et des employés dans trois lieux : animalerie, salon de toilettage, élevage.
 - Règles sans affichage dans `lib/animalerie/game.ts` (testées avec un joueur automatique), affichage dans `components/animalerie/`.
-- 3 parties par élève, enregistrées toutes seules : dans le navigateur, et sur le serveur pour les inscrits (`lib/animalerie/saves.ts`). La plus récente gagne. Pas de points ; le formateur voit l'avancement de chacun.
+- 3 parties par élève, enregistrées toutes seules : dans le navigateur, et sur le serveur pour les inscrits (`lib/animalerie/saves.ts`). La plus récente gagne. Classement aux pièces gagnées dans sa meilleure partie, sans points ; le formateur y voit aussi l'avancement. Adresse et clés gardent l'ancien nom : `animalerie`.
 
 ### 🐕 Dog Shepherd
 - Tu es un chien de berger : place-toi derrière les brebis pour les pousser dans l'enclos.

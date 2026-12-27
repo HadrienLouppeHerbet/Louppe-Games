@@ -1,8 +1,9 @@
 "use client";
-/** Ma petite animalerie (jeu solo) : reprendre une de ses 3 parties, ou en commencer une en choisissant son premier lieu. */
+/** La rue des animaux (jeu solo) : reprendre une de ses 3 parties, ou en commencer une en choisissant son premier lieu. */
 import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 import { eraseSave, loadSaves, type Saves } from "@/components/animalerie/store";
+import StreetRanking from "@/components/animalerie/Ranking";
 import AnimalerieRules from "@/components/animalerie/Rules";
 import { GameBar } from "@/components/common";
 import StudentBar from "@/components/StudentBar";
@@ -45,9 +46,10 @@ export default function AnimaleriePage() {
               : <><button className="btn an-go" onClick={() => setPlay(i)}>▶ {t("Reprendre", "Resume")}</button><button className="an-del" onClick={() => setSure(i)}>{t("Effacer", "Delete")}</button></>}
           </> : <><div className="an-empty">🐾</div><button className="btn an-go" onClick={() => setPick(i)}>{t("Nouvelle partie", "New game")}</button></>}
         </section>))}</div>}
+      {session?.student?.id && pick === null && <StreetRanking />}
       {err && <div className="error">{err}</div>}
       {offline && <p className="small">⚠ {t("Serveur injoignable : voici les parties gardées sur cet appareil.", "Server unreachable: these are the games kept on this device.")}</p>}
-      {session && !session.student?.id && <p className="small muted">{t("Sans compte élève, tes parties restent sur cet appareil. Avec un compte, tu les retrouves partout.", "Without a student account, your games stay on this device. With an account, you find them everywhere.")}</p>}
+      {session && !session.student?.id && <p className="small muted">{t("Sans compte élève, tes parties restent sur cet appareil. Avec un compte, tu les retrouves partout et tu entres au classement.", "Without a student account, your games stay on this device. With an account, you find them everywhere and join the leaderboard.")}</p>}
     </main></>
   );
 }

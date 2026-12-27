@@ -1,4 +1,4 @@
-/** Joueur automatique de Ma petite animalerie, pour les essais. */
+/** Joueur automatique de La rue des animaux, pour les essais. */
 import assert from "node:assert/strict";
 import { access, buyUp, desks, errand, has, myCap, myPlaces, mySpeed, newGame, openPads, padCost, placeAt, progress, SITES, spotOf, step, takeLift, UP_MAX, upCost, UPS, walk, type Agent, type Game, type Place, type Up } from "../lib/animalerie/game.ts";
 

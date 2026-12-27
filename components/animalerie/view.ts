@@ -1,4 +1,4 @@
-/** Ma petite animalerie : affichage 3D de la rue et des trois lieux (caméra au-dessus du joueur, un peu de biais). On ne montre d'un bâtiment que l'étage où l'on est. */
+/** La rue des animaux : affichage 3D de la rue et des trois lieux (caméra au-dessus du joueur, un peu de biais). On ne montre d'un bâtiment que l'étage où l'on est. */
 import * as THREE from "three";
 import { texture, tube } from "@/components/kart/models";
 import { materials, vehicle, type Rig } from "@/components/kart/vehicles";
@@ -12,7 +12,7 @@ const MAX = 150;
 const H = 3.4;
 /** Couleurs de chaque lieu : carrelage, plancher, murs, bandeau. */
 const THEME: Record<Place, { tile: [string, string]; wood: string[]; wall: number; side: number; low: number; band: number; sign: string; mat: string; name: [string, string]; ends: [Item, Item] }> = {
-  animalerie: { tile: ["#fff6e6", "#d3efe4"], wood: ["#e8bd86", "#e2b47b", "#edc691"], wall: 0xffe2b8, side: 0xffe9c9, low: 0xffd49c, band: 0x2f8f83, sign: "#2f8f83", mat: "#e8604c", name: ["MA PETITE ANIMALERIE", "MY LITTLE PET SHOP"], ends: ["nain", "perroquet"] },
+  animalerie: { tile: ["#fff6e6", "#d3efe4"], wood: ["#e8bd86", "#e2b47b", "#edc691"], wall: 0xffe2b8, side: 0xffe9c9, low: 0xffd49c, band: 0x2f8f83, sign: "#2f8f83", mat: "#e8604c", name: ["L'ANIMALERIE", "THE PET SHOP"], ends: ["nain", "perroquet"] },
   salon: { tile: ["#fff4fa", "#d9eefb"], wood: ["#fbe3ee", "#f7d8e7", "#fdeaf3"], wall: 0xffd6e6, side: 0xffe2ee, low: 0xf6bcd4, band: 0xc24f8c, sign: "#c24f8c", mat: "#4aa8d8", name: ["SALON DE TOILETTAGE", "GROOMING SALON"], ends: ["savon", "persan"] },
   elevage: { tile: ["#efdcae", "#e6cf98"], wood: ["#c89a63", "#c08f57", "#cfa370"], wall: 0xd9694f, side: 0xe07a5e, low: 0xf3e3cd, band: 0xfff1dc, sign: "#7a3b26", mat: "#5f9e4a", name: ["L'ÉLEVAGE", "THE FARM"], ends: ["golden", "siamois"] },
 };

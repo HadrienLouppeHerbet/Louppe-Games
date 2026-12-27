@@ -5,7 +5,6 @@
  *   bonus.png (2 × 2, fond magenta) → public/kart/turbo|mud|bale|shield.webp
  *   circuits.png (3 bandes) → public/kart/ferme|neige|foret.webp ; ecole.png → public/kart/ecole.webp
  *   solo.png, multi.png → public/kart/solo|multi.webp (menu « Seul ou à plusieurs ? »)
- *   animalerie.png (fond magenta) → public/games/animalerie.webp (Ma petite animalerie)
  */
 const path = require("node:path"), fs = require("node:fs"), sharp = require("sharp");
 const SRC = path.join(__dirname, "../asets/kart"), PUB = path.join(__dirname, "../public"), OUT = path.join(PUB, "kart");
@@ -32,7 +31,7 @@ async function cut(input) {
 
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
-  for (const [from, to] of [["accueil", "kart"], ["animalerie", "animalerie"]])
+  for (const [from, to] of [["accueil", "kart"]])
     await (await cut(path.join(SRC, from + ".png"))).resize(560, 560, { fit: "contain", background: "#0000" }).webp({ quality: 88 }).toFile(path.join(PUB, "games", to + ".webp"));
   const { width: w, height: h } = await sharp(path.join(SRC, "bonus.png")).metadata(), W = w >> 1, H = h >> 1;
   for (const [i, name] of ["turbo", "mud", "bale", "shield"].entries()) {
@@ -43,5 +42,5 @@ async function cut(input) {
     await sharp(path.join(SRC, "circuits.png")).extract({ left: [2, 522, 1032][i], top: 90, width: 494, height: 560 }).webp({ quality: 82 }).toFile(path.join(OUT, `${name}.webp`));
   await sharp(path.join(SRC, "ecole.png")).resize(494, 560, { fit: "cover" }).webp({ quality: 82 }).toFile(path.join(OUT, "ecole.webp"));
   for (const name of ["solo", "multi"]) await sharp(path.join(SRC, name + ".png")).resize(900, 600, { fit: "cover" }).webp({ quality: 84 }).toFile(path.join(OUT, name + ".webp"));
-  console.log("2 accueils, 4 bonus, 4 circuits, 2 choix du menu : faits");
+  console.log("1 accueil, 4 bonus, 4 circuits, 2 choix du menu : faits");
 })().catch((e) => { console.error(e.message); process.exit(1); });

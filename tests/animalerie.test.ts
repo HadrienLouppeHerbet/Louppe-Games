@@ -144,6 +144,10 @@ test("parties sur le serveur : 3 emplacements, la plus récente gagne, effacer, 
   for (const [slot, raw] of [[3, s], [-1, s], [0.5, s], [0, { v: 9 }]] as const) await assert.rejects(putSave("e1", slot, raw), /invalide/);
   await putSave("e2", 0, { ...s, built: ["animalerie", "nourriture"] }, 9000);
   assert.deepEqual((await boards()).map((r) => r!.id), ["e2", "e1"]);
+  // classement : aux pièces gagnées ; la meilleure partie reste, même effacée ; même total, même place
+  await putSave("e1", 1, { ...s, at: 9400, earned: 900 }, 9500); await putSave("e2", 0, { ...s, at: 9500, earned: 400 }, 9600); await putSave("e3", 0, { ...s, earned: 400 }, 9600);
+  const table = async () => (await boards()).map((r) => [r.id, r.coins, r.rank]); assert.deepEqual((await table())[0], ["e1", 900, 1]); assert.deepEqual((await table()).slice(1).map((r) => r[2]), [2, 2]);
+  await putSave("e2", 0, { ...s, at: 9600, earned: 1500 }, 9700); await putSave("e2", 0, null); await putSave("e2", 0, { ...s, at: 9800, earned: 10 }, 9900); assert.deepEqual((await table())[0], ["e2", 1500, 1]);
   await putSave("e1", 1, null); assert.equal((await getSaves("e1"))[1], null); assert.deepEqual(await getSaves("inconnu"), [null, null, null]);
 });
 

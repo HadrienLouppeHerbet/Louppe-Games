@@ -1,5 +1,5 @@
 "use client";
-/** Règles de Ma petite animalerie (bouton « Règles »). */
+/** Règles de La rue des animaux (bouton « Règles »). */
 import { useLang } from "@/lib/i18n";
 
 export default function AnimalerieRules() {

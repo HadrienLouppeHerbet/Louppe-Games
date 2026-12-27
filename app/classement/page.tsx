@@ -8,6 +8,7 @@ import { PLAYED_GAMES as GAMES } from "@/lib/games";
 import { useLang } from "@/lib/i18n";
 import { Modal } from "@/components/common";
 import DogTimes from "@/components/dogshepherd/Times";
+import StreetRanking from "@/components/animalerie/Ranking";
 import KartTimes from "@/components/kart/Times";
 import { ALL, avgPlace, CLASS_TOP, classRanking, placeOf, studentRanking, type Place, type Stats } from "@/lib/leaderView";
 import { GAME_COEF, coefOf } from "@/lib/gameCoef";
@@ -64,6 +65,7 @@ export default function Classement() {
     const place = placeOf(rankingFor(g.slug), myId);
     return place ? [{ g, place }] : [];
   });
+  const street = game === "animalerie" && view === "eleves";
   const best = [...perGame].sort((a, b) => a.place.me.rank - b.place.me.rank || b.place.me.pts - a.place.me.pts)[0]?.g.slug;
 
   const gameName = (slug: string) => {
@@ -82,7 +84,7 @@ export default function Classement() {
           <h1>{t("Classement", "Leaderboard")}</h1>
           <div className="lbx-view" role="tablist">
             <button role="tab" aria-selected={view === "eleves"} className={view === "eleves" ? "active" : ""} onClick={() => setView("eleves")}>{t("Élèves", "Students")}</button>
-            <button role="tab" aria-selected={view === "classes"} className={view === "classes" ? "active" : ""} onClick={() => setView("classes")}>{t("Classes", "Classes")}</button>
+            <button role="tab" aria-selected={view === "classes"} className={view === "classes" ? "active" : ""} onClick={() => { setView("classes"); if (game === "animalerie") setGame(ALL); }}>{t("Classes", "Classes")}</button>
           </div>
         </header>
 
@@ -91,8 +93,10 @@ export default function Classement() {
 
         {data && (
           <>
+            {/* La rue des animaux : classement à part, aux pièces gagnées, sans points */}
+            {street && <StreetRanking />}
             {/* sa place, tous les jeux */}
-            {!data.registered ? (
+            {street ? null : !data.registered ? (
               <section className="lbx-me lbx-me-empty">
                 <span>
                   {t("Pour avoir ta place au classement, il faut être inscrit : ", "To get your place on the leaderboard you must be registered: ")}
@@ -114,7 +118,7 @@ export default function Classement() {
             )}
 
             {/* podium du jeu choisi */}
-            <section aria-label={t("Podium", "Podium")}>
+            {!street && <section aria-label={t("Podium", "Podium")}>
               <div className="lbx-sub">
                 <b>{t("Le podium", "The podium")}</b>
                 <span>{game === ALL ? t("tous les jeux", "all games") : gameName(game)}</span>
@@ -145,7 +149,7 @@ export default function Classement() {
                   })}
                 </div>
               )}
-            </section>
+            </section>}
 
             {/* Échecs : la liste complète, classée à la cote */}
             {game === "chess" && rankingFor(game).length > 0 && (
@@ -185,7 +189,7 @@ export default function Classement() {
             {game === "kart" && view === "eleves" && <KartTimes />}
 
             {/* sa place dans chaque jeu */}
-            {data.registered && (perGame.length > 0 || game !== ALL) && (
+            {data.registered && (perGame.length > 0 || game !== ALL || view === "eleves") && (
               <section>
                 <div className="lbx-sub">
                   <b>{view === "eleves" ? t("Ta place dans chaque jeu", "Your place in each game") : t("Ta classe dans chaque jeu", "Your class in each game")}</b>
@@ -204,6 +208,12 @@ export default function Classement() {
                       <span><b>{place.me.rank}<sup>{ord(place.me.rank)}</sup></b> {place.me.pts} {unit}</span>
                     </button>
                   ))}
+                  {view === "eleves" && (
+                    <button className={`lbx-tile ${street ? "active" : ""}`} aria-pressed={street} onClick={() => setGame(street ? ALL : "animalerie")}>
+                      <span className="lbx-tile-name">{gameName("animalerie")}</span>
+                      <span>{t("Voir le classement", "See the ranking")}</span>
+                    </button>
+                  )}
                 </div>
               </section>
             )}
@@ -254,6 +264,7 @@ export default function Classement() {
                     "Farm Grand Prix: best times on each track, solo or with friends, whatever the robots' level. The top 10 on each track earn points by place (500 → 50), and lose them if someone beats them.",
                   )}
                 </li>
+                <li>{t("La rue des animaux : classement à part, aux pièces gagnées dans sa meilleure partie. Il ne donne pas de points.", "Animal Street: a separate leaderboard, by coins earned in your best game. It gives no points.")}</li>
                 <li>{t("Classes : rangées à la moyenne des points de leurs 10 meilleurs élèves (une grande classe n'est pas avantagée).", "Classes: ranked by the average points of their top 10 students (a big class has no advantage).")}</li>
                 <li>{t("Seul contre les robots : pas de points (sauf les formateurs à Five Crowns).", "Alone against robots: no points (except trainers at Five Crowns).")}</li>
                 <li>{t("Seules les parties entre inscrits comptent : s'il y a un invité parmi les joueurs, la partie ne rapporte pas de points (sauf aux formateurs).", "Only games between registered players count: if a guest is playing, nobody earns points (except trainers).")}</li>

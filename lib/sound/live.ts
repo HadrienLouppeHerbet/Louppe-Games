@@ -36,7 +36,7 @@ export function dogEnd(o: NonNullable<DogGame["over"]>, team: number | null): Cu
   return o.saved === o.total ? "win" : o.saved ? "round" : "lose";
 }
 
-/* ---------------------------------- Ma petite animalerie ---------------------------------- */
+/* ---------------------------------- La rue des animaux ---------------------------------- */
 
 const SHOP: Record<ShopGame["events"][number]["k"], Cue> = { take: "take", drop: "drop", coin: "buy", pay: "clink", build: "levelup", clean: "clean", sale: "clink" };
 export const shopCues = (ev: ShopGame["events"]): Cue[] => ev.map((e) => SHOP[e.k]);

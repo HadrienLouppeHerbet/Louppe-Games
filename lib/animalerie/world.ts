@@ -1,5 +1,5 @@
 /**
- * Ma petite animalerie : la rue et ce qu'on y trouve (lieux, étages, variétés, prix). Que des données, sans règle ni affichage.
+ * La rue des animaux : la rue et ce qu'on y trouve (lieux, étages, variétés, prix). Que des données, sans règle ni affichage.
  * Repère : x vers la droite, z vers le bas de l'écran, en mètres ; `f` : étage (0 : rez-de-chaussée).
  * La rue passe entre z = 18 et z = 27 : l'animalerie au-dessus, le salon de toilettage en face. Elle débouche en T sur une
  * autre route (x = 31 à 39) ; l'élevage est de l'autre côté, face au carrefour : un jardin avec ses box, et une maison pour la caisse.
