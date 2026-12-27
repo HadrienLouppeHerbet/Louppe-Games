@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { access, alone, awayGain, build, buyUp, cleanSave, crowd, desks, floors, fromSave, has, hasLift, hint, lift, liftFloors, missing, myCap, myPlaces, mySlots, newGame, nextPrice, openPads, padCost, PADS, placeAt, PLACES, priceOf, progress, roomFor, route, sacksFor, SITES, SLOT, SLOTS, spotOf, stairs, stars, step, takeLift, toSave, UP_MAX, upCost, UPS, type Game, type Place, type Up } from "../lib/animalerie/game.ts";
+import { access, alone, awayGain, build, buyUp, cleanSave, crowd, DECOR, desks, floors, fromSave, has, hasLift, hint, lift, liftFloors, missing, myCap, myPlaces, mySlots, newGame, nextPrice, openPads, padCost, PADS, penBox, placeAt, PLACES, priceOf, progress, roomFor, route, sacksFor, shelfBox, SITES, SLOT, SLOTS, spotOf, stairs, stars, step, tableBox, takeLift, toSave, UP_MAX, upCost, UPS, type Game, type Place, type Up } from "../lib/animalerie/game.ts";
 import { player } from "./animalerie-joueur.ts";
 
 const DT = 0.05, STILL = { x: 0, z: 0 };
@@ -14,8 +14,9 @@ test("les données se tiennent : zones atteignables, chiens et chats seulement �
   for (const p of PLACES) { const g = all(p); assert.equal(openPads(g).length, 0); assert.equal(progress(g.built), 100); assert.equal(myPlaces(g)[0], p); }
   assert.deepEqual([...new Set(SLOTS.filter((s) => s.family === "chien" || s.family === "chat").map((s) => s.place))], ["elevage"]);
   const shop = SLOTS.filter((s) => s.place === "animalerie"), of = (f: string) => shop.filter((s) => s.family === f).length;
-  assert.deepEqual([of("lapin"), of("cochon"), of("oiseau"), of("poisson")], [3, 2, 3, 4]);
+  assert.deepEqual([of("lapin"), of("cochon"), of("oiseau"), of("poisson")], [3, 3, 3, 4]);
   assert.deepEqual(shop.filter((s) => s.kind === "goods").map((s) => s.id), ["nourriture", "accessoire"]);
+  assert.equal(SLOTS.filter((s) => s.family === "chien").length, 7); assert.deepEqual(shop.filter((s) => s.kind === "cafe").map((s) => [s.id, s.f]), [["cafe", 2], ["gateau", 2]]);
 });
 
 test("chemins : toutes les places utiles et toutes les zones sont accessibles depuis la rue, à pied", () => {
@@ -83,14 +84,14 @@ test("le joueur ne traverse ni meubles ni murs, et ne porte pas plus que sa limi
 });
 
 test("reposer : 2 s immobile là où on l'a pris, sans rien perdre ni reprendre aussitôt", () => {
-  let g = newGame(1); g.pens.nain = { food: 0, ready: 0, t: 0, who: 0 }; put(g, "depot:animalerie:0"); until(g, 1.5); assert.deepEqual(g.me.carry, ["food", "food", "food"]);
+  let g = newGame(1); g.pens.nain = { food: 0, ready: 0, t: 0, who: [] }; put(g, "depot:animalerie:0"); until(g, 1.5); assert.deepEqual(g.me.carry, ["food", "food", "food"]);
   until(g, 3); assert.deepEqual(g.me.carry, []); until(g, 5); assert.deepEqual(g.me.carry, []);
   g.me.x = 0; until(g, 0.2); put(g, "depot:animalerie:0"); until(g, 1.5); assert.equal(g.me.carry.length, 3, "on peut en reprendre après être parti");
   g.me.x = 5; g.me.z = 5; until(g, 6); assert.equal(g.me.carry.length, 3, "s'arrêter ailleurs ne repose rien");
-  g = newGame(1); g.me.carry = ["nain", "nain", "nain"]; g.pens.nain = { food: 0, ready: 6, t: 0, who: 0 }; put(g, "pick:nain"); until(g, 1.8); assert.equal(g.me.carry.length, 3); until(g, 1);
+  g = newGame(1); g.me.carry = ["nain", "nain", "nain"]; g.pens.nain = { food: 0, ready: 6, t: 0, who: [] }; put(g, "pick:nain"); until(g, 1.8); assert.equal(g.me.carry.length, 3); until(g, 1);
   assert.deepEqual([g.me.carry.length, g.pens.nain.ready], [0, 9]);
-  g = own(newGame(1), "rouge"); g.me.carry = ["rouge", "nain"]; g.pens.nain = { food: 0, ready: 0, t: 0, who: 0 }; put(g, "pick:nain"); until(g, 3); assert.deepEqual([g.me.carry, g.pens.nain.ready], [["rouge"], 1]);
-  g = newGame(1); g.pens.nain = { food: 4, ready: 1, t: 0, who: 0 }; put(g, "pick:nain"); until(g, 5); assert.equal(g.me.carry.length, 2, "attendre le prochain petit ne repose pas");
+  g = own(newGame(1), "rouge"); g.me.carry = ["rouge", "nain"]; g.pens.nain = { food: 0, ready: 0, t: 0, who: [] }; put(g, "pick:nain"); until(g, 3); assert.deepEqual([g.me.carry, g.pens.nain.ready], [["rouge"], 1]);
+  g = newGame(1); g.pens.nain = { food: 4, ready: 1, t: 0, who: [] }; put(g, "pick:nain"); until(g, 5); assert.equal(g.me.carry.length, 2, "attendre le prochain petit ne repose pas");
   // le shampoing du salon se repose à la réserve de l'animalerie
   g = newGame(1); g.me.carry = ["savon", "savon"]; put(g, "depot:animalerie:0"); until(g, 3); assert.deepEqual(g.me.carry, []);
 });
@@ -100,7 +101,7 @@ test("sauvegarde : on retrouve ses lieux ; une sauvegarde abîmée ou trafiquée
   const s = toSave(g, 1000), back = fromSave(cleanSave(JSON.parse(JSON.stringify(s)))!);
   assert.deepEqual([back.built, back.up, back.money, back.served, back.shops.salon!.staff.length], [g.built, g.up, Math.floor(g.money + g.shops.salon!.coins), g.served, g.shops.salon!.staff.length]);
   assert.equal(placeAt(back, back.me.x, back.me.z), "salon");
-  const full = all("elevage"), fs = toSave(full, 1); assert.ok(JSON.stringify(fs).length < 3500); assert.deepEqual([...cleanSave(fs)!.built].sort(), [...full.built].sort()); assert.equal(fromSave(fs).shops.animalerie!.staff.length, 13);
+  const full = all("elevage"), fs = toSave(full, 1); assert.ok(JSON.stringify(fs).length < 3500); assert.deepEqual([...cleanSave(fs)!.built].sort(), [...full.built].sort()); assert.equal(fromSave(fs).shops.animalerie!.staff.length, 14);
   for (const bad of [null, 3, "x", {}, { v: 4, built: ["salon"] }, { v: 2, built: [] }, { v: 2, built: ["rouge"] }, { v: 1 }]) assert.equal(cleanSave(bad), null);
   const c = cleanSave({ v: 2, built: ["animalerie", "persan", "elevage", "fusée", "toString", "nourriture"], money: -5, up: { speed: 99, cap: "a" }, pens: { nain: [NaN, 50] }, paid: { persan: 1e9, rouge: 1e9 } })!;
   assert.deepEqual([c.built, c.money, c.up.speed, c.up.cap, c.pens.nain, c.paid.rouge], [["animalerie", "nain", "nourriture"], 0, UP_MAX, 0, [0, 15], 219]);
@@ -125,7 +126,7 @@ test("absence : jamais plus que le prix complet du prochain achat, même après 
 });
 
 test("premiers pas guidés dans chaque lieu ; la flèche passe par l'escalier et montre un lieu demandé", () => {
-  assert.match(hint(newGame(1))!.text[0], /Va chercher : lapins nains/); const e = newGame(1, "elevage"); assert.match(hint(e)!.text[0], /croquettes/); e.pens.golden = { food: 4, ready: 4, t: 0, who: 0 }; until(e, 25); assert.match(hint(e)!.text[0], /Un client attend.*golden/);
+  assert.match(hint(newGame(1))!.text[0], /Va chercher : lapins nains/); const e = newGame(1, "elevage"); assert.match(hint(e)!.text[0], /croquettes/); e.pens.golden = { food: 4, ready: 4, t: 0, who: [] }; until(e, 25); assert.match(hint(e)!.text[0], /Un client attend.*golden/);
   const s = newGame(1, "salon"); s.pens.bain.food = 0; assert.match(hint(s)!.text[0], /shampoing/);
   const g = own(newGame(1), "a.etage1", "a.menage", "belier", "a.soigneur2", "a.caissier2"); g.money = 3900; const h = hint(g)!; assert.match(h.text[0], /Canaris/); assert.deepEqual([h.x, h.z], [...stairs("animalerie").low]);
   own(g, "salon"); g.money = 0; g.goto = "salon"; assert.match(hint(g)!.text[0], /Salon/); g.me.x = 7; g.me.z = 33; until(g, 0.1); assert.equal(g.goto, null);
@@ -151,11 +152,11 @@ test("parties sur le serveur : 3 emplacements, la plus récente gagne, effacer, 
   await putSave("e1", 1, null); assert.equal((await getSaves("e1"))[1], null); assert.deepEqual(await getSaves("inconnu"), [null, null, null]);
 });
 
-test("équipe : par étage, 2 caisses, 2 caissiers et 2 soigneurs ; un seul agent d'entretien par lieu", () => {
+test("équipe : par étage, 2 caisses, 2 caissiers et 2 soigneurs (3 à l'élevage) ; un seul agent d'entretien par lieu", () => {
   const g = all("animalerie");
   for (const p of PLACES) {
-    const staff = g.shops[p]!.staff, n = floors(g, p); assert.equal(desks(g, p).length, n * 2); assert.equal(staff.filter((s) => s.kind === "menage").length, 1); assert.deepEqual(missing(g, p), []);
-    for (let f = 0; f < n; f++) { assert.equal(staff.filter((s) => s.kind === "soigneur" && s.home === f).length, 2); assert.deepEqual(staff.filter((s) => s.kind === "caissier" && s.home === f).map((s) => s.desk), [0, 1]); }
+    const staff = g.shops[p]!.staff, n = floors(g, p), k = p === "elevage" ? 3 : 2; assert.equal(desks(g, p).length, n * k); assert.equal(staff.filter((s) => s.kind === "menage").length, 1); assert.deepEqual(missing(g, p), []);
+    for (let f = 0; f < n; f++) { assert.equal(staff.filter((s) => s.kind === "soigneur" && s.home === f).length, k); assert.deepEqual(staff.filter((s) => s.kind === "caissier" && s.home === f).map((s) => s.desk), [0, 1, 2].slice(0, k)); }
   }
   // les caisses servent toutes, étages compris, et l'argent arrive au rez-de-chaussée
   const used = new Set<string>(); g.me.x = 29; g.me.z = 14; for (let t = 0; t < 150; t += DT) { step(g, DT, STILL); for (const e of g.events) if (e.k === "sale") used.add(`${e.x}/${e.f}`); g.events.length = 0; }
@@ -186,11 +187,11 @@ test("parties d'avant les équipes (v2) : chaque employé garde son étage, l'ar
 });
 
 test("on ne prend que ce qu'on peut reposer : animaux, articles et sacs, joueur et employés", () => {
-  const g = newGame(1); g.up.cap = 6; g.shelf.nain = 6; g.pens.nain = { food: 0, ready: 6, t: 0, who: 0 };
+  const g = newGame(1); g.up.cap = 6; g.shelf.nain = 6; g.pens.nain = { food: 0, ready: 6, t: 0, who: [] };
   put(g, "pick:nain"); until(g, 1.5); assert.equal(g.me.carry.length, 2, "2 places, 2 lapins"); assert.equal(roomFor(g, "nain"), 0);
   put(g, "shelf:nain"); until(g, 1); assert.equal(g.shelf.nain, 8); put(g, "pick:nain"); until(g, 1.5); assert.deepEqual(g.me.carry, []); assert.match(hint(g)!.text[0], /Plus de place/);
   // sacs : 12 de place par gamelle, 4 par sac ; ici 1 sac pour les lapins et 3 pour les poissons
-  own(g, "rouge"); g.pens.nain.food = 7; g.pens.rouge = { food: 0, ready: 0, t: 0, who: 0 }; put(g, "depot:animalerie:0"); until(g, 1.8); assert.equal(g.me.carry.length, 4); assert.equal(sacksFor(g, "animalerie", 0), 0);
+  own(g, "rouge"); g.pens.nain.food = 7; g.pens.rouge = { food: 0, ready: 0, t: 0, who: [] }; put(g, "depot:animalerie:0"); until(g, 1.8); assert.equal(g.me.carry.length, 4); assert.equal(sacksFor(g, "animalerie", 0), 0);
   g.me.carry = []; g.pens.nain.food = g.pens.rouge.food = 12; g.me.x = 5; g.me.z = 5; until(g, 0.2); g.pens.nain.food = g.pens.rouge.food = 12; put(g, "depot:animalerie:0"); until(g, 0.5); assert.deepEqual(g.me.carry, []); assert.match(hint(g)!.text[0], /gamelles/);
   // employés : à tout moment, ce qu'ils portent (et le joueur) tient dans les vitrines
   const h = all("elevage"); h.up.staff = 6; h.me.x = 29; h.me.z = 14;
@@ -199,17 +200,55 @@ test("on ne prend que ce qu'on peut reposer : animaux, articles et sacs, joueur 
 });
 
 test("élevage : le client attend devant le box, on amène son animal dans la maison, il paie à la caisse", () => {
-  const g = newGame(2, "elevage"), shop = g.shops.elevage!; g.pens.golden = { food: 0, ready: 4, t: 0, who: 0 }; g.up.cap = 6;
+  const g = newGame(2, "elevage"), shop = g.shops.elevage!; g.pens.golden = { food: 0, ready: 4, t: 0, who: [] }; g.up.cap = 6;
   put(g, "sell:golden"); until(g, 2); assert.deepEqual(g.me.carry, [], "sans client, on ne prend pas d'animal"); until(g, 30);
   assert.ok(g.me.carry.length >= 1 && g.me.carry.length <= shop.clients.filter((c) => c.state === "follow").length, "un animal par client"); const c = shop.clients.find((x) => x.state === "follow")!, n = g.me.carry.length;
   [g.me.x, g.me.z] = [55, 16]; until(g, 5); assert.ok(Math.hypot(c.x - g.me.x, c.z - g.me.z) < 3, "il nous suit"); assert.equal(c.bill, 0);
   put(g, "till:elevage"); until(g, 0.1); assert.deepEqual([g.me.carry.length, c.carry, c.bill], [0, ["golden"], priceOf(g, "golden")]); assert.equal(g.pens.golden.ready, 4 - n);
   [g.me.x, g.me.z] = desks(g, "elevage")[0].serve; until(g, 12); assert.ok(shop.coins >= priceOf(g, "golden"));
   // abandonné trop longtemps, le client s'en va et l'animal retourne au box
-  const h = newGame(2, "elevage"); h.pens.golden = { food: 0, ready: 1, t: 0, who: 0 }; put(h, "sell:golden"); until(h, 20); assert.equal(h.me.carry.length, 1); [h.me.x, h.me.z] = [29, 14]; until(h, 95); assert.deepEqual([h.me.carry.length, h.pens.golden.ready], [0, 1]);
+  const h = newGame(2, "elevage"); h.pens.golden = { food: 0, ready: 1, t: 0, who: [] }; put(h, "sell:golden"); until(h, 20); assert.equal(h.me.carry.length, 1); [h.me.x, h.me.z] = [29, 14]; until(h, 95); assert.deepEqual([h.me.carry.length, h.pens.golden.ready], [0, 1]);
 });
 
 test("élevage : bien plus cher à l'unité que l'animalerie, mais bien moins de ventes", () => {
   const run = (p: Place) => { const g = all(p); g.me.x = 29; g.me.z = 14; g.shops = { [p]: g.shops[p] }; g.built = [p, ...g.built.filter((id) => !(PLACES as readonly string[]).includes(id))]; const s = g.served, e = g.earned; until(g, 300); return { sold: g.served - s, each: (g.earned - e) / (g.served - s) }; };
   const farm = run("elevage"), shop = run("animalerie"); assert.ok(farm.sold > 15 && farm.sold < shop.sold * 0.5, `${farm.sold} ${shop.sold}`); assert.ok(farm.each > shop.each * 1.4, `${farm.each} ${shop.each}`);
+});
+
+test("chaque employé reste à son étage, et les deux soigneurs d'un étage ne font pas le même trajet", () => {
+  for (const p of ["animalerie", "salon"] as const) {
+    const g = all(p), shop = g.shops[p]!; g.me.x = 29; g.me.z = 14; let same = 0, busy = 0, close = 0, walks = 0;
+    for (let t = 0; t < 240; t += DT) {
+      step(g, DT, STILL); g.events.length = 0;
+      for (const s of shop.staff) assert.ok(s.f === s.home && !s.ride, `${s.kind} ${s.home}`);
+      for (const f of [0, 1, 2]) { const [a, b] = shop.staff.filter((s) => s.kind === "soigneur" && s.home === f); if (a.goal && b.goal) { busy++; if (a.goal === b.goal) same++; } if (a.moving && b.moving) { walks++; if (Math.hypot(a.x - b.x, a.z - b.z) < 0.8 && Math.cos(a.h - b.h) > 0.7) close++; } }
+    }
+    assert.ok(same < busy * 0.15, `${p} : ${same} sur ${busy}`); assert.ok(close < walks * 0.1, `${p} collés : ${close} sur ${walks}`); assert.ok(g.served > 60, String(g.served));
+  }
+  // pas de soigneur à l'étage : personne n'y monte à sa place
+  const g = own(newGame(5), "a.soigneur2", "canari"); g.pens.canari = { food: 0, ready: 0, t: 0, who: [] }; g.me.x = 29; g.me.z = 14; until(g, 60); assert.equal(g.pens.canari.food, 0);
+});
+
+test("café à chats : on pose les tasses sur les tables, chacun s'assoit à sa place, savoure puis va payer", () => {
+  const g = own(newGame(3), "cafe"), shop = g.shops.animalerie!; shop.staff = []; shop.clients = []; g.me.x = 29; g.me.z = 14; g.shelf.cafe = 0; g.pens.cafe.ready = 0; until(g, 20); assert.ok(g.pens.cafe.ready >= 5, "le comptoir prépare tout seul");
+  own(g, "a.2serveur"); until(g, 40); assert.deepEqual([shop.staff.length, shop.staff[0].kind], [1, "serveur"]); assert.ok(g.shelf.cafe > 0 || shop.clients.some((c) => c.at === "cafe")); const drunk = new Set<number>();
+  for (let t = 0; t < 240; t += DT) { step(g, DT, STILL); g.events.length = 0; const on = shop.clients.filter((c) => c.at === "cafe"); assert.equal(new Set(on.map((c) => c.seat)).size, on.length); assert.ok(on.length <= 4 && g.shelf.cafe <= 4); for (const c of on) if (c.busy) drunk.add(c.id); assert.ok(!shop.clients.some((c) => c.carry.includes("cafe"))); assert.ok(shop.staff[0].carry.every((c) => c === "cafe")); }
+  assert.ok(drunk.size >= 3, String(drunk.size));
+  put(g, "pick:cafe"); g.shelf.cafe = 0; g.pens.cafe.ready = 6; until(g, 1.2); assert.ok(g.me.carry.length >= 2); put(g, "shelf:cafe"); until(g, 1); assert.deepEqual(g.me.carry, []);
+});
+
+test("grand spa : trois clients soignés en même temps, chacun à sa place", () => {
+  const g = own(newGame(3, "salon"), "spa"), shop = g.shops.salon!; g.me.x = 29; g.me.z = 14; let most = 0;
+  for (let t = 0; t < 400; t += DT) { step(g, DT, STILL); g.events.length = 0; g.pens.spa.food = 12; const on = shop.clients.filter((c) => c.at === "spa"); assert.deepEqual(on.map((c) => c.id).sort(), g.pens.spa.who.filter(Boolean).sort()); assert.equal(new Set(on.map((c) => c.seat)).size, on.length); most = Math.max(most, on.length); if (most === 3 && on.every((c) => !c.moving && c.f === 1)) break; }
+  assert.equal(most, 3); const on = shop.clients.filter((c) => c.at === "spa"), n = on.map((c) => c.clean); put(g, "care:spa"); until(g, 4); on.forEach((c, i) => assert.equal(c.clean, n[i] + 1)); assert.equal(g.pens.spa.food, 9);
+});
+
+test("à 100 %, peu de place vide : meubles et espaces de service couvrent chaque étage", () => {
+  const g = all("animalerie");
+  for (const p of PLACES) for (let f = 0; f < floors(g, p); f++) {
+    // part des points de la salle à plus de 3 m de tout ce qui sert (meuble, place de client, caisse, décoration)
+    const s = SITES[p], spots = mySlots(g, p, f).flatMap((x) => [penBox(x.id), x.kind === "care" ? tableBox(x.id) : x.kind === "yard" ? penBox(x.id) : shelfBox(x.id)]), things = [...(p !== "animalerie" ? mySlots(g, p, f).map((x) => (x.kind === "care" ? tableBox(x.id) : penBox(x.id))) : spots), s.depot, ...desks(g, p).filter((d) => d.f === f).map((d) => ({ x: d.x, z: d.z, w: 2.6, d: 1.1 })), ...Object.values(DECOR).filter((_, i) => PADS.find((q) => q.id === Object.keys(DECOR)[i])!.place === p).filter((d) => d.f.includes(f)).map((d) => d.box), ...(f || !s.fountain.x ? [] : [{ ...s.fountain, w: 2, d: 2 }]), ...(s.stairs ? [stairs(p).box, lift(p).box] : [])];
+    let empty = 0, n = 0; for (let x = s.x0 + 0.5; x < s.edge[1]; x += 0.5) for (let z = s.n + 0.5; z < s.s; z += 0.5) { n++; if (!things.some((b) => Math.abs(x - b.x) < b.w / 2 + 3 && Math.abs(z - b.z) < b.d / 2 + 3)) empty++; }
+    assert.ok(empty / n < (p === "elevage" ? 0.18 : 0.12), `${p} ${f} : ${Math.round((empty / n) * 100)} % vide`);
+  }
 });
