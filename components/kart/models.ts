@@ -209,7 +209,7 @@ export function world(t: Track, gl: THREE.WebGLRenderer, fine: boolean) {
     if (m.userData.mirror) { mesh.layers.set(1); mesh.receiveShadow = true; return; }
     if (!m.isMeshLambertMaterial) return;
     if (!m.userData.hi) {
-      if (m.userData.wax) m.userData.hi = mirror(common, new THREE.MeshStandardMaterial({ map: m.map, roughness: 0.42 }), 0.05, 0.1);
+      if (m.userData.wax) m.userData.hi = mirror(common, new THREE.MeshStandardMaterial({ map: m.map, roughness: 0.6 }), 0.03, 0.06, 0, true);
       else if (m.vertexColors) m.userData.hi = painted(common, m.userData.kind ?? "solid");
       else m.userData.hi = new THREE.MeshStandardMaterial({ map: m.map, color: m.color, side: m.side, roughness: 0.7 });
     }

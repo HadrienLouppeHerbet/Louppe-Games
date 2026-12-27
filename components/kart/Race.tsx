@@ -11,7 +11,7 @@ import { NetRace } from "@/lib/kart/live/client";
 import type { KartLive } from "@/lib/kart/live/useKartLive";
 import type { TrackDef } from "@/lib/kart/track";
 import { SoundButton } from "@/components/Sound";
-import { createMotor, listen, play } from "@/lib/sound/engine";
+import { createSkid, listen, play } from "@/lib/sound/engine";
 import { kartCues, kartMark } from "@/lib/sound/live";
 import { COLORS, createView, type Quality } from "./view";
 
@@ -81,7 +81,7 @@ export default function Race({ car, level, circuit, onQuit, live }: { car: Vehic
     if (net) { live!.onSnap.current = (b) => net.snap(b); live!.send({ t: "ready" }); }
     let raf = 0, last = 0, rest = 0, shown = 0, wrong = 0, heard = kartMark(race.time, me);
     listen();
-    const motor = createMotor();
+    const skid = createSkid();
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame);
       const dt = Math.min(0.1, (now - last) / 1000 || 0); last = now;
@@ -102,7 +102,7 @@ export default function Race({ car, level, circuit, onQuit, live }: { car: Vehic
       const mark = kartMark(race.time, me);
       if (!net || net.now) play(kartCues(heard, mark, ranking(race).indexOf(me) + 1), 350);
       heard = mark;
-      motor.set(me.speed / 35, !!me.drift && me.y === 0, !paused.current && me.finish === null && (!net || net.now > 0));
+      skid(!!me.drift && me.y === 0 && !paused.current && me.finish === null && (!net || net.now > 0));
       if (needle.current) needle.current.style.width = `${Math.min(100, (Math.abs(me.speed) / 35) * 100)}%`;
       if (now - shown < 90) return;
       shown = now;
@@ -124,7 +124,7 @@ export default function Race({ car, level, circuit, onQuit, live }: { car: Vehic
       for (const k of race.karts) { c.beginPath(); c.arc(px(k.x), pz(k.z), k === me ? 11 : 7, 0, 7); c.fillStyle = css(COLORS[k.id]); c.fill(); c.lineWidth = 3; c.strokeStyle = k === me ? "#111" : "#fff"; c.stroke(); }
     };
     raf = requestAnimationFrame(frame);
-    return () => { cancelAnimationFrame(raf); motor.stop(); if (live) live.onSnap.current = null; shown3d.current = null; view.dispose(); };
+    return () => { cancelAnimationFrame(raf); if (live) live.onSnap.current = null; shown3d.current = null; view.dispose(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [run, begin]);
 

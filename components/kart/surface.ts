@@ -159,18 +159,21 @@ export function soil(u: Shared, s: Surface, bump = 1) {
   const m = new THREE.MeshStandardMaterial({ map: s.map, normalMap: s.normalMap, roughnessMap: s.orm, aoMap: s.orm, metalness: 0, roughness: 1 }); m.normalScale.setScalar(bump);
   return patch(m, u, "sol", "", `vec4 kBig = texture2D(uGrain, vPlace.xz * 0.011), kMid = texture2D(uGrain, vPlace.xz * 0.047 + 0.4); diffuseColor.rgb *= 0.72 + 0.3 * kBig.r + 0.26 * kMid.r;`);
 }
-/** Surface qui reflète la course (rivière, flaque, glace, sol ciré). `wave` : vaguelettes ; `base` : reflet vu de dessus. */
-export function mirror(u: Shared, m: THREE.MeshStandardMaterial, wave: number, base: number, flow = 0) {
+/** Surface qui reflète la course (rivière, flaque, glace, sol ciré). `wave` : vaguelettes ; `base` : reflet vu de dessus ; `wax` : parquet ciré, reflet flou et discret, sans éclat du soleil (on est à l'intérieur). */
+export function mirror(u: Shared, m: THREE.MeshStandardMaterial, wave: number, base: number, flow = 0, wax = false) {
   m.userData.mirror = true;
-  return patch(m, u, `miroir-${wave}-${base}-${flow}`, "uniform sampler2D tMirror; uniform mat4 uMirror; uniform vec4 uSpot, uSlope;", `
+  return patch(m, u, `miroir-${wave}-${base}-${flow}-${wax}`, "uniform sampler2D tMirror; uniform mat4 uMirror; uniform vec4 uSpot, uSlope;", `
     vec2 kUv = vPlace.xz * 0.16, kGo = vec2(uNow * 0.05, uNow * 0.032) * ${flow.toFixed(2)};
     float kH = texture2D(uGrain, kUv + kGo).r + texture2D(uGrain, kUv * 2.3 - kGo * 1.6).r * 0.5;
     float kX = texture2D(uGrain, kUv + kGo + vec2(0.012, 0.0)).r + texture2D(uGrain, kUv * 2.3 - kGo * 1.6 + vec2(0.0276, 0.0)).r * 0.5, kZ = texture2D(uGrain, kUv + kGo + vec2(0.0, 0.012)).r + texture2D(uGrain, kUv * 2.3 - kGo * 1.6 + vec2(0.0, 0.0276)).r * 0.5;
     vec2 kT = vec2(kH - kX, kH - kZ) * ${wave.toFixed(3)};
     normal = normalize(normal + (viewMatrix * vec4(kT.x, 0.0, kT.y, 0.0)).xyz);
     ${flow ? "diffuseColor.rgb *= 0.75 + 0.35 * kH; diffuseColor.rgb += smoothstep(1.02, 1.2, kH) * 0.3;" : "diffuseColor.rgb *= 0.85 + 0.2 * kH;"}`, `
-    float kFr = ${base.toFixed(3)} + (1.0 - ${base.toFixed(3)}) * pow(1.0 - saturate(dot(geometryNormal, geometryViewDir)), 4.0);
+    float kFr = ${base.toFixed(3)} + ${(wax ? 0.42 : 1 - base).toFixed(3)} * pow(1.0 - saturate(dot(geometryNormal, geometryViewDir)), 4.0);
     vec3 kFrom = vPlace - uSpot.xyz; float kOn = uSpot.w * smoothstep(0.7, 0.25, abs(dot(kFrom, uSlope.xyz))) * smoothstep(uSlope.w, uSlope.w * 0.85, length(kFrom.xz));
-    vec4 kM = uMirror * vec4(vPlace, 1.0); vec3 kSee = min(texture2D(tMirror, clamp(kM.xy / kM.w + kT * 0.22, 0.002, 0.998)).rgb, vec3(4.0));
+    vec4 kM = uMirror * vec4(vPlace, 1.0); vec2 kAt = kM.xy / kM.w + kT * 0.22;
+    ${wax ? `vec3 kSee = vec3(0.0); float kDice = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) * 6.2832;
+    for (int i = 0; i < 8; i++) { float a = kDice + float(i) * 2.4, d = sqrt((float(i) + 0.5) / 8.0); kSee += min(texture2D(tMirror, clamp(kAt + vec2(cos(a) * 0.008, sin(a) * 0.022) * d, 0.002, 0.998)).rgb, vec3(1.0)) * 0.125; }
+    reflectedLight.directSpecular *= 0.12; reflectedLight.indirectSpecular *= 0.25;` : "vec3 kSee = min(texture2D(tMirror, clamp(kAt, 0.002, 0.998)).rgb, vec3(4.0));"}
     reflectedLight.indirectSpecular = mix(reflectedLight.indirectSpecular, kSee * kFr, kOn); reflectedLight.indirectDiffuse *= 1.0 - kFr * 0.6 * kOn;`);
 }

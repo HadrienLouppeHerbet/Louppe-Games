@@ -182,28 +182,11 @@ export function play(cues: Cue[], gap = 80) {
   }
 }
 
-/** Moteur d'un engin (Grand Prix) : suit la vitesse (0 à 1) et le dérapage ; `on` faux : silence (pause, arrivée). */
-export function createMotor() {
-  let own: AudioContext | null = null, a: OscillatorNode, b: OscillatorNode, hiss: AudioBufferSourceNode, g: GainNode, s: GainNode;
-  const stop = () => { if (own) try { a.stop(); b.stop(); hiss.stop(); g.disconnect(); s.disconnect(); } catch {} own = null; };
-  return {
-    set(speed: number, skid: boolean, on: boolean) {
-      const live = on && ready();
-      if (!own) {
-        if (!live) return;
-        own = ctx!;
-        const low = own.createBiquadFilter(), buf = own.createBuffer(1, own.sampleRate, own.sampleRate), d = buf.getChannelData(0), band = own.createBiquadFilter();
-        for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-        a = own.createOscillator(); b = own.createOscillator(); g = own.createGain(); s = own.createGain(); hiss = own.createBufferSource();
-        a.type = "sawtooth"; b.type = "square"; low.type = "lowpass"; low.frequency.value = 420; band.type = "bandpass"; band.frequency.value = 1500;
-        g.gain.value = s.gain.value = 0; hiss.buffer = buf; hiss.loop = true;
-        a.connect(low); b.connect(low); low.connect(g).connect(out!); hiss.connect(band).connect(s).connect(out!);
-        a.start(); b.start(); hiss.start();
-      }
-      const t = own.currentTime, f = 42 + Math.min(1.3, Math.abs(speed)) * 75;
-      a.frequency.setTargetAtTime(f, t, 0.08); b.frequency.setTargetAtTime(f / 2, t, 0.08);
-      g.gain.setTargetAtTime(live ? 0.16 : 0, t, 0.1); s.gain.setTargetAtTime(live && skid ? 0.14 : 0, t, 0.06);
-    },
-    stop,
+/** Crissement des roues (Grand Prix) : court et doux au début d'un dérapage, puis plus rien. Pas de bruit de moteur : un son continu fatigue. */
+export function createSkid() {
+  let was = false;
+  return (skid: boolean) => {
+    if (skid && !was && ready()) breath(900, 0, 0.35, 0.22, 600, 0.15);
+    was = skid;
   };
 }
