@@ -1,0 +1,73 @@
+/* L'Imposteur : la séance d'identification au commissariat. Joueurs, écran de projection et espace formateur. */
+.pt-imposter { --ink: #1b1a22; --cream: #fffaf0; --sun: #ffcb2e; --blood: #c4201c; --title: var(--font-titan), "Arial Black", sans-serif; --pt-ink: #1b1a22; --pt-paper: #fffaf0; --pt-main: #ffcb2e; }
+.pt-app.pt-imposter { grid-template: minmax(0, 1fr) / minmax(0, 1fr); background: var(--ink); }
+.im-main { min-height: 0; padding: 0 !important; display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); } .im-main > .pt-err { position: absolute; z-index: 6; left: 50%; top: 70px; transform: translateX(-50%); }
+
+/* En-tête posé sur le mur */
+.pt-imposter .pt-top { position: absolute; z-index: 5; left: 0; right: 0; top: 0; gap: 7px; min-height: 0; padding: calc(10px + env(safe-area-inset-top, 0px)) 10px 0; background: none; pointer-events: none; } .pt-imposter .pt-top > * { pointer-events: auto; }
+.pt-imposter .pt-top :is(.pt-back, .pt-ico, .chat-fab) { flex: none; position: relative; inset: auto; box-sizing: border-box; width: 44px; height: 44px; padding: 0; display: grid; place-items: center; border: 3px solid var(--ink); border-radius: 10px; background: var(--cream); color: var(--ink); font-size: 1.2rem; line-height: 1; box-shadow: none; }
+.pt-imposter .pt-top .pt-back { font-size: 1.8rem; padding-bottom: 5px; } .pt-imposter .chat-fab.has-unread { background: var(--sun); } .pt-imposter .chat-panel { color: var(--snow); top: 64px; bottom: auto; right: 10px; }
+.pt-imposter .pt-top h1 { display: flex; align-items: center; gap: 8px; } .pt-imposter .pt-top h1 span { flex: none; padding: 12px 12px 11px; border-radius: 10px; background: var(--ink); color: #fff; font: 400 1.25rem/1 var(--title); }
+.pt-imposter .pt-top h1 small { display: none; padding: 9px 14px; border: 3px solid var(--ink); border-radius: 10px; background: var(--cream); color: var(--ink); font: 800 1rem/1.25 var(--text); opacity: 1; }
+@media (min-width: 760px) { .pt-imposter .pt-top { padding-left: 24px; padding-right: 24px; gap: 10px; } .pt-imposter .pt-top h1 small { display: block; } .pt-imposter .pt-top h1 span { font-size: 1.6rem; padding: 10px 16px; } }
+
+/* La scène */
+.im-stage { --top: 60; position: relative; min-width: 0; min-height: 0; height: 100%; overflow: hidden auto; background: #55cfae; color: var(--ink); font-family: var(--text); }
+.im-in { position: relative; overflow: hidden; background: #55cfae url(/imposter/commissariat.webp) no-repeat; }
+.im-step { position: absolute; z-index: 1; left: 0; right: 0; height: 24px; margin-top: -8px; box-sizing: border-box; border: solid var(--ink); border-width: 3px 0; background: linear-gradient(#a5522b 45%, #6f3419 45%); }
+.im-p { position: absolute; box-sizing: border-box; padding: var(--clue) 0 0; border: 0; border-radius: 14px; background: none; color: var(--ink); display: flex; flex-direction: column; align-items: center; font: 800 1rem/1 var(--text); }
+button.im-p { cursor: pointer; } button.im-p:not(.chosen):hover .im-name { background: var(--sun); color: var(--ink); } .im-p:focus-visible { outline: 4px solid #1c3fd4 !important; outline-offset: -3px; }
+.im-beam { position: absolute; z-index: 1; transform: translateX(-50%); background: #fff3a0; opacity: .6; clip-path: polygon(36% 0, 64% 0, 100% 94%, 78% 99%, 50% 100%, 22% 99%, 0 94%); pointer-events: none; }
+.im-beam.guilty { background: #ff8d7c; opacity: .7; }
+.im-body { position: relative; flex: none; display: block; width: var(--b); height: var(--b); line-height: 0; transform-origin: 50% 94%; transition: transform .35s; } .im-body .avatar-view { overflow: visible; } .im-body.front { transform: scale(1.14); }
+/* les pieds de l'image s'arrêtent un peu avant le bas */
+.im-body > span:first-child { position: relative; top: 4%; transition: filter .4s; }
+.im-none { display: grid; place-items: center; width: 74%; height: 74%; margin: 22% 13% 0; box-sizing: border-box; border: 3px solid var(--ink); border-radius: 50%; background: #dcebf5; font: 400 calc(var(--b) * .36)/1 var(--title); }
+.im-p.wait .im-body > span:first-child { filter: brightness(.68) saturate(.85); } .im-p.out .im-body > span:first-child { filter: grayscale(1) brightness(.8); opacity: .75; }
+.im-p.out.lit .im-body > span:first-child { filter: none; opacity: 1; }
+.im-say { position: absolute; z-index: 1; left: 50%; bottom: 97%; transform: translateX(-50%); box-sizing: border-box; width: max-content; padding: .3em .6em .36em; border: 3px solid var(--ink); border-radius: .75em; background: #fff; font-family: var(--title); font-weight: 400; line-height: 1.02; text-align: center; overflow-wrap: anywhere; }
+.im-say::after { content: ""; position: absolute; left: 50%; bottom: -9px; width: 11px; height: 11px; transform: translateX(-50%) rotate(45deg); border: solid var(--ink); border-width: 0 3px 3px 0; background: inherit; } .im-p.turn .im-say { background: var(--sun); }
+.big .im-say { border-width: 4px; } .big .im-say::after { width: 16px; height: 16px; bottom: -12px; border-width: 0 4px 4px 0; }
+.im-foot { position: relative; z-index: 2; flex: none; max-width: 100%; margin-top: 2px; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.im-name { display: flex; align-items: center; gap: 4px; box-sizing: border-box; max-width: 100%; height: 24px; padding: 0 8px; border-radius: 6px; background: var(--ink); color: #fff; font-size: .95rem; line-height: 24px; white-space: nowrap; } .im-name > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.im-name svg { flex: none; width: 1.05em; height: 1.05em; fill: none; stroke: currentColor; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; } .im-name em { font-style: normal; color: var(--sun); }
+.im-p.me .im-name { background: var(--sun); color: var(--ink); } .im-p.me .im-name em { color: inherit; } .big .im-name { height: 34px; padding: 0 14px; font-size: 1.25rem; line-height: 34px; }
+.tight .im-name { gap: 2px; padding: 0 4px; font-size: .78rem; } .tight.big .im-name { padding: 0 8px; font-size: 1.05rem; }
+.im-votes { display: flex; align-items: center; } .im-votes .pt-head { box-sizing: border-box; border: 2px solid var(--ink); background: #dcebf5; } .im-votes .pt-head + .pt-head { margin-left: -7px; } .im-votes b { margin-left: 2px; padding: 3px 5px; border-radius: 6px; background: var(--ink); color: #fff; font-size: .8rem; }
+.im-stamp { position: absolute; z-index: 2; left: 50%; top: calc(var(--clue) + var(--b) * .62); transform: translate(-50%, -50%) rotate(-9deg); padding: .22em .5em .26em; border: .13em solid var(--blood); border-radius: .3em; background: #fffaf0ee; color: var(--blood); font-family: var(--title); font-weight: 400; line-height: 1; white-space: nowrap; }
+.im-p.lit .im-stamp { animation: im-stamp .4s .5s cubic-bezier(.2, 1.5, .4, 1) both; } @keyframes im-stamp { from { opacity: 0; transform: translate(-50%, -50%) rotate(-9deg) scale(2.6); } }
+.im-p.chosen::before { content: ""; position: absolute; z-index: -1; inset: 0 2px -4px; border: 5px solid var(--blood); border-radius: 16px; background: #ffffff85; } .im-p.chosen .im-name { background: var(--blood); color: #fff; }
+.im-glass { position: absolute; z-index: 2; right: 0; top: calc(var(--clue) + var(--b) * .32); width: calc(var(--b) * .42); height: auto; pointer-events: none; }
+
+/* Le bureau, en bas : mon mot, et ce que je dois faire */
+.im-dock { position: relative; z-index: 4; box-sizing: border-box; padding: 10px 12px calc(12px + env(safe-area-inset-bottom, 0px)); display: grid; gap: 8px; background: var(--ink); color: #fff; font-family: var(--text); }
+.im-card { box-sizing: border-box; width: 100%; height: 88px; display: flex; align-items: center; gap: 12px; padding: 0 12px; border: 0; border-radius: 10px; background: var(--cream); color: var(--ink); text-align: left; overflow: hidden; } button.im-card { cursor: pointer; }
+.im-card > img { flex: none; width: 62px; height: auto; } .im-card > svg { flex: none; width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.im-word { flex: 1; min-width: 0; container-type: inline-size; display: grid; align-content: center; gap: 2px; } .im-word small { font: 700 .85rem/1.15 var(--text); } .im-word small strong { font-weight: 800; }
+.im-word > b { display: flex; align-items: center; height: 30px; font: 400 min(1.7rem, calc(100cqi / (var(--n) * .66)))/1 var(--title); white-space: nowrap; } .im-word > b.mask { width: 150px; max-width: 100%; height: 24px; margin: 3px 0; border-radius: 4px; background: var(--ink); }
+.im-panel { min-width: 0; min-height: 106px; display: grid; gap: 8px; align-content: center; } .im-panel p { margin: 0; font-weight: 700; font-size: 1.02rem; line-height: 1.25; } .pt-imposter .im-panel h2 { margin: 0; font: 400 1.4rem/1.1 var(--title); color: var(--sun); text-shadow: none; } .im-panel .im-now { font-size: 1.15rem; } .im-panel .restart-in { text-align: inherit; }
+.im-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; margin: 0; } .pt-imposter .im-form input { box-sizing: border-box; width: 100%; height: 56px; padding: 0 14px; border: 0; border-radius: 10px; background: #fff; color: var(--ink); font: 700 1.25rem var(--text); } .im-form input::placeholder { color: #66626b; opacity: 1; }
+.im-btn { min-height: 56px; padding: 6px 18px; border: 0; border-radius: 10px; background: var(--sun); color: var(--ink); font: 400 1.25rem/1.1 var(--title) !important; cursor: pointer; } .im-btn.red { background: var(--blood); color: #fff; font-size: 1.45rem !important; } .im-btn:hover:not(:disabled) { filter: brightness(1.08); } .im-btn:disabled { opacity: .55; cursor: default; }
+.im-link { justify-self: start; min-height: 40px; padding: 0; border: 0; background: none; color: #fff; font: 700 .95rem var(--text); text-align: left; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.im-dock.solo { text-align: center; } .im-dock.solo .im-link { justify-self: center; }
+.pt-imposter .im-dock :is(button, input):focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+
+@media (min-width: 900px) {
+  .im-stage { --top: 70; }
+  .im-dock:not(.solo) { grid-template-columns: min(430px, 38vw) minmax(0, 1fr); gap: 28px; } .im-dock { padding: 20px 40px 22px; min-height: 150px; align-items: center; }
+  .im-card { height: 114px; padding: 0 18px; gap: 16px; } .im-card > img { width: 100px; } .im-word small { font-size: 1.02rem; } .im-word > b { height: 40px; font-size: min(2.3rem, calc(100cqi / (var(--n) * .66))); } .im-word > b.mask { width: 190px; height: 32px; margin: 4px 0; }
+  .im-panel { min-height: 0; } .im-panel p { font-size: 1.25rem; } .pt-imposter .im-panel h2 { font-size: 2.1rem; } .im-panel .im-now { font-size: 1.6rem; } .im-panel > .im-btn { justify-self: start; min-width: 300px; } .solo .im-panel > .im-btn { justify-self: center; }
+  .pt-imposter .im-form input, .im-btn { min-height: 64px; } .pt-imposter .im-form input { font-size: 1.6rem; } .im-btn { padding: 6px 28px; font-size: 1.55rem !important; }
+}
+/* Téléphone couché : le bureau à droite */
+@media (max-height: 520px) and (min-width: 600px) and (max-width: 1100px) {
+  .im-main { grid-template: minmax(0, 1fr) / minmax(0, 1fr) min(330px, 42vw); } .im-dock, .im-dock:not(.solo) { grid-template-columns: minmax(0, 1fr); gap: 10px; min-height: 0; padding: 62px 12px 12px; align-content: start; overflow-y: auto; }
+}
+/* Écran de projection : tout en plus grand */
+.im-tv .im-dock { min-height: 120px; } .im-tv .im-panel p { font-size: clamp(1.3rem, 2.4vw, 2.4rem); } .pt-imposter.im-tv .im-panel h2 { font-size: clamp(1.8rem, 3.4vw, 3.4rem); }
+
+/* Espace formateur : la scène dans un cadre */
+.im-frame { border-radius: 16px; overflow: hidden; background: var(--ink); } .im-frame .im-stage { --top: 8; height: min(520px, 62vh); min-height: 380px; } .im-frame .im-dock { min-height: 0; padding: 14px; } .im-frame .im-panel { min-height: 0; }
+@media (prefers-reduced-motion: reduce) { .im-p *, .im-body { animation: none !important; transition: none !important; } }
+/* Petit téléphone : le titre et cinq boutons sur une ligne */
+@media (max-width: 420px) { .pt-imposter .pt-top { gap: 5px; } .pt-imposter .pt-top :is(.pt-back, .pt-ico, .chat-fab) { width: 42px; height: 42px; } .pt-imposter .pt-top h1 span { padding: 11px 8px 10px; font-size: 1.02rem; } }

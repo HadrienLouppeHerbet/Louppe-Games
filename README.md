@@ -53,6 +53,7 @@ Rural Empire : durée des étapes. L'Imposteur et Loup-Garou avancent avec l'hô
 - Tout le monde reçoit le même mot anglais, **sauf l'imposteur**.
 - Chacun son tour, on donne un indice en anglais (sans dire le mot).
 - On vote : le plus désigné est éliminé (égalité : personne).
+- Décor « La séance d’identification » : les joueurs alignés au commissariat (`components/imposter/Stage.tsx`), rangés par `lib/imposter/lineup.ts`. La carte du mot a la même taille pour tous et, cachée, elle est identique pour tout le monde.
 - Imposteur éliminé → **les joueurs gagnent**. Plus que 3 joueurs → **l'imposteur gagne**.
 
 Options du formateur : plusieurs imposteurs, l'imposteur reçoit rien / la catégorie / un mot proche,

@@ -56,7 +56,7 @@ export function RankButton({ myName }: { myName?: string | null }) {
 
 const medal = (i: number) => (i === 0 ? "🥇" : i === 1 ? "🥈" : i === 2 ? "🥉" : `${i + 1}`);
 
-function Ranking({ room, myName, roomOnly }: { room?: RoomView | null; myName?: string | null; roomOnly?: boolean }) {
+export function Ranking({ room, myName, roomOnly }: { room?: RoomView | null; myName?: string | null; roomOnly?: boolean }) {
   const { t } = useLang();
   const [tab, setTab] = useState<"room" | "all">(room ? "room" : "all");
   const all = usePoll(tab === "all" ? () => api<{ rows: RankRow[] }>("/api/imposter/leaderboard").then((d) => d.rows) : null, 4000);

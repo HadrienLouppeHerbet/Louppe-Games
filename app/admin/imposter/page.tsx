@@ -5,7 +5,9 @@ import { ChatLog } from "@/components/RoomChat";
 import AdminGate from "@/components/AdminGate";
 import { InviteQr } from "@/components/Qr";
 import ImposterTools from "@/components/imposter/Tools";
-import { EndPanel, History, nameOf, OrderPanel, RevealPanel, Tally } from "@/components/imposter/Board";
+import { History, nameOf } from "@/components/imposter/Board";
+import { EndNote, marksOf, RevealNote } from "@/components/imposter/Play";
+import Stage from "@/components/imposter/Stage";
 import { api, usePoll, POLL } from "@/lib/client";
 import Liveness, { ByLiveness, isAsleep } from "@/components/admin/Liveness";
 import { MAX_IMPOSTERS, MAX_PLAYERS, maxImpostersFor, MIN_PLAYERS, minPlayersFor, NO_LIMIT, seats, unlimited, type RoomSummary, type RoomView } from "@/lib/imposter/logic";
@@ -522,15 +524,14 @@ function RoomPanel({ id, onDeleted }: { id: string; onDeleted: () => void }) {
         ))}
       </div>
 
-      {room.phase === "clues" && <div className="card"><h3>Ordre de passage</h3><OrderPanel room={room} /></div>}
-      {room.phase === "voting" && (
-        <div className="card">
-          <h3>Votes en cours</h3>
-          <Tally room={room} votes={room.admin?.votes ?? {}} />
+      {room.phase !== "lobby" && (
+        <div className="im-frame pt-imposter">
+          <Stage room={room} marks={marksOf(room, room.admin?.votes)} />
+          {(room.phase === "reveal" || room.phase === "end") && (
+            <div className="im-dock solo"><div className="im-panel">{room.phase === "end" ? <EndNote room={room} /> : <RevealNote room={room} />}</div></div>
+          )}
         </div>
       )}
-      {room.phase === "reveal" && <RevealPanel room={room} />}
-      {room.phase === "end" && <EndPanel room={room} />}
       <History room={room} />
       <ChatLog chat={room.chat} act={act} />
     </div>

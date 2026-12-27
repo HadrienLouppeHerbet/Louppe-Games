@@ -30,11 +30,12 @@ const exo = localFont({ src: "./fonts/exo-2.woff2", weight: "600 800", variable:
 const fredoka = localFont({ src: "./fonts/fredoka.woff2", weight: "500 700", variable: "--font-fredoka", display: "swap", preload: false });
 const berkshire = localFont({ src: "./fonts/berkshire-swash.woff2", weight: "400", variable: "--font-berkshire", display: "swap", preload: false });
 const grandstander = localFont({ src: "./fonts/grandstander-800.woff2", weight: "800", variable: "--font-grandstander", display: "swap", preload: false });
+const titan = localFont({ src: "./fonts/titan-one.woff2", weight: "400", variable: "--font-titan", display: "swap", preload: false });
 const alegreya = localFont({
   src: [{ path: "./fonts/alegreya-sans-700.woff2", weight: "700" }, { path: "./fonts/alegreya-sans-800.woff2", weight: "800" }],
   variable: "--font-alegreya", display: "swap", preload: false,
 });
-const fonts = [nunito, courier, elite, sancreek, paytone, outfit, lilita, russo, exo, fredoka, berkshire, grandstander, alegreya].map((f) => f.variable).join(" ");
+const fonts = [nunito, courier, elite, sancreek, paytone, outfit, lilita, russo, exo, fredoka, berkshire, grandstander, titan, alegreya].map((f) => f.variable).join(" ");
 
 export const metadata: Metadata = {
   title: "Louppe Games",
