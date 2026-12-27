@@ -54,6 +54,7 @@
 .cd-foot { grid-area: foot; min-width: 0; display: flex; flex-direction: column; gap: 9px; padding-top: 3px; } .cd-foot:not(:has(p)) .cd-acts { justify-content: center; }
 .cd-tip { align-self: center; padding: 5px 12px; border-radius: 10px; background: var(--ink); color: #fff; text-align: center; font-weight: 700; font-size: .92rem; }
 .cd-acts { display: flex; gap: 8px; min-width: 0; justify-content: flex-end; } .cd-stop { flex: 1; } .cd-stop.on { background: var(--ink); color: #ffc93c; } .cd-hist { flex: none; width: 56px; padding: 0; }
+.cd-clue input, .cd-clue select { background: #fff; color: var(--pt-ink); border: 2px solid #b9b2a2; font-weight: 700; }
 .cd-clue { flex: 1; display: flex; gap: 8px; min-width: 0; } .cd-clue input { flex: 1; min-width: 0; margin: 0; } .cd-clue select { width: 66px; margin: 0; } .pt-codes .cd-clue :is(input, select) { min-height: 48px; border-color: var(--ink); border-radius: 14px; font-size: 1.05rem; } .cd-clue .pt-btn { padding: 8px 14px; }
 
 .cd-log { list-style: none; margin: 0; padding: 0; } .cd-log li { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 10px; } .cd-log li.clue { background: var(--t); color: #fff; font-size: 1.15rem; margin-top: 4px; } .cd-log .cd-head { flex: none; height: 28px; width: auto; } .cd-log span { flex: 1; display: flex; justify-content: space-between; gap: 10px; font-weight: 700; } .cd-log small { font-size: .88rem; }

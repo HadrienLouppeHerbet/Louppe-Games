@@ -31,11 +31,13 @@ const fredoka = localFont({ src: "./fonts/fredoka.woff2", weight: "500 700", var
 const berkshire = localFont({ src: "./fonts/berkshire-swash.woff2", weight: "400", variable: "--font-berkshire", display: "swap", preload: false });
 const grandstander = localFont({ src: "./fonts/grandstander-800.woff2", weight: "800", variable: "--font-grandstander", display: "swap", preload: false });
 const titan = localFont({ src: "./fonts/titan-one.woff2", weight: "400", variable: "--font-titan", display: "swap", preload: false });
+const sedgwick = localFont({ src: "./fonts/sedgwick-ave-display.woff2", weight: "400", variable: "--font-sedgwick", display: "swap", preload: false });
+const barlow = localFont({ src: "./fonts/barlow-condensed-700.woff2", weight: "700", variable: "--font-barlow", display: "swap", preload: false });
 const alegreya = localFont({
   src: [{ path: "./fonts/alegreya-sans-700.woff2", weight: "700" }, { path: "./fonts/alegreya-sans-800.woff2", weight: "800" }],
   variable: "--font-alegreya", display: "swap", preload: false,
 });
-const fonts = [nunito, courier, elite, sancreek, paytone, outfit, lilita, russo, exo, fredoka, berkshire, grandstander, titan, alegreya].map((f) => f.variable).join(" ");
+const fonts = [nunito, courier, elite, sancreek, paytone, outfit, lilita, russo, exo, fredoka, berkshire, grandstander, titan, sedgwick, barlow, alegreya].map((f) => f.variable).join(" ");
 
 export const metadata: Metadata = {
   title: "Louppe Games",

@@ -13,7 +13,7 @@ export const MIN_PLAYERS = 3, MAX_PLAYERS = 30, MAX_ROUNDS = 3, DEFAULT_ROUNDS =
 export const SHORT_TURNS = 10;
 export const PICK_MS = 15_000, REVEAL_MS = 7_000, IDLE_MS = 25_000, DRAW_S = 80;
 type Player = PartyPlayer & { /** dernière proposition presque juste, dernier envoi */ near?: string | null; at?: number };
-export type Feed = { name: string; text: string; ok?: boolean };
+export type Feed = { /** absent des salles ouvertes avant la palissade */ id?: string; name: string; text: string; ok?: boolean };
 type Reason = "found" | "time" | "idle" | "left" | "skip";
 export type Room = Omit<Party<Player>, "phase"> & {
   phase: "lobby" | "pick" | "draw" | "reveal" | "end";
@@ -93,12 +93,12 @@ export function guess(r: Room, pid: string, raw: unknown, now = Date.now()) {
   if (k === a || (` ${k} `.includes(` ${a} `) && k.split(" ").length <= a.split(" ").length + 3)) {
     const left = Math.max(0, Math.min(1, ((r.endsAt ?? now) - now) / turnMs(r, DRAW_S * 1000))), pts = 50 + Math.round(50 * left) + (r.found.length ? 0 : 20);
     r.found.push({ id: pid, pts }); p.score += pts;
-    r.feed.push({ name: p.name, text: "", ok: true });
+    r.feed.push({ id: pid, name: p.name, text: "", ok: true });
     if (allFound(r)) reveal(r, "found", now);
   } else {
     if (a.length >= 4 && near(k, a)) { p.near = text; return; } // dit à lui seul, pour ne pas aider les autres
     if (hasBadWord(text)) throw new GameError("Pas d'insultes ni de gros mots.");
-    r.feed.push({ name: p.name, text });
+    r.feed.push({ id: pid, name: p.name, text });
   }
   r.feed = r.feed.slice(-30);
 }

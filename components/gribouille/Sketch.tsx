@@ -5,6 +5,10 @@ import { api, loadCreds } from "@/lib/client";
 import { applyOp, COLORS, H, SIZES, W, type Op, type Stroke } from "@/lib/gribouille/drawing";
 import { useLang } from "@/lib/i18n";
 
+/** L'affiche scotchée sur la palissade. */
+export const Paper = ({ children, className = "" }: { children?: React.ReactNode; className?: string }) => <div className={`gb-paper ${className}`}>{children}<i /><i /><i /><i /></div>;
+
+const DOTS = [6, 12, 20, 30];
 const SCALE = 1.5, SEND_MS = 350, READ_MS = 600;
 const NAMES: [string, string][] = [["noir", "black"], ["blanc", "white"], ["gris", "grey"], ["rouge", "red"], ["orange", "orange"], ["jaune", "yellow"], ["vert", "green"], ["vert clair", "light green"], ["bleu", "blue"], ["bleu clair", "light blue"], ["violet", "purple"], ["rose", "pink"], ["marron", "brown"], ["beige", "beige"]];
 
@@ -121,16 +125,16 @@ export default function Sketch({ roomId, k, live = false, mine = false, classNam
 
   return (
     <div className={`gb-sketch ${className}`}>
-      <canvas ref={ref} width={W * SCALE} height={H * SCALE} className={can ? "draw" : ""} aria-label={t("Dessin", "Drawing")} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} />
+      <Paper><canvas ref={ref} width={W * SCALE} height={H * SCALE} className={can ? "draw" : ""} aria-label={t("Dessin", "Drawing")} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} /></Paper>
       {can && (
         <div className="gb-tools">
           <div className="gb-colors" role="radiogroup" aria-label={t("Couleur", "Colour")}>
-            {COLORS.map((c, i) => <button key={c} type="button" role="radio" aria-checked={color === i} aria-label={i === 1 ? t("gomme", "eraser") : t(...NAMES[i])} className={color === i ? "on" : ""} style={{ background: c }} onClick={() => setColor(i)}>{i === 1 ? "🧽" : ""}</button>)}
+            {COLORS.map((c, i) => <button key={c} type="button" role="radio" aria-checked={color === i} aria-label={i === 1 ? t("gomme", "eraser") : t(...NAMES[i])} title={i === 1 ? t("gomme", "eraser") : t(...NAMES[i])} className={color === i ? "on" : ""} style={{ "--i": i } as React.CSSProperties} onClick={() => setColor(i)} />)}
           </div>
           <div className="gb-sizes">
-            {SIZES.map((v, i) => <button key={v} type="button" aria-pressed={size === i} aria-label={t(`Épaisseur ${i + 1}`, `Size ${i + 1}`)} className={size === i ? "on" : ""} onClick={() => setSize(i)}><i style={{ width: 5 + i * 6, height: 5 + i * 6 }} /></button>)}
-            <button type="button" aria-label={t("Annuler le dernier trait", "Undo last stroke")} onClick={() => { if (!pen.current && st.current.list.length) emit([2]); }}>↩</button>
-            <button type="button" aria-label={t("Tout effacer", "Clear all")} onClick={() => { if (!pen.current && st.current.list.length) emit([3]); }}>🗑</button>
+            {SIZES.map((v, i) => <button key={v} type="button" aria-pressed={size === i} aria-label={t(`Épaisseur ${i + 1}`, `Size ${i + 1}`)} className={size === i ? "on" : ""} onClick={() => setSize(i)}><i style={{ width: DOTS[i], height: DOTS[i], background: color === 1 ? "#fff" : COLORS[color] }} /></button>)}
+            <button type="button" aria-label={t("Annuler le dernier trait", "Undo last stroke")} onClick={() => { if (!pen.current && st.current.list.length) emit([2]); }}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5L4 9l4 4" /><path d="M4 9h10a5 5 0 0 1 0 10H9" /></svg></button>
+            <button type="button" aria-label={t("Tout effacer", "Clear all")} onClick={() => { if (!pen.current && st.current.list.length) emit([3]); }}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5" /></svg></button>
           </div>
         </div>
       )}
