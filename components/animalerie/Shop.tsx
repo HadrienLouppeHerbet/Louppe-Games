@@ -3,21 +3,21 @@
 import { useEffect, useRef, useState } from "react";
 import type { Session } from "@/lib/client";
 import { useLang } from "@/lib/i18n";
-import { awayGain, buyUp, fromSave, liftFloors, myPlaces, newGame, placeAt, progress, short, SITES, step, takeLift, toSave, UP_MAX, upCost, UPS, type Game, type Place, type Save, type Up } from "@/lib/animalerie/game";
+import { awayGain, buyUp, fromSave, liftFloors, missing, myPlaces, newGame, placeAt, progress, short, SITES, stars, step, takeLift, toSave, UP_MAX, upCost, UPS, type Game, type Place, type Save, type Up } from "@/lib/animalerie/game";
 import { SoundButton } from "@/components/Sound";
 import { listen, play } from "@/lib/sound/engine";
 import { shopCues } from "@/lib/sound/live";
 import { writeSave } from "./store";
 import { createView, YAW } from "./view";
 
-type Hud = { money: number; tip: string; up: Record<Up, number>; progress: number; staff: boolean; places: { p: Place; coins: number; here: boolean; goto: boolean }[]; lift: number[]; floor: number };
+type Hud = { money: number; tip: string; up: Record<Up, number>; progress: number; staff: boolean; places: { p: Place; coins: number; here: boolean; goto: boolean; stars: number; clean: number; quick: number; lacks: string[] }[]; lift: number[]; floor: number };
 const DT = 1 / 60;
 
 export default function Shop({ save, start, slot, session, onQuit }: { save: Save | null; /** lieu de départ d'une nouvelle partie */ start: Place; slot: number; session: Session | null; onQuit: () => void }) {
   const { t, lang } = useLang(), en = lang === "en", L = en ? 1 : 0;
   const canvas = useRef<HTMLCanvasElement>(null), knob = useRef<HTMLDivElement>(null), game = useRef<Game | null>(null);
   const keys = useRef<Record<string, boolean>>({}), stick = useRef<{ id: number; x: number; y: number; dx: number; dy: number } | null>(null), paused = useRef(false), quit = useRef<() => Promise<unknown>>(async () => {}), zoom = useRef<(k: number) => void>(() => {});
-  const [hud, setHud] = useState<Hud | null>(null), [panel, setPanel] = useState<"ups" | "pause" | null>(null), [failed, setFailed] = useState(false), [safe, setSafe] = useState(true), [away, setAway] = useState(0);
+  const [hud, setHud] = useState<Hud | null>(null), [panel, setPanel] = useState<"ups" | "pause" | Place | null>(null), [failed, setFailed] = useState(false), [safe, setSafe] = useState(true), [away, setAway] = useState(0);
   paused.current = panel !== null || away > 0;
 
   useEffect(() => {
@@ -56,7 +56,7 @@ export default function Shop({ save, start, slot, session, onQuit }: { save: Sav
       view.draw(now);
       if (now - shown > 100) {
         shown = now; const h = view.help();
-        setHud({ money: Math.floor(g.money), tip: h ? h.text[L] : "", up: { ...g.up }, progress: progress(g.built), staff: g.built.some((id) => /\.(soigneur|menage)/.test(id)), lift: liftFloors(g), floor: g.me.f, places: myPlaces(g).map((p) => ({ p, coins: Math.floor(g.shops[p]!.coins), here: placeAt(g, g.me.x, g.me.z) === p, goto: g.goto === p })) });
+        setHud({ money: Math.floor(g.money), tip: h ? h.text[L] : "", up: { ...g.up }, progress: progress(g.built), staff: g.built.some((id) => /\.(soigneur|menage)/.test(id)), lift: liftFloors(g), floor: g.me.f, places: myPlaces(g).map((p) => ({ p, coins: Math.floor(g.shops[p]!.coins), here: placeAt(g, g.me.x, g.me.z) === p, goto: g.goto === p, stars: stars(g.shops[p]!), clean: g.shops[p]!.clean, quick: g.shops[p]!.quick, lacks: missing(g, p).map((x) => x.name[L] + (x.f ? t(` (étage ${x.f})`, ` (floor ${x.f})`) : "")) })) });
       }
       // dans ce navigateur toutes les 5 s ; sur le serveur toutes les 30 s et à chaque nouveauté
       if (g.built.length !== built) { built = g.built.length; store(true); } else if (now - sent > 30000) store(true); else if (now - kept > 5000) store(false);
@@ -82,6 +82,8 @@ export default function Shop({ save, start, slot, session, onQuit }: { save: Sav
   const buy = (u: Up) => { const g = game.current!; if (buyUp(g, u)) setHud((h) => h && { ...h, money: Math.floor(g.money), up: { ...g.up } }); };
   const ups = (Object.keys(UPS) as Up[]).filter((u) => u !== "staff" || hud?.staff), can = !!hud && ups.some((u) => hud.up[u] < UP_MAX && hud.money >= upCost(u, hud.up[u]));
 
+  const spot = hud?.places.find((x) => x.p === panel);
+
   return (
     <div className="an-game">
       <canvas ref={canvas} className="an-canvas" {...drag} />
@@ -91,7 +93,7 @@ export default function Shop({ save, start, slot, session, onQuit }: { save: Sav
       {hud && <>
         <div className="an-money"><i />{short(hud.money, en)}</div>
         <div className="an-prog" title={t("Avancement de la partie", "Game progress")}><em style={{ width: `${hud.progress}%` }} /><span>{hud.progress} %</span></div>
-        {hud.places.length > 1 && <div className="an-places">{hud.places.map(({ p, coins, here, goto }) => <button key={p} className={(here ? "here" : "") + (goto ? " goto" : "")} disabled={here} title={here ? t("Tu es ici", "You are here") : t("Montre-moi le chemin", "Show me the way")} onClick={(e) => { e.currentTarget.blur(); const g = game.current!; g.goto = g.goto === p ? null : p; }}><span>{SITES[p].icon}</span><span className="nm">{SITES[p].name[L]}</span><i />{short(coins, en)}</button>)}</div>}
+        {<div className="an-places">{hud.places.map(({ p, coins, here, goto, stars: n }) => <button key={p} className={(here ? "here" : "") + (goto ? " goto" : "")} title={t("Voir la notoriété", "See the reputation")} onClick={(e) => { e.currentTarget.blur(); setPanel(p); }}><span>{SITES[p].icon}</span><span className="nm">{SITES[p].name[L]}</span><em>★ {n.toLocaleString(lang)}</em><i />{short(coins, en)}</button>)}</div>}
         {hud.lift.length > 0 && !panel && <div className="an-lift" role="group" aria-label={t("Ascenseur", "Lift")}>{[...hud.lift].reverse().map((f) => <button key={f} className={f === hud.floor ? "on" : ""} disabled={f === hud.floor} onClick={(e) => { e.currentTarget.blur(); takeLift(game.current!, f); }}><b>{f}</b><span>{f ? t(f === 1 ? "1er étage" : "2e étage", f === 1 ? "1st floor" : "2nd floor") : t("Rez-de-chaussée", "Ground floor")}</span></button>)}</div>}
         <SoundButton className="an-pause an-sound" />
         <button className="an-pause" aria-label="Pause" onClick={(e) => { e.currentTarget.blur(); setPanel("pause"); }}>⏸</button>
@@ -103,6 +105,13 @@ export default function Shop({ save, start, slot, session, onQuit }: { save: Sav
         <ul>{ups.map((u) => { const l = hud.up[u], c = upCost(u, l), max = l >= UP_MAX; return <li key={u}><span className="ic">{UPS[u].icon}</span><span><b>{UPS[u].name[L]}</b><small>{UPS[u].what[L]}</small><span className="lv" aria-label={t(`Niveau ${l} sur ${UP_MAX}`, `Level ${l} of ${UP_MAX}`)}>{Array.from({ length: UP_MAX }, (_, i) => <i key={i} className={i < l ? "on" : ""} />)}</span></span>
           <button className="an-buy" disabled={max || hud.money < c} onClick={() => buy(u)}>{max ? "MAX" : <><i />{short(c, en)}</>}</button></li>; })}</ul>
         <button className="btn" onClick={() => setPanel(null)}>▶ {t("Continuer", "Resume")}</button></div>}
+      {spot && hud && <div className="an-panel"><h2>{SITES[spot.p].icon} {SITES[spot.p].name[L]}</h2>
+        <div className="an-stars" role="img" aria-label={t(`${spot.stars} étoiles sur 5`, `${spot.stars} stars out of 5`)}><span>★★★★★</span><em style={{ width: `${spot.stars * 20}%` }}>★★★★★</em></div>
+        <p>{spot.stars >= 4 ? t("Tout le monde en parle : les clients arrivent vite !", "Everyone is talking about it: customers come quickly!") : spot.stars >= 2.5 ? t("Les clients viennent à un rythme normal.", "Customers come at a normal pace.") : t("Peu de clients viennent. Sers-les vite et nettoie : la note remonte en quelques minutes.", "Few customers come. Serve them quickly and clean up: the rating goes back up in a few minutes.")}</p>
+        <div className="an-note"><span>⏱ {t("Rapidité", "Speed")}</span><b><i style={{ width: `${spot.quick * 100}%` }} /></b><span>🧹 {t("Propreté", "Cleanliness")}</span><b><i style={{ width: `${spot.clean * 100}%` }} /></b></div>
+        <p className={"an-solo" + (spot.lacks.length ? "" : " ok")}>{spot.lacks.length ? <>{t("Pour tourner sans toi, il manque :", "To run without you, it still needs:")} <b>{spot.lacks.join(", ")}</b></> : t("✔ Elle tourne sans toi : tu peux en ouvrir une autre.", "✔ It runs without you: you can open another one.")}</p>
+        {!spot.here && <button className="btn" onClick={() => { game.current!.goto = spot.p; setPanel(null); }}>➜ {t("Montre-moi le chemin", "Show me the way")}</button>}
+        <button className={spot.here ? "btn" : "btn ghost"} onClick={() => setPanel(null)}>▶ {t("Continuer", "Resume")}</button></div>}
       {panel === "pause" && <div className="an-panel"><h2>Pause</h2><p>{t("Ta partie est enregistrée toute seule.", "Your game saves by itself.")}</p>
         <button className="btn" onClick={() => setPanel(null)}>▶ {t("Continuer", "Resume")}</button><button className="btn ghost" onClick={leave}>{t("Enregistrer et quitter", "Save and quit")}</button></div>}
       {away > 0 && !panel && <div className="an-panel"><h2>{t("Bon retour !", "Welcome back!")}</h2><p>{t("Pendant ton absence, tes employés ont gagné", "While you were away, your staff earned")}</p><div className="an-gain"><i />{short(away, en)}</div><button className="btn" onClick={() => setAway(0)}>{t("Merci !", "Thanks!")}</button></div>}

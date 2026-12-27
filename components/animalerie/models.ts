@@ -198,6 +198,16 @@ export function stairsKit(h: number, top: boolean): Kit {
 export const liftKit = (): Kit => ({ matte: [soft(1.6, 2.5, 0.14, 0x5d6b80, 0, 1.25, -0.78, 0.03), ...[-0.74, 0.74].map((x) => soft(0.12, 2.5, 1.7, 0x6f7e95, x, 1.25, 0, 0.03)), box(1.4, 0.05, 1.6, 0xe3cfa8, 0, 0.03, 0)], gloss: [soft(1.75, 0.34, 0.2, 0xffd23b, 0, 2.5, 0.8, 0.06), ...[-1, 0, 1].map((i) => ball(0.07, i ? 0xffffff : 0xe8604c, i * 0.3, 2.5, 0.92, 8)), soft(0.09, 0.3, 0.05, 0x263043, 0.76, 1.2, 0.88, 0.02), ball(0.035, 0x6bff9a, 0.76, 1.26, 0.92, 6)], glass: [part(new THREE.BoxGeometry(0.34, 2.2, 0.04), 0xffffff, -0.52, 1.15, 0.8), part(new THREE.BoxGeometry(0.34, 2.2, 0.04), 0xffffff, 0.52, 1.15, 0.8)] });
 export const signKit = (): Kit => ({ glass: [], gloss: [], matte: [soft(0.16, 2, 0.16, WOOD2, -1.3, 1, 0, 0.04), soft(0.16, 2, 0.16, WOOD2, 1.3, 1, 0, 0.04), soft(3.3, 1.5, 0.12, 0xfff7e6, 0, 1.9, 0, 0.05)] });
 
+/** Ce qui rend le jardin vivant : buisson fleuri et mare. */
+export const bushKit = (c: number): Kit => ({ glass: [], gloss: [], matte: [egg(0.5, 0.4, 0.45, 0x5fae4b, 0, 0.32, 0), egg(0.36, 0.32, 0.34, 0x74c05c, 0.34, 0.28, 0.12), ...[0, 1, 2, 3, 4, 5].map((i) => ball(0.09, i % 2 ? c : 0xffffff, Math.cos(i * 1.3) * 0.36 + 0.1, 0.5 + (i % 3) * 0.09, Math.sin(i * 1.3) * 0.28 + 0.12, 7))] });
+/** Clôture de bois entre deux points, posée au sol. */
+export function railKit(x0: number, z0: number, x1: number, z1: number): Kit {
+  const n = Math.max(1, Math.round(Math.hypot(x1 - x0, z1 - z0) / 2)), k: Kit = { matte: [], gloss: [], glass: [] };
+  for (let i = 0; i <= n; i++) k.matte.push(soft(0.2, 1, 0.2, 0xfff4e0, x0 + ((x1 - x0) * i) / n, 0.5, z0 + ((z1 - z0) * i) / n, 0.05));
+  for (const y of [0.42, 0.78]) k.matte.push(rod([x0, y, z0], [x1, y, z1], 0.06, 0xfff4e0));
+  return k;
+}
+
 /** Meubles fixes, au centre de leur emplacement. */
 export const depotKit = (feed: Item): Kit => ({ glass: [], gloss: [], matte: [soft(1.7, 0.12, 2.1, WOOD2, 0, 0.12, 0, 0.03), soft(1.7, 0.1, 2.1, WOOD, 0, 0.95, 0, 0.03), ...[-0.78, 0.78].flatMap((x) => [-0.98, 0.98].map((z) => soft(0.12, 1.8, 0.12, WOOD2, x, 0.9, z, 0.03))), ...[0, 1, 2, 3, 4, 5].flatMap((i) => THING[feed]().map((g) => g.translate(-0.35 + (i % 2) * 0.7, i < 4 ? 0.18 : 1, -0.6 + (i >> 1) * 0.62 - (i > 3 ? 0.6 : 0)))), ...THING[feed]().map((g) => g.translate(0.3, 1, 0.5))] });
 export const cashKit = (): Kit => ({ glass: [], matte: [soft(2.6, 0.85, 1.05, 0x35b5a5, 0, 0.42, 0, 0.08), ...[0, 1, 2, 3, 4].map((i) => soft(0.3, 0.6, 0.03, 0xffffff, -1.04 + i * 0.52, 0.42, -0.53, 0.01))], gloss: [soft(2.7, 0.1, 1.15, 0xfff3d6, 0, 0.9, 0, 0.04), soft(0.6, 0.26, 0.45, 0x37415c, 0.6, 1.08, 0.05, 0.05), soft(0.5, 0.34, 0.07, 0x263043, 0.6, 1.36, -0.08, 0.03, -0.3), soft(0.42, 0.26, 0.02, 0x7fe3ff, 0.6, 1.36, -0.03, 0.01, -0.3), tube(0.16, 0.2, 0.08, 0xffd23b, -0.6, 0.98, -0.2, 0, 0, 14), egg(0.13, 0.1, 0.13, 0xffd23b, -0.6, 1.04, -0.2)] });
@@ -227,7 +237,7 @@ export function icons(): Icons {
   for (const s of ["bain", "brossage", "coupe", "spa", "griffes", "noeud", "photo"]) shoot(s, kitMesh(careKit(s), mats), s === "photo" || s === "bain" ? 1.6 : 1.4, s === "bain" || s === "coupe" ? 0.95 : 0.75, -0.35);
   for (const k of ["caissier", "soigneur", "menage"]) shoot(k, doll(STAFF_LOOK[k], mats).group, 1.75, 0.95, -0.35);
   shoot("toiletteur", doll(STAFF_LOOK.toiletteur, mats).group, 1.75, 0.95, -0.35);
-  shoot("fontaine", kitMesh(fountainKit(), mats), 2.1, 0.75); shoot("etage", kitMesh(stairsKit(2.4, false), mats), 3.2, 1.3, -0.7); shoot("ascenseur", kitMesh(liftKit(), mats), 2.5, 1.2, -0.4);
+  shoot("caisse", kitMesh(cashKit(), mats), 1.9, 0.7, 2.7); shoot("fontaine", kitMesh(fountainKit(), mats), 2.1, 0.75); shoot("etage", kitMesh(stairsKit(2.4, false), mats), 3.2, 1.3, -0.7); shoot("ascenseur", kitMesh(liftKit(), mats), 2.5, 1.2, -0.4);
   shoot("agrandir", kitMesh({ glass: [], gloss: [soft(1.5, 0.12, 1.5, 0xfff3d6, 0, 0.06, 0, 0.03), ...[0, 1, 2, 3].map((i) => box(0.36, 0.02, 0.36, 0x8fd0c4, -0.54 + (i % 2) * 0.72, 0.13, -0.36 + (i >> 1) * 0.72)), soft(1.5, 0.9, 0.12, 0xffb74d, 0, 0.5, -0.7, 0.04), soft(0.12, 0.9, 1.5, 0xffa726, -0.7, 0.5, 0, 0.04)], matte: [] }, mats), 1.7, 0.4, -0.5);
   Object.assign(out, { animalerie: out.nain, salon: out.savon, elevage: out.golden });
   gl.dispose(); gl.forceContextLoss();

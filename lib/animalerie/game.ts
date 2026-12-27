@@ -4,7 +4,7 @@
  * Rayons : les cartons arrivent seuls, on les range. Salon : on remplit la table de shampoing et on soigne l'animal du client.
  * Les lieux, les étages, les variétés et les prix sont dans world.ts.
  */
-import { FAME, FEEDS, GUESTS, LATER, OPENING, PAD, PADS, PEN, PLACES, SHELF, SITES, SLOT, SLOTS, STREET, TABLE, type Box, type Pad, type Place, type Slot } from "./world.ts";
+import { FAME, FEEDS, GUESTS, LATER, OPENING, PAD, PADS, PEN, PLACES, SHELF, SITES, SLOT, SLOTS, STREET, TABLE, YARD, type Box, type Pad, type Place, type Slot } from "./world.ts";
 export * from "./world.ts";
 
 export type Up = "speed" | "cap" | "pen" | "staff" | "price";
@@ -23,10 +23,10 @@ export type Item = string;
 /** Montée ou descente en cours, d'un point à un autre. */
 export type Ride = { k: "stairs" | "lift"; t: number; long: number; from: [number, number, number]; to: [number, number, number] };
 export type Agent = { x: number; z: number; /** étage */ f: number; h: number; moving: boolean; carry: Item[]; t: number; path: [number, number][]; to: string; ride: Ride | null };
-export type Staff = Agent & { kind: "caissier" | "soigneur" | "menage"; goal: string; home: number };
-export type Client = Agent & { id: number; look: number; want: string[]; state: "shop" | "queue" | "out"; wait: number; bill: number; /** animal amené au salon */ pet: string; /** soins reçus */ clean: number; /** table occupée */ at: string };
+export type Staff = Agent & { kind: "caissier" | "soigneur" | "menage"; goal: string; home: number; /** caisse tenue : 0 ou 1 */ desk: number };
+export type Client = Agent & { id: number; look: number; want: string[]; state: "shop" | "follow" | "queue" | "out"; /** élevage : qui lui amène son animal */ by: Agent | null; wait: number; bill: number; /** animal amené au salon */ pet: string; /** soins reçus */ clean: number; /** table occupée */ at: string; /** caisse choisie */ desk: string; /** élevage : où il va en suivant */ dest?: [number, number]; /** secondes perdues à attendre */ lost: number; /** achats abandonnés */ missed: number };
 /** L'état d'un lieu ouvert ; `coins` : pièces posées près de la caisse. */
-export type Shop = { coins: number; staff: Staff[]; clients: Client[]; queue: number[]; mess: { id: number; x: number; z: number; t: number }[]; spawn: number; pay: number };
+export type Shop = { coins: number; staff: Staff[]; clients: Client[]; /** files et passage en caisse, par caisse (« étage:0 » ou « étage:1 ») */ queues: Record<string, number[]>; pay: Record<string, number>; mess: { id: number; x: number; z: number; t: number }[]; spawn: number; /** notoriété : propreté et rapidité, de 0 à 1 */ clean: number; quick: number };
 /** Enclos, livraison ou table : `food` nourriture ou shampoing, `ready` prêts à prendre, `who` client installé à la table. */
 export type Bay = { food: number; ready: number; t: number; who: number };
 export type Game = {
@@ -47,9 +47,11 @@ export function newGame(seed = Math.floor(Math.random() * 1e9), start: Place = "
   return g;
 }
 /** Le joueur se retrouve derrière la caisse d'un lieu. */
-const stand = (g: Game, p: Place) => { g.me = { ...agent(SITES[p].cash.x + 2, p === "salon" ? 39 : 4) }; };
+const stand = (g: Game, p: Place) => { g.me = { ...agent(SITES[p].cash.x + 2, p === "salon" ? 39 : p === "elevage" ? 13.5 : 4) }; };
 const rnd = (g: Game) => (g.seed = (g.seed * 16807 + 11) % 2147483647) / 2147483647;
 export const has = (g: Game, id: string) => g.built.includes(id);
+/** Les articles qui passent par une vitrine. */
+const shown = (s: Slot) => s.kind === "pen" || s.kind === "goods";
 const isPlace = (id: string): id is Place => (PLACES as readonly string[]).includes(id);
 /** Lieux ouverts, dans l'ordre d'ouverture. */
 export const myPlaces = (g: { built: string[] }) => g.built.filter(isPlace);
@@ -60,10 +62,49 @@ export const floors = (g: Game, p: Place) => 1 + (has(g, key(p, "etage1")) ? 1 :
 export const hasLift = (g: Game, p: Place) => has(g, key(p, "ascenseur"));
 export const roomEdge = (g: Game, p: Place) => SITES[p].edge[has(g, key(p, "agrandir")) ? 1 : 0];
 
-/** Peut-on débloquer cette zone ? Un nouveau lieu demande un soigneur dans le dernier ouvert. */
+/* --- caisses --- */
+
+export type Desk = { id: string; f: number; i: number; x: number; z: number; serve: [number, number] };
+/** Les caisses d'un lieu : une par étage, deux si on a acheté la 2e. */
+export function desks(g: { built: string[] }, p: Place): Desk[] {
+  const s = SITES[p], out: Desk[] = [];
+  for (let f = 0; f < 3; f++) if (!f || g.built.includes(key(p, `etage${f}`))) for (const i of [0, 1]) if (!i || g.built.includes(key(p, `${f || ""}caisse2`))) { const x = i ? s.cash2 : s.cash.x; out.push({ id: `${f}:${i}`, f, i, x, z: s.cash.z, serve: [x, s.cash.z + 1.4] }); }
+  return out;
+}
+const byMe = (g: Game, d: Desk) => g.me.f === d.f && !g.me.ride && Math.abs(g.me.x - d.serve[0]) < 1.7 && Math.abs(g.me.z - d.serve[1]) < 1;
+const kept = (g: Game, p: Place, d: Desk) => g.shops[p]!.staff.some((s) => s.kind === "caissier" && s.home === d.f && s.desk === d.i) || byMe(g, d);
+/** Où payer : une caisse tenue, avec peu de monde et pas trop loin ; si aucune n'est tenue, celle du rez-de-chaussée. */
+function pickDesk(g: Game, p: Place, f: number) {
+  const all = desks(g, p), open = all.filter((d) => kept(g, p, d)), cost = (d: Desk) => (g.shops[p]!.queues[d.id]?.length ?? 0) + Math.abs(d.f - f) * 4;
+  return (open.length ? open : all.slice(0, 1)).reduce((a, b) => (cost(b) < cost(a) ? b : a));
+}
+
+/* --- notoriété --- */
+
+/** Note de départ, et note la plus basse : on peut toujours remonter. */
+const NOTE = 0.6, LOW = 0.15;
+/** Notoriété d'un lieu, de 0 à 1 : surtout la rapidité, puis la propreté. */
+export const note = (s: { clean: number; quick: number }) => s.quick * 0.65 + s.clean * 0.35;
+/** En étoiles, de 1 à 5, au demi près. */
+export const stars = (s: { clean: number; quick: number }) => Math.round((1 + note(s) * 4) * 2) / 2;
+/** Les clients viennent plus ou moins vite : de la moitié du rythme normal à 1,4 fois. */
+export const crowd = (s: { clean: number; quick: number }) => 0.4 + note(s);
+/** Un client s'en va : son avis fait bouger la note, plus vite vers le haut que vers le bas. */
+function rate(shop: Shop, c: Client, p: Place) {
+  const quick = c.bill ? Math.max(0, Math.min(1, 1 - (c.lost - (p === "animalerie" ? 10 : p === "salon" ? 25 : 35)) / 40) - c.missed * 0.25) : 0, clean = 1 - Math.min(1, shop.mess.length / 5);
+  const go = (now: number, to: number) => Math.max(LOW, now + (to - now) * (to > now ? 0.09 : 0.05));
+  shop.quick = go(shop.quick, quick); shop.clean = go(shop.clean, clean);
+}
+/** Ce qu'il manque pour qu'un lieu tourne tout seul : un caissier, un soigneur par étage occupé, un agent d'entretien. */
+export function missing(g: Game, p: Place): Pad[] {
+  const need = ["caissier", "menage", ...[0, 1, 2].filter((f) => mySlots(g, p, f).length).map((f) => `${f || ""}soigneur`)];
+  return need.map((x) => key(p, x)).filter((id) => !has(g, id)).map((id) => PAD[id]);
+}
+
+/** Peut-on débloquer cette zone ? Un nouveau lieu demande un caissier dans le dernier ouvert ; mieux vaut attendre qu'il tourne tout seul. */
 function allowed(built: string[], p: Pad) {
   if (built.includes(p.id)) return false;
-  if (p.kind === "place") { const mine = myPlaces({ built }); return built.includes(key(mine[mine.length - 1], "soigneur")); }
+  if (p.kind === "place") { const mine = myPlaces({ built }); return built.includes(key(mine[mine.length - 1], "caissier")); }
   return built.includes(p.place) && p.after.every((a) => built.includes(a));
 }
 const costIn = (built: string[], p: Pad) => { const mine = myPlaces({ built }); return p.kind === "place" ? OPENING[Math.max(1, mine.length)] : Math.round((p.cost * LATER[Math.max(0, mine.indexOf(p.place))]) / 10) * 10; };
@@ -73,32 +114,39 @@ export const myCap = (g: Game) => 3 + g.up.cap;
 const staffCap = (g: Game) => 2 + g.up.staff;
 export const mySpeed = (g: Game) => 4.8 + g.up.speed * 0.45;
 const staffSpeed = (g: Game) => 3 + g.up.staff * 0.4;
-export const priceOf = (g: Game, id: string) => Math.round(SLOT[id].price * (1 + g.up.price * 0.25) * FAME[myPlaces(g).length - 1]);
+/** Le lieu tourne sans le joueur : caissier, soigneur et agent d'entretien au rez-de-chaussée. Seuls ces lieux font monter les prix. */
+export const alone = (g: Game, p: Place) => ["caissier", "soigneur", "menage"].every((x) => has(g, key(p, x)));
+export const priceOf = (g: Game, id: string) => Math.round(SLOT[id].price * (1 + g.up.price * 0.25) * FAME[Math.max(0, myPlaces(g).filter((p) => alone(g, p)).length - 1)]);
 
 /* --- murs, meubles et chemins --- */
 
 /** Le lieu ouvert où se trouve un point (null : dans la rue). */
 export const placeAt = (g: Game, x: number, z: number): Place | null => myPlaces(g).find((p) => { const s = SITES[p]; return x > s.x0 && x < roomEdge(g, p) && z > s.n && z < s.s; }) ?? null;
-export const penBox = (id: string): Box => ({ x: SLOT[id].x, z: PEN.z, w: PEN.w, d: PEN.d }), shelfBox = (id: string): Box => ({ x: SLOT[id].x, z: SHELF.z, w: SHELF.w, d: SHELF.d }), tableBox = (id: string): Box => ({ x: SLOT[id].x, z: TABLE.z, w: TABLE.w, d: TABLE.d });
+export const penBox = (id: string): Box => (SLOT[id].kind === "yard" ? { x: SLOT[id].x, z: SLOT[id].z, w: YARD.w, d: YARD.d } : { x: SLOT[id].x, z: PEN.z, w: PEN.w, d: PEN.d }), shelfBox = (id: string): Box => ({ x: SLOT[id].x, z: SHELF.z, w: SHELF.w, d: SHELF.d }), tableBox = (id: string): Box => ({ x: SLOT[id].x, z: TABLE.z, w: TABLE.w, d: TABLE.d });
 /** Escalier (rez-de-chaussée ↔ 1er) et ascenseur (tous les étages) : meubles et points d'accès. */
 export const stairs = (p: Place) => { const s = SITES[p], x = s.stairs!; return { box: { x, z: s.n + 3.2, w: 1.4, d: 3 } as Box, low: [x, s.n + 5.4] as const, high: [x, s.n + 1] as const }; };
 export const lift = (p: Place) => { const s = SITES[p], x = s.lift!; return { box: { x, z: s.n + 1.2, w: 1.6, d: 1.7 } as Box, spot: [x, s.n + 3] as const }; };
 
 type World = { n: number; lists: Box[][]; grids: Uint8Array[] };
 const solids = new WeakMap<string[], World>();
-const CELL = 0.5, GX = -12, GZ = -9, NX = 171, NZ = 114;
+const CELL = 0.5, GX = -12, GZ = -9, NX = 180, NZ = 114;
 function world(g: Game) {
   const old = solids.get(g.built);
   if (old && old.n === g.built.length) return old;
   const lists: Box[][] = [[], [], []];
   for (const p of myPlaces(g)) {
     const s = SITES[p], n = floors(g, p);
-    lists[0].push(s.cash, { x: s.coins.x - 1.3, z: s.cash.z + 1.9, w: 1, d: 1.6 });
+    for (const d of desks(g, p)) lists[d.f].push({ ...s.cash, x: d.x });
+    lists[0].push({ x: s.coins.x - 1.3, z: s.cash.z + 1.9, w: 1, d: 1.6 });
     if (has(g, key(p, "fontaine"))) lists[0].push({ ...s.fountain, w: 2, d: 2 });
+    if (s.house) {
+      const h = s.house, x0 = h.x - h.w / 2, x1 = h.x + h.w / 2, gap = h.x + DOORWAY, wall = (a: number, b: number) => ({ x: (a + b) / 2, z: h.z + h.d / 2, w: b - a, d: 0.3 });
+      lists[0].push({ x: x0, z: h.z, w: 0.3, d: h.d }, { x: x1, z: h.z, w: 0.3, d: h.d }, wall(x0, gap - 1.3), wall(gap + 1.3, x1));
+    }
     if (n > 1) lists[0].push(stairs(p).box), lists[1].push(stairs(p).box);
     for (let f = 0; f < n; f++) { lists[f].push(s.depot); if (hasLift(g, p)) lists[f].push(lift(p).box); }
   }
-  for (const s of mySlots(g)) lists[s.f].push(...(s.kind === "care" ? [tableBox(s.id)] : [penBox(s.id), shelfBox(s.id)]));
+  for (const s of mySlots(g)) lists[s.f].push(...(s.kind === "care" ? [tableBox(s.id)] : s.kind === "yard" ? [penBox(s.id)] : [penBox(s.id), shelfBox(s.id)]));
   const w: World = { n: g.built.length, lists, grids: lists.map((list, f) => { const grid = new Uint8Array(NX * NZ); if (list.length) for (let i = 0; i < NX * NZ; i++) grid[i] = blocked(g, list, GX + (i % NX) * CELL, GZ + Math.floor(i / NX) * CELL, f, 0.4) ? 1 : 0; return grid; }) };
   solids.set(g.built, w);
   return w;
@@ -108,17 +156,22 @@ function blocked(g: Game, list: Box[], x: number, z: number, f: number, r: numbe
   for (const p of myPlaces(g)) {
     const s = SITES[p], edge = roomEdge(g, p);
     if (x < s.x0 - r || x > edge + r || z < s.n - r || z > s.s + r) continue;
-    const gate = f === 0 && Math.abs(x - s.door.x) <= 1.3 && Math.abs(z - s.door.z) < r + 0.3;
+    const west = s.door.x === s.x0, gate = f === 0 && Math.abs(west ? z - s.door.z : x - s.door.x) <= 1.3 && Math.abs(west ? x - s.door.x : z - s.door.z) < r + 0.3;
     if (!gate && (x < s.x0 + 0.3 + r || x > edge - 0.3 - r || z < s.n + 0.3 + r || z > s.s - 0.3 - r)) return true;
     room = true;
   }
   if (!room) {
     if (f || x < STREET.left) return true;
-    const north = z > 9 && z < STREET.north && x < STREET.right, south = z > STREET.south && z < 31 - r && x < STREET.lots, cross = z >= STREET.north && z <= STREET.south && Math.abs(x - STREET.crossing) < STREET.half;
-    if (!north && !south && !cross) return true;
+    const north = z > 9 && z < STREET.north && x < STREET.right, south = z > STREET.south && z < 31 - r && x < STREET.right, cross = z >= STREET.north && z <= STREET.south && Math.abs(x - STREET.crossing) < STREET.half;
+    const over = x >= STREET.right && x <= STREET.far && Math.abs(z - STREET.gate) < STREET.half, east = x > STREET.far && x < 43 - r && z > STREET.top && z < STREET.bottom;
+    if (!north && !south && !cross && !over && !east) return true;
   }
   return list.some((b) => Math.abs(x - b.x) < b.w / 2 + r && Math.abs(z - b.z) < b.d / 2 + r);
 }
+/** L'entrée de la maison de l'élevage est entre les deux caisses. */
+export const DOORWAY = 1;
+/** Dans la maison, près des caisses : c'est là qu'on remet l'animal au client. */
+const indoors = (p: Place, a: Agent) => { const h = SITES[p].house; return !!h && Math.abs(a.x - h.x) < h.w / 2 && a.z > h.z - h.d / 2 && a.z < h.z + 2; };
 /** Marche du joueur : on glisse le long des meubles. */
 function push(g: Game, a: Agent, dx: number, dz: number) {
   const list = world(g).lists[a.f], r = 0.38, stuck = blocked(g, list, a.x, a.z, a.f, r);
@@ -218,6 +271,22 @@ function climb(g: Game, move: { x: number; z: number }) {
 /* --- gestes --- */
 
 const reach = (a: Agent, b: Box, r = 1) => Math.abs(a.x - b.x) < b.w / 2 + r && Math.abs(a.z - b.z) < b.d / 2 + r;
+/** Clients de l'élevage arrivés devant un box, dont personne ne s'occupe. */
+const callers = (g: Game, id: string) => g.shops[SLOT[id].place]!.clients.filter((c) => c.state === "shop" && c.want[0] === id && !c.moving && !c.path.length && Math.hypot(c.x - SLOT[id].x, c.z - SLOT[id].z) < 5);
+/** Animaux de l'élevage qu'on est en train d'amener à la caisse. */
+const leading = (a: Agent) => a.carry.filter((c) => SLOT[c]?.kind === "yard");
+/** Combien on peut encore prendre : la place dans la vitrine, moins ce que le joueur et les employés ont déjà en main. */
+export function roomFor(g: Game, id: string) {
+  if (SLOT[id].kind === "yard") return callers(g, id).length;
+  const held = [g.me, ...g.shops[SLOT[id].place]!.staff].reduce((n, a) => n + a.carry.filter((c) => c === id).length, 0);
+  return Math.max(0, SHELF.max - g.shelf[id] - held);
+}
+/** Pareil pour les sacs de croquettes ou le shampoing : ce que les gamelles (ou les tables) de l'étage peuvent recevoir. */
+export function sacksFor(g: Game, p: Place, f: number) {
+  const feed = SITES[p].feed, who: Agent[] = [...g.shops[p]!.staff, ...(placeAt(g, g.me.x, g.me.z) === p ? [g.me] : [])];
+  const held = who.reduce((n, a) => n + (a.f === f ? a.carry.filter((c) => c === feed).length : 0), 0);
+  return Math.max(0, mySlots(g, p, f).reduce((n, s) => n + (s.kind === "goods" ? 0 : Math.floor((PEN.food - g.pens[s.id].food) / PEN.sack)), 0) - held);
+}
 /** Prend ou pose un objet à portée ; `only` : seulement à cet endroit (employés). */
 function hands(g: Game, a: Agent, p: Place, cap: number, dt: number, only?: string) {
   a.t -= dt;
@@ -227,14 +296,22 @@ function hands(g: Game, a: Agent, p: Place, cap: number, dt: number, only?: stri
   const done = (k: "take" | "drop") => { a.t = 0.16; note(k); };
   const drop = (i: Item) => { a.carry.splice(a.carry.lastIndexOf(i), 1); done("drop"); };
   for (const { id: s, kind } of mySlots(g, p, a.f)) {
+    if (kind === "yard") {
+      const b = g.pens[s]; if (!reach(a, penBox(s), 1.4)) continue;
+      if ((!only || only === "pen:" + s) && a.carry.includes(feed) && b.food <= PEN.food - PEN.sack) { b.food += PEN.sack; return drop(feed); }
+      // un animal à la fois et par client : un employé n'en amène qu'un
+      const c = callers(g, s)[0];
+      if (c && (!only || only === "sell:" + s) && a.carry.length < (a === g.me ? cap : 1) && b.ready > 0) { b.ready--; a.carry.push(s); c.state = "follow"; c.by = a; c.wait = 0; return done("take"); }
+      continue;
+    }
     if (kind !== "care" && (!only || only === "shelf:" + s) && a.carry.includes(s) && g.shelf[s] < SHELF.max && reach(a, shelfBox(s))) { g.shelf[s]++; return drop(s); }
     if (reach(a, kind === "care" ? tableBox(s) : penBox(s))) {
       const b = g.pens[s];
       if (kind !== "goods" && (!only || only === "pen:" + s) && a.carry.includes(feed) && b.food <= PEN.food - PEN.sack) { b.food += PEN.sack; return drop(feed); }
-      if ((!only || only === "pick:" + s) && a.carry.length < cap && b.ready > 0) { b.ready--; a.carry.push(s); return done("take"); }
+      if ((!only || only === "pick:" + s) && a.carry.length < cap && b.ready > 0 && roomFor(g, s) > 0) { b.ready--; a.carry.push(s); return done("take"); }
     }
   }
-  if ((!only || only.startsWith("depot")) && a.carry.length < cap && reach(a, SITES[p].depot) && !a.carry.some((c) => c !== feed)) { a.carry.push(feed); a.t = 0.28; note("take"); }
+  if ((!only || only.startsWith("depot")) && a.carry.length < cap && reach(a, SITES[p].depot) && !a.carry.some((c) => c !== feed) && sacksFor(g, p, a.f) > 0) { a.carry.push(feed); a.t = 0.28; note("take"); }
 }
 
 /** Immobile 2 s là où on l'a pris : on repose ce qu'on porte. Attendre le prochain petit d'un enclos ne compte pas. */
@@ -243,7 +320,7 @@ function putBack(g: Game, p: Place | null, dt: number) {
   const me = g.me, b = g.back, here: Record<string, boolean> = {};
   // la réserve reprend aussi ce qui vient d'un autre lieu (croquettes ou shampoing)
   const item = (id: string) => (id === "depot" ? me.carry.find((c) => FEEDS.includes(c)) ?? "" : id), box = (id: string) => (id === "depot" ? SITES[p!].depot : penBox(id));
-  if (p) for (const id of ["depot", ...mySlots(g, p, me.f).filter((s) => s.kind !== "care").map((s) => s.id)]) if (reach(me, box(id))) here[id] = b.here[id] ?? me.carry.includes(item(id));
+  if (p) for (const id of ["depot", ...mySlots(g, p, me.f).filter(shown).map((s) => s.id)]) if (reach(me, box(id))) here[id] = b.here[id] ?? me.carry.includes(item(id));
   b.here = here;
   if (b.lock && !(b.lock in here)) b.lock = "";
   if (b.lock) {
@@ -255,7 +332,7 @@ function putBack(g: Game, p: Place | null, dt: number) {
     return;
   }
   const far = (id: string) => Math.hypot(me.x - box(id).x, me.z - box(id).z), at = Object.keys(here).filter((id) => me.carry.includes(item(id))).sort((x, y) => far(x) - far(y))[0], q = g.pens[at];
-  const waits = !!q && !here[at] && me.carry.length < myCap(g) && (q.ready > 0 || q.food >= 1 || SLOT[at].kind === "goods");
+  const waits = !!q && !here[at] && me.carry.length < myCap(g) && roomFor(g, at) > 0 && (q.ready > 0 || q.food >= 1 || SLOT[at].kind === "goods");
   if (!at || me.moving || waits || me.carry.length !== b.n) b.t = 0; else b.t += dt;
   b.n = me.carry.length;
   if (b.t >= BACK) { b.lock = at; b.t = 0; }
@@ -267,13 +344,15 @@ const seated = (g: Game, id: string) => { const who = g.pens[id].who; return who
 export function errand(g: Game, a: Agent, cap: number, p: Place, f?: number, others: string[] = []): string | null {
   const mine = mySlots(g, p, f), free = (goal: string) => !others.includes(goal), feed = SITES[p].feed;
   const thing = a.carry.find((c) => !FEEDS.includes(c)), hungry = mine.filter((s) => s.kind !== "goods" && g.pens[s.id].food <= PEN.food - PEN.sack).sort((x, y) => g.pens[x.id].food - g.pens[y.id].food);
+  if (thing && SLOT[thing].kind === "yard") return "till:" + SLOT[thing].place;
   if (thing) return "shelf:" + (mine.find((s) => a.carry.includes(s.id) && g.shelf[s.id] < SHELF.max)?.id ?? thing);
   if (a.carry.length) return hungry.length && a.carry.includes(feed) ? "pen:" + (hungry.find((s) => free("pen:" + s.id)) ?? hungry[0]).id : (a.carry = [], null);
   const wanted = (id: string) => g.shops[p]!.clients.reduce((n, c) => n + c.want.filter((w) => w === id).length, 0);
   const jobs = [
     ...mine.filter((s) => s.kind === "care" && g.pens[s.id].food >= 1 && seated(g, s.id)).map((s) => ({ goal: "care:" + s.id, v: 6 + s.price / 20 })),
-    ...mine.filter((s) => s.kind !== "care" && g.shelf[s.id] < SHELF.max && g.pens[s.id].ready > 0).map((s) => ({ goal: "pick:" + s.id, v: (SHELF.max - g.shelf[s.id]) * 0.5 + wanted(s.id) + Math.min(cap, g.pens[s.id].ready) })),
-    ...hungry.map((s) => ({ goal: `depot:${p}:${s.f}`, v: g.pens[s.id].food < 2 ? 9 : 2 })),
+    ...mine.filter((s) => s.kind === "yard" && g.pens[s.id].ready > 0 && callers(g, s.id).length).map((s) => ({ goal: "sell:" + s.id, v: 5 + callers(g, s.id).length + s.price / 100 })),
+    ...mine.filter((s) => shown(s) && g.pens[s.id].ready > 0 && roomFor(g, s.id) > 0).map((s) => ({ goal: "pick:" + s.id, v: (SHELF.max - g.shelf[s.id]) * 0.5 + wanted(s.id) + Math.min(cap, g.pens[s.id].ready, roomFor(g, s.id)) })),
+    ...hungry.filter((s) => sacksFor(g, p, s.f) > 0).map((s) => ({ goal: `depot:${p}:${s.f}`, v: g.pens[s.id].food < 2 ? 9 : 2 })),
   ].filter((j) => j.goal.startsWith("depot") || free(j.goal)).sort((x, y) => y.v - x.v);
   return jobs[0]?.goal ?? null;
 }
@@ -281,46 +360,72 @@ export function errand(g: Game, a: Agent, cap: number, p: Place, f?: number, oth
 export function spotOf(goal: string): [number, number, number] {
   const [k, id, f] = goal.split(":");
   if (k === "depot") { const { depot } = SITES[id as Place]; return [depot.x + 1.6, depot.z, Number(f)]; }
+  if (k === "till") { const h = SITES[id as Place].house!; return [h.x + DOORWAY, h.z, 0]; }
   const s = SLOT[id];
+  if (s.kind === "yard") return [s.x + (k === "pen" ? -1.8 : 1.6), s.z + 2.6, s.f];
   if (s.kind === "care") return [s.x + (k === "pen" ? -0.8 : 0.3), TABLE.z + 1.5, s.f];
   return k === "shelf" ? [s.x, SHELF.z - 1.4, s.f] : [s.x + (k === "pen" ? -0.8 : 0.6), PEN.z + 2.2, s.f];
 }
 
 function keeper(g: Game, p: Place, a: Staff, dt: number) {
   const cap = staffCap(g), feed = SITES[p].feed;
-  const done = (goal: string) => { const [k, id] = goal.split(":"), b = g.pens[id]; return k === "depot" ? a.carry.length >= cap : k === "pick" ? a.carry.length >= cap || !b.ready : k === "care" ? !seated(g, id) || b.food < 1 : k === "pen" ? !a.carry.includes(feed) || b.food > PEN.food - PEN.sack : !a.carry.includes(id) || g.shelf[id] >= SHELF.max; };
+  const done = (goal: string) => { const [k, id] = goal.split(":"), b = g.pens[id]; return k === "till" ? !leading(a).length : k === "sell" ? !b.ready || !callers(g, id).length || a.carry.length > 0 : k === "depot" ? a.carry.length >= cap || !sacksFor(g, p, Number(goal.split(":")[2])) : k === "pick" ? a.carry.length >= cap || !b.ready || !roomFor(g, id) : k === "care" ? !seated(g, id) || b.food < 1 : k === "pen" ? !a.carry.includes(feed) || b.food > PEN.food - PEN.sack : !a.carry.includes(id) || g.shelf[id] >= SHELF.max; };
   if (!a.ride && (!a.goal || done(a.goal))) {
     const others = g.shops[p]!.staff.filter((o) => o !== a).map((o) => o.goal);
     // son étage d'abord ; rien à y faire : il aide ailleurs, sauf s'il porte déjà quelque chose d'ici
     a.goal = errand(g, a, cap, p, a.carry.length ? a.f : a.home, others) ?? errand(g, a, cap, p, undefined, others) ?? "";
   }
   if (!a.goal) { a.moving = false; return; }
-  if (walk(g, a, ...spotOf(a.goal), staffSpeed(g), dt)) { a.h = a.goal.startsWith("shelf") ? 0 : a.goal.startsWith("depot") ? -Math.PI / 2 : Math.PI; hands(g, a, p, cap, dt, a.goal); }
+  if (walk(g, a, ...spotOf(a.goal), staffSpeed(g), dt)) { a.h = a.goal.startsWith("shelf") || a.goal.startsWith("till") ? 0 : a.goal.startsWith("depot") ? -Math.PI / 2 : Math.PI; hands(g, a, p, cap, dt, a.goal); }
 }
 
 /** Après ce temps devant un rayon vide ou une table sans personne, le client renonce. */
-const PATIENCE = 45;
+const PATIENCE = 45, QUEUE = 75;
+const unline = (shop: Shop, c: Client) => { const q = shop.queues[c.desk]; if (q?.includes(c.id)) q.splice(q.indexOf(c.id), 1); c.desk = ""; };
+function line(g: Game, p: Place, c: Client) { const shop = g.shops[p]!; unline(shop, c); c.desk = pickDesk(g, p, c.f).id; (shop.queues[c.desk] ??= []).push(c.id); }
 function client(g: Game, p: Place, c: Client, dt: number) {
   const site = SITES[p], shop = g.shops[p]!, speed = 2.6;
+  if (c.state === "follow") {
+    // il suit la personne qui amène son animal, jusque dans la maison
+    const a = c.by!; c.wait += dt; c.t -= dt;
+    if (indoors(p, a)) { a.carry.splice(a.carry.indexOf(c.want[0]), 1); c.carry = [c.want[0]]; c.bill = priceOf(g, c.want[0]); c.want = []; c.by = null; c.wait = 0; c.state = "queue"; line(g, p, c); if (a === g.me) g.events.push({ k: "drop", x: a.x, z: a.z }); return; }
+    if (c.wait > 90) { a.carry.splice(a.carry.indexOf(c.want[0]), 1); g.pens[c.want[0]].ready++; c.by = null; c.missed++; c.state = "out"; rate(shop, c, p); return; }
+    if (c.t <= 0 && placeAt(g, a.x, a.z) === p && Math.hypot(a.x - c.x, a.z - c.z) > 1.7) { c.t = 0.4; c.dest = [a.x, a.z]; }
+    if (c.dest && Math.hypot(a.x - c.x, a.z - c.z) > 1.4) walk(g, c, c.dest[0], c.dest[1], 0, mySpeed(g), dt); else c.moving = false;
+    return;
+  }
+  if (c.state === "shop" && site.house && c.want.length) {
+    const s = SLOT[c.want[0]];
+    if (walk(g, c, s.x + ((c.id % 3) - 1.4) * 1.3, s.z + 3.3, 0, speed, dt)) { c.h = Math.PI; c.wait += dt; c.lost += dt; }
+    if (c.wait > PATIENCE + 20) { c.want = []; c.missed++; }
+    return;
+  }
   if (c.state === "shop") {
-    if (!c.want.length) { if (c.bill) { c.state = "queue"; shop.queue.push(c.id); } else c.state = "out"; return; }
+    if (!c.want.length) { if (c.bill) { c.state = "queue"; c.wait = 0; line(g, p, c); } else { c.state = "out"; rate(shop, c, p); } return; }
+    const waited = c.wait;
     if (p === "salon") {
       if (!c.at) { const id = c.want.find((w) => !g.pens[w].who); if (id) { c.at = id; g.pens[id].who = c.id; c.wait = 0; } }
-      if (!c.at) { if (walk(g, c, site.cash.x + (c.id % 6) * 1.4, 39, 0, speed, dt)) { c.h = 0; c.wait += dt; } if (c.wait > PATIENCE) { c.want.pop(); c.wait = 0; } return; }
+      if (!c.at) { if (walk(g, c, site.cash.x + (c.id % 6) * 1.4, 39, 0, speed, dt)) { c.h = 0; c.wait += dt; } c.lost += Math.max(0, c.wait - waited); if (c.wait > PATIENCE) { c.want.pop(); c.missed++; c.wait = 0; } return; }
       if (walk(g, c, SLOT[c.at].x, TABLE.z - 1.45, SLOT[c.at].f, speed, dt)) { c.h = 0; if (g.pens[c.at].t === 0) c.wait += dt; }
-      if (c.wait > PATIENCE) { c.want.splice(c.want.indexOf(c.at), 1); g.pens[c.at].who = 0; c.at = ""; c.wait = 0; }
+      c.lost += Math.max(0, c.wait - waited);
+      if (c.wait > PATIENCE) { c.want.splice(c.want.indexOf(c.at), 1); g.pens[c.at].who = 0; c.at = ""; c.wait = 0; c.missed++; }
       return;
     }
     const full = c.want.filter((s) => g.shelf[s] > 0), need = full.find((s) => SLOT[s].f === c.f) ?? full[0] ?? c.want.find((s) => SLOT[s].f === c.f) ?? c.want[0];
     if (walk(g, c, SLOT[need].x + ((c.id % 3) - 1) * 0.95, SHELF.z + 1.45, SLOT[need].f, speed, dt)) {
-      c.h = Math.PI; c.wait += dt; c.t -= dt;
+      c.h = Math.PI; c.wait += dt; c.lost += dt; c.t -= dt;
       if (c.t <= 0 && g.shelf[need] > 0) { g.shelf[need]--; c.want.splice(c.want.indexOf(need), 1); c.carry.push(need); c.bill += priceOf(g, need); c.t = 0.45; c.wait = 0; }
-      else if (c.wait > PATIENCE) { c.want.splice(c.want.indexOf(need), 1); c.wait = 0; }
+      else if (c.wait > PATIENCE) { c.want.splice(c.want.indexOf(need), 1); c.wait = 0; c.missed++; }
     }
   } else if (c.state === "queue") {
-    const i = shop.queue.indexOf(c.id);
-    if (walk(g, c, site.cash.x + i * 1.15, site.cash.z - 1.25, 0, speed, dt)) c.h = i ? -Math.PI / 2 : 0;
-  } else if (walk(g, c, site.door.x + (c.id % 2 ? -14 : 12), site.out + (p === "salon" ? 0 : 0.5 + (c.id % 3) * 0.8), 0, speed, dt)) shop.clients.splice(shop.clients.indexOf(c), 1);
+    const all = desks(g, p), d = all.find((x) => x.id === c.desk)!;
+    // plus personne à cette caisse et une autre est tenue : on y va
+    if (!kept(g, p, d) && all.some((x) => x !== d && kept(g, p, x))) return line(g, p, c);
+    const i = shop.queues[d.id].indexOf(c.id), row = Math.floor(i / site.row);
+    if (walk(g, c, d.x + (i % site.row) * 1.15, d.z - 1.25 - row * 1.1, d.f, speed, dt)) { c.h = i ? -Math.PI / 2 : 0; c.wait += dt; c.lost += dt; }
+    // trop d'attente : il repose tout et s'en va sans payer (jamais pendant les premiers pas)
+    if (c.wait > QUEUE && g.served >= 5) { unline(shop, c); for (const x of c.carry) if (SLOT[x].kind === "yard") g.pens[x].ready++; else if (g.shelf[x] < SHELF.max) g.shelf[x]++; c.carry = []; c.bill = 0; c.state = "out"; rate(shop, c, p); }
+  } else if (walk(g, c, ...site.ends[c.id % 2], 0, speed, dt)) shop.clients.splice(shop.clients.indexOf(c), 1);
 }
 /** Les tables du salon : le soin avance quand quelqu'un s'en occupe et qu'il reste du shampoing. */
 function care(g: Game, dt: number) {
@@ -336,32 +441,34 @@ function care(g: Game, dt: number) {
   }
 }
 
-const atTill = (g: Game, p: Place) => g.me.f === 0 && !g.me.ride && Math.abs(g.me.x - SITES[p].serve.x) < 1.7 && Math.abs(g.me.z - SITES[p].serve.z) < 1;
 function till(g: Game, p: Place, dt: number) {
-  const shop = g.shops[p]!, c = shop.clients.find((x) => x.id === shop.queue[0]);
-  if (!c || c.f || c.moving || Math.hypot(c.x - SITES[p].cash.x, c.z - SITES[p].cash.z + 1.25) > 0.2 || !(shop.staff.some((s) => s.kind === "caissier" && !s.moving) || atTill(g, p))) return;
-  shop.pay += dt;
-  if (shop.pay < 0.7 + Math.max(c.carry.length, c.clean) * 0.15) return;
-  shop.pay = 0; shop.queue.shift(); c.state = "out"; g.served++;
-  const v = Math.round(c.bill * (shop.mess.length >= 4 ? 0.8 : 1));
-  shop.coins += v; g.earned += v; g.rate += v * 0.5; g.events.push({ k: "sale", x: SITES[p].cash.x, z: SITES[p].cash.z, v });
+  const shop = g.shops[p]!;
+  for (const d of desks(g, p)) {
+    const q = shop.queues[d.id], c = q?.length ? shop.clients.find((x) => x.id === q[0]) : undefined;
+    if (!c || c.f !== d.f || c.moving || Math.hypot(c.x - d.x, c.z - d.z + 1.25) > 0.2 || !(shop.staff.some((s) => s.kind === "caissier" && s.home === d.f && s.desk === d.i && !s.moving && !s.ride) || byMe(g, d))) continue;
+    shop.pay[d.id] = (shop.pay[d.id] ?? 0) + dt;
+    if (shop.pay[d.id] < 0.7 + Math.max(c.carry.length, c.clean) * 0.15) continue;
+    shop.pay[d.id] = 0; q.shift(); c.state = "out"; g.served++;
+    const v = c.bill; rate(shop, c, p);
+    shop.coins += v; g.earned += v; g.rate += v * 0.5; g.events.push({ k: "sale", x: d.x, z: d.z, f: d.f, v });
+  }
 }
 
-export const maxClients = (g: Game, p: Place) => { const n = mySlots(g, p).length; return p === "salon" ? Math.min(14, 3 + n * 2) : Math.min(20, 2 + n * 2) + (has(g, key(p, "fontaine")) ? 4 : 0); };
+export const maxClients = (g: Game, p: Place) => { const n = mySlots(g, p).length; return p === "salon" ? Math.min(12, 2 + Math.round(n * 1.5)) : p === "elevage" ? 3 + n : Math.min(24, 2 + n * 2) + (has(g, key(p, "fontaine")) ? 4 : 0); };
 /** Ce qui arrive quand une zone est payée. */
 export function build(g: Game, id: string) {
   const p = PAD[id], fresh = p.kind === "place" ? SITES[p.place].first : p.kind === "slot" ? id : "";
   g.built = [...g.built, ...(p.kind === "place" ? [id, fresh] : [id])];
   delete g.paid[id];
-  if (p.kind === "place") g.shops[p.place] = { coins: 0, staff: [], clients: [], queue: [], mess: [], spawn: 2, pay: 0 };
-  if (fresh) { g.pens[fresh] = bay(SLOT[fresh]); if (SLOT[fresh].kind !== "care") g.shelf[fresh] = 0; }
+  if (p.kind === "place") g.shops[p.place] = { coins: 0, staff: [], clients: [], queues: {}, pay: {}, mess: [], spawn: 2, clean: NOTE, quick: NOTE };
+  if (fresh) { g.pens[fresh] = bay(SLOT[fresh]); if (shown(SLOT[fresh])) g.shelf[fresh] = 0; }
   hire(g, id);
   if (g.goto === id) g.goto = null;
   g.events.push({ k: "build", x: p.x, z: p.z, f: p.f });
 }
 function hire(g: Game, id: string) {
   const p = PAD[id];
-  if (p && (p.kind === "caissier" || p.kind === "soigneur" || p.kind === "menage")) g.shops[p.place]!.staff.push({ ...agent(p.x, p.z, p.f), kind: p.kind, goal: "", home: p.f });
+  if (p && (p.kind === "caissier" || p.kind === "soigneur" || p.kind === "menage")) g.shops[p.place]!.staff.push({ ...agent(p.x, p.z, p.f), kind: p.kind, goal: "", home: p.f, desk: p.kind === "caissier" && id.endsWith("2") ? 1 : 0 });
 }
 export function buyUp(g: Game, u: Up) {
   const c = upCost(u, g.up[u]);
@@ -374,20 +481,20 @@ function run(g: Game, p: Place, dt: number) {
   const site = SITES[p], shop = g.shops[p]!, me = g.me, mine = mySlots(g, p);
   shop.spawn -= dt;
   if (shop.spawn <= 0 && shop.clients.length < maxClients(g, p)) {
-    shop.spawn = (4.5 + rnd(g) * 3) / (1 + mine.length * 0.22 + (has(g, key(p, "fontaine")) ? 0.4 : 0));
-    const n = 1 + Math.floor(rnd(g) * Math.min(3, 1 + mine.length * 0.7)), id = ++g.count, want = Array.from({ length: n }, () => mine[Math.floor(rnd(g) * mine.length)].id);
-    shop.clients.push({ ...agent(site.door.x + (id % 2 ? -13 : 12), site.out), id, look: Math.floor(rnd(g) * 1000), want: p === "salon" ? [...new Set(want)] : want, state: "shop", wait: 0, bill: 0, pet: p === "salon" ? GUESTS[Math.floor(rnd(g) * GUESTS.length)] : "", clean: 0, at: "" });
+    shop.spawn = (4.5 + rnd(g) * 3) / (1 + mine.length * 0.22 + (has(g, key(p, "fontaine")) ? 0.4 : 0)) / crowd(shop) * (p === "elevage" ? 1.4 : 1);
+    const n = p === "elevage" ? 1 : 1 + Math.floor(rnd(g) * Math.min(3, 1 + mine.length * 0.7)), id = ++g.count, want = Array.from({ length: n }, () => mine[Math.floor(rnd(g) * mine.length)].id);
+    shop.clients.push({ ...agent(...site.ends[1 - (id % 2)]), id, look: Math.floor(rnd(g) * 1000), want: p === "salon" ? [...new Set(want)] : want, state: "shop", wait: 0, bill: 0, pet: p === "salon" ? GUESTS[Math.floor(rnd(g) * GUESTS.length)] : "", clean: 0, at: "", desk: "", by: null, lost: 0, missed: 0 });
   }
   for (const c of [...shop.clients]) client(g, p, c, dt);
   till(g, p, dt);
   // saletés : de temps en temps après un client, au rez-de-chaussée
-  if (g.served >= 6 && shop.mess.length < 6 && rnd(g) < dt * 0.02 * Math.min(4, shop.clients.length)) shop.mess.push({ id: ++g.count, x: site.x0 + 3 + rnd(g) * (roomEdge(g, p) - site.x0 - 5), z: (p === "salon" ? 39.4 : 2.9) + rnd(g) * 0.8, t: 0 });
+  if (g.served >= 6 && shop.mess.length < 6 && rnd(g) < dt * 0.02 * Math.min(4, shop.clients.length)) shop.mess.push({ id: ++g.count, x: site.x0 + 3 + rnd(g) * (roomEdge(g, p) - site.x0 - 5), z: (p === "salon" ? 39.4 : p === "elevage" ? 16.2 : 2.9) + rnd(g) * 0.8, t: 0 });
   const clean = (a: Agent) => { if (a.f === 0) for (const m of shop.mess) if (Math.hypot(m.x - a.x, m.z - a.z) < 1.1) { m.t += dt; if (m.t > 0.45) { shop.mess.splice(shop.mess.indexOf(m), 1); if (a === me) { const v = 2 + mine.length * 2; g.money += v; g.events.push({ k: "clean", x: m.x, z: m.z, v }); } } return; } };
   clean(me);
   for (const s of shop.staff) {
-    if (s.kind === "caissier") { if (walk(g, s, site.serve.x, site.serve.z, 0, 3, dt)) s.h = Math.PI; }
+    if (s.kind === "caissier") { const x = s.desk ? site.cash2 : site.cash.x; if (walk(g, s, x, site.cash.z + 1.4, s.home, 3, dt)) s.h = Math.PI; }
     else if (s.kind === "soigneur") keeper(g, p, s, dt);
-    else { const m = shop.mess[0]; if (walk(g, s, m?.x ?? site.cash.x + 10, m?.z ?? site.cash.z + 0.8, 0, staffSpeed(g), dt)) s.h = Math.PI; clean(s); }
+    else { const m = shop.mess[0]; if (walk(g, s, m?.x ?? (p === "salon" ? 9.5 : p === "elevage" ? 57 : site.cash.x + 15), m?.z ?? (p === "salon" ? 45.6 : p === "elevage" ? 15 : 7), 0, staffSpeed(g), dt)) s.h = Math.PI; clean(s); }
   }
   if (shop.coins > 0 && me.f === 0 && Math.hypot(me.x - site.coins.x, me.z - site.coins.z) < 1.5) { g.money += shop.coins; g.events.push({ k: "coin", x: site.coins.x, z: site.coins.z, v: shop.coins }); shop.coins = 0; }
 }
@@ -405,7 +512,7 @@ export function step(g: Game, dt: number, move: { x: number; z: number }) {
     climb(g, move);
   }
   // enclos et livraisons
-  for (const s of mySlots(g)) { const b = g.pens[s.id]; if (s.kind !== "care" && b.ready < PEN.ready && (s.kind === "goods" || b.food >= 1)) { b.t += dt * (1 + g.up.pen * 0.3); if (b.t >= s.time) { b.t = 0; b.ready++; if (s.kind === "pen") b.food--; } } }
+  for (const s of mySlots(g)) { const b = g.pens[s.id]; if (s.kind !== "care" && b.ready < (s.kind === "yard" ? YARD.ready : PEN.ready) && (s.kind === "goods" || b.food >= 1)) { b.t += dt * (1 + g.up.pen * 0.3); if (b.t >= s.time) { b.t = 0; b.ready++; if (s.kind !== "goods") b.food--; } } }
   if (g.shops.salon) care(g, dt);
   for (const p of myPlaces(g)) run(g, p, dt);
   if (!me.moving && !me.ride) for (const p of openPads(g)) if (p.f === me.f && Math.hypot(me.x - p.x, me.z - p.z) < 1.15 && g.money > 0) {
@@ -424,41 +531,53 @@ export function hint(g: Game): { x: number; z: number; text: [string, string] } 
   if (g.back.lock) return { x: me.x, z: me.z, text: ["C'est reposé ! Éloigne-toi avant d'en reprendre", "Put back! Step away before taking more"] };
   const here = placeAt(g, me.x, me.z);
   const to = (x: number, z: number, f: number, text: [string, string]) => { const w = access(g, me, me.f && placeAt(g, x, z) !== here ? 0 : placeAt(g, x, z) === here ? f : 0); return { x: w?.x ?? x, z: w?.z ?? z, text }; };
+  if (here && !me.moving && !me.carry.length) {
+    if (reach(me, SITES[here].depot) && !sacksFor(g, here, me.f)) return { x: me.x, z: me.z, text: here === "salon" ? ["Il y a déjà assez de shampoing partout", "There is already enough shampoo everywhere"] : ["Les gamelles sont déjà bien remplies", "The bowls are already full enough"] };
+    const full = mySlots(g, here, me.f).find((s) => shown(s) && g.pens[s.id].ready > 0 && reach(me, penBox(s.id)) && !roomFor(g, s.id));
+    if (full) return { x: me.x, z: me.z, text: ["Plus de place dans la vitrine pour l'instant", "No room left on display for now"] };
+  }
   if (g.goto) { const { door, name } = SITES[g.goto]; return to(door.x, door.z, 0, [`Suis la flèche : ${name[0]}`, `Follow the arrow: ${name[1]}`]); }
-  const rich = openPads(g).filter((p) => g.money + 0.01 >= padCost(g, p) - (g.paid[p.id] ?? 0)), pad = rich.find((p) => p.place === here && p.f === me.f) ?? rich.find((p) => p.place === here) ?? rich[0];
-  if (pad) return to(pad.x, pad.z, pad.f, pad.kind === "place" ? [`Tu peux ouvrir : ${pad.name[0]} !`, `You can open: ${pad.name[1]}!`] : [`Tu peux débloquer : ${pad.name[0]} !`, `You can unlock: ${pad.name[1]}!`]);
+  const rich = openPads(g).sort((a, b) => Number(a.kind === "place") - Number(b.kind === "place")).filter((p) => g.money + 0.01 >= padCost(g, p) - (g.paid[p.id] ?? 0)), pad = rich.find((p) => p.place === here && p.f === me.f) ?? rich.find((p) => p.place === here) ?? rich[0];
+  const shaky = myPlaces(g).find((p) => missing(g, p).length);
+  if (pad) return to(pad.x, pad.z, pad.f, pad.kind === "place" ? (shaky ? [`Attention : ${SITES[shaky].name[0]} ne tourne pas encore sans toi`, `Careful: ${SITES[shaky].name[1]} can't run without you yet`] : [`Tu peux ouvrir : ${pad.name[0]} !`, `You can open: ${pad.name[1]}!`]) : [`Tu peux débloquer : ${pad.name[0]} !`, `You can unlock: ${pad.name[1]}!`]);
   if (g.served >= 5 || !here) return null;
   const shop = g.shops[here]!, site = SITES[here];
   if (shop.coins >= 10) return to(site.coins.x, site.coins.z, 0, ["Ramasse les pièces !", "Pick up the coins!"]);
-  const c = shop.clients.find((x) => x.id === shop.queue[0]);
-  if (c && !c.moving && !has(g, key(here, "caissier"))) return to(site.serve.x, site.serve.z, 0, ["Encaisse les clients derrière la caisse", "Serve customers behind the till"]);
+  const c = shop.clients.find((x) => x.id === shop.queues["0:0"]?.[0]);
+  if (c && !c.moving && !has(g, key(here, "caissier"))) return to(site.cash.x, site.cash.z + 1.4, 0, ["Encaisse les clients derrière la caisse", "Serve customers behind the till"]);
   const goal = errand(g, { ...me, carry: [...me.carry] }, myCap(g), here);
   if (!goal) return null;
   const [k, id] = goal.split(":"), name = SLOT[id]?.name, wash = here === "salon";
-  return to(...spotOf(goal), k === "care" ? ["Reste près de la table pour t'occuper de l'animal", "Stay by the table to look after the pet"] : k === "depot" ? (wash ? ["Prends du shampoing à la réserve", "Take shampoo from the store room"] : ["Prends des croquettes à la réserve", "Take pet food from the store room"]) : k === "pen" ? (wash ? ["Remplis la table de shampoing", "Refill the table with shampoo"] : ["Remplis la gamelle de l'enclos", "Fill the pen's bowl"]) : k === "pick" ? [`Va chercher : ${name[0].toLowerCase()}`, `Go and get: ${name[1].toLowerCase()}`] : ["Range-les dans la vitrine", "Put them on display"]);
+  return to(...spotOf(goal), k === "sell" ? [`Un client attend. Va chercher : ${name[0].toLowerCase()}`, `A customer is waiting. Go and get: ${name[1].toLowerCase()}`] : k === "till" ? ["Amène l'animal à la caisse, dans la maison", "Bring the pet to the till, in the house"] : k === "care" ? ["Reste près de la table pour t'occuper de l'animal", "Stay by the table to look after the pet"] : k === "depot" ? (wash ? ["Prends du shampoing à la réserve", "Take shampoo from the store room"] : ["Prends des croquettes à la réserve", "Take pet food from the store room"]) : k === "pen" ? (wash ? ["Remplis la table de shampoing", "Refill the table with shampoo"] : ["Remplis la gamelle de l'enclos", "Fill the pen's bowl"]) : k === "pick" ? [`Va chercher : ${name[0].toLowerCase()}`, `Go and get: ${name[1].toLowerCase()}`] : ["Range-les dans la vitrine", "Put them on display"]);
 }
 
 /* --- sauvegarde --- */
 
-export type Save = { v: 2; at: number; money: number; /** dans l'ordre des achats */ built: string[]; paid: Record<string, number>; up: Record<Up, number>; pens: Record<string, [number, number]>; shelf: Record<string, number>; served: number; time: number; earned: number; rate: number; here: Place };
+export type Save = { v: 3; at: number; money: number; /** dans l'ordre des achats */ built: string[]; paid: Record<string, number>; up: Record<Up, number>; pens: Record<string, [number, number]>; shelf: Record<string, number>; served: number; time: number; earned: number; rate: number; here: Place; /** propreté et rapidité de chaque lieu */ notes: Partial<Record<Place, [number, number]>> };
 /** Part des zones débloquées ; le premier lieu, offert, ne compte pas. */
 export const progress = (built: string[]) => Math.max(0, Math.round(((built.filter((id) => PAD[id]).length - 1) / (PADS.length - 1)) * 100));
 export function toSave(g: Game, at = Date.now()): Save {
   const coins = myPlaces(g).reduce((n, p) => n + g.shops[p]!.coins, 0);
-  return { v: 2, at, money: Math.floor(g.money + coins), built: g.built, paid: g.paid, up: g.up, pens: Object.fromEntries(mySlots(g).map((s) => [s.id, [g.pens[s.id].food, g.pens[s.id].ready]])), shelf: g.shelf, served: g.served, time: Math.round(g.time), earned: Math.round(g.earned), rate: Math.round(g.rate), here: placeAt(g, g.me.x, g.me.z) ?? myPlaces(g)[0] };
+  return { v: 3, at, money: Math.floor(g.money + coins), built: g.built, paid: g.paid, up: g.up, pens: Object.fromEntries(mySlots(g).map((s) => [s.id, [g.pens[s.id].food, g.pens[s.id].ready]])), shelf: g.shelf, served: g.served, time: Math.round(g.time), earned: Math.round(g.earned), rate: Math.round(g.rate), here: placeAt(g, g.me.x, g.me.z) ?? myPlaces(g)[0], notes: Object.fromEntries(myPlaces(g).map((p) => [p, [Math.round(g.shops[p]!.clean * 100) / 100, Math.round(g.shops[p]!.quick * 100) / 100]])) };
 }
 /** Avant les étages et les trois lieux (v1) : chaque achat devient son équivalent ; chats et chiens déménagent à l'élevage, ouvert d'office. */
-const OLD: Record<string, string[]> = { hamster: ["nourriture"], caissier: ["a.caissier"], poisson: ["rouge"], soigneur: ["a.soigneur"], agrandir: ["a.agrandir"], menage: ["a.menage"], perroquet: ["cochon"], soigneur2: ["accessoire"], chat: ["elevage", "tigre"], fontaine: ["belier"], chien: ["husky", "e.caissier", "e.soigneur"], soigneur3: ["a.etage1", "canari", "a.soigneur2"] };
+const OLD: Record<string, string[]> = { hamster: ["nourriture"], caissier: ["a.caissier"], poisson: ["rouge"], soigneur: ["a.soigneur"], agrandir: ["a.agrandir"], menage: ["a.menage"], perroquet: ["cochon"], soigneur2: ["accessoire"], chat: ["elevage", "tigre"], fontaine: ["belier"], chien: ["husky", "e.caissier", "e.soigneur"], soigneur3: ["a.etage1", "canari", "a.1soigneur"] };
 function upgrade(r: Record<string, unknown>) {
   const built = Array.isArray(r.built) ? r.built : [], paid = Object.values((r.paid ?? {}) as Record<string, unknown>).reduce((n: number, v) => n + num(v, 2e4), 0);
   return { ...r, built: ["animalerie", ...Object.keys(OLD).flatMap((id) => (built.includes(id) ? OLD[id] : []))], paid: {}, money: num(r.money, 1e9) + paid, pens: {}, shelf: {}, here: "animalerie" };
+}
+/** Avant les deux caisses et les deux soigneurs par étage (v2) : chaque employé garde son étage. */
+const MOVED: Record<string, string[]> = { "a.soigneur2": ["a.1soigneur"], "a.soigneur3": ["a.2soigneur"], "s.soigneur2": ["s.1soigneur"], "s.soigneur3": ["s.2soigneur"], "e.soigneur3": ["e.caisse2", "e.caissier2"] };
+function settle(r: Record<string, unknown>) {
+  const paid = { ...(r.paid as object) } as Record<string, unknown>; let back = 0; for (const id of Object.keys(MOVED)) { back += num(paid[id], 2e5); delete paid[id]; }
+  return { ...r, paid, money: num(r.money, 1e9) + back, built: (r.built as unknown[]).flatMap((id) => (typeof id === "string" && Object.hasOwn(MOVED, id) ? MOVED[id] : [id])) };
 }
 const num = (v: unknown, max: number) => (typeof v === "number" && Number.isFinite(v) ? Math.max(0, Math.min(max, v)) : 0);
 /** Remet d'aplomb une sauvegarde reçue (navigateur ou stockage) ; null si ce n'en est pas une. */
 export function cleanSave(raw: unknown): Save | null {
   const o = raw as Record<string, unknown> | null;
-  if (!o || typeof o !== "object" || (o.v !== 1 && o.v !== 2) || !Array.isArray(o.built)) return null;
-  const r = (o.v === 1 ? upgrade(o) : o) as Partial<Save> & { built: unknown[] }, wish = r.built.filter((x): x is string => typeof x === "string" && Object.hasOwn(PAD, x)), start = wish.find(isPlace);
+  if (!o || typeof o !== "object" || (o.v !== 1 && o.v !== 2 && o.v !== 3) || !Array.isArray(o.built)) return null;
+  const r = (o.v === 1 ? upgrade(o) : o.v === 2 ? settle(o) : o) as Partial<Save> & { built: unknown[] }, wish = r.built.filter((x): x is string => typeof x === "string" && Object.hasOwn(PAD, x)), start = wish.find(isPlace);
   if (!start) return null;
   // une zone ne compte que si celles d'avant sont là
   const built: string[] = [start, SITES[start].first];
@@ -466,8 +585,10 @@ export function cleanSave(raw: unknown): Save | null {
   const paid: Save["paid"] = {}, up = {} as Save["up"], pens: Save["pens"] = {}, shelf: Save["shelf"] = {};
   for (const p of PADS) if (!built.includes(p.id)) { const v = num(r.paid?.[p.id], costIn(built, p) - 1); if (v) paid[p.id] = v; }
   for (const u of Object.keys(UPS) as Up[]) up[u] = Math.floor(num(r.up?.[u], UP_MAX));
-  for (const s of SLOTS) if (built.includes(s.id)) { const q = r.pens?.[s.id], b = bay(s); pens[s.id] = Array.isArray(q) ? [Math.floor(num(q[0], PEN.food)), Math.floor(num(q[1], PEN.ready + 3 + UP_MAX))] : [b.food, b.ready]; if (s.kind !== "care") shelf[s.id] = Math.floor(num(r.shelf?.[s.id], SHELF.max)); }
-  return { v: 2, at: num(r.at, 1e14), money: Math.floor(num(r.money, 1e9)), built, paid, up, pens, shelf, served: Math.floor(num(r.served, 1e7)), time: num(r.time, 1e8), earned: num(r.earned, 1e10), rate: num(r.rate, 1e5), here: myPlaces({ built }).find((p) => p === r.here) ?? start };
+  for (const s of SLOTS) if (built.includes(s.id)) { const q = r.pens?.[s.id], b = bay(s); pens[s.id] = Array.isArray(q) ? [Math.floor(num(q[0], PEN.food)), Math.floor(num(q[1], PEN.ready + 3 + UP_MAX))] : [b.food, b.ready]; if (shown(s)) shelf[s.id] = Math.floor(num(r.shelf?.[s.id], SHELF.max)); }
+  const notes: Save["notes"] = {};
+  for (const p of myPlaces({ built })) { const q = r.notes?.[p]; notes[p] = Array.isArray(q) ? [Math.max(LOW, num(q[0], 1)), Math.max(LOW, num(q[1], 1))] : [NOTE, NOTE]; }
+  return { v: 3, at: num(r.at, 1e14), money: Math.floor(num(r.money, 1e9)), built, paid, up, pens, shelf, served: Math.floor(num(r.served, 1e7)), time: num(r.time, 1e8), earned: num(r.earned, 1e10), rate: num(r.rate, 1e5), here: myPlaces({ built }).find((p) => p === r.here) ?? start, notes };
 }
 /** Prix complet du prochain achat : la zone la moins chère à débloquer, sinon l'amélioration la moins chère (0 : tout est acheté). */
 export function nextPrice(s: { built: string[]; up: Record<Up, number> }) {
@@ -482,8 +603,9 @@ export function awayGain(s: Save, now = Date.now()) {
 export function fromSave(s: Save): Game {
   const g = NOBODY(); g.seed = Math.floor(Math.random() * 1e9);
   for (const id of s.built) if (PAD[id]) build(g, id);
-  for (const x of mySlots(g)) { const [food, ready] = s.pens[x.id] ?? [4, 2]; g.pens[x.id] = { food, ready, t: 0, who: 0 }; if (x.kind !== "care") g.shelf[x.id] = s.shelf[x.id] ?? 0; }
+  for (const x of mySlots(g)) { const [food, ready] = s.pens[x.id] ?? [4, 2]; g.pens[x.id] = { food, ready, t: 0, who: 0 }; if (shown(x)) g.shelf[x.id] = s.shelf[x.id] ?? 0; }
   Object.assign(g, { money: s.money, paid: { ...s.paid }, up: { ...s.up }, served: s.served, time: s.time, earned: s.earned, rate: s.rate, events: [] });
+  for (const p of myPlaces(g)) [g.shops[p]!.clean, g.shops[p]!.quick] = s.notes[p] ?? [NOTE, NOTE];
   stand(g, s.here);
   return g;
 }

@@ -1,6 +1,6 @@
 /** Joueur automatique de Ma petite animalerie, pour les essais. */
 import assert from "node:assert/strict";
-import { access, buyUp, errand, has, myCap, myPlaces, mySpeed, newGame, openPads, padCost, placeAt, progress, SITES, spotOf, step, takeLift, UP_MAX, upCost, UPS, walk, type Agent, type Game, type Place, type Up } from "../lib/animalerie/game.ts";
+import { access, buyUp, desks, errand, has, myCap, myPlaces, mySpeed, newGame, openPads, padCost, placeAt, progress, SITES, spotOf, step, takeLift, UP_MAX, upCost, UPS, walk, type Agent, type Game, type Place, type Up } from "../lib/animalerie/game.ts";
 
 const STILL = { x: 0, z: 0 };
 /** Un joueur correct : il encaisse, ramasse, débloque, améliore, approvisionne, et passe d'un lieu à l'autre. */
@@ -13,9 +13,9 @@ export function player(g: Game) {
     const pad = pads.find((p) => g.money >= padCost(g, p) - (g.paid[p.id] ?? 0));
     if (pad) return [pad.x, pad.z, pad.f];
     for (const p of order) {
-      const s = SITES[p], shop = g.shops[p]!, c = shop.queue.length;
+      const s = SITES[p], shop = g.shops[p]!, c = shop.queues["0:0"]?.length ?? 0, d = desks(g, p)[0];
       if (shop.coins > (p === here ? 25 + g.earned * 0.004 : 25 + cheap * 0.15)) return [s.coins.x + 0.6, s.coins.z, 0];
-      if (!has(g, s.key + ".caissier") && c > (g.me.carry.length ? 1 : 0)) return [s.serve.x, s.serve.z, 0];
+      if (!has(g, s.key + ".caissier") && c > (g.me.carry.length ? 1 : 0)) return [d.serve[0], d.serve[1], 0];
       const goal = p === here || !has(g, s.key + ".soigneur") ? errand(g, g.me, myCap(g), p, g.me.carry.length ? g.me.f : undefined) : null;
       if (goal) return spotOf(goal);
     }

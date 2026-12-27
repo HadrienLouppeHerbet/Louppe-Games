@@ -50,7 +50,7 @@
 /* lieux ouverts et ascenseur */
 .an-places{position:absolute;left:14px;top:98px;display:grid;gap:5px;justify-items:start}
 .an-places button{display:flex;align-items:center;gap:7px;height:36px;padding:0 13px 0 9px;border:2px solid transparent;border-radius:99px;background:#0b1a38d0;color:#fff;font:inherit;font-size:.95rem;font-variant-numeric:tabular-nums;cursor:pointer}
-.an-places button.here{border-color:#ffffffb0;cursor:default}.an-places button.goto{border-color:#ff7a4d}
+.an-places button.here{border-color:#ffffffb0}.an-places em{font-style:normal;color:#ffe45e}.an-places button.goto{border-color:#ff7a4d}
 .an-places i{width:15px;height:15px;border-radius:50%;background:#ffcf2e;border:2px solid #c98508}
 .an-lift{position:absolute;right:14px;top:50%;transform:translateY(-50%);display:grid;gap:8px;padding:12px;border-radius:20px;background:#5d6b80f2;border:4px solid #ffd23b}
 .an-lift button{display:flex;align-items:center;gap:10px;min-height:52px;padding:0 16px 0 8px;border:0;border-radius:14px;background:#fff;color:#1c3357;font:inherit;cursor:pointer}
@@ -58,3 +58,7 @@
 @media (max-width:760px){.an-choices{grid-template-columns:1fr}.an-choice{grid-template-columns:132px 1fr;padding:0;column-gap:0}.an-choice .pic{grid-row:1/3;aspect-ratio:auto}.an-choice b{padding-top:12px}.an-choice small{padding-bottom:14px}.an-places .nm{display:none}}
 @media (max-height:430px){.an-places{grid-auto-flow:column;top:96px}.an-places .nm{display:none}.an-lift button{min-height:42px}}
 @media (prefers-reduced-motion:reduce){.an-choice{transition:none}}
+/* notoriété d'un lieu */
+.an-stars{position:relative;justify-self:center;font-size:2.6rem;line-height:1;letter-spacing:4px;color:#ffffff33}.an-stars em{position:absolute;inset:0 auto 0 0;overflow:hidden;white-space:nowrap;font-style:normal;color:#ffd23b}
+.an-note{display:grid;grid-template-columns:auto 1fr;gap:8px 12px;align-items:center;text-align:left}.an-note b{height:12px;border-radius:9px;background:#ffffff24;overflow:hidden}.an-note i{display:block;height:100%;background:#6bcb77}
+.an-solo{padding:10px 14px;border-radius:14px;background:#ff8a3d2e}.an-solo.ok{background:#3fbf7436}

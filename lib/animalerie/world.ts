@@ -1,7 +1,8 @@
 /**
  * Ma petite animalerie : la rue et ce qu'on y trouve (lieux, étages, variétés, prix). Que des données, sans règle ni affichage.
  * Repère : x vers la droite, z vers le bas de l'écran, en mètres ; `f` : étage (0 : rez-de-chaussée).
- * La route passe entre z = 18 et z = 27 : l'animalerie et l'élevage sont au-dessus, le salon de toilettage en face.
+ * La rue passe entre z = 18 et z = 27 : l'animalerie au-dessus, le salon de toilettage en face. Elle débouche en T sur une
+ * autre route (x = 31 à 39) ; l'élevage est de l'autre côté, face au carrefour : un jardin avec ses box, et une maison pour la caisse.
  */
 export const PLACES = ["animalerie", "salon", "elevage"] as const;
 export type Place = (typeof PLACES)[number];
@@ -10,32 +11,30 @@ export type Box = { x: number; z: number; w: number; d: number };
 export type Site = {
   key: string; name: Text; icon: string; pitch: Text; first: string; feed: Feed;
   /** murs : gauche, droite (avant et après agrandissement), fond, devant */ x0: number; edge: [number, number]; n: number; s: number;
-  door: { x: number; z: number }; /** trottoir devant la porte */ out: number;
-  cash: Box; serve: { x: number; z: number }; coins: { x: number; z: number }; depot: Box; fountain: { x: number; z: number }; stairs?: number; lift?: number;
+  door: { x: number; z: number }; /** d'où arrivent et où repartent les clients */ ends: [[number, number], [number, number]]; /** maison dans un jardin (sinon : tout est dans le bâtiment), avec l'entrée au milieu du mur de devant */ house?: Box;
+  cash: Box; /** x de la 2e caisse */ cash2: number; /** clients par rangée dans la file */ row: number; coins: { x: number; z: number }; depot: Box; fountain: { x: number; z: number }; stairs?: number; lift?: number;
 };
 export type Feed = "food" | "savon";
 export const FEEDS: readonly string[] = ["food", "savon"];
-const at = (x: number, z: number) => ({ cash: { x, z, w: 2.6, d: 1.1 }, serve: { x, z: z + 1.4 }, coins: { x: x - 2.9, z: z - 0.4 } });
-/** L'élevage a le même plan que l'animalerie, plus bas dans la rue. */
-const FAR = 44;
+const at = (x: number, z: number, cash2: number, row: number) => ({ cash: { x, z, w: 2.6, d: 1.1 }, cash2, row, coins: { x: x - 2.9, z: z - 0.4 } });
 export const SITES: Record<Place, Site> = {
-  animalerie: { key: "a", name: ["Animalerie", "Pet shop"], icon: "🐰", pitch: ["Lapins, cochons d'Inde, oiseaux, poissons, nourriture et accessoires. Trois étages à construire.", "Rabbits, guinea pigs, birds, fish, food and accessories. Three floors to build."], first: "nain", feed: "food", x0: -10, edge: [12, 28], n: -9, s: 9, door: { x: 7, z: 9 }, out: 14.5, ...at(-5, 6), depot: { x: -8.6, z: -2.2, w: 1.8, d: 2.2 }, fountain: { x: 19.5, z: 5.6 }, stairs: 7.5, lift: 10.5 },
-  salon: { key: "s", name: ["Salon de toilettage", "Grooming salon"], icon: "🛁", pitch: ["Les clients amènent leur animal tout sale : lave, brosse et coupe. Trois étages à construire.", "Customers bring in a dirty pet: wash, brush and trim. Three floors to build."], first: "bain", feed: "savon", x0: -3, edge: [17.5, 17.5], n: 31, s: 47, door: { x: 7, z: 31 }, out: 28.6, ...at(2, 36), depot: { x: -1.6, z: 40, w: 1.8, d: 2.2 }, fountain: { x: 0, z: 0 }, stairs: 12, lift: 15 },
-  elevage: { key: "e", name: ["Élevage", "Breeding farm"], icon: "🐶", pitch: ["Chiots et chatons de race, dans une ferme à agrandir. Le seul endroit où l'on trouve des chiens et des chats.", "Pedigree puppies and kittens on a farm you can expand. The only place with dogs and cats."], first: "golden", feed: "food", x0: FAR - 10, edge: [FAR + 12, FAR + 28], n: -9, s: 9, door: { x: FAR + 7, z: 9 }, out: 14.5, ...at(FAR - 5, 6), depot: { x: FAR - 8.6, z: -2.2, w: 1.8, d: 2.2 }, fountain: { x: FAR + 19.5, z: 5.6 } },
+  animalerie: { key: "a", name: ["Animalerie", "Pet shop"], icon: "🐰", pitch: ["Lapins, cochons d'Inde, oiseaux, poissons, nourriture et accessoires. Trois étages à construire.", "Rabbits, guinea pigs, birds, fish, food and accessories. Three floors to build."], first: "nain", feed: "food", x0: -10, edge: [12, 28], n: -9, s: 9, door: { x: 7, z: 9 }, ends: [[-6, 14.5], [19, 14.5]], ...at(-5, 6, 3, 5), depot: { x: -8.6, z: -2.2, w: 1.8, d: 2.2 }, fountain: { x: 19.5, z: 5.6 }, stairs: 7.5, lift: 10.5 },
+  salon: { key: "s", name: ["Salon de toilettage", "Grooming salon"], icon: "🛁", pitch: ["Les clients amènent leur animal tout sale : lave, brosse et coupe. Trois étages à construire.", "Customers bring in a dirty pet: wash, brush and trim. Three floors to build."], first: "bain", feed: "savon", x0: -3, edge: [17.5, 17.5], n: 31, s: 47, door: { x: 7, z: 31 }, ends: [[-6, 28.6], [19, 28.6]], ...at(2, 36, 7.9, 3), depot: { x: -1.6, z: 40, w: 1.8, d: 2.2 }, fountain: { x: 0, z: 0 }, stairs: 12, lift: 15 },
+  elevage: { key: "e", name: ["Élevage", "Breeding farm"], icon: "🐶", pitch: ["Chiots et chatons de race, dans un grand jardin. Le client attend devant le box, tu amènes son animal à la caisse. C'est plus lent, mais chaque vente rapporte beaucoup.", "Pedigree puppies and kittens in a big garden. The customer waits at the pen, you bring the pet to the till. It is slower, but each sale earns a lot."], first: "golden", feed: "food", x0: 43, edge: [60, 77], n: 2, s: 37, door: { x: 43, z: 15 }, ends: [[41, -5], [41, 35]], house: { x: 51.5, z: 6.5, w: 13, d: 9 }, ...at(50, 6.6, 55, 2), depot: { x: 46.6, z: 4.4, w: 1.8, d: 2.2 }, fountain: { x: 67.5, z: 9 } },
 };
-/** Bords de la rue : trottoirs et passage piéton (la seule façon de traverser). */
-export const STREET = { left: -11.5, right: 72.5, north: 17.5, south: 27, crossing: 7, half: 1.9, lots: 27 };
+/** Bords de la rue : trottoirs et passages piétons (`crossing` : x de celui de la rue ; `gate` : z de celui qui mène à l'élevage). */
+export const STREET = { left: -11.5, right: 31, north: 17.5, south: 27, crossing: 7, half: 1.9, far: 39, gate: 15, top: -7.5, bottom: 37.5 };
 
 /** Mesures communes : enclos et vitrines (animalerie, élevage), tables de soin (salon). */
-export const PEN = { z: -6.4, w: 4, d: 3, ready: 6, food: 12, sack: 4 }, SHELF = { z: 1, w: 3, d: 1.5, max: 8 }, TABLE = { z: 43, w: 3, d: 1.5 };
+export const PEN = { z: -6.4, w: 4, d: 3, ready: 6, food: 12, sack: 4 }, SHELF = { z: 1, w: 3, d: 1.5, max: 8 }, TABLE = { z: 43, w: 3, d: 1.5 }, YARD = { w: 5, d: 3.5, ready: 4 };
 
 /**
  * Un emplacement qui rapporte. `pen` : enclos à nourrir, puis vitrine ; `goods` : cartons livrés tout seuls, puis rayon ;
- * `care` : table où l'on soigne l'animal d'un client.
+ * `care` : table où l'on soigne l'animal d'un client ; `yard` : box du jardin, à nourrir ; le client attend devant et on amène l'animal à la caisse.
  */
-export type Slot = { id: string; place: Place; kind: "pen" | "goods" | "care"; f: number; x: number; price: number; time: number; name: Text; family: string };
+export type Slot = { id: string; place: Place; kind: "pen" | "goods" | "care" | "yard"; f: number; x: number; z: number; price: number; time: number; name: Text; family: string };
 const A = [-6, -1, 4, 14.5, 19.5, 24.5], S = [0, 5, 10];
-const slot = (place: Place, kind: Slot["kind"], id: string, f: number, x: number, price: number, time: number, fr: string, en: string, family = id): Slot => ({ id, place, kind, f, x, price, time, name: [fr, en], family });
+const slot = (place: Place, kind: Slot["kind"], id: string, f: number, x: number, price: number, time: number, fr: string, en: string, family = id): Slot => ({ id, place, kind, f, x, z: kind === "care" ? TABLE.z : PEN.z, price, time, name: [fr, en], family });
 export const SLOTS: Slot[] = [
   slot("animalerie", "pen", "nain", 0, A[0], 5, 2.6, "Lapins nains", "Dwarf rabbits", "lapin"),
   slot("animalerie", "goods", "nourriture", 0, A[1], 8, 2, "Nourriture", "Pet food"),
@@ -58,36 +57,44 @@ export const SLOTS: Slot[] = [
   slot("salon", "care", "griffes", 1, S[1], 64, 2.6, "Griffes", "Nail care"),
   slot("salon", "care", "noeud", 2, S[0], 95, 2.8, "Nœuds et parfum", "Bows and scent"),
   slot("salon", "care", "photo", 2, S[1], 130, 3, "Studio photo", "Photo studio"),
-  slot("elevage", "pen", "golden", 0, FAR + A[0], 5, 2.6, "Golden retrievers", "Golden retrievers", "chien"),
-  slot("elevage", "pen", "tigre", 0, FAR + A[1], 9, 3, "Chats tigrés", "Tabby cats", "chat"),
-  slot("elevage", "pen", "husky", 0, FAR + A[2], 15, 3.4, "Huskys", "Huskies", "chien"),
-  slot("elevage", "pen", "siamois", 0, FAR + A[3], 30, 3.8, "Siamois", "Siamese cats", "chat"),
-  slot("elevage", "pen", "teckel", 0, FAR + A[4], 50, 4.2, "Teckels", "Dachshunds", "chien"),
-  slot("elevage", "pen", "persan", 0, FAR + A[5], 82, 4.6, "Persans", "Persian cats", "chat"),
+  ...([["golden", 47.5, 22, 20, 6, "Golden retrievers", "Golden retrievers", "chien"], ["tigre", 55, 22, 34, 6.5, "Chats tigrés", "Tabby cats", "chat"], ["husky", 47.5, 31, 56, 7, "Huskys", "Huskies", "chien"], ["siamois", 64, 22, 130, 7.5, "Siamois", "Siamese cats", "chat"], ["teckel", 71.5, 22, 220, 8, "Teckels", "Dachshunds", "chien"], ["persan", 64, 31, 360, 9, "Persans", "Persian cats", "chat"]] as const)
+    .map(([id, x, z, price, time, fr, en, family]): Slot => ({ ...slot("elevage", "yard", id, 0, x, price, time, fr, en, family), z })),
 ];
 export const SLOT: Record<string, Slot> = Object.fromEntries(SLOTS.map((s) => [s.id, s]));
 /** Animaux que les clients amènent au salon. */
 export const GUESTS = ["golden", "husky", "teckel", "tigre", "siamois", "persan", "nain", "angora"];
 
 /** Zones à débloquer : on se place dessus et l'argent s'écoule. `cost` : prix de base, multiplié selon l'ordre d'ouverture du lieu. */
-export type Pad = { id: string; place: Place; kind: "place" | "slot" | "caissier" | "soigneur" | "menage" | "agrandir" | "fontaine" | "etage" | "ascenseur"; cost: number; after: string[]; x: number; z: number; f: number; name: Text };
-const open = (place: Place): Pad => { const { door, out, name } = SITES[place]; return { id: place, place, kind: "place", cost: 0, after: [], x: door.x + (place === "salon" ? 0 : 3.5), z: place === "salon" ? 29 : out - 1.7, f: 0, name }; };
-const sell = (id: string, cost: number, ...after: string[]): Pad => { const s = SLOT[id]; return { id, place: s.place, kind: "slot", cost, after, x: s.x, z: s.kind === "care" ? 40.8 : -3, f: s.f, name: s.name }; };
-const crew = (place: Place, id: string, cost: number, x: number, z: number, f: number, fr: string, en: string, ...after: string[]): Pad => ({ id: `${SITES[place].key}.${id}`, place, kind: id.replace(/\d/, "") as Pad["kind"], cost, after, x, z, f, name: [fr, en] });
+export type Pad = { id: string; place: Place; kind: "place" | "slot" | "caisse" | "caissier" | "soigneur" | "menage" | "agrandir" | "fontaine" | "etage" | "ascenseur"; cost: number; after: string[]; x: number; z: number; f: number; name: Text };
+const open = (place: Place): Pad => { const { door, name } = SITES[place]; return { id: place, place, kind: "place", cost: 0, after: [], x: door.x + (place === "salon" ? 0 : place === "elevage" ? -2 : 3.5), z: place === "salon" ? 29 : place === "elevage" ? door.z : 12.8, f: 0, name }; };
+const sell = (id: string, cost: number, ...after: string[]): Pad => { const s = SLOT[id]; return { id, place: s.place, kind: "slot", cost, after, x: s.x, z: s.kind === "care" ? 40.8 : s.kind === "yard" ? s.z + 3 : -3, f: s.f, name: s.name }; };
+const crew = (place: Place, id: string, cost: number, x: number, z: number, f: number, fr: string, en: string, ...after: string[]): Pad => ({ id: `${SITES[place].key}.${id}`, place, kind: id.replace(/\d/g, "") as Pad["kind"], cost, after, x, z, f, name: [fr, en] });
+/** L'équipe d'un étage : 2 caisses, 2 caissiers, 2 soigneurs. La 1re caisse est offerte avec l'étage. `f` précède le nom aux étages (« a.1caissier »). */
+function team(place: Place, f: number, cost: [number, number, number, number, number], first: string, second: string): Pad[] {
+  const s = SITES[place], k = f ? String(f) : "", id = (x: string) => `${s.key}.${k}${x}`, z = s.cash.z + 1.5, x = place === "elevage" ? 52.5 : f === 0 && place === "salon" ? 5.4 : s.cash.x + (place === "salon" ? 3.1 : 3.9);
+  const [help, help2]: Text[] = place === "salon" ? [["Toiletteur", "Groomer"], ["2e toiletteur", "2nd groomer"]] : place === "elevage" ? [["Éleveur", "Breeder"], ["2e éleveur", "2nd breeder"]] : [["Soigneur", "Keeper"], ["2e soigneur", "2nd keeper"]];
+  const [hx, hz] = place === "salon" ? [13.5, 41] : place === "elevage" ? [51, 15] : f ? [s.cash.x + 20, 5] : [s.cash.x + 14.4, 3.4];
+  return [
+    crew(place, k + "caissier", cost[0], x, z, f, "Caissier", "Cashier", first),
+    crew(place, k + "soigneur", cost[1], hx, hz, f, help[0], help[1], ...(f ? [first] : [id("caissier")])),
+    crew(place, k + "caisse2", cost[2], s.cash2, z, f, "2e caisse", "2nd till", id("caissier"), second),
+    crew(place, k + "caissier2", cost[3], x, z, f, "2e caissier", "2nd cashier", id("caisse2")),
+    crew(place, k + "soigneur2", cost[4], hx, hz, f, help2[0], help2[1], id("soigneur"), second),
+  ];
+}
 export const PADS: Pad[] = [
   open("animalerie"), open("salon"), open("elevage"),
   sell("nourriture", 40),
-  crew("animalerie", "caissier", 120, -1.6, 7.2, 0, "Caissier", "Cashier", "nourriture"),
-  sell("rouge", 260, "nourriture"),
-  crew("animalerie", "soigneur", 450, 9.4, 3.4, 0, "Soigneur", "Keeper", "a.caissier"),
+  ...team("animalerie", 0, [90, 320, 500, 600, 900], "nourriture", "rouge"),
+  sell("rouge", 220, "nourriture"),
   crew("animalerie", "agrandir", 1100, 10.4, -0.4, 0, "Agrandir", "Expand", "rouge", "a.soigneur"),
-  crew("animalerie", "menage", 1300, 1.8, 7.2, 0, "Agent d'entretien", "Cleaner", "a.soigneur"),
+  crew("animalerie", "menage", 700, 9.8, 6.9, 0, "Agent d'entretien", "Cleaner", "a.soigneur"),
   sell("cochon", 1700, "a.agrandir"),
   sell("accessoire", 2300, "cochon"),
   crew("animalerie", "etage1", 3000, 7.5, -2.4, 0, "1er étage", "1st floor", "accessoire"),
   sell("belier", 3400, "accessoire"),
   sell("canari", 3900, "a.etage1"),
-  crew("animalerie", "soigneur2", 4600, 2.5, 5.5, 1, "2e soigneur", "2nd keeper", "canari"),
+  ...team("animalerie", 1, [1600, 2000, 2400, 2800, 3200], "canari", "perruche"),
   sell("perruche", 5400, "canari"),
   crew("animalerie", "fontaine", 6000, 19.5, 6.3, 0, "Fontaine", "Fountain", "belier"),
   crew("animalerie", "ascenseur", 7000, 10.5, -4.4, 0, "Ascenseur", "Lift", "perruche"),
@@ -95,37 +102,33 @@ export const PADS: Pad[] = [
   sell("perroquet", 9500, "rosette"),
   crew("animalerie", "etage2", 11000, 9.5, 3.4, 1, "2e étage", "2nd floor", "a.ascenseur"),
   sell("clown", 12000, "a.etage2"),
-  crew("animalerie", "soigneur3", 13500, 2.5, 5.5, 2, "3e soigneur", "3rd keeper", "clown"),
+  ...team("animalerie", 2, [4000, 5000, 6000, 6500, 7500], "clown", "combattant"),
   sell("combattant", 15000, "clown"),
   sell("chirurgien", 17000, "combattant"),
   sell("angora", 20000, "chirurgien"),
   sell("brossage", 40),
-  crew("salon", "caissier", 120, 5.4, 37.8, 0, "Caissier", "Cashier", "brossage"),
-  sell("coupe", 260, "brossage"),
-  crew("salon", "soigneur", 450, 13.5, 41, 0, "Toiletteur", "Groomer", "s.caissier"),
-  crew("salon", "menage", 1000, 15.5, 44, 0, "Agent d'entretien", "Cleaner", "s.soigneur"),
+  ...team("salon", 0, [90, 320, 500, 600, 900], "brossage", "coupe"),
+  sell("coupe", 220, "brossage"),
+  crew("salon", "menage", 700, 15.5, 44, 0, "Agent d'entretien", "Cleaner", "s.soigneur"),
   crew("salon", "etage1", 1700, 12, 37.6, 0, "1er étage", "1st floor", "coupe", "s.soigneur"),
   sell("spa", 2300, "s.etage1"),
-  crew("salon", "soigneur2", 3200, 10, 41, 1, "2e toiletteur", "2nd groomer", "spa"),
+  ...team("salon", 1, [1000, 1400, 1800, 2100, 2600], "spa", "griffes"),
   sell("griffes", 4200, "spa"),
   crew("salon", "ascenseur", 5400, 15, 35.6, 0, "Ascenseur", "Lift", "griffes"),
-  crew("salon", "etage2", 7200, 10, 37.5, 1, "2e étage", "2nd floor", "s.ascenseur"),
+  crew("salon", "etage2", 7200, 14, 38, 1, "2e étage", "2nd floor", "s.ascenseur"),
   sell("noeud", 8800, "s.etage2"),
-  crew("salon", "soigneur3", 10500, 10, 41, 2, "3e toiletteur", "3rd groomer", "noeud"),
+  ...team("salon", 2, [3000, 4000, 4800, 5400, 6500], "noeud", "photo"),
   sell("photo", 13000, "noeud"),
   sell("tigre", 40),
-  crew("elevage", "caissier", 120, FAR - 1.6, 7.2, 0, "Caissier", "Cashier", "tigre"),
-  sell("husky", 260, "tigre"),
-  crew("elevage", "soigneur", 450, FAR + 9.4, 3.4, 0, "Éleveur", "Breeder", "e.caissier"),
-  crew("elevage", "agrandir", 1100, FAR + 10.4, -0.4, 0, "Agrandir", "Expand", "husky", "e.soigneur"),
-  crew("elevage", "menage", 1300, FAR + 1.8, 7.2, 0, "Agent d'entretien", "Cleaner", "e.soigneur"),
+  ...team("elevage", 0, [90, 320, 500, 600, 900], "tigre", "husky"),
+  sell("husky", 220, "tigre"),
+  crew("elevage", "agrandir", 1100, 58.4, 17, 0, "Agrandir", "Expand", "husky", "e.soigneur"),
+  crew("elevage", "menage", 700, 56.5, 14, 0, "Agent d'entretien", "Cleaner", "e.soigneur"),
   sell("siamois", 1900, "e.agrandir"),
-  crew("elevage", "soigneur2", 3000, FAR + 14, 6.5, 0, "2e éleveur", "2nd breeder", "siamois"),
   sell("teckel", 4500, "siamois"),
-  crew("elevage", "fontaine", 6500, FAR + 19.5, 6.3, 0, "Fontaine", "Fountain", "teckel"),
+  crew("elevage", "fontaine", 6500, 67.5, 10, 0, "Fontaine", "Fountain", "teckel"),
   sell("persan", 9000, "teckel"),
-  crew("elevage", "soigneur3", 12000, FAR + 24, 6.5, 0, "3e éleveur", "3rd breeder", "persan"),
 ];
 export const PAD: Record<string, Pad> = Object.fromEntries(PADS.map((p) => [p.id, p]));
-/** Prix d'ouverture du 2e et du 3e lieu ; ce qui s'y débloque coûte plus cher ; plus on a de lieux, plus on est connu et mieux on vend. */
+/** Prix d'ouverture du 2e et du 3e lieu ; ce qui s'y débloque coûte plus cher ; plus on a de lieux qui tournent tout seuls, mieux on vend. */
 export const OPENING = [0, 3000, 15000], LATER = [1, 2.5, 8], FAME = [1, 1.6, 2.6];
