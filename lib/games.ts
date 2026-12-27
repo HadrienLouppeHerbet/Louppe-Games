@@ -309,7 +309,7 @@ export const GAMES: GameInfo[] = [
     name: "Ma petite animalerie",
     subject: "Gestion",
     description:
-      "Développe ton animalerie en 3D : nourris les lapins, les hamsters, les poissons ou les chiens, sers les clients, embauche des employés et agrandis la boutique. Un jeu solo, avec 3 parties à reprendre quand tu veux.",
+      "Animalerie, salon de toilettage ou élevage : choisis ton premier lieu, soigne les animaux, sers les clients, embauche, ajoute des étages et développe toute la rue en 3D. Un jeu solo, avec 3 parties à reprendre quand tu veux.",
     short: "Soigne, vends, embauche : fais grandir ta boutique !",
     emoji: "🐾",
     image: "/games/animalerie.webp",
@@ -317,7 +317,7 @@ export const GAMES: GameInfo[] = [
     en: {
       name: "My Little Pet Shop",
       subject: "Management",
-      description: "Grow your own 3D pet shop: feed rabbits, hamsters, fish or dogs, serve customers, hire staff and expand the shop. A solo game with 3 saved games to resume whenever you like.",
+      description: "Pet shop, grooming salon or breeding farm: choose your first place, care for the animals, serve customers, hire staff, add floors and grow the whole street in 3D. A solo game with 3 saved games to resume whenever you like.",
       short: "Care, sell, hire: grow your shop!",
     },
   },

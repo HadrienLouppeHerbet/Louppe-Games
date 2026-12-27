@@ -3,39 +3,76 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { ball, box, part, tube, type Part } from "@/components/kart/models";
 import { materials, rod, soft } from "@/components/kart/vehicles";
-import type { Item, Species } from "@/lib/animalerie/game";
+import { SLOT, type Item, type Place } from "@/lib/animalerie/game";
 
 export type Mats = ReturnType<typeof materials>;
 const HALF = Math.PI / 2, EYE = 0x20242c, PINK = 0xf49ab0, WOOD = 0xc98d52, WOOD2 = 0xa86f3c;
 /** Boule étirée : le corps de presque tout. */
-const egg = (rx: number, ry: number, rz: number, color: number, x: number, y: number, z: number, tilt = 0, roll = 0) => part(new THREE.SphereGeometry(1, 14, 10).scale(rx, ry, rz), color, x, y, z, tilt, 0, roll);
+const egg = (rx: number, ry: number, rz: number, color: number, x: number, y: number, z: number, tilt = 0, roll = 0) => part(new THREE.SphereGeometry(1, 12, 8).scale(rx, ry, rz), color, x, y, z, tilt, 0, roll);
 const cone = (r: number, h: number, color: number, x: number, y: number, z: number, rx = 0, rz = 0, seg = 10) => part(new THREE.ConeGeometry(r, h, seg), color, x, y, z, rx, 0, rz);
 const eyes = (x: number, y: number, z: number, r = 0.055) => [-1, 1].flatMap((s) => [ball(r, EYE, s * x, y, z, 8), ball(r * 0.4, 0xffffff, s * x - 0.015, y + r * 0.45, z + r * 0.8, 5)]);
 
-/** Animaux d'environ 0,7 m, tournés vers +z, posés au sol. */
-const ANIMAL: Record<Species, () => Part[]> = {
-  lapin: () => [egg(0.25, 0.24, 0.31, 0xfaf3ea, 0, 0.25, -0.06), egg(0.21, 0.2, 0.2, 0xfffaf3, 0, 0.5, 0.19), ball(0.1, 0xffffff, 0, 0.26, -0.38, 8), ball(0.035, PINK, 0, 0.5, 0.39, 6), ...eyes(0.12, 0.55, 0.34),
-    ...[-1, 1].flatMap((s) => [egg(0.06, 0.23, 0.045, 0xfaf3ea, s * 0.09, 0.83, 0.12, -0.12, -s * 0.16), egg(0.034, 0.17, 0.03, PINK, s * 0.09, 0.83, 0.15, -0.12, -s * 0.16), egg(0.07, 0.05, 0.12, 0xffffff, s * 0.13, 0.05, 0.16), egg(0.09, 0.08, 0.17, 0xfaf3ea, s * 0.19, 0.08, -0.12)])],
-  hamster: () => [egg(0.27, 0.25, 0.3, 0xe9a45b, 0, 0.26, 0), egg(0.2, 0.18, 0.2, 0xfff3df, 0, 0.22, 0.14), egg(0.21, 0.18, 0.17, 0xe9a45b, 0, 0.43, 0.13), ball(0.03, PINK, 0, 0.42, 0.31, 6), ...eyes(0.1, 0.48, 0.265, 0.045),
-    ...[-1, 1].flatMap((s) => [egg(0.08, 0.075, 0.07, 0xfff3df, s * 0.1, 0.38, 0.24), ball(0.065, 0xd18a43, s * 0.15, 0.6, 0.06, 8), ball(0.04, PINK, s * 0.15, 0.6, 0.095, 7), ball(0.05, PINK, s * 0.09, 0.27, 0.31, 6), egg(0.06, 0.04, 0.09, PINK, s * 0.13, 0.03, 0.14)])],
-  poisson: () => [egg(0.13, 0.2, 0.28, 0xff8a1e, 0, 0.38, 0.03), egg(0.135, 0.195, 0.055, 0xffffff, 0, 0.38, 0.13), egg(0.118, 0.17, 0.045, 0xffffff, 0, 0.38, -0.08), egg(0.03, 0.17, 0.13, 0xffa53d, 0, 0.44, -0.3, 0.6), egg(0.03, 0.17, 0.13, 0xffa53d, 0, 0.32, -0.3, -0.6), egg(0.02, 0.12, 0.15, 0xff7410, 0, 0.58, -0.02, -0.3),
-    ...eyes(0.1, 0.42, 0.22, 0.045), ...[-1, 1].map((s) => egg(0.1, 0.03, 0.08, 0xffa53d, s * 0.16, 0.32, 0.04, 0, s * 0.5))],
-  perroquet: () => [egg(0.2, 0.28, 0.2, 0xe53935, 0, 0.36, 0, -0.18), egg(0.19, 0.18, 0.18, 0xe53935, 0, 0.66, 0.06), egg(0.13, 0.12, 0.06, 0xffffff, 0, 0.66, 0.19), cone(0.075, 0.17, 0xffb52e, 0, 0.63, 0.28, 2.3), ...eyes(0.095, 0.71, 0.215, 0.04), egg(0.07, 0.28, 0.04, 0x1e66d0, 0, 0.12, -0.24, 0.6), cone(0.05, 0.17, 0xffd23b, 0, 0.87, 0, -0.5),
-    ...[-1, 1].flatMap((s) => [egg(0.06, 0.24, 0.15, 0x1e88e5, s * 0.2, 0.36, -0.04, 0.2, s * 0.12), egg(0.05, 0.12, 0.1, 0xffd23b, s * 0.215, 0.43, 0, 0.2, s * 0.12), tube(0.025, 0.025, 0.1, 0x55585f, s * 0.07, 0.05, 0.03)])],
-  chat: () => [egg(0.2, 0.2, 0.34, 0xf0a04b, 0, 0.36, -0.08), egg(0.22, 0.19, 0.18, 0xf0a04b, 0, 0.62, 0.24), egg(0.1, 0.07, 0.06, 0xffffff, 0, 0.56, 0.39), ball(0.028, PINK, 0, 0.6, 0.445, 6), ...eyes(0.1, 0.65, 0.385), ...[-0.18, -0.04, 0.1].map((z) => egg(0.204, 0.12, 0.035, 0xc9722a, 0, 0.45, z - 0.05)), egg(0.06, 0.04, 0.05, 0xc9722a, 0, 0.78, 0.27),
-    ...[-1, 1].flatMap((s) => [cone(0.085, 0.16, 0xf0a04b, s * 0.13, 0.81, 0.2, 0, -s * 0.2, 4), cone(0.05, 0.1, PINK, s * 0.13, 0.8, 0.235, 0, -s * 0.2, 4), rod([s * 0.11, 0.3, 0.12], [s * 0.11, 0.06, 0.14], 0.06, 0xf0a04b), rod([s * 0.12, 0.3, -0.28], [s * 0.12, 0.06, -0.28], 0.06, 0xf0a04b), ball(0.068, 0xffffff, s * 0.11, 0.06, 0.16, 8), ball(0.068, 0xffffff, s * 0.12, 0.06, -0.26, 8)]),
-    rod([0, 0.42, -0.38], [0, 0.62, -0.56], 0.045, 0xf0a04b), rod([0, 0.62, -0.56], [0, 0.82, -0.52], 0.045, 0xc9722a)],
-  chien: () => [egg(0.22, 0.21, 0.36, 0xc98a4e, 0, 0.4, -0.08), egg(0.16, 0.15, 0.14, 0xfff1dd, 0, 0.38, 0.2), egg(0.21, 0.2, 0.19, 0xc98a4e, 0, 0.7, 0.24), egg(0.115, 0.09, 0.13, 0xfff1dd, 0, 0.63, 0.41), ball(0.045, EYE, 0, 0.68, 0.53, 8), egg(0.04, 0.015, 0.06, 0xf0617c, 0, 0.555, 0.47, 0.5), ...eyes(0.095, 0.76, 0.405),
-    tube(0.17, 0.18, 0.06, 0xe53935, 0, 0.54, 0.17, 0.35, 0, 14), ball(0.045, 0xffd23b, 0, 0.47, 0.34, 8), rod([0, 0.5, -0.4], [0, 0.72, -0.54], 0.045, 0xfff1dd),
-    ...[-1, 1].flatMap((s) => [egg(0.06, 0.17, 0.09, 0x8a5426, s * 0.215, 0.67, 0.22, 0, s * 0.2), rod([s * 0.12, 0.34, 0.13], [s * 0.12, 0.07, 0.15], 0.065, 0xc98a4e), rod([s * 0.13, 0.34, -0.28], [s * 0.13, 0.07, -0.28], 0.065, 0xc98a4e), ball(0.075, 0xfff1dd, s * 0.12, 0.065, 0.17, 8), ball(0.075, 0xfff1dd, s * 0.13, 0.065, -0.26, 8)])],
-};
-/** Teintes des pelages : chaque petit est un peu différent. */
-export const COATS: Record<Species, number[]> = {
-  lapin: [0xffffff, 0xe6c79c, 0xbfc3cc, 0xffe3c4], hamster: [0xffffff, 0xffe6bf, 0xd9d4d0], poisson: [0xffffff, 0xffe06b, 0xff9f9f], perroquet: [0xffffff, 0xffe27a, 0xff9fd0],
-  chat: [0xffffff, 0xc4c7d1, 0xffe5c2, 0x9a8f8b], chien: [0xffffff, 0xffe2b0, 0xb99a86, 0xe9e4e0],
-};
+/* Animaux d'environ 0,7 m, tournés vers +z, posés au sol. Une forme par famille, réglée pour chaque variété. */
+const both = (f: (s: number) => Part[]) => [-1, 1].flatMap(f);
+function rabbit(c: number, soft2: number, o: { lop?: boolean; wool?: boolean } = {}): Part[] {
+  const w = o.wool ? 1.22 : 1;
+  return [egg(0.25 * w, 0.24 * w, 0.31 * w, c, 0, 0.25 * w, -0.06), egg(0.21, 0.2, 0.2, soft2, 0, 0.5, 0.19), ball(0.1, 0xffffff, 0, 0.26, -0.38 * w, 8), ball(0.035, PINK, 0, 0.5, 0.39, 6), ...eyes(0.12, 0.55, 0.34),
+    ...(o.wool ? [...Array.from({ length: 12 }, (_, i) => ball(0.12, i % 2 ? c : soft2, Math.cos(i * 1.7) * 0.24, 0.27 + Math.sin(i * 2.3) * 0.14, Math.sin(i * 1.7) * 0.27 - 0.06, 7)), ball(0.11, soft2, 0, 0.72, 0.16, 8), ...both((s) => [ball(0.09, c, s * 0.18, 0.46, 0.16, 7)])] : []),
+    ...both((s) => [...(o.lop ? [egg(0.065, 0.2, 0.09, c, s * 0.23, 0.46, 0.13, 0.1, s * 0.22), egg(0.035, 0.14, 0.06, PINK, s * 0.262, 0.43, 0.15, 0.1, s * 0.22)] : [egg(0.06, 0.23, 0.045, c, s * 0.09, 0.83, 0.12, -0.12, -s * 0.16), egg(0.034, 0.17, 0.03, PINK, s * 0.09, 0.83, 0.15, -0.12, -s * 0.16)]), egg(0.07, 0.05, 0.12, 0xffffff, s * 0.13, 0.05, 0.16), egg(0.09, 0.08, 0.17, c, s * 0.19, 0.08, -0.12)])];
+}
+function cavy(back: number, front: number, tufts: boolean): Part[] {
+  return [egg(0.24, 0.22, 0.36, back, 0, 0.24, -0.06), egg(0.235, 0.215, 0.13, 0xfff6e8, 0, 0.245, 0.08), egg(0.2, 0.18, 0.2, front, 0, 0.33, 0.25), egg(0.06, 0.13, 0.05, 0xfff6e8, 0, 0.38, 0.415, -0.3), ball(0.035, PINK, 0, 0.32, 0.45, 6), ...eyes(0.125, 0.4, 0.37, 0.045),
+    ...both((s) => [egg(0.075, 0.055, 0.04, 0xc77a62, s * 0.19, 0.46, 0.2, 0, s * 0.7), egg(0.05, 0.035, 0.08, PINK, s * 0.13, 0.03, 0.18), egg(0.05, 0.035, 0.08, PINK, s * 0.15, 0.03, -0.2)]),
+    ...(tufts ? [[0, 0.46, -0.05, 0], [0.13, 0.4, -0.2, 0.5], [-0.13, 0.4, -0.2, -0.5], [0, 0.4, -0.32, 0], [0.16, 0.36, 0, 0.8], [-0.16, 0.36, 0, -0.8], [0, 0.52, 0.2, 0]].flatMap(([x, y, z, k], i) => [cone(0.055, 0.17, i % 2 ? front : 0xfff6e8, x, y + 0.05, z, -0.5, -k, 6), cone(0.045, 0.14, back, x + 0.05, y + 0.04, z + 0.03, 0.4, -k - 0.4, 6)]) : [])];
+}
+function bird(body: number, wing: number, o: { face?: number; tail?: number; beak?: number; crest?: number; bars?: number } = {}): Part[] {
+  const tail = o.tail ?? wing;
+  return [egg(0.2, 0.28, 0.2, body, 0, 0.36, 0, -0.18), egg(0.19, 0.18, 0.18, o.face ?? body, 0, 0.66, 0.06), cone(o.beak ? 0.05 : 0.075, o.beak ? 0.12 : 0.17, o.beak ?? 0xffb52e, 0, 0.63, 0.27, o.beak ? 1.7 : 2.3), ...eyes(0.095, 0.71, 0.205, 0.04), egg(0.07, 0.28, 0.04, tail, 0, 0.12, -0.24, 0.6), ...(o.crest ? [cone(0.05, 0.17, o.crest, 0, 0.87, 0, -0.5)] : []),
+    ...(o.bars ? [0, 1, 2].map((i) => egg(0.15 - i * 0.01, 0.018, 0.12, o.bars!, 0, 0.8 - i * 0.045, -0.03 - i * 0.025)) : []),
+    ...both((s) => [egg(0.06, 0.24, 0.15, wing, s * 0.2, 0.36, -0.04, 0.2, s * 0.12), ...(o.crest ? [egg(0.05, 0.12, 0.1, 0xffd23b, s * 0.215, 0.43, 0, 0.2, s * 0.12)] : []), tube(0.025, 0.025, 0.1, 0x55585f, s * 0.07, 0.05, 0.03)])];
+}
+function fish(body: number, fin: number, o: { bands?: number; veil?: boolean; disc?: boolean; tail?: number } = {}): Part[] {
+  const t = o.tail ?? fin, v = o.veil ? 1.75 : 1, w = o.disc ? 0.09 : 0.13, h = o.disc ? 0.25 : 0.2;
+  return [egg(w, h, 0.28, body, 0, 0.38, 0.03), ...(o.bands ? [egg(w + 0.005, h - 0.005, 0.055, o.bands, 0, 0.38, 0.13), egg(w - 0.012, h - 0.03, 0.045, o.bands, 0, 0.38, -0.08)] : []), ...(o.disc ? [egg(w + 0.006, 0.09, 0.17, 0x0c1f5c, 0, 0.42, -0.03, 0.35)] : []),
+    egg(0.03, 0.17 * v, 0.13 * v, t, 0, 0.38 + 0.06 * v, -0.27 - 0.05 * v, 0.6), egg(0.03, 0.17 * v, 0.13 * v, t, 0, 0.38 - 0.06 * v, -0.27 - 0.05 * v, -0.6), egg(0.02, 0.12 * v, 0.15 * v, fin, 0, 0.58, -0.02 - 0.03 * v, -0.3), ...(o.veil ? [egg(0.02, 0.18, 0.2, fin, 0, 0.18, -0.08, 0.5)] : []),
+    ...eyes(w * 0.78, 0.42, 0.22, 0.045), ...both((s) => [egg(0.1, 0.03, 0.08, fin, s * (w + 0.03), 0.32, 0.04, 0, s * 0.5)])];
+}
+function cat(c: number, dark: number, muzzle: number, o: { stripes?: boolean; points?: boolean; fluff?: boolean } = {}): Part[] {
+  const tip = o.points ? dark : c, f = o.fluff ? 1.2 : 1, eye = o.points ? 0x2f7fd6 : EYE;
+  return [egg(0.2 * f, 0.2 * f, 0.34, c, 0, 0.36, -0.08), egg(0.22, 0.19, 0.18, c, 0, 0.62, 0.24), egg(o.points ? 0.13 : 0.1, o.points ? 0.11 : 0.07, 0.06, muzzle, 0, 0.57, 0.385), ball(0.028, PINK, 0, 0.6, 0.445, 6), ...both((s) => [ball(0.058, eye, s * 0.1, 0.65, 0.385, 8), ball(0.022, 0xffffff, s * 0.1 - 0.015, 0.675, 0.43, 5)]),
+    ...(o.stripes ? [...[-0.18, -0.04, 0.1].map((z) => egg(0.204, 0.12, 0.035, dark, 0, 0.45, z - 0.05)), egg(0.06, 0.04, 0.05, dark, 0, 0.78, 0.27)] : []),
+    ...(o.fluff ? [egg(0.2, 0.19, 0.12, muzzle, 0, 0.42, 0.2), ...both((s) => [ball(0.11, muzzle, s * 0.18, 0.55, 0.22, 8)])] : []),
+    ...both((s) => [cone(0.085, 0.16, tip, s * 0.13, 0.81, 0.2, 0, -s * 0.2, 4), cone(0.05, 0.1, PINK, s * 0.13, 0.8, 0.235, 0, -s * 0.2, 4), rod([s * 0.11, 0.3, 0.12], [s * 0.11, 0.06, 0.14], 0.06, c), rod([s * 0.12, 0.3, -0.28], [s * 0.12, 0.06, -0.28], 0.06, c), ball(0.068, o.points ? dark : 0xffffff, s * 0.11, 0.06, 0.16, 8), ball(0.068, o.points ? dark : 0xffffff, s * 0.12, 0.06, -0.26, 8)]),
+    rod([0, 0.42, -0.38], [0, 0.62, -0.56], 0.045 * (o.fluff ? 2 : 1), o.points ? dark : c), rod([0, 0.62, -0.56], [0, 0.82, -0.52], 0.045 * (o.fluff ? 2.2 : 1), dark)];
+}
+function dog(c: number, light: number, ear: number, o: { up?: boolean; long?: boolean; collar: number; eye?: number }): Part[] {
+  // teckel : corps long, pattes courtes
+  const y = o.long ? -0.13 : 0, z = o.long ? 0.14 : 0;
+  return [egg(o.long ? 0.18 : 0.22, o.long ? 0.17 : 0.21, 0.36 + z, c, 0, 0.4 + y, -0.08), egg(0.16, 0.15, 0.14, light, 0, 0.38 + y, 0.2 + z), egg(0.21, 0.2, 0.19, c, 0, 0.7 + y, 0.24 + z), egg(0.115, 0.09, o.long ? 0.17 : 0.13, light, 0, 0.63 + y, 0.41 + z), ball(0.045, EYE, 0, 0.68 + y, (o.long ? 0.57 : 0.53) + z, 8), egg(0.04, 0.015, 0.06, 0xf0617c, 0, 0.555 + y, 0.47 + z, 0.5),
+    ...both((s) => [ball(0.055, o.eye ?? EYE, s * 0.095, 0.76 + y, 0.405 + z, 8), ball(0.022, 0xffffff, s * 0.095 - 0.015, 0.785 + y, 0.45 + z, 5)]),
+    ...(o.up ? both((s) => [egg(0.075, 0.07, 0.05, light, s * 0.1, 0.84 + y, 0.36 + z)]) : []), tube(0.17, 0.18, 0.06, o.collar, 0, 0.54 + y, 0.17 + z, 0.35, 0, 14), ball(0.045, 0xffd23b, 0, 0.47 + y, 0.34 + z, 8), ...(o.up ? [egg(0.08, 0.16, 0.09, c, 0, 0.66, -0.47, 0.6), ball(0.08, light, 0, 0.8, -0.42, 8)] : [rod([0, 0.5 + y, -0.4 - z], [0, 0.72 + y, -0.54 - z], 0.045, light)]),
+    ...both((s) => [...(o.up ? [cone(0.085, 0.18, ear, s * 0.13, 0.92, 0.2, 0, -s * 0.15, 4), cone(0.045, 0.11, 0xf4c4c4, s * 0.13, 0.91, 0.24, 0, -s * 0.15, 4)] : [egg(0.06, 0.17, 0.09, ear, s * 0.215, 0.67 + y, 0.22 + z, 0, s * 0.2)]), rod([s * 0.12, 0.34 + y, 0.13 + z], [s * 0.12, 0.07, 0.15 + z], 0.065, c), rod([s * 0.13, 0.34 + y, -0.28 - z], [s * 0.13, 0.07, -0.28 - z], 0.065, c), ball(0.075, light, s * 0.12, 0.065, 0.17 + z, 8), ball(0.075, light, s * 0.13, 0.065, -0.26 - z, 8)])];
+}
 const SACK = () => [soft(0.46, 0.6, 0.3, 0xf2b134, 0, 0.32, 0, 0.1), soft(0.36, 0.26, 0.32, 0xffffff, 0, 0.32, 0, 0.05), egg(0.09, 0.05, 0.17, 0x8a5426, 0, 0.32, 0.0), box(0.4, 0.07, 0.2, 0xd8902a, 0, 0.64, 0)];
-export const itemGeometry = (i: Item) => mergeGeometries(i === "food" ? SACK() : ANIMAL[i]())!;
+const THING: Record<Item, () => Part[]> = {
+  nain: () => rabbit(0xfaf3ea, 0xfffaf3), belier: () => rabbit(0xc58f5e, 0xe2b98c, { lop: true }), angora: () => rabbit(0xe9e6f2, 0xffffff, { wool: true }),
+  cochon: () => cavy(0xc9793a, 0x5b3a26, false), rosette: () => cavy(0x4a3a36, 0xe08a3e, true),
+  canari: () => bird(0xffd93b, 0xf6b91f, { beak: 0xff8a2a, tail: 0xf6b91f }), perruche: () => bird(0x59c94b, 0x2f9e57, { face: 0xffe552, tail: 0x2a6fd0, bars: 0x2b3a2b }), perroquet: () => bird(0xe53935, 0x1e88e5, { crest: 0xffd23b, tail: 0x1e66d0 }),
+  rouge: () => fish(0xff7a1e, 0xffa53d), clown: () => fish(0xff8a1e, 0xffa53d, { bands: 0xffffff }), combattant: () => fish(0x5b3fd6, 0xe0398f, { veil: true, tail: 0x8a4bf0 }), chirurgien: () => fish(0x2b7bf0, 0x1b4fc0, { disc: true, tail: 0xffd42e }),
+  golden: () => dog(0xd9a05a, 0xfff1dd, 0xb87a38, { collar: 0xe53935 }), husky: () => dog(0x6d7685, 0xffffff, 0x4b5361, { up: true, collar: 0x1e88e5, eye: 0x2f8fe0 }), teckel: () => dog(0x7a4322, 0xc98a4e, 0x552c14, { long: true, collar: 0x2e9d5b }),
+  tigre: () => cat(0xf0a04b, 0xc9722a, 0xffffff, { stripes: true }), siamois: () => cat(0xf3e4cd, 0x5a3d2e, 0x5a3d2e, { points: true }), persan: () => cat(0xd7d9e2, 0xb3b7c6, 0xf6f7fb, { fluff: true }),
+  food: SACK,
+  savon: () => [tube(0.15, 0.17, 0.42, 0x4fc3e8, 0, 0.21, 0, 0, 0, 14), tube(0.172, 0.172, 0.18, 0xffffff, 0, 0.22, 0, 0, 0, 14), egg(0.06, 0.06, 0.18, 0xff8fb3, 0, 0.22, 0), tube(0.05, 0.13, 0.08, 0x2f8fb8, 0, 0.46, 0, 0, 0, 12), tube(0.03, 0.03, 0.12, 0xffffff, 0, 0.55, 0), box(0.07, 0.05, 0.18, 0xffffff, 0, 0.62, 0.05)],
+  // sac de foin et boîte de graines
+  nourriture: () => [soft(0.36, 0.46, 0.26, 0x58b368, -0.08, 0.24, -0.02, 0.07), soft(0.27, 0.2, 0.28, 0xfff6df, -0.08, 0.25, -0.02, 0.04), egg(0.05, 0.08, 0.15, 0xff8a2a, -0.08, 0.25, 0), box(0.3, 0.06, 0.16, 0x3d8f4d, -0.08, 0.49, -0.02), tube(0.13, 0.13, 0.26, 0xe65a4d, 0.2, 0.13, 0.1, 0, 0, 14), tube(0.134, 0.134, 0.12, 0xffe08a, 0.2, 0.13, 0.1, 0, 0, 14)],
+  // balle, os et gamelle
+  accessoire: () => [tube(0.2, 0.26, 0.14, 0x3f7de0, -0.02, 0.07, 0, 0, 0, 16), ball(0.15, 0xff5a5f, -0.08, 0.25, 0.02, 12), tube(0.153, 0.153, 0.04, 0xffffff, -0.08, 0.25, 0.02, 0.5, 0, 14), rod([0.02, 0.24, 0.02], [0.24, 0.42, 0.02], 0.045, 0xfff3d8), ...[[0.22, 0.47], [0.28, 0.41], [0.0, 0.19], [0.05, 0.27]].map(([x, y]) => ball(0.06, 0xfff3d8, x, y, 0.02, 7))],
+};
+export const ITEMS: Item[] = Object.keys(THING);
+/** Teintes des pelages : chaque petit est un peu différent. */
+const TINT: Record<string, number[]> = { lapin: [0xffffff, 0xf0dcc4, 0xd8d9df, 0xffeedd], cochon: [0xffffff, 0xffe9d2, 0xe9e2dc], oiseau: [0xffffff, 0xfff0c8, 0xe6f6ff], poisson: [0xffffff, 0xfff0c0, 0xffdcdc], chien: [0xffffff, 0xffeed6, 0xe6dcd2], chat: [0xffffff, 0xe9e9ef, 0xfff0dc] };
+export const coatOf = (i: Item, n: number) => { const c = TINT[SLOT[i]?.family]; return c ? c[n % c.length] : 0xffffff; };
+export const itemGeometry = (i: Item) => mergeGeometries(THING[i]())!;
 
 /* --- personnages --- */
 
@@ -46,6 +83,7 @@ export const STAFF_LOOK: Record<string, Look> = {
   me: { shirt: 0xfff4dd, pants: 0x35548c, skin: SKINS[0], hair: 0x7a4a24, style: 3, apron: 0x2e9d5b, cap: 0x2e9d5b },
   caissier: { shirt: 0xffffff, pants: 0x37415c, skin: SKINS[2], hair: 0x1d1b1f, style: 1, apron: 0x7e57c2 },
   soigneur: { shirt: 0xffe0a3, pants: 0x5b7a3a, skin: SKINS[1], hair: 0xb5472a, style: 0, apron: 0xf08a24, cap: 0xf08a24 },
+  toiletteur: { shirt: 0xfff0f6, pants: 0x5b4a7a, skin: SKINS[1], hair: 0x3a2618, style: 1, apron: 0xe75a93 },
   menage: { shirt: 0xd8f1ff, pants: 0x37415c, skin: SKINS[3], hair: 0x1d1b1f, style: 2, apron: 0x1e9ac0 },
 };
 const bodies = new Map<string, [THREE.BufferGeometry, THREE.BufferGeometry, THREE.BufferGeometry]>();
@@ -72,7 +110,8 @@ export function doll(l: Look, mats: Mats): Doll {
 /* --- meubles : matière mate, brillante, vitre --- */
 
 export type Kit = { matte: Part[]; gloss: Part[]; glass: Part[] };
-const COLOR: Record<Species, [number, number]> = { lapin: [0x8bcf5e, 0xf48fb1], hamster: [0xf0cf8e, 0xffa726], poisson: [0x4fc3f7, 0x0288d1], perroquet: [0xbfe3a0, 0xe53935], chat: [0xe1bee7, 0x8e24aa], chien: [0xa5d6a7, 0x6d4c41] };
+/** sol de l'enclos, couleur de la vitrine */
+const COLOR: Record<string, [number, number]> = { nain: [0x8bcf5e, 0xf48fb1], belier: [0x9ccf6a, 0xc98a4e], angora: [0xcfe0ee, 0x9a86d8], cochon: [0xf0cf8e, 0xffa726], rosette: [0xe8c58a, 0xa0522d], canari: [0xd8eaa8, 0xf2b417], perruche: [0xbfe3a0, 0x43a047], perroquet: [0xbfe3a0, 0xe53935], rouge: [0x4fc3f7, 0xf4742a], clown: [0x4fc3f7, 0x0288d1], combattant: [0x4fc3f7, 0x7b4fe0], chirurgien: [0x4fc3f7, 0x1c5fd6], nourriture: [0xd9b27c, 0x43a35a], accessoire: [0xd9b27c, 0x3f7de0], golden: [0xa5d6a7, 0xb87a38], husky: [0xdfeaf2, 0x4b6a92], teckel: [0xb9d99a, 0x7a4322], tigre: [0xe1bee7, 0xe08a3a], siamois: [0xf1e0cf, 0x5a3d2e], persan: [0xdcd8f0, 0x8e7cc3] };
 const TOP = 4, DEEP = 3;
 function fence(k: Kit, color: number, h = 0.62) {
   const post = (x: number, z: number) => k.matte.push(soft(0.16, h + 0.16, 0.16, color, x, (h + 0.16) / 2, z, 0.05));
@@ -81,8 +120,13 @@ function fence(k: Kit, color: number, h = 0.62) {
 }
 const tuft = (k: Kit, x: number, z: number, c: number) => k.matte.push(cone(0.05, 0.24, c, x, 0.2, z, 0.1, 0.25, 5), cone(0.05, 0.3, c, x + 0.07, 0.22, z, 0, -0.1, 5), cone(0.05, 0.22, c, x + 0.13, 0.19, z + 0.04, 0, -0.4, 5));
 /** Enclos de 4 × 3 m, centré. */
-export function penKit(s: Species): Kit {
-  const k: Kit = { matte: [], gloss: [], glass: [] }, [floor, main] = COLOR[s];
+export function penKit(id: string): Kit {
+  const k: Kit = { matte: [], gloss: [], glass: [] }, [floor, main] = COLOR[id], s = SLOT[id].family;
+  if (SLOT[id].kind === "goods") { // palette de livraison et mur de cartons
+    k.matte.push(...[-1.1, 0, 1.1].map((z) => soft(3.7, 0.14, 0.7, WOOD, 0, 0.17, z * 0.95, 0.03)), ...[-1.5, 0, 1.5].map((x) => soft(0.2, 0.12, 2.8, WOOD2, x, 0.06, 0, 0.02)));
+    for (let i = 0; i < 7; i++) { const x = -1.45 + (i % 4) * 0.95, y = i < 4 ? 0.62 : 1.36; k.matte.push(soft(0.86, 0.72, 0.8, i % 2 ? 0xd9a866 : 0xcc9853, x + (i > 3 ? 0.4 : 0), y, -0.95, 0.03), box(0.16, 0.73, 0.81, 0xf0e2c0, x + (i > 3 ? 0.4 : 0), y, -0.95)); k.gloss.push(soft(0.34, 0.26, 0.02, main, x + (i > 3 ? 0.4 : 0) + 0.2, y, -0.54, 0.01)); }
+    return k;
+  }
   if (s === "poisson") {
     k.gloss.push(soft(TOP + 0.1, 0.5, DEEP + 0.1, 0x33507e, 0, 0.25, 0, 0.08)); k.matte.push(box(TOP - 0.1, 0.08, DEEP - 0.1, 0xf6dfa0, 0, 0.53, 0));
     for (const [x, z, h, c] of [[-1.5, -0.9, 0.7, 0x3fa34d], [1.4, -1, 0.9, 0x2e8b57], [0.4, -1.1, 0.6, 0x66bb6a]] as const) for (let i = 0; i < 3; i++) k.matte.push(egg(0.06, h / 2, 0.03, c, x + i * 0.13, 0.55 + h / 2, z + (i % 2) * 0.1, 0, (i - 1) * 0.2));
@@ -90,7 +134,7 @@ export function penKit(s: Species): Kit {
     k.glass.push(part(new THREE.BoxGeometry(TOP, 1.05, DEEP), 0xffffff, 0, 1.05, 0)); for (const x of [-2, 2]) for (const z of [-1.5, 1.5]) k.gloss.push(soft(0.1, 1.2, 0.1, 0x33507e, x, 1.05, z, 0.03));
     return k;
   }
-  if (s === "hamster") {
+  if (s === "cochon") {
     k.gloss.push(soft(TOP + 0.1, 0.3, DEEP + 0.1, main, 0, 0.15, 0, 0.08)); k.matte.push(box(TOP - 0.1, 0.1, DEEP - 0.1, floor, 0, 0.3, 0));
     k.glass.push(...[-1.5, 1.5].map((z) => part(new THREE.BoxGeometry(TOP, 0.55, 0.04), 0xffffff, 0, 0.58, z)), ...[-2, 2].map((x) => part(new THREE.BoxGeometry(0.04, 0.55, DEEP), 0xffffff, x, 0.58, 0)));
     k.gloss.push(part(new THREE.TorusGeometry(0.5, 0.05, 6, 20), 0x42a5f5, -1.2, 0.98, -0.95), ...[0, 1, 2, 3].map((i) => part(new THREE.CylinderGeometry(0.02, 0.02, 0.98, 5), 0x42a5f5, -1.2, 0.98, -0.95, 0, 0, (i * Math.PI) / 4)), rod([-1.2, 0.98, -1.05], [-1.2, 0.35, -1.25], 0.04, 0x90a4ae));
@@ -101,7 +145,7 @@ export function penKit(s: Species): Kit {
     fence(k, 0xffffff); for (const [x, z] of [[-1.5, 0.6], [1, 1], [0.2, -0.4], [-0.6, 1.05], [1.6, -0.2]]) tuft(k, x, z, 0x5ea33a);
     k.matte.push(soft(1.3, 0.75, 0.9, WOOD, -1.1, 0.48, -0.9, 0.05), egg(0.22, 0.26, 0.04, 0x4a2c17, -1.1, 0.42, -0.44)); k.gloss.push(soft(0.95, 0.09, 1.1, main, -1.5, 1.02, -0.9, 0.04, 0, 0.55), soft(0.95, 0.09, 1.1, main, -0.7, 1.02, -0.9, 0.04, 0, -0.55));
     k.matte.push(...[0, 1, 2].flatMap((i) => [cone(0.09, 0.36, 0xff8a2a, 1.2 + i * 0.22, 0.24, -1, HALF * 1.2, 0.3), ball(0.06, 0x43a047, 1.2 + i * 0.22, 0.28, -1.2, 6)]));
-  } else if (s === "perroquet") {
+  } else if (s === "oiseau") {
     for (const x of [-2, 2]) for (const z of [-1.5, 1.5]) k.gloss.push(rod([x, 0, z], [x, 2.3, z], 0.07, 0xf2c14e));
     for (const z of [-1.5, 1.5]) k.gloss.push(rod([-2, 2.3, z], [2, 2.3, z], 0.06, 0xf2c14e), rod([-2, 0.6, z], [2, 0.6, z], 0.03, 0xf2c14e)); for (const x of [-2, 2]) k.gloss.push(rod([x, 2.3, -1.5], [x, 2.3, 1.5], 0.06, 0xf2c14e), rod([x, 0.6, -1.5], [x, 0.6, 1.5], 0.03, 0xf2c14e));
     for (let i = 1; i < 10; i++) k.gloss.push(rod([-2 + i * 0.4, 0, -1.5], [-2 + i * 0.4, 2.3, -1.5], 0.018, 0xf2c14e));
@@ -116,7 +160,7 @@ export function penKit(s: Species): Kit {
   return k;
 }
 /** Vitrine de 3 × 1,5 m à deux étages. */
-export function shelfKit(s: Species): Kit {
+export function shelfKit(s: string): Kit {
   const c = COLOR[s][1], k: Kit = { matte: [], gloss: [], glass: [] };
   k.matte.push(soft(3, 0.62, 1.5, 0xfff7ea, 0, 0.31, 0, 0.08), soft(2.8, 0.5, 0.66, 0xfff7ea, 0, 0.8, -0.38, 0.05)); k.gloss.push(soft(3.08, 0.09, 1.56, c, 0, 0.66, 0, 0.04), soft(2.88, 0.08, 0.72, c, 0, 1.07, -0.38, 0.04));
   for (let i = 0; i < 6; i++) k.gloss.push(soft(0.25, 0.4, 0.03, i % 2 ? c : 0xffffff, -1.25 + i * 0.5, 0.33, 0.755, 0.01));
@@ -125,8 +169,37 @@ export function shelfKit(s: Species): Kit {
 }
 export const shelfSpot = (i: number): [number, number, number] => [-1.05 + (i % 4) * 0.7, i < 4 ? 0.7 : 1.11, i < 4 ? 0.28 : -0.4];
 
+/* --- salon : une table par soin, 3 × 1,5 m ; l'animal est posé à TABLE_Y --- */
+export const TABLE_Y = 0.86;
+export function careKit(id: string): Kit {
+  const k: Kit = { matte: [], gloss: [], glass: [] }, W = 0xffffff;
+  const table = (top: number, leg: number) => { k.gloss.push(soft(2, 0.12, 1.15, top, 0, TABLE_Y - 0.06, 0, 0.05), rod([0, 0.1, 0], [0, TABLE_Y - 0.1, 0], 0.13, leg), soft(1.3, 0.1, 0.9, leg, 0, 0.05, 0, 0.04)); };
+  const shelf = () => k.matte.push(soft(0.6, 0.75, 1, 0xfff0f5, 1.2, 0.38, 0, 0.06)); // desserte aux flacons
+  shelf();
+  if (id === "bain") k.gloss.push(soft(2.1, 0.62, 1.3, W, 0, 0.45, 0, 0.25), soft(1.8, 0.1, 1, 0x7fd8f5, 0, 0.74, 0, 0.05), ...[-0.8, 0.8].flatMap((x) => [-0.45, 0.45].map((z) => ball(0.12, 0xf2b417, x, 0.1, z, 8))), rod([-1.15, 0.5, 0], [-1.15, 1.45, 0], 0.045, 0xb8c4cf), rod([-1.15, 1.45, 0], [-0.75, 1.5, 0], 0.045, 0xb8c4cf), tube(0.16, 0.07, 0.12, 0xb8c4cf, -0.7, 1.42, 0));
+  else if (id === "brossage") { table(0xffb3c9, 0x9aa7b5); k.gloss.push(soft(0.4, 0.07, 0.16, 0x8e5bd0, -0.75, TABLE_Y + 0.04, 0.4, 0.03), rod([-0.55, TABLE_Y + 0.05, 0.4], [-0.25, TABLE_Y + 0.05, 0.4], 0.035, 0x8e5bd0)); }
+  else if (id === "coupe") { table(0xbfe8dc, 0x9aa7b5); k.gloss.push(rod([-0.9, 0.8, -0.45], [-0.9, 1.75, -0.45], 0.04, 0x9aa7b5), rod([-0.9, 1.75, -0.45], [-0.1, 1.75, -0.45], 0.04, 0x9aa7b5), ...[-1, 1].flatMap((s) => [part(new THREE.TorusGeometry(0.08, 0.025, 6, 12), 0xe53935, -0.75 + s * 0.09, TABLE_Y + 0.03, 0.48, HALF), rod([-0.75 + s * 0.05, TABLE_Y + 0.04, 0.4], [-0.75 - s * 0.06, TABLE_Y + 0.04, 0.12], 0.02, 0xc7d0da)])); }
+  else if (id === "spa") k.gloss.push(tube(1.02, 0.9, 0.66, 0xb18bea, 0, 0.36, 0, 0, 0, 26), tube(1.06, 1.06, 0.08, 0xf2e9ff, 0, 0.7, 0, 0, 0, 26), tube(0.9, 0.9, 0.06, 0xff9fd0, 0, 0.74, 0, 0, 0, 26));
+  else if (id === "griffes") { table(0xffe08a, 0x8a6fc0); k.gloss.push(soft(0.7, 0.16, 0.4, 0xff7aa8, -0.5, TABLE_Y + 0.06, 0.32, 0.07), ...[0xff5a5f, 0x42a5f5, 0xffca28].map((c, i) => tube(0.05, 0.06, 0.16, c, 0.5 + i * 0.15, TABLE_Y + 0.08, 0.42, 0, 0, 8))); }
+  else if (id === "noeud") { table(0xd8c2ff, 0xe08fb4); k.gloss.push(...[-1, 1].map((s) => cone(0.16, 0.3, 0xff4f8b, -0.75 + s * 0.16, TABLE_Y + 0.14, 0.38, 0, s * HALF, 12)), ball(0.09, 0xff86b0, -0.75, TABLE_Y + 0.14, 0.38, 8), tube(0.07, 0.09, 0.22, 0xffd56b, 0.6, TABLE_Y + 0.11, 0.4, 0, 0, 10), ball(0.05, 0xff86b0, 0.6, TABLE_Y + 0.26, 0.4, 7)); }
+  else { k.matte.push(soft(2.1, 0.3, 1.2, 0xfff3d6, 0, 0.72, 0, 0.08), soft(1.8, 0.56, 1, 0xe86a92, 0, 0.3, 0, 0.06)); k.gloss.push(...[-1, 1].flatMap((s) => [rod([s * 1.15, 0, 0.6], [s * 1.15, 1.8, 0.6], 0.035, 0x37415c), part(new THREE.CylinderGeometry(0.1, 0.3, 0.28, 12), 0xfff6c8, s * 1.1, 1.8, 0.5, 1.9, 0, -s * 0.4)])); }
+  return k;
+}
+/** Escalier de 1,4 × 3 m qui monte vers le fond ; `h` : hauteur d'un étage. En haut, on n'en voit que la trémie. */
+export function stairsKit(h: number, top: boolean): Kit {
+  const k: Kit = { matte: [], gloss: [], glass: [] }, N = 9;
+  if (top) { k.matte.push(box(1.3, 0.02, 2.9, 0x4a3524, 0, 0.012, 0), ...Array.from({ length: 6 }, (_, i) => box(1.2, 0.02, 0.34, [0x6b4a30, 0x8a6240, 0xa87a50, 0xc09060, 0xd2a26e, 0xe0b17c][i], 0, 0.025, 1.2 - i * 0.48))); }
+  else for (let i = 0; i < N; i++) { const y = ((i + 1) * h) / N, z = 1.5 - ((i + 0.5) * 3) / N; k.matte.push(box(1.3, y, 3 / N, i % 2 ? 0xe6b67c : 0xdaa766, 0, y / 2, z), box(1.36, 0.06, 3 / N + 0.05, 0xf6d5a3, 0, y, z)); }
+  for (const s of [-1, 1]) if (top) k.gloss.push(rod([s * 0.7, 0.95, -1.5], [s * 0.7, 0.95, 1.5], 0.05, 0x2f8f83), ...[-1.5, -0.5, 0.5, 1.5].map((z) => rod([s * 0.7, 0, z], [s * 0.7, 0.95, z], 0.035, 0xffffff))); else k.gloss.push(rod([s * 0.7, 0.95, 1.5], [s * 0.7, h + 0.9, -1.5], 0.05, 0x2f8f83), ...[0, 1, 2, 3].map((i) => rod([s * 0.7, (i * h) / 3, 1.5 - i], [s * 0.7, (i * h) / 3 + 0.95, 1.5 - i], 0.035, 0xffffff)));
+  if (top) k.gloss.push(rod([-0.7, 0.95, 1.5], [0.7, 0.95, 1.5], 0.05, 0x2f8f83));
+  return k;
+}
+/** Cabine d'ascenseur, porte vers l'avant. */
+export const liftKit = (): Kit => ({ matte: [soft(1.6, 2.5, 0.14, 0x5d6b80, 0, 1.25, -0.78, 0.03), ...[-0.74, 0.74].map((x) => soft(0.12, 2.5, 1.7, 0x6f7e95, x, 1.25, 0, 0.03)), box(1.4, 0.05, 1.6, 0xe3cfa8, 0, 0.03, 0)], gloss: [soft(1.75, 0.34, 0.2, 0xffd23b, 0, 2.5, 0.8, 0.06), ...[-1, 0, 1].map((i) => ball(0.07, i ? 0xffffff : 0xe8604c, i * 0.3, 2.5, 0.92, 8)), soft(0.09, 0.3, 0.05, 0x263043, 0.76, 1.2, 0.88, 0.02), ball(0.035, 0x6bff9a, 0.76, 1.26, 0.92, 6)], glass: [part(new THREE.BoxGeometry(0.34, 2.2, 0.04), 0xffffff, -0.52, 1.15, 0.8), part(new THREE.BoxGeometry(0.34, 2.2, 0.04), 0xffffff, 0.52, 1.15, 0.8)] });
+export const signKit = (): Kit => ({ glass: [], gloss: [], matte: [soft(0.16, 2, 0.16, WOOD2, -1.3, 1, 0, 0.04), soft(0.16, 2, 0.16, WOOD2, 1.3, 1, 0, 0.04), soft(3.3, 1.5, 0.12, 0xfff7e6, 0, 1.9, 0, 0.05)] });
+
 /** Meubles fixes, au centre de leur emplacement. */
-export const depotKit = (): Kit => ({ glass: [], gloss: [], matte: [soft(1.7, 0.12, 2.1, WOOD2, 0, 0.12, 0, 0.03), soft(1.7, 0.1, 2.1, WOOD, 0, 0.95, 0, 0.03), ...[-0.78, 0.78].flatMap((x) => [-0.98, 0.98].map((z) => soft(0.12, 1.8, 0.12, WOOD2, x, 0.9, z, 0.03))), ...[0, 1, 2, 3, 4, 5].flatMap((i) => SACK().map((g) => g.translate(-0.35 + (i % 2) * 0.7, i < 4 ? 0.18 : 1, -0.6 + (i >> 1) * 0.62 - (i > 3 ? 0.6 : 0)))), ...SACK().map((g) => g.translate(0.3, 1, 0.5))] });
+export const depotKit = (feed: Item): Kit => ({ glass: [], gloss: [], matte: [soft(1.7, 0.12, 2.1, WOOD2, 0, 0.12, 0, 0.03), soft(1.7, 0.1, 2.1, WOOD, 0, 0.95, 0, 0.03), ...[-0.78, 0.78].flatMap((x) => [-0.98, 0.98].map((z) => soft(0.12, 1.8, 0.12, WOOD2, x, 0.9, z, 0.03))), ...[0, 1, 2, 3, 4, 5].flatMap((i) => THING[feed]().map((g) => g.translate(-0.35 + (i % 2) * 0.7, i < 4 ? 0.18 : 1, -0.6 + (i >> 1) * 0.62 - (i > 3 ? 0.6 : 0)))), ...THING[feed]().map((g) => g.translate(0.3, 1, 0.5))] });
 export const cashKit = (): Kit => ({ glass: [], matte: [soft(2.6, 0.85, 1.05, 0x35b5a5, 0, 0.42, 0, 0.08), ...[0, 1, 2, 3, 4].map((i) => soft(0.3, 0.6, 0.03, 0xffffff, -1.04 + i * 0.52, 0.42, -0.53, 0.01))], gloss: [soft(2.7, 0.1, 1.15, 0xfff3d6, 0, 0.9, 0, 0.04), soft(0.6, 0.26, 0.45, 0x37415c, 0.6, 1.08, 0.05, 0.05), soft(0.5, 0.34, 0.07, 0x263043, 0.6, 1.36, -0.08, 0.03, -0.3), soft(0.42, 0.26, 0.02, 0x7fe3ff, 0.6, 1.36, -0.03, 0.01, -0.3), tube(0.16, 0.2, 0.08, 0xffd23b, -0.6, 0.98, -0.2, 0, 0, 14), egg(0.13, 0.1, 0.13, 0xffd23b, -0.6, 1.04, -0.2)] });
 export const plantKit = (): Kit => ({ glass: [], gloss: [tube(0.34, 0.25, 0.5, 0xe57f4f, 0, 0.25, 0, 0, 0, 14)], matte: [...Array.from({ length: 7 }, (_, i) => egg(0.1, 0.42, 0.05, i % 2 ? 0x43a047 : 0x66bb6a, Math.cos(i * 0.9) * 0.22, 0.85, Math.sin(i * 0.9) * 0.22, Math.sin(i * 0.9) * 0.5, -Math.cos(i * 0.9) * 0.5)), egg(0.1, 0.5, 0.06, 0x81c784, 0, 0.95, 0)] });
 export const fountainKit = (): Kit => ({ glass: [], matte: [tube(1, 1.05, 0.4, 0xcfd6df, 0, 0.2, 0, 0, 0, 20), tube(0.16, 0.24, 1, 0xdfe5ec, 0, 0.7, 0, 0, 0, 12), tube(0.5, 0.2, 0.2, 0xcfd6df, 0, 1.2, 0, 0, 0, 16)], gloss: [tube(0.88, 0.88, 0.05, 0x4fc3f7, 0, 0.4, 0, 0, 0, 20), tube(0.42, 0.42, 0.05, 0x81d4fa, 0, 1.3, 0, 0, 0, 16), egg(0.13, 0.17, 0.13, 0xe1f5fe, 0, 1.42, 0)] });
@@ -149,12 +222,32 @@ export function icons(): Icons {
     o.rotation.y = turn; scene.add(o); cam.position.set(0, y + size * 0.9, size * 3.1); cam.lookAt(0, y, 0); gl.render(scene, cam); scene.remove(o);
     const c = document.createElement("canvas"); c.width = c.height = S; c.getContext("2d")!.drawImage(src, 0, 0); out[name] = c;
   };
-  for (const s of Object.keys(ANIMAL) as Species[]) shoot(s, new THREE.Mesh(itemGeometry(s), mats.matte), s === "hamster" || s === "poisson" ? 0.78 : 1.02, s === "poisson" ? 0.38 : s === "hamster" ? 0.32 : 0.48, s === "poisson" ? -1.1 : -0.45);
-  shoot("food", new THREE.Mesh(itemGeometry("food"), mats.matte), 0.85, 0.34);
+  const FRAME: Record<string, [number, number, number]> = { poisson: [0.78, 0.38, -1.1], cochon: [0.78, 0.3, -0.6], lapin: [1.02, 0.48, -0.45], oiseau: [0.98, 0.45, -0.45], chien: [1.02, 0.48, -0.45], chat: [1.02, 0.45, -0.45] };
+  for (const s of ITEMS) { const [size, y, turn] = FRAME[SLOT[s]?.family] ?? [0.72, 0.3, -0.45]; shoot(s, new THREE.Mesh(itemGeometry(s), mats.matte), s === "belier" ? 0.86 : size, s === "belier" ? 0.38 : y, turn); }
+  for (const s of ["bain", "brossage", "coupe", "spa", "griffes", "noeud", "photo"]) shoot(s, kitMesh(careKit(s), mats), s === "photo" || s === "bain" ? 1.6 : 1.4, s === "bain" || s === "coupe" ? 0.95 : 0.75, -0.35);
   for (const k of ["caissier", "soigneur", "menage"]) shoot(k, doll(STAFF_LOOK[k], mats).group, 1.75, 0.95, -0.35);
-  shoot("fontaine", kitMesh(fountainKit(), mats), 2.1, 0.75);
+  shoot("toiletteur", doll(STAFF_LOOK.toiletteur, mats).group, 1.75, 0.95, -0.35);
+  shoot("fontaine", kitMesh(fountainKit(), mats), 2.1, 0.75); shoot("etage", kitMesh(stairsKit(2.4, false), mats), 3.2, 1.3, -0.7); shoot("ascenseur", kitMesh(liftKit(), mats), 2.5, 1.2, -0.4);
   shoot("agrandir", kitMesh({ glass: [], gloss: [soft(1.5, 0.12, 1.5, 0xfff3d6, 0, 0.06, 0, 0.03), ...[0, 1, 2, 3].map((i) => box(0.36, 0.02, 0.36, 0x8fd0c4, -0.54 + (i % 2) * 0.72, 0.13, -0.36 + (i >> 1) * 0.72)), soft(1.5, 0.9, 0.12, 0xffb74d, 0, 0.5, -0.7, 0.04), soft(0.12, 0.9, 1.5, 0xffa726, -0.7, 0.5, 0, 0.04)], matte: [] }, mats), 1.7, 0.4, -0.5);
-  out.soigneur2 = out.soigneur3 = out.soigneur;
+  Object.assign(out, { animalerie: out.nain, salon: out.savon, elevage: out.golden });
+  gl.dispose(); gl.forceContextLoss();
+  return out;
+}
+
+/** Une petite scène par lieu, pour choisir où commencer (images à poser dans la page). */
+export function vignettes(): Record<Place, string> {
+  const W = 480, H = 320, src = document.createElement("canvas"), gl = new THREE.WebGLRenderer({ canvas: src, antialias: true, alpha: true, preserveDrawingBuffer: true }); gl.setSize(W, H, false);
+  const mats = materials(gl), cam = new THREE.PerspectiveCamera(24, W / H, 0.1, 60), out = {} as Record<Place, string>;
+  const scenes: Record<Place, [Kit, [Item, number, number, number, number][]]> = {
+    animalerie: [penKit("nain"), [["nain", -0.5, 0.12, 0.7, 0.3], ["belier", 0.6, 0.12, 0.5, -0.4], ["canari", -1.5, 0.75, 1.5, 0.5], ["cochon", 1.7, 0.12, 1.1, -0.6], ["perroquet", 1.95, 0.75, -1.5, -0.3]]],
+    salon: [careKit("bain"), [["husky", 0, 0.62, 0, 0.35], ["savon", 1.15, 0.76, -0.2, 0], ["savon", 1.25, 0.76, 0.25, 0.5], ["tigre", -1.7, 0, 0.7, 0.5]]],
+    elevage: [penKit("golden"), [["golden", -0.1, 0.12, 0.7, 0.3], ["teckel", 1.2, 0.12, 0.5, -0.5], ["siamois", 1.9, 0, 1.9, -0.4], ["husky", -1.7, 0, 1.9, 0.5]]],
+  };
+  for (const [p, [kit, folk]] of Object.entries(scenes) as [Place, (typeof scenes)[Place]][]) {
+    const scene = new THREE.Scene(), sun = new THREE.DirectionalLight(0xfff4dc, 2.4), k = p === "salon" ? 0.72 : 1; sun.position.set(3, 6, 6); scene.add(sun, new THREE.HemisphereLight(0xffffff, 0xb9a99a, 1.7), kitMesh(kit, mats));
+    for (const [i, x, y, z, turn] of folk) { const m = new THREE.Mesh(itemGeometry(i), mats.matte); m.position.set(x, y, z); m.rotation.y = turn; m.scale.setScalar(p === "salon" ? 0.95 : 1.15); scene.add(m); }
+    cam.position.set(1.2 * k, 4.6 * k, 9.6 * k); cam.lookAt(0, 0.55, 0.3); gl.render(scene, cam); out[p] = src.toDataURL("image/png");
+  }
   gl.dispose(); gl.forceContextLoss();
   return out;
 }

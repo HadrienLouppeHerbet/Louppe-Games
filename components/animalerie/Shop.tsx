@@ -3,17 +3,17 @@
 import { useEffect, useRef, useState } from "react";
 import type { Session } from "@/lib/client";
 import { useLang } from "@/lib/i18n";
-import { awayGain, buyUp, fromSave, has, newGame, openPads, progress, short, step, toSave, UP_MAX, upCost, UPS, type Game, type Save, type Up } from "@/lib/animalerie/game";
+import { awayGain, buyUp, fromSave, liftFloors, myPlaces, newGame, placeAt, progress, short, SITES, step, takeLift, toSave, UP_MAX, upCost, UPS, type Game, type Place, type Save, type Up } from "@/lib/animalerie/game";
 import { SoundButton } from "@/components/Sound";
 import { listen, play } from "@/lib/sound/engine";
 import { shopCues } from "@/lib/sound/live";
 import { writeSave } from "./store";
 import { createView, YAW } from "./view";
 
-type Hud = { money: number; tip: string; up: Record<Up, number>; progress: number; staff: boolean; full: boolean };
+type Hud = { money: number; tip: string; up: Record<Up, number>; progress: number; staff: boolean; places: { p: Place; coins: number; here: boolean; goto: boolean }[]; lift: number[]; floor: number };
 const DT = 1 / 60;
 
-export default function Shop({ save, slot, session, onQuit }: { save: Save | null; slot: number; session: Session | null; onQuit: () => void }) {
+export default function Shop({ save, start, slot, session, onQuit }: { save: Save | null; /** lieu de départ d'une nouvelle partie */ start: Place; slot: number; session: Session | null; onQuit: () => void }) {
   const { t, lang } = useLang(), en = lang === "en", L = en ? 1 : 0;
   const canvas = useRef<HTMLCanvasElement>(null), knob = useRef<HTMLDivElement>(null), game = useRef<Game | null>(null);
   const keys = useRef<Record<string, boolean>>({}), stick = useRef<{ id: number; x: number; y: number; dx: number; dy: number } | null>(null), paused = useRef(false), quit = useRef<() => Promise<unknown>>(async () => {}), zoom = useRef<(k: number) => void>(() => {});
@@ -24,6 +24,8 @@ export default function Shop({ save, slot, session, onQuit }: { save: Save | nul
     const names: Record<string, string> = { ArrowLeft: "l", ArrowRight: "r", ArrowUp: "u", ArrowDown: "d", KeyA: "l", KeyD: "r", KeyW: "u", KeyS: "d" };
     const press = (on: boolean) => (e: KeyboardEvent) => {
       if (on && e.code === "Escape") return setPanel((p) => (p ? null : "pause"));
+      const floor = /^(?:Digit|Numpad)([0-2])$/.exec(e.code);
+      if (on && floor && game.current && !paused.current) takeLift(game.current, Number(floor[1]));
       const k = names[e.code]; // par la place de la touche : ZQSD marche aussi sur un clavier français
       if (k) { keys.current[k] = on; e.preventDefault(); }
     };
@@ -33,7 +35,7 @@ export default function Shop({ save, slot, session, onQuit }: { save: Save | nul
   }, []);
 
   useEffect(() => {
-    const g = save ? fromSave(save) : newGame(), gain = save ? awayGain(save) : 0;
+    const g = save ? fromSave(save) : newGame(undefined, start), gain = save ? awayGain(save) : 0;
     game.current = g; g.money += gain; setAway(gain);
     let view: ReturnType<typeof createView>;
     try { view = createView(canvas.current!, g, lang); } catch { setFailed(true); return; }
@@ -54,7 +56,7 @@ export default function Shop({ save, slot, session, onQuit }: { save: Save | nul
       view.draw(now);
       if (now - shown > 100) {
         shown = now; const h = view.help();
-        setHud({ money: Math.floor(g.money), tip: h ? h.text[L] : "", up: { ...g.up }, progress: progress(g.built), staff: has(g, "soigneur") || has(g, "menage"), full: !openPads(g).length });
+        setHud({ money: Math.floor(g.money), tip: h ? h.text[L] : "", up: { ...g.up }, progress: progress(g.built), staff: g.built.some((id) => /\.(soigneur|menage)/.test(id)), lift: liftFloors(g), floor: g.me.f, places: myPlaces(g).map((p) => ({ p, coins: Math.floor(g.shops[p]!.coins), here: placeAt(g, g.me.x, g.me.z) === p, goto: g.goto === p })) });
       }
       // dans ce navigateur toutes les 5 s ; sur le serveur toutes les 30 s et à chaque nouveauté
       if (g.built.length !== built) { built = g.built.length; store(true); } else if (now - sent > 30000) store(true); else if (now - kept > 5000) store(false);
@@ -88,7 +90,9 @@ export default function Shop({ save, slot, session, onQuit }: { save: Save | nul
       {failed && <div className="an-panel"><h2>{t("La 3D ne marche pas sur cet appareil.", "3D doesn't work on this device.")}</h2><button className="btn" onClick={onQuit}>{t("Retour", "Back")}</button></div>}
       {hud && <>
         <div className="an-money"><i />{short(hud.money, en)}</div>
-        <div className="an-prog" title={t("Avancement de la boutique", "Shop progress")}><em style={{ width: `${hud.progress}%` }} /><span>{hud.progress} %</span></div>
+        <div className="an-prog" title={t("Avancement de la partie", "Game progress")}><em style={{ width: `${hud.progress}%` }} /><span>{hud.progress} %</span></div>
+        {hud.places.length > 1 && <div className="an-places">{hud.places.map(({ p, coins, here, goto }) => <button key={p} className={(here ? "here" : "") + (goto ? " goto" : "")} disabled={here} title={here ? t("Tu es ici", "You are here") : t("Montre-moi le chemin", "Show me the way")} onClick={(e) => { e.currentTarget.blur(); const g = game.current!; g.goto = g.goto === p ? null : p; }}><span>{SITES[p].icon}</span><span className="nm">{SITES[p].name[L]}</span><i />{short(coins, en)}</button>)}</div>}
+        {hud.lift.length > 0 && !panel && <div className="an-lift" role="group" aria-label={t("Ascenseur", "Lift")}>{[...hud.lift].reverse().map((f) => <button key={f} className={f === hud.floor ? "on" : ""} disabled={f === hud.floor} onClick={(e) => { e.currentTarget.blur(); takeLift(game.current!, f); }}><b>{f}</b><span>{f ? t(f === 1 ? "1er étage" : "2e étage", f === 1 ? "1st floor" : "2nd floor") : t("Rez-de-chaussée", "Ground floor")}</span></button>)}</div>}
         <SoundButton className="an-pause an-sound" />
         <button className="an-pause" aria-label="Pause" onClick={(e) => { e.currentTarget.blur(); setPanel("pause"); }}>⏸</button>
         <button className={"an-ups" + (can ? " on" : "")} onClick={(e) => { e.currentTarget.blur(); setPanel("ups"); }}>⬆ {t("Améliorer", "Upgrade")}</button>
