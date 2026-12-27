@@ -5,6 +5,7 @@
  * La vue de la salle porte `chat` (null : pas membre de la salle) et `me` (le joueur).
  */
 import { useEffect, useRef, useState } from "react";
+import StandbyNote from "@/components/Standby";
 import { CHAT_MAX, type ChatMessage } from "@/lib/chat";
 import { useLang } from "@/lib/i18n";
 
@@ -16,7 +17,12 @@ export default function RoomChat({ game, room, act }: { game: string; room: obje
   const meId = r.me?.id ?? (r.isGm ? r.gmId ?? null : null);
   // pas de tchat en partie solo contre les robots
   if (!r.chat || !meId || r.solo) return null;
-  return <ChatBubble game={game} roomId={r.id} msgs={r.chat} meId={meId} act={act} />;
+  return (
+    <>
+      <StandbyNote room={room} />
+      <ChatBubble game={game} roomId={r.id} msgs={r.chat} meId={meId} act={act} />
+    </>
+  );
 }
 
 function ChatBubble({ game, roomId, msgs, meId, act }: { game: string; roomId: string; msgs: ChatMessage[]; meId: string; act: (b: Record<string, unknown>) => Promise<void> }) {

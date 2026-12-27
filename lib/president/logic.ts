@@ -13,6 +13,7 @@
  *  - Points d'une manche : le nombre de joueurs qu'on a battus. Le plus de points après `rounds` manches gagne.
  */
 import { speedOf, turnMs, untimed, type Speed } from "../timer.ts";
+import { waitFor, type Waits } from "../standby.ts";
 import { GameError, randomId, shuffle } from "../imposter/logic.ts";
 import { restartAt, tryRestart } from "../roomOrder.ts";
 import type { AvatarConfig } from "../avatar/avatar.ts";
@@ -24,8 +25,6 @@ export const ROUND_CHOICES = [3, 5, 8] as const;
 export const DEFAULT_ROUNDS = 5;
 export const TURN_MS = 25_000;
 export const SWAP_MS = 30_000;
-/** un joueur absent (son temps est passé) : le jeu joue vite pour lui jusqu'à son retour */
-export const AWAY_MS = 3000;
 /** aucune carte jouable : on passe tout seul */
 export const STUCK_MS = 3500;
 export const TRICK_END_MS = 2200;
@@ -191,7 +190,7 @@ function deal(r: Room, rng: Rng, now: number) {
   }
   r.phase = "swap";
   r.lastActionAt = now;
-  r.actBy = now + (Object.keys(r.owe).every((id) => must(r, id).away) ? AWAY_MS : turnMs(r, SWAP_MS));
+  r.actBy = now + turnMs(r, SWAP_MS);
 }
 function move(r: Room, from: string, to: string, cards: number[]) {
   const a = must(r, from), b = must(r, to);
@@ -229,7 +228,7 @@ function begin(r: Room, idx: number, now: number) {
 function clock(r: Room, now: number) {
   const p = must(r, r.order[r.turnIdx]);
   r.lastActionAt = now;
-  r.actBy = now + (p.away ? AWAY_MS : r.pile.length && !options(r, p.hand).length ? STUCK_MS : turnMs(r, TURN_MS));
+  r.actBy = now + (r.pile.length && !options(r, p.hand).length ? STUCK_MS : turnMs(r, TURN_MS));
 }
 
 /** Nombre de cartes de même valeur posées à la suite sur le dessus du tas. */
@@ -375,6 +374,10 @@ export function botPlay(r: Room, id: string): number[] | null {
   return rest.length && (small || danger || hand.length < 9) ? take(rest[0].v, n) : null;
 }
 const lowest = (r: Room, id: string) => must(r, id).hand.slice(0, r.owe[id]);
+
+/** Joueurs que la partie attend : partis, elle se met en pause au lieu de jouer pour eux (lib/standby.ts). */
+export const waits = (r: Room): Waits =>
+  r.phase === "swap" ? { who: Object.keys(r.owe).filter((id) => !find(r, id)?.bot).map((id) => [id]), until: untimed(r) ? null : r.actBy } : waitFor(find(r, currentId(r)), untimed(r) ? null : r.actBy);
 
 export function advance(r: Room, now = Date.now(), rng: Rng = Math.random): boolean {
   if (tryRestart(r as Room & { endedAt?: number | null }, (x) => startGame(x, rng, now), now)) return true;

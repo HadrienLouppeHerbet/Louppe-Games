@@ -4,6 +4,7 @@
  * restent cachés, seuls les compteurs et les décisions définitives s'affichent).
  */
 import { Qr } from "@/components/Qr";
+import Alarm from "@/components/Alarm";
 import { invitePath } from "@/lib/invite";
 import { StepTimer } from "@/components/StepTimer";
 import { useParams } from "next/navigation";
@@ -12,6 +13,7 @@ import AvatarView, { Who } from "@/components/AvatarView";
 import {
   BuildingIcon, EventCard, Indicators, IsoMap, PhaseBar, ProfileCard, Ranking, Resources, signed, TeamName, teamById, TerritoryBadge, TerritoryComparison,
 } from "@/components/rural/Rural";
+import StandbyNote from "@/components/Standby";
 import { api, usePoll, useSession, POLL } from "@/lib/client";
 import { BUILDINGS, EVENTS, IND_INFO, INDICATORS, PHASE_INFO, PROFILES, TERRITORIES, TERRITORY_IDS, type ProfileId } from "@/lib/rural/config";
 import { concerned, type RoomView, type Team, type TeamView } from "@/lib/rural/logic";
@@ -38,9 +40,13 @@ export default function RuralScreen() {
 
   return (
     <div className={`screen re-screen ${room.phase !== "lobby" && room.phase !== "end" ? "re-show" : ""}`}>
+      <StandbyNote room={room} />
       <header className="screen-head">
         <h1>🚜 {room.name}</h1>
-        <button className="btn secondary small" onClick={toggleFull}>{full ? "↙ Quitter le plein écran" : "⛶ Plein écran"}</button>
+        <div className="row">
+          <Alarm slug="rural" id={id} />
+          <button className="btn secondary small" onClick={toggleFull}>{full ? "↙ Quitter le plein écran" : "⛶ Plein écran"}</button>
+        </div>
       </header>
 
       {room.phase === "lobby" && <WaitingRoom room={room} />}

@@ -16,6 +16,7 @@
  */
 import { GameError, randomId, shuffle } from "../imposter/logic.ts";
 import { untimed, addTime, retryLater, speedOf, stepMs, tickTimer, timerView, type Speed, type StepTimer } from "../timer.ts";
+import { waitFor, type Waits } from "../standby.ts";
 import { CHARACTERS } from "./sprites.ts";
 import { phraseFor } from "./phrases.ts";
 import { restartAt, tryRestart } from "../roomOrder.ts";
@@ -667,6 +668,13 @@ function endRound(r: Room, now: number) {
   r.phaseEndsAt = now + ROUND_END_MS;
   say(r, [`➡️ Manche ${r.round} : ${find(r, r.order[r.firstIdx])!.name} devient premier joueur.`, `➡️ Round ${r.round}: ${find(r, r.order[r.firstIdx])!.name} plays first.`]);
 }
+
+/** Joueurs que la partie attend : partis, elle se met en pause au lieu de jouer pour eux (lib/standby.ts). */
+export const waits = (r: Room): Waits => {
+  const until = r.timer?.endsAt ?? null;
+  if (r.phase === "planning") return { who: inGame(r).filter((p) => !p.bot && !p.plan).map((p) => [p.id]), until };
+  return waitFor(r.phase === "resolving" && r.stepIndex < r.steps.length && r.nextAt === null ? find(r, r.steps[r.stepIndex].playerId) : null, until);
+};
 
 /** Avance le temps : révèle les cartes dues, passe à la manche suivante. */
 export function advance(r: Room, now = Date.now()): boolean {

@@ -4,6 +4,7 @@ import AdminGate from "@/components/AdminGate";
 import { api, usePoll, POLL } from "@/lib/client";
 import { Who } from "@/components/AvatarView";
 import { ChatLog } from "@/components/RoomChat";
+import StandbyNote from "@/components/Standby";
 import Liveness, { ByLiveness, isAsleep } from "@/components/admin/Liveness";
 import { TempoPick } from "@/components/Tempo";
 import { InviteQr } from "@/components/Qr";
@@ -172,6 +173,7 @@ function Panel<V extends BaseView, S>({ def, id, onDeleted }: { def: AdminDef<V,
           )}
         </div>
         {room.phase === "lobby" && room.players.length < def.minPlayers && <p className="small muted" style={{ margin: 0 }}>Il faut au moins {def.minPlayers} joueurs.</p>}
+        <StandbyNote room={room} inline />
         {err && <div className="error">{err}</div>}
         <div>
           {room.players.map((p) => (

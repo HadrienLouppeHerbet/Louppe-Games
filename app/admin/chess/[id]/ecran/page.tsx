@@ -1,5 +1,6 @@
 "use client";
 import { ScreenQr } from "@/components/Qr";
+import Alarm from "@/components/Alarm";
 /**
  * Échecs : écran de classe, la partie en cours en grand, à projeter au tableau
  * pendant que les deux élèves jouent sur leur appareil (vue spectateur).
@@ -53,6 +54,7 @@ export default function ChessScreen() {
               {CHESS_SETS.map((s) => <option key={s.id} value={s.id}>{s.fr}</option>)}
             </select>
           </label>
+          <Alarm slug="chess" id={id} />
           <button className="btn secondary small" onClick={toggleFull}>{full ? "↙ Quitter le plein écran" : "⛶ Plein écran"}</button>
         </div>
       </header>

@@ -1,0 +1,12 @@
+/* Alarme de l'écran de classe (components/Alarm.tsx) : pulsation lente (moins d'une fois par seconde), sans clignotement rapide. */
+.al-toggle.al-on { background: #c4121c; border-color: #7d070e; color: #fff; }
+.alarm { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 4vmin; box-sizing: border-box; background: #c4121c; color: #fff; text-align: center; overflow: auto; animation: alarm-pulse 1.25s ease-in-out infinite alternate; }
+.alarm::before { content: ""; position: fixed; inset: 0; border: 3.4vmin solid; border-image: repeating-linear-gradient(135deg, #ffd21f 0 4vmin, #1a1208 4vmin 8vmin) 40; pointer-events: none; }
+.alarm-box { max-width: 1500px; display: grid; justify-items: center; gap: 3vmin; padding: 4vmin; }
+.alarm-ship { font-size: clamp(4rem, 20vmin, 14rem); line-height: 1; }
+.alarm-box h2 { margin: 0; font-size: clamp(2.2rem, 10vmin, 8rem); line-height: 1.05; font-weight: 900; color: #fff; text-shadow: 0 .06em 0 #5d0308; text-wrap: balance; overflow-wrap: anywhere; }
+.alarm-box p { margin: 0; font-size: clamp(1.3rem, 5vmin, 3.8rem); line-height: 1.25; font-weight: 700; color: #ffe89a; text-wrap: balance; }
+.alarm-box button { margin-top: 1vmin; min-height: 56px; padding: 12px 34px; border: 4px solid #1a1208; border-radius: 14px; background: #ffd21f; color: #1a1208; font-family: inherit; font-size: clamp(1.2rem, 3.6vmin, 2.4rem); font-weight: 800; line-height: 1.2; cursor: pointer; }
+.alarm-box button:focus-visible { outline: 5px solid #fff; outline-offset: 4px; }
+@keyframes alarm-pulse { from { background-color: #7d070e; } to { background-color: #e01a26; } }
+@media (prefers-reduced-motion: reduce) { .alarm { animation: none; } }

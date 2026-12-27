@@ -8,6 +8,7 @@
  * égalité finale → victoire partagée.
  */
 import { speedOf, turnMs, untimed, type Speed } from "../timer.ts";
+import { waitFor, type Waits } from "../standby.ts";
 import { GameError, randomId, shuffle } from "../imposter/logic.ts";
 import { restartAt, tryRestart } from "../roomOrder.ts";
 import type { AvatarConfig } from "../avatar/avatar.ts";
@@ -20,9 +21,8 @@ export const TOTAL_ROUNDS = 11;
 export const SOLO_PLAYERS = 3;
 /** pause avant chaque coup d'un joueur virtuel (le temps de suivre) */
 export const BOT_DELAY_MS = 2600;
-/** temps d'un tour au tempo normal ; un joueur absent (il a laissé passer son tour) n'a plus que AWAY_MS jusqu'à ce qu'il rejoue */
+/** temps d'un tour au tempo normal */
 export const TURN_MS = 75_000;
-export const AWAY_MS = 8_000;
 const BOT_NAMES = ["Robot Ada", "Robot Max"];
 
 export const SUITS = [
@@ -412,6 +412,9 @@ function scoreRound(r: Room, now: number) {
   r.skipVotes = [];
 }
 
+/** Joueurs que la partie attend : partis, elle se met en pause au lieu de jouer pour eux (lib/standby.ts). */
+export const waits = (r: Room): Waits => waitFor(r.phase === "draw" || r.phase === "discard" ? find(r, currentId(r)) : null, turnEnd(r));
+
 export function advance(r: Room, now = Date.now(), rng: Rng = Math.random): boolean {
   // partie terminée : nouvelle partie 20 s après le bilan, s'il reste assez de joueurs
   if (tryRestart(r as Room & { endedAt?: number | null }, (x) => startGame(x, rng), now)) return true;
@@ -441,7 +444,7 @@ export function advance(r: Room, now = Date.now(), rng: Rng = Math.random): bool
 export function turnEnd(r: Room): number | null {
   if ((r.phase !== "draw" && r.phase !== "discard") || !r.speed || untimed(r)) return null;
   const p = find(r, currentId(r));
-  return !p || p.bot ? null : (r.turnAt ?? r.lastActionAt ?? 0) + (p.away ? AWAY_MS : turnMs(r, TURN_MS));
+  return !p || p.bot ? null : (r.turnAt ?? r.lastActionAt ?? 0) + turnMs(r, TURN_MS);
 }
 /** Un joueur agit : il n'est plus considéré comme absent. */
 export function back(r: Room, id: string) {

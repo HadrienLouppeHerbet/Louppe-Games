@@ -4,6 +4,7 @@
  * Vue « spectateur » : les cartes ne sont visibles qu'une fois révélées.
  */
 import { useParams } from "next/navigation";
+import Alarm from "@/components/Alarm";
 import { useEffect, useState } from "react";
 import { useLeft } from "@/components/party/Shell";
 import { ScreenQr } from "@/components/Qr";
@@ -11,6 +12,7 @@ import { Tick, Time } from "@/components/train/icons";
 import { playOrder } from "@/components/train/order";
 import TrainStage from "@/components/train/Stage";
 import { Avatar, brief, WaitingTrain } from "@/components/train/Train";
+import StandbyNote from "@/components/Standby";
 import { api, usePoll, useSession, POLL } from "@/lib/client";
 import { LangProvider } from "@/lib/i18n";
 import type { RoomView } from "@/lib/train/logic";
@@ -54,11 +56,13 @@ function Screen() {
   const names = shortNames(room.players), lobby = room.phase === "lobby", first = playOrder(room).map((p) => p.id);
   return (
     <div className="screen tw-screen">
+      <StandbyNote room={room} />
       <header className="screen-head">
         <h1>{room.name}{!lobby && room.phase !== "end" && <small>Manche {room.phase === "roundEnd" ? room.round - 1 : room.round}</small>}</h1>
         <div className="row">
           {room.level === "4e" && <span className="badge">Niveau 4e</span>}
           <Clock room={room} />
+          <Alarm slug="train" id={id} />
           <button className="btn secondary small" onClick={toggleFull}>{full ? "↙ Quitter le plein écran" : "⛶ Plein écran"}</button>
         </div>
       </header>

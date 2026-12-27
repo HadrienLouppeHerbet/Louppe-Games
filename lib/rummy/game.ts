@@ -1,7 +1,7 @@
 import type { GameDef } from "../gameApi.ts";
 import { placesBy } from "../history.ts";
 import { createRepo } from "../rooms.ts";
-import { advance, back, replaySolo, backToLobby, createRoom, discard, draw, join, kick, leave, nextRound, startGame, summarize, viewFor, voteSkip, type Room } from "./logic.ts";
+import { advance, back, replaySolo, backToLobby, createRoom, discard, draw, join, kick, leave, nextRound, startGame, summarize, viewFor, voteSkip, waits, type Room } from "./logic.ts";
 
 export const repo = createRepo<Room>(
   "rummy",
@@ -10,6 +10,7 @@ export const repo = createRepo<Room>(
     const places = placesBy(r.players, (p) => p.total, true); // le moins de points gagne
     return r.players.map((p, i) => ({ name: p.name, result: r.winners.includes(p.id) ? "win" : "lose", detail: `${p.total} pts`, detailEn: `${p.total} pts`, place: places[i] }));
   },
+  waits,
 );
 
 export const rummyGame: GameDef<Room> = {

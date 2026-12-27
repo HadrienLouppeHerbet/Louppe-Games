@@ -16,6 +16,7 @@
  *    300 par riposte, 400 pour l'arrivée. Le plus de points gagne.
  */
 import { alone, speedOf, turnMs, untimed, type Speed } from "../timer.ts";
+import { waitFor, type Waits } from "../standby.ts";
 import { GameError, randomId, shuffle } from "../imposter/logic.ts";
 import { restartAt, tryRestart } from "../roomOrder.ts";
 import type { AvatarConfig } from "../avatar/avatar.ts";
@@ -28,8 +29,6 @@ export const GOALS = [500, 700, 1000] as const;
 export const goalFor = (players: number) => (players === 2 ? 1000 : players === 4 ? 500 : 700);
 export const HAND = 6;
 export const TURN_MS = 30_000;
-/** un joueur absent : le jeu joue vite pour lui jusqu'à son retour */
-export const AWAY_MS = 3000;
 export const RIPOSTE_MS = 6000;
 const RIPOSTE: Record<Speed, number> = { rapide: 5000, normal: RIPOSTE_MS, lent: 10_000, libre: 15_000 };
 /** seul contre des robots : la partie reprend vite quand l'élève n'a rien à décider */
@@ -211,7 +210,7 @@ function beginTurn(r: Room, idx: number, now: number, rng: Rng) {
     p.hand.push((r.drawn = r.deck.shift()!));
   }
   r.lastActionAt = now;
-  r.actBy = now + (p.away ? AWAY_MS : turnMs(r, TURN_MS));
+  r.actBy = now + turnMs(r, TURN_MS);
 }
 const nextTurn = (r: Room, now: number, rng: Rng) => beginTurn(r, r.turnIdx + 1, now, rng);
 
@@ -392,6 +391,13 @@ export function botMove(r: Room, id: string): { card: number; target?: string } 
   };
   return { discard: [...hand].sort((a, b) => worth(a) - worth(b))[0] };
 }
+
+/** Joueurs que la partie attend : partis, elle se met en pause au lieu de jouer pour eux (lib/standby.ts). */
+export const waits = (r: Room): Waits => {
+  if (r.phase !== "riposte") return waitFor(find(r, currentId(r)), untimed(r) ? null : r.actBy);
+  const t = find(r, r.attack!.target);
+  return waitFor(t && counter(r, t.id) !== null ? t : null, r.phaseEndsAt);
+};
 
 export function advance(r: Room, now = Date.now(), rng: Rng = Math.random): boolean {
   if (tryRestart(r as Room & { endedAt?: number | null }, (x) => startGame(x, rng, now), now)) return true;

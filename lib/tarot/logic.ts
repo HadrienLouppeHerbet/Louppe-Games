@@ -12,6 +12,7 @@
  *  - Si les derniers tombent dans la même manche, celui à qui il reste le plus de vies gagne (égalité : victoire partagée).
  */
 import { alone, speedOf, turnMs, untimed, type Speed } from "../timer.ts";
+import { waitFor, type Waits } from "../standby.ts";
 import { GameError, randomId, shuffle } from "../imposter/logic.ts";
 import { restartAt, tryRestart } from "../roomOrder.ts";
 import type { AvatarConfig } from "../avatar/avatar.ts";
@@ -320,6 +321,9 @@ function dealNext(r: Room, rng: Rng, now: number) {
   r.order = r.order.filter(alive);
   deal(r, nextCards(r, r.order.length), rng, now);
 }
+
+/** Joueurs que la partie attend : partis, elle se met en pause au lieu de jouer pour eux (lib/standby.ts). */
+export const waits = (r: Room): Waits => waitFor(find(r, currentId(r)), untimed(r) ? null : (r.lastActionAt ?? 0) + turnMs(r, TURN_MS));
 
 export function advance(r: Room, now = Date.now(), rng: Rng = Math.random): boolean {
   if (tryRestart(r as Room & { endedAt?: number | null }, (x) => startGame(x, rng, now), now)) return true;

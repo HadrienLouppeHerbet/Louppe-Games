@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { advance, AWAY_MS, back, createRoom, createSolo, currentId, give, join, kick, options, pass, play, startGame, STUCK_MS, titleOf, TURN_MS, valueOf, viewFor, type Room } from "../lib/president/logic.ts";
+import { advance, back, createRoom, createSolo, currentId, give, join, kick, options, pass, play, startGame, STUCK_MS, titleOf, TURN_MS, valueOf, viewFor, type Room } from "../lib/president/logic.ts";
 
 function seeded(seed: number) {
   return () => {
@@ -195,7 +195,6 @@ test("temps : bloqué, on passe vite sans être absent ; absent, le jeu joue ; i
   assert.ok(P(r, r.order[2]).away);
   back(r, r.order[2]);
   assert.ok(!P(r, r.order[2]).away);
-  assert.ok(AWAY_MS < TURN_MS);
 });
 
 test("les mains restent secrètes, sauf pour le formateur", () => {

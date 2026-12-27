@@ -1,5 +1,6 @@
 "use client";
 import { ScreenQr } from "@/components/Qr";
+import Alarm from "@/components/Alarm";
 /**
  * Tag-Tag : écran de classe d'une salle (/admin/tag-tag/ecran?salle=<code>), à projeter au tableau.
  * On voit la partie comme la voit un joueur (ses murs, son champ de vision) :
@@ -88,6 +89,7 @@ function TagScreen() {
           {info.teacher && lobby && (
             <button className="btn small" disabled={info.players.filter((p) => !p.away).length < 2} onClick={() => send({ t: "start", code })}>▶ {r.phase === "end" ? "Rejouer" : "Lancer la partie"}</button>
           )}
+          <Alarm live={r.phase === "end" ? [] : info.players.filter((p) => p.away && !p.bot).map((p) => ({ id: String(p.n), name: p.name }))} />
           <button className="btn secondary small" onClick={toggleFull}>{full ? "↙ Quitter le plein écran" : "⛶ Plein écran"}</button>
         </div>
       </header>

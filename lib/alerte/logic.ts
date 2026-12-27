@@ -12,12 +12,13 @@ import { GameError, randomId, shuffle } from "../imposter/logic.ts";
 import type { AvatarConfig } from "../avatar/avatar.ts";
 import { restartAt, tryRestart } from "../roomOrder.ts";
 import { speedOf, turnMs, untimed, type Speed } from "../timer.ts";
+import { waitFor, type Waits } from "../standby.ts";
 import { BOOST_IDS, BOOSTS, DANGERS, GEAR_COPIES, JOB_IDS, JOBS, KINDS, LEVEL_IDS, LEVELS, NEAR, PLACES, type BoostId, type JobId, type Kind, type LevelId, type Txt } from "./data.ts";
 
 export * from "./data.ts";
 export const MIN_PLAYERS = 2, MAX_PLAYERS = 4;
 export const ACTIONS = 4, DRAW = 2, HAND_MAX = 7, MAX = 3, NEED = 4, POSTS = 5, HOME = "village";
-export const TURN_MS = 90_000, AWAY_MS = 3000, BOT_DELAY_MS = 1500;
+export const TURN_MS = 90_000, BOT_DELAY_MS = 1500;
 /** Bulletin d'alerte : l'écran le montre NEWS_SHOW_MS avant ses effets ; le temps du tour et les robots attendent NEWS_MS. */
 export const NEWS_MS = 5200, NEWS_SHOW_MS = 4500;
 export const BOT_NAMES = ["Robot Max", "Robot Ada", "Robot Léo"];
@@ -135,7 +136,7 @@ function begin(r: Room, now: number, rng: Rng) {
 }
 function startTurn(r: Room, now: number) {
   const p = must(r, r.order[r.turnIdx]);
-  Object.assign(r, { left: ACTIONS, free: p.job === "meca", drop: false, calm: false, pending: 0, lastActionAt: now, actBy: now + (p.away ? AWAY_MS : turnMs(r, TURN_MS)) });
+  Object.assign(r, { left: ACTIONS, free: p.job === "meca", drop: false, calm: false, pending: 0, lastActionAt: now, actBy: now + turnMs(r, TURN_MS) });
 }
 function finish(r: Room, won: boolean, why: Room["why"]) {
   Object.assign(r, { phase: "end", won, why, actBy: null });
@@ -318,7 +319,7 @@ export function endTurn(r: Room, id: string, now = Date.now(), rng: Rng = Math.r
   if (p.hand.length > HAND_MAX) {
     r.drop = true;
     r.lastActionAt = now;
-    r.actBy = now + (p.away ? AWAY_MS : turnMs(r, TURN_MS));
+    r.actBy = now + turnMs(r, TURN_MS);
     return;
   }
   aftermath(r, now, rng);
@@ -432,6 +433,10 @@ function finishTurn(r: Room, id: string, now: number, rng: Rng) {
   const t = r.turns;
   for (let i = 0; i < 40 && r.phase === "play" && r.turns === t; i++) botStep(r, id, now, rng);
 }
+
+/** Joueurs que la partie attend : partis, elle se met en pause au lieu de jouer pour eux (lib/standby.ts). */
+export const waits = (r: Room): Waits =>
+  r.phase === "pick" ? { who: r.players.filter((p) => !p.bot && !p.job).map((p) => [p.id]), until: untimed(r) ? null : r.actBy } : waitFor(find(r, currentId(r)), untimed(r) ? null : r.actBy);
 
 export function advance(r: Room, now = Date.now(), rng: Rng = Math.random): boolean {
   if (tryRestart(r as Room & { endedAt?: number | null }, (x) => startGame(x, rng, now), now)) return true;

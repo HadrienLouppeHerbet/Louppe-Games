@@ -22,6 +22,7 @@
 import { GameError, randomId, shuffle } from "../imposter/logic.ts";
 import type { AvatarConfig } from "../avatar/avatar.ts";
 import { addTime, alone, retryLater, speedOf, stepMs, tickTimer, timerView, type Speed, type StepTimer } from "../timer.ts";
+import type { Waits } from "../standby.ts";
 import {
   BOT, BUILDINGS, buildingsFor, COMMUNES, DEFAULT_ROUNDS, EVENTS, EVENT_IDS, FIRST_YEAR_EVENTS, INDICATORS, MAP_VARIANTS, MAX_PLAYERS, MAX_TEAMS, MIN_PLAYERS, MIN_TEAMS,
   PHASE_INFO, PHASE_SECONDS, PROFILE_HELP_UNTIL, PROFILE_IDS, PROFILES, PROFILES_PER_YEAR, RULES, grantFor, tiersFor, TERRITORIES, TERRITORY_IDS, YEAR_PHASES, phasesFor,
@@ -1207,6 +1208,12 @@ function runBots(r: Room): boolean {
   }
   return changed;
 }
+
+/** Joueurs que la partie attend : partis, elle se met en pause au lieu de jouer pour eux (lib/standby.ts). */
+export const waits = (r: Room): Waits => ({
+  who: inGame(r) ? r.teams.map((t) => r.players.filter((p) => !p.bot && p.teamId === t.id).map((p) => p.id)).filter((g) => g.length) : [],
+  until: r.timer?.endsAt ?? null,
+});
 
 /** Appelé à chaque lecture et action : les IA jouent, et le chrono passe à la phase suivante à la fin du temps. */
 export function advance(r: Room, now = Date.now()): boolean {

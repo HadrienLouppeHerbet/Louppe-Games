@@ -9,6 +9,7 @@ import { createHosted, hostedName, isHost, notHost, purgeHosted, touchHosted, un
 import { body, fail, handle, ok } from "./http.ts";
 import { GameError } from "./imposter/logic.ts";
 import type { BaseRoom, createRepo } from "./rooms.ts";
+import { standbyView, type Holder } from "./standby.ts";
 import { kv } from "./store.ts";
 
 type Repo<R extends BaseRoom> = ReturnType<typeof createRepo<R>>;
@@ -45,7 +46,7 @@ const hostOf = (r: unknown) => (r as Hostable).host ?? null;
 
 async function viewOf<R extends BaseRoom & { name: string; players: P[] }>(g: GameDef<R>, r: R, viewerId: string | null, admin: boolean) {
   // tchat de la salle : les joueurs et le formateur
-  const v = { ...(g.view(r, viewerId, admin) as object), ...(g.extra ? await g.extra(r) : {}), host: hostOf(r), chat: chatFor(r as R & WithChat, !!viewerId || admin) };
+  const v = { ...standbyView(r as R & Holder, g.view(r, viewerId, admin) as object), ...(g.extra ? await g.extra(r) : {}), host: hostOf(r), chat: chatFor(r as R & WithChat, !!viewerId || admin) };
   if (!g.screenKey) return v;
   return { ...v, screenOn: !!(await kv.get(g.screenKey(r.id))) };
 }
@@ -100,11 +101,11 @@ export function roomRoutes<R extends BaseRoom & { name: string; players: P[] }>(
   async function GET(req: Request, { params }: Ctx) {
     return handle(async () => {
       const { id } = await params;
-      const room = await g.repo.readRoom(id);
-      if (!room) return fail("Salle introuvable.", 404);
       const u = new URL(req.url);
       const pid = u.searchParams.get("pid");
       const token = u.searchParams.get("token");
+      const room = await g.repo.readRoom(id, pid && token ? { pid, token } : null);
+      if (!room) return fail("Salle introuvable.", 404);
       const me = room.players.find((p) => p.id === pid && p.token === token);
       const admin = u.searchParams.get("admin") === "1" && (await isStaff());
       // salle active : un joueur l'a ouverte (lib/presence.ts)
@@ -137,6 +138,7 @@ export function actionRoute<R extends BaseRoom & { name: string; players: P[] }>
       const { id } = await params;
       const b = await body<Body>(req);
       const action = String(b.action ?? "");
+      const viewer = b.pid && b.token ? { pid: String(b.pid), token: String(b.token) } : null;
 
       if (action === "join") {
         const student = await currentStudent();
@@ -170,7 +172,7 @@ export function actionRoute<R extends BaseRoom & { name: string; players: P[] }>
           const me = r.players.find((p) => p.id === pid && p.token === b.token);
           if (!me) throw new GameError("Tu ne fais pas partie de cette salle.");
           addChat(r as R & WithChat, me as typeof me & { staff?: boolean }, b.text);
-        });
+        }, viewer);
         await touchHosted(g.repo.prefix, room as R & Hostable);
         return ok({ room: await viewOf(g, room, pid, false) });
       }
@@ -183,7 +185,7 @@ export function actionRoute<R extends BaseRoom & { name: string; players: P[] }>
           if (!me) throw new GameError("Tu ne fais pas partie de cette salle.");
           if (action === "leave") g.leave(r, pid);
           else g.playerActions[action](r, pid, b);
-        });
+        }, viewer);
         await touchHosted(g.repo.prefix, room as R & Hostable);
         return ok({ room: await viewOf(g, room, action === "leave" ? null : pid, false) });
       }
@@ -201,7 +203,7 @@ export function actionRoute<R extends BaseRoom & { name: string; players: P[] }>
         const { room } = await g.repo.mutateRoom(id, (r) => {
           if (!isHost(r as R & Hostable, student.name)) notHost();
           adminFn(r, b);
-        });
+        }, viewer);
         await touchHosted(g.repo.prefix, room as R & Hostable);
         const me = room.players.find((p) => p.id === b.pid && p.token === b.token);
         return ok({ room: await viewOf(g, room, me?.id ?? null, false) });

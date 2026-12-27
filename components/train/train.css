@@ -1,13 +1,13 @@
 /* Le Dernier Wagon, « Le pont qui s'écroule » : le train sur un pont de bois cassé, au-dessus du canyon. */
 .tw-app, .tw-box, .tw-screen, body:has(.tw-app) .modal { --ink: #21140f; --sun: #ffd23e; --cream: #fff3d6; --coral: #e8452c; --plank: linear-gradient(#f0a94f, #d98431); --show: var(--font-ranchers), Impact, sans-serif; --read: var(--font-asap), "Arial Narrow", sans-serif; }
-div.tw-app { position: fixed; inset: 0; z-index: 40; height: 100dvh; display: grid; grid-template-rows: auto minmax(0, 1fr); touch-action: manipulation; overflow: hidden; background: #35bfd6 url(/train/canyon.webp) 60% 100% / cover; color: var(--ink); font-family: var(--read); font-weight: 600; }
+div.tw-app { position: fixed; inset: 0; z-index: 40; height: 100dvh; display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); touch-action: manipulation; overflow: hidden; background: #35bfd6 url(/train/canyon.webp) 60% 100% / cover; color: var(--ink); font-family: var(--read); font-weight: 600; }
 .tw-app :is(h1, h2, h3, p), .tw-screen :is(h1, h2, p) { margin: 0; } div.tw-app h2, .tw-screen h2 { font: 400 clamp(1.5rem, 6.4vw, 2rem)/1.05 var(--show); color: inherit; text-shadow: none; letter-spacing: 0; }
 .tw-app button { font-family: inherit; } div.tw-app :is(button, a, .tw-scroll):focus-visible { outline: 4px solid #fff; outline-offset: 1px; box-shadow: 0 0 0 7px var(--ink); }
 
 /* En-tête posé sur le ciel */
 .tw-top { position: relative; z-index: 4; display: flex; align-items: center; gap: 8px; padding: calc(8px + env(safe-area-inset-top, 0px)) 10px 6px; }
 div.tw-app .tw-top h1, .tw-screen .screen-head h1 { flex: 1; min-width: 0; display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 10px; font: 400 clamp(1.15rem, 5.6vw, 2.4rem)/1 var(--show); text-align: left; letter-spacing: 0; color: var(--cream); text-shadow: none; -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill; }
-@media (max-width: 699px) { div.tw-app .tw-top h1 { flex-direction: column; gap: 3px; font-size: clamp(1rem, 4.9vw, 1.4rem); white-space: nowrap; } div.tw-app .tw-top h1 small { font-size: .8em; } }
+@media (max-width: 699px) { div.tw-app .tw-top h1 { flex-direction: column; gap: 3px; font-size: clamp(1rem, 4.9vw, 1.4rem); white-space: nowrap; } div.tw-app .tw-top h1 small { font-size: .8em; } } @media (max-width: 479px) { div.tw-app .tw-top:has(> :nth-child(6)) h1 { white-space: normal; font-size: clamp(.82rem, 4.1vw, 1.1rem); line-height: .95; -webkit-text-stroke-width: 4px; } }
 .tw-top h1 small, .tw-screen .screen-head h1 small { font-size: .62em; color: var(--sun); white-space: nowrap; }
 .tw-app .tw-ico, .tw-clock { flex: none; height: 44px; box-sizing: border-box; border: 3px solid var(--ink); border-radius: 10px; background: var(--cream); color: var(--ink); }
 .tw-app .tw-ico { width: 44px; padding: 0; display: grid; place-items: center; font: 400 1.4rem/1 var(--show); cursor: pointer; }

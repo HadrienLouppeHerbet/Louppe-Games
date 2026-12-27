@@ -1,6 +1,7 @@
 "use client";
 /** Cadre commun des jeux d'ambiance : page de la salle, écran de partie plein écran, chrono, classement, écran de classe. */
 import Link from "next/link";
+import Alarm from "@/components/Alarm";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import AvatarView from "@/components/AvatarView";
@@ -170,6 +171,7 @@ export function PartyScreen<V extends PartyV>({ slug, tools, children }: { slug:
         <div className="row">
           <Clock room={room} />
           {tools?.(room, async (b) => { await run(b); })}
+          <Alarm slug={slug} id={id} />
           <button className="btn secondary small" onClick={() => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {})}>{full ? "↙ Quitter le plein écran" : "⛶ Plein écran"}</button>
         </div>
       </header>

@@ -3,7 +3,7 @@ import { createRepo } from "../rooms.ts";
 import {
   lobbyRules, addTeam, advance, approve, autoTeams, pickTeam, removeTeam, backToLobby, chooseTerritory, createRoom, endGame, join, kick, leave, moveToTeam, nextPhase, pause, place,
   propose, renameTeam, resume, timerAdd, timerPause, timerResume, setEvent, setMapVariant, setSettings, soloNext, soloReplay, spreadTerritories, startGame, startWithBots, summarize, unplace,
-  viewFor, vote, withdraw, type Room,
+  viewFor, vote, withdraw, waits, type Room,
 } from "./logic.ts";
 
 export const repo = createRepo<Room>(
@@ -16,6 +16,7 @@ export const repo = createRepo<Room>(
       const detail = t ? `${t.symbol} ${t.name} · ${place}${place === 1 ? "re" : "e"} · ${Math.round(t.score)} pts` : undefined;
       return { name: p.name, result: r.winners.includes(p.teamId ?? "") ? "win" : "lose", detail, detailEn: detail, place: t ? place : undefined };
     }),
+  waits,
 );
 
 export const ruralGame: GameDef<Room> = {

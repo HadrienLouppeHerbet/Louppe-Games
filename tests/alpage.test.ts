@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { COAST, EDGES, HEX_ADJ, HEXES, PORT_EDGES, VERTS } from "../lib/alpage/board.ts";
-import { advance, answerOffer, AWAY_MS, back, BANK_EACH, BARE, bankTrade, buyCard, closeOffer, createRoom, createSolo, currentId, discard, endTurn, houseSpots, join, kick, makeBoard, makeOffer, moveWolf, pathLength, placeCity, placeHouse, placeRoad, playCard, points, produce, rates, roadSpots, roll, startGame, steal, sum, TURN_MS, victims, viewFor, type Room } from "../lib/alpage/logic.ts";
+import { advance, answerOffer, back, BANK_EACH, BARE, bankTrade, buyCard, closeOffer, createRoom, createSolo, currentId, discard, endTurn, houseSpots, join, kick, makeBoard, makeOffer, moveWolf, pathLength, placeCity, placeHouse, placeRoad, playCard, points, produce, rates, roadSpots, roll, startGame, steal, sum, TURN_MS, victims, viewFor, type Room } from "../lib/alpage/logic.ts";
 
 function seeded(seed: number) {
   return () => {
@@ -268,7 +268,7 @@ test("temps écoulé : on finit le tour de table, le plus de points gagne", () =
   assert.deepEqual([r.winners, r.timeUp], [[b.id], true]);
 });
 
-test("joueur absent : le jeu avance, ses tours sont courts, puis il revient", () => {
+test("joueur absent : trop lent : le jeu avance, puis il revient", () => {
   const r = table(3, 4, false);
   let now = TURN_MS;
   const first = currentId(r)!;
@@ -278,7 +278,7 @@ test("joueur absent : le jeu avance, ses tours sont courts, puis il revient", ()
   assert.ok(advance(r, now)); // le chemin, dans la foulée
   assert.notEqual(currentId(r), first);
   let guard = 0;
-  while (r.turn < 6 && guard++ < 200) advance(r, (now += AWAY_MS), seeded(guard));
+  while (r.turn < 6 && guard++ < 200) advance(r, (now += TURN_MS), seeded(guard));
   assert.ok(r.turn >= 6);
   const id = currentId(r)!;
   back(r, id, now);

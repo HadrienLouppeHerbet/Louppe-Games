@@ -10,6 +10,7 @@
  *    on finit le tour de table et le plus de points gagne.
  */
 import { alone, speedOf, turnMs, untimed, type Speed } from "../timer.ts";
+import { waitFor, type Waits } from "../standby.ts";
 import { GameError, randomId, shuffle } from "../imposter/logic.ts";
 import { restartAt, tryRestart } from "../roomOrder.ts";
 import type { AvatarConfig } from "../avatar/avatar.ts";
@@ -21,9 +22,8 @@ export const SOLO_PLAYERS = 3;
 export const TARGETS = [8, 10] as const;
 export const DEFAULT_TARGET = 10;
 export const DEFAULT_MINUTES = 60;
-/** temps d'un tour ; un joueur absent (il a laissé passer son tour) n'a plus que AWAY_MS jusqu'à ce qu'il rejoue */
+/** temps d'un tour */
 export const TURN_MS = 120_000;
-export const AWAY_MS = 8_000;
 /** temps minimum laissé après un 7 ou une défausse */
 export const EXTRA_MS = 40_000;
 export const BOT_DELAY_MS = 1600;
@@ -225,7 +225,7 @@ export function startGame(r: Room, rng: Rng = Math.random, now = Date.now()) {
 /** Un nouveau joueur doit agir : son temps repart. */
 function clock(r: Room, now: number) {
   const p = find(r, r.order[r.turnIdx]);
-  r.actBy = now + (p?.away ? AWAY_MS : turnMs(r, TURN_MS));
+  r.actBy = now + turnMs(r, TURN_MS);
   r.lastActionAt = now;
   r.botSteps = 0;
 }
@@ -737,6 +737,10 @@ function botMain(r: Room, p: Player, blocked: boolean, now: number) {
   }
   endTurn(r, p.id, now);
 }
+
+/** Joueurs que la partie attend : partis, elle se met en pause au lieu de jouer pour eux (lib/standby.ts). */
+export const waits = (r: Room): Waits =>
+  r.phase === "discard" ? { who: Object.keys(r.owe).filter((id) => !find(r, id)?.bot).map((id) => [id]), until: untimed(r) ? null : r.actBy } : waitFor(find(r, currentId(r)), untimed(r) ? null : r.actBy);
 
 export function advance(r: Room, now = Date.now(), rng: Rng = Math.random): boolean {
   if (tryRestart(r as Room & { endedAt?: number | null }, (x) => startGame(x, rng, now), now)) return true;

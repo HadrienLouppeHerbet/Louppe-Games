@@ -16,13 +16,14 @@ import { GameError, randomId, shuffle } from "../imposter/logic.ts";
 import type { AvatarConfig } from "../avatar/avatar.ts";
 import { restartAt, tryRestart } from "../roomOrder.ts";
 import { speedOf, turnMs, untimed, type Speed } from "../timer.ts";
+import { waitFor, type Waits } from "../standby.ts";
 import { ARMY, cardOf, CATCH, CHEST, copies, COVERED, DATA, kind, RICH, VILLAINS, type Slot, type VillainId } from "./data.ts";
 
 export { ARMY, CATCH, CHEST, RICH, DATA, VILLAINS, cardOf, kind, type VillainId, type Slot } from "./data.ts";
 export const MIN_PLAYERS = 2, MAX_PLAYERS = 3, SOLO_PLAYERS = 3;
 export const HAND = 4;
 export const CONTROL = 3, LIGHT = 5, BROOM = 3, TAX = 3, GOLD = 3;
-export const TURN_MS = 60_000, AWAY_MS = 3000, BOT_DELAY_MS = 1500;
+export const TURN_MS = 60_000, BOT_DELAY_MS = 1500;
 export const BOT_NAMES = ["Robot Max", "Robot Ada", "Robot Léo"];
 
 export type Spot = { allies: string[]; goals: string[]; pests: string[] };
@@ -110,7 +111,7 @@ export function startGame(r: Room, rng: Rng = Math.random, now = Date.now()) {
 }
 function clock(r: Room, now: number) {
   r.lastActionAt = now;
-  r.actBy = now + (must(r, r.order[r.turnIdx]).away ? AWAY_MS : turnMs(r, TURN_MS));
+  r.actBy = now + turnMs(r, TURN_MS);
 }
 
 /** Choisir son méchant ; quand tout le monde a choisi, la partie commence (ordre retiré au sort). */
@@ -538,6 +539,9 @@ export function botStep(r: Room, id: string, now = Date.now(), rng: Rng = Math.r
   }
   endTurn(r, id, now, rng);
 }
+
+/** Joueurs que la partie attend : partis, elle se met en pause au lieu de jouer pour eux (lib/standby.ts). */
+export const waits = (r: Room): Waits => waitFor(find(r, currentId(r)), untimed(r) ? null : r.actBy);
 
 export function advance(r: Room, now = Date.now(), rng: Rng = Math.random): boolean {
   if (tryRestart(r as Room & { endedAt?: number | null }, (x) => startGame(x, rng, now), now)) return true;

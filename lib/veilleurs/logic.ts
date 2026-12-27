@@ -13,12 +13,13 @@ import { GameError, randomId, shuffle } from "../imposter/logic.ts";
 import type { AvatarConfig } from "../avatar/avatar.ts";
 import { restartAt, tryRestart } from "../roomOrder.ts";
 import { speedOf, turnMs, untimed, type Speed } from "../timer.ts";
+import { waitFor, type Waits } from "../standby.ts";
 import { BEASTS, cardOf, HERO_IDS, HEROES, LEVEL_IDS, LEVELS, marketCards, NIGHTS, PATHS, starter, type Fx, type HeroId, type LevelId, type Trait, type Txt } from "./data.ts";
 
 export * from "./data.ts";
 export const MIN_PLAYERS = 2, MAX_PLAYERS = 4;
 export const HAND = 5, COURAGE = 10, REST = 5, STEPS = 3, MARKET = 6, REFRESH = 1;
-export const TURN_MS = 75_000, AWAY_MS = 3000, BOT_DELAY_MS = 1600;
+export const TURN_MS = 75_000, BOT_DELAY_MS = 1600;
 /** Carte Nuit : l'écran la montre NIGHT_SHOW_MS avant ses effets ; le temps du tour et les robots attendent NIGHT_MS. */
 export const NIGHT_MS = 4500, NIGHT_SHOW_MS = 3800;
 export const BOT_NAMES = ["Robot Max", "Robot Ada", "Robot Léo"];
@@ -127,7 +128,7 @@ function begin(r: Room, now: number, rng: Rng) {
 }
 function clock(r: Room, now: number) {
   r.lastActionAt = now;
-  r.actBy = now + (must(r, r.order[r.turnIdx]).away ? AWAY_MS : turnMs(r, TURN_MS));
+  r.actBy = now + turnMs(r, TURN_MS);
 }
 function fillPaths(r: Room) {
   const L = LEVELS[r.level];
@@ -388,6 +389,10 @@ function finishTurn(r: Room, id: string, now: number, rng: Rng) {
   const t = r.turns;
   for (let i = 0; i < 80 && r.phase === "play" && r.turns === t; i++) botStep(r, id, now, rng);
 }
+
+/** Joueurs que la partie attend : partis, elle se met en pause au lieu de jouer pour eux (lib/standby.ts). */
+export const waits = (r: Room): Waits =>
+  r.phase === "pick" ? { who: r.players.filter((p) => !p.bot && !p.hero).map((p) => [p.id]), until: untimed(r) ? null : r.actBy } : waitFor(find(r, currentId(r)), untimed(r) ? null : r.actBy);
 
 export function advance(r: Room, now = Date.now(), rng: Rng = Math.random): boolean {
   if (tryRestart(r as Room & { endedAt?: number | null }, (x) => startGame(x, rng, now), now)) return true;

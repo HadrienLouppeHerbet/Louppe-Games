@@ -1,7 +1,7 @@
 import type { GameDef } from "../gameApi.ts";
 import { placesBy } from "../history.ts";
 import { createRepo } from "../rooms.ts";
-import { act, advance, back, backToLobby, choose, createRoom, DATA, endTurn, go, goalText, join, kick, leave, light, pick, replaySolo, scoreOf, skipBots, startGame, summarize, viewFor, type Opt, type Room } from "./logic.ts";
+import { act, advance, back, backToLobby, choose, createRoom, DATA, endTurn, go, goalText, join, kick, leave, light, pick, replaySolo, scoreOf, skipBots, startGame, summarize, viewFor, type Opt, waits, type Room } from "./logic.ts";
 
 export const repo = createRepo<Room>(
   "affreux",
@@ -13,6 +13,7 @@ export const repo = createRepo<Room>(
       return { name: p.name, result: r.winners.includes(p.id) ? "win" : "lose", detail: `${n[0]} · but ${goalText(p)}`, detailEn: `${n[1]} · goal ${goalText(p)}`, place: places[i] };
     });
   },
+  waits,
 );
 
 type Act = GameDef<Room>["playerActions"][string];

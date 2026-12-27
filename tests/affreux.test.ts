@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { act, advance, ARMY, AWAY_MS, back, BOT_DELAY_MS, botStep, cardOf, CATCH, choose, copiesOf, createRoom, createSolo, currentId, DATA, endTurn, go, HAND, hintFor, hunters, join, kick, light, LIGHT, pestTargets, pick, progress, replaySolo, RICH, skipBots, startGame, TURN_MS, viewFor, VILLAINS, type Player, type Room, type VillainId } from "../lib/affreux/logic.ts";
+import { act, advance, ARMY, back, BOT_DELAY_MS, botStep, cardOf, CATCH, choose, copiesOf, createRoom, createSolo, currentId, DATA, endTurn, go, HAND, hintFor, hunters, join, kick, light, LIGHT, pestTargets, pick, progress, replaySolo, RICH, skipBots, startGame, TURN_MS, viewFor, VILLAINS, type Player, type Room, type VillainId } from "../lib/affreux/logic.ts";
 
 function rng(seed: number) {
   return () => {
@@ -158,7 +158,7 @@ test("buts : pas deux fois la même carte, ni avec un gêneur dans le lieu", () 
   assert.equal(progress(w), 1);
 });
 
-test("absent : le jeu finit son tour, puis joue vite jusqu'à son retour ; remplacé par un robot", () => {
+test("absent : le jeu finit son tour, et lui laisse un temps entier au suivant ; remplacé par un robot", () => {
   const r = table(["witch", "baron"], 3, "normal");
   const a = currentId(r)!, p = r.players.find((x) => x.id === a)!;
   assert.equal(advance(r, TURN_MS - 1), false);
@@ -166,7 +166,7 @@ test("absent : le jeu finit son tour, puis joue vite jusqu'à son retour ; rempl
   assert.ok(p.away);
   assert.notEqual(currentId(r), a);
   advance(r, TURN_MS * 2, rng(2));
-  assert.equal(r.actBy, TURN_MS * 2 + AWAY_MS);
+  assert.equal(r.actBy, TURN_MS * 3);
   back(r, a, TURN_MS * 2);
   assert.equal(r.actBy, TURN_MS * 3);
   kick(r, a);

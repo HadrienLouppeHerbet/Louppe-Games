@@ -1,7 +1,7 @@
 import type { GameDef } from "../gameApi.ts";
 import { placesBy } from "../history.ts";
 import { createRepo } from "../rooms.ts";
-import { advance, backToLobby, bid, createRoom, join, kick, leave, nextRound, play, rankScore, replaySolo, startGame, summarize, viewFor, voteSkip, type Room } from "./logic.ts";
+import { advance, backToLobby, bid, createRoom, join, kick, leave, nextRound, play, rankScore, replaySolo, startGame, summarize, viewFor, voteSkip, waits, type Room } from "./logic.ts";
 
 export const repo = createRepo<Room>(
   "tarot",
@@ -19,6 +19,7 @@ export const repo = createRepo<Room>(
       };
     });
   },
+  waits,
 );
 
 export const tarotGame: GameDef<Room> = {
