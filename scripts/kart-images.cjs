@@ -2,7 +2,7 @@
  * Grand Prix de la ferme : découpe les images faites avec ChatGPT.   node scripts/kart-images.cjs
  * Sources (hors git), dans asets/kart/ :
  *   accueil.png (fond magenta) → public/games/kart.webp, 560 × 560 comme les autres jeux
- *   bonus.png (2 × 2, fond magenta) → public/kart/turbo|mud|bale|shield.webp
+ *   bonus.png (2 × 2, fond magenta) → public/kart/turbo|mud|bale.webp ; bouclier.png (fond magenta) → public/kart/shield.webp
  *   circuits.png (3 bandes) → public/kart/ferme|neige|foret.webp ; ecole.png → public/kart/ecole.webp
  *   solo.png, multi.png → public/kart/solo|multi.webp (menu « Seul ou à plusieurs ? »)
  */
@@ -34,10 +34,11 @@ async function cut(input) {
   for (const [from, to] of [["accueil", "kart"]])
     await (await cut(path.join(SRC, from + ".png"))).resize(560, 560, { fit: "contain", background: "#0000" }).webp({ quality: 88 }).toFile(path.join(PUB, "games", to + ".webp"));
   const { width: w, height: h } = await sharp(path.join(SRC, "bonus.png")).metadata(), W = w >> 1, H = h >> 1;
-  for (const [i, name] of ["turbo", "mud", "bale", "shield"].entries()) {
+  for (const [i, name] of ["turbo", "mud", "bale"].entries()) {
     const cell = await sharp(path.join(SRC, "bonus.png")).extract({ left: (i % 2) * W, top: (i >> 1) * H, width: W, height: H }).png().toBuffer();
     await (await cut(cell)).resize(200, 200, { fit: "contain", background: "#0000" }).webp({ quality: 88 }).toFile(path.join(OUT, `${name}.webp`));
   }
+  await (await cut(path.join(SRC, "bouclier.png"))).resize(200, 200, { fit: "contain", background: "#0000" }).webp({ quality: 88 }).toFile(path.join(OUT, "shield.webp"));
   for (const [i, name] of ["ferme", "neige", "foret"].entries())
     await sharp(path.join(SRC, "circuits.png")).extract({ left: [2, 522, 1032][i], top: 90, width: 494, height: 560 }).webp({ quality: 82 }).toFile(path.join(OUT, `${name}.webp`));
   await sharp(path.join(SRC, "ecole.png")).resize(494, 560, { fit: "cover" }).webp({ quality: 82 }).toFile(path.join(OUT, "ecole.webp"));
