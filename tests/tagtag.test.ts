@@ -373,6 +373,13 @@ test("Fin de partie : points et historique enregistrés pour les inscrits, rien 
   await recordTagGame(r, new Map([[0, "tt-gagnant"], [1, "tt-perdant"], [2, "invite:paul"]]));
   assert.deepEqual((await getPoints("tt-gagnant")).games, {});
   assert.deepEqual((await getHistory("tt-gagnant")).map((h) => [h.result, h.points, h.guests]), [["win", 0, true]]);
+  // … sauf pour un formateur
+  const { createClass, register } = await import("../lib/school.ts");
+  const prof = await register({ prenom: "Prof", nom: "Tag", name: "Prof TAG" }, (await createClass("Formateur")).id, "motdepasse1");
+  await recordTagGame(r, new Map([[0, prof.id], [1, "tt-eleve"], [2, "invite:paul"]]));
+  assert.equal((await getPoints(prof.id)).total, winnerPoints(3));
+  assert.deepEqual((await getHistory(prof.id)).map((h) => [h.points, h.guests]), [[winnerPoints(3), undefined]]);
+  assert.deepEqual((await getHistory("tt-eleve")).map((h) => [h.points, h.guests]), [[0, true]]);
   // entre inscrits : la partie compte
   await recordTagGame(r, new Map([[0, "tt-gagnant"], [1, "tt-perdant"], [2, "tt-troisieme"]]));
   assert.equal((await getPoints("tt-gagnant")).total, winnerPoints(3));

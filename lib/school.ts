@@ -62,6 +62,12 @@ function encode(st: Registered): StoredStudent {
 export const isStaffClass = (name?: string | null) =>
   !!name && /^formateurs?$/i.test(name.normalize("NFD").replace(/\p{M}/gu, "").trim());
 
+/** Identifiants des formateurs inscrits (classe Formateur). */
+export function staffIds(school: School): Set<string> {
+  const classes = new Set(school.classes.filter((c) => isStaffClass(c.name)).map((c) => c.id));
+  return new Set(school.students.filter((s) => classes.has(s.classId)).map((s) => s.id));
+}
+
 const KEY = "school:v1";
 const newId = () => randomBytes(6).toString("hex");
 

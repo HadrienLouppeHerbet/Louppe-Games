@@ -232,6 +232,15 @@ test("Échecs : partie à deux gardée pour être revue, historique, suppression
   // … et ni niveau ni points
   assert.deepEqual([await getRating(tom.id),(await getPoints(tom.id)).total],before);
   assert.equal((await getHistory(tom.id))[0].guests,true);
+  // un formateur contre un invité : sa cote bouge (l'invité compte pour 1000)
+  const fc=await createClass("Formateurs");
+  const prof=await register({prenom:"Prof",nom:"Echecs",name:"Prof ECHECS"},fc.id,"motdepasse1");
+  await playAll("Prof ECHECS","Max INVITE");
+  assert.equal(await getRating(prof.id),1016);
+  const hp=(await getHistory(prof.id))[0];
+  assert.deepEqual([hp.points,hp.guests],[16,undefined]);
+  assert.equal((await leaderboard()).find(x=>x.id===prof.id)!.games.chess.pts,16);
+  await forgetInGames(prof.id);
   // compte supprimé : retiré de ses parties, effacées s'il n'y reste aucun inscrit
   await forgetInGames(tom.id);
   const left=await listGames();

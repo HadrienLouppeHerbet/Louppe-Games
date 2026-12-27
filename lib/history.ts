@@ -3,7 +3,7 @@
  * Enregistré une seule fois par partie, au moment où la salle passe en phase « end ».
  */
 import { addFixedGame, addGame, applyGame, savePoints, type Points } from "./points.ts";
-import { getSchool, isStaffClass } from "./school.ts";
+import { getSchool, staffIds } from "./school.ts";
 import { kv } from "./store.ts";
 
 export type GameResult = "win" | "lose" | "draw";
@@ -12,7 +12,7 @@ export type GameResult = "win" | "lose" | "draw";
 /** `points` : points de base imposés par le jeu (Échecs : selon le niveau des deux joueurs), avant le coefficient du jeu */
 export type Outcome = { name: string; result: GameResult; detail?: string; detailEn?: string; place?: number; points?: number; replay?: string };
 /** `base` : jeux qui fixent leurs points (Tag-Tag, Échecs) : points avant le coefficient du jeu, pour les recalculer si le coefficient change */
-/** `guests` : au moins un invité dans la partie : dans l'historique, mais hors classement */
+/** `guests` : partie hors classement car il y avait un invité (jamais noté pour un formateur, dont la partie compte) */
 export type HistoryEntry = { game: string; room: string; at: number; result: GameResult; players: number; detail?: string; detailEn?: string; points?: number; base?: number; place?: number; replay?: string; guests?: true };
 
 /** Rangs « de compétition » (ex æquo au même rang) d'après un score ; `lowWins` : le plus petit score gagne. */
@@ -57,20 +57,20 @@ export async function logIfEnded<R extends Endable>(game: string, room: R, outco
     if (!list.length) return;
     const school = await getSchool();
     const byName = new Map(school.students.map((s) => [s.name.toLowerCase(), s.id]));
-    const staffClasses = new Set(school.classes.filter((c) => isStaffClass(c.name)).map((c) => c.id));
-    const staff = new Set(school.students.filter((s) => staffClasses.has(s.classId)).map((s) => s.id));
+    const staff = staffIds(school);
     const at = Date.now();
     // seul contre les robots : pas de points (lib/points.ts)
     const players = (room as { players?: { name?: string; bot?: boolean }[] }).players;
     const humans = players ? players.filter((p) => !p.bot).length : list.length;
     const vsBots = !!room.solo || humans <= 1;
-    // classement réservé aux parties entre inscrits : un seul invité parmi les joueurs, et la partie ne compte pour personne
+    // classement réservé aux parties entre inscrits : un seul invité parmi les joueurs, et la partie ne compte que pour les formateurs
     const bots = new Set(players?.filter((p) => p.bot).map((p) => p.name));
-    const guests = !vsBots && list.some((o) => !bots.has(o.name) && !byName.has(o.name.toLowerCase()));
+    const withGuest = !vsBots && list.some((o) => !bots.has(o.name) && !byName.has(o.name.toLowerCase()));
     await Promise.all(
       list.map(async (o) => {
         const id = byName.get(o.name.toLowerCase());
         if (!id) return; // invité : pas d'historique
+        const guests = withGuest && !staff.has(id);
         // exception : au Rami, les formateurs gagnent des points même seuls contre les robots
         const fixed = typeof o.points === "number" && !vsBots && !guests;
         const points = fixed

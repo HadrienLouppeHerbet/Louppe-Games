@@ -36,13 +36,20 @@ test("points : donnés en fin de partie aux seuls inscrits, classement avec la c
   assert.equal((await getPoints(bob.id)).total, 12);
   assert.equal((await getHistory(ana.id))[0].points, 40);
 
-  // un invité parmi les joueurs : dans l'historique, mais la partie ne compte pour personne
+  // un invité parmi les joueurs : dans l'historique, mais la partie ne compte que pour le formateur
   const withGuest = { ...room, name: "Table 2", historyLogged: undefined, players: [...room.players, { name: "Invité X" }] };
   await logIfEnded("rummy", withGuest, (r) => r.players.map((p, i) => ({ name: p.name, result: i === 0 ? "win" as const : "lose" as const })));
   assert.deepEqual((await getPoints(ana.id)).games.rummy, { pts: 40, games: 1, wins: 1 });
   assert.equal((await getPoints(bob.id)).total, 12);
   const [g] = await getHistory(ana.id);
   assert.deepEqual([g.room, g.result, g.points, g.guests], ["Table 2", "win", 0, true]);
+  assert.equal((await getPoints(prof.id)).total, 24); // défaites aux Tables 1 et 2
+  const [gp] = await getHistory(prof.id);
+  assert.deepEqual([gp.room, gp.points, gp.guests], ["Table 2", 12, undefined]);
+  // le recalcul du classement donne la même chose
+  await rebuildPoints();
+  assert.equal((await getPoints(prof.id)).total, 24);
+  assert.equal((await getPoints(ana.id)).total, 40);
 
   // seul contre les robots
   const solo = { name: "Solo", phase: "end", gamesPlayed: 1, solo: true, players: [{ name: "Bob POINT" }, { name: "Robot", bot: true }] };
@@ -53,12 +60,12 @@ test("points : donnés en fin de partie aux seuls inscrits, classement avec la c
   // exception : un formateur seul contre les robots au Rami gagne des points (et pas dans les autres jeux)
   const profSolo = { name: "Solo", phase: "end", gamesPlayed: 1, solo: true, players: [{ name: "Prof POINT" }, { name: "Robot", bot: true }] };
   const profWins = (r: typeof profSolo) => r.players.map((p) => ({ name: p.name, result: p.bot ? "lose" as const : "win" as const }));
-  assert.equal((await getPoints(prof.id)).total, 12); // défaite à la Table 1
+  assert.equal((await getPoints(prof.id)).total, 24); // défaites aux Tables 1 et 2
   await logIfEnded("rummy", profSolo, profWins);
-  assert.equal((await getPoints(prof.id)).total, 52); // + victoire ×4
+  assert.equal((await getPoints(prof.id)).total, 64); // + victoire ×4
   assert.equal((await getHistory(prof.id))[0].points, 40);
   await logIfEnded("rural", { ...profSolo }, profWins);
-  assert.equal((await getPoints(prof.id)).total, 52); // Rural Empire seul : toujours rien
+  assert.equal((await getPoints(prof.id)).total, 64); // Rural Empire seul : toujours rien
 
   const board = await leaderboard();
   assert.deepEqual(board.map((r) => r.name).sort(), ["Ana POINT", "Bob POINT", "Prof POINT"]);

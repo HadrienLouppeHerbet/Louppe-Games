@@ -192,6 +192,7 @@ function Ranking() {
                 <li>Dog Shepherd : points selon la place dans le classement des temps de chaque mode.</li>
                 <li>Grand Prix de la ferme : points selon la place dans le classement des temps de chaque circuit, seul ou à plusieurs (500 pour le 1er, 50 pour le 10e).</li>
                 <li>Seul contre les robots : pas de points (sauf les formateurs à Five Crowns). Les invités n&apos;apparaissent pas.</li>
+                <li>Avec un invité parmi les joueurs : la partie compte seulement pour les formateurs inscrits, pas pour les élèves.</li>
               </ul>
             </section>
           </>

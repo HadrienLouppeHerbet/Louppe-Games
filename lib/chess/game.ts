@@ -1,9 +1,9 @@
 import type { GameDef } from "../gameApi.ts";
 import type { GameResult, Outcome } from "../history.ts";
 import { createRepo } from "../rooms.ts";
-import { getSchool } from "../school.ts";
+import { getSchool, staffIds } from "../school.ts";
 import { GameError } from "../imposter/logic.ts";
-import { ratingAfter } from "./elo.ts";
+import { ratingAfter, START } from "./elo.ts";
 import { getRating, setRating } from "./rating.ts";
 import { saveGame } from "./replays.ts";
 import { readClock, recordPoll } from "./clock.ts";
@@ -13,7 +13,7 @@ import { acceptDraw, createRoom, flagFall, join, offerDraw, play, refuseDraw, re
 /**
  * Fin de partie : historique des élèves. À deux, la cote de chacun change (Elo, lib/chess/elo.ts) : c'est elle
  * qui fait le classement des échecs ; les points notés pour la partie sont ce que la cote a gagné ou perdu.
- * Contre le robot ou un invité : ni niveau ni points.
+ * Contre le robot ou un invité : ni niveau ni points, sauf pour un formateur contre un invité (l'invité compte pour 1000).
  */
 async function outcomes(r: Room): Promise<Outcome[]> {
   const humans = r.players.filter(p => !p.bot);
@@ -27,18 +27,21 @@ async function outcomes(r: Room): Promise<Outcome[]> {
   const ids = humans.map(p => school.students.find(s => s.name.toLowerCase() === p.name.toLowerCase())?.id);
   // les coups sont gardés pour revoir la partie ; un échec ici ne doit pas faire perdre l'historique ni les points
   const replay = await saveGame(r, ids).catch(e => { console.error("partie à revoir", e); return undefined; });
-  // contre un invité : la partie reste dans l'historique, mais ni le niveau ni le classement ne bougent
-  if (!ids[0] || !ids[1]) return base.map(o => ({ ...o, replay }));
-  const before = await Promise.all(ids.map(id => getRating(id!)));
+  // contre un invité : la partie reste dans l'historique, mais ni le niveau ni le classement ne bougent, sauf pour un formateur
+  const staff = staffIds(school);
+  const counts = ids.map((id, i) => !!id && (!!ids[1 - i] || staff.has(id)));
+  if (!counts.some(Boolean)) return base.map(o => ({ ...o, replay }));
+  const before = await Promise.all(ids.map(id => id ? getRating(id) : START));
   r.elo = {};
   const list = base.map((o, i) => {
+    if (!counts[i]) return { ...o, replay };
     const after = ratingAfter(before[i], before[1 - i], o.result);
     // points de la partie : ce que la cote gagne ou perd (le classement des échecs se fait à la cote, lib/points.ts)
     const points = after - before[i];
     r.elo![humans[i].id] = { before: before[i], after, points };
     return { ...o, points, replay, detail: `${r.reason} · cote ${before[i]} → ${after}` };
   });
-  await Promise.all(ids.map((id, i) => setRating(id!, r.elo![humans[i].id].after)));
+  await Promise.all(ids.map((id, i) => counts[i] ? setRating(id!, r.elo![humans[i].id].after) : undefined));
   return list;
 }
 
