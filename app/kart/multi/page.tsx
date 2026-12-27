@@ -56,7 +56,7 @@ function Lobby({ live, room }: { live: KartLive; room: KartRoom }) {
   const { t } = useLang(), me = room.players.find((p) => p.id === live.you!.id), host = !!me?.host, here = room.players.filter((p) => p.online).length, few = here < MIN_PLAYERS;
   return <>
     <section className="card stack kt-room"><h2>{room.name} <small>👥 {room.players.length}/{MAX_KARTS}</small></h2>
-      {host && room.players.length < MAX_KARTS && <div><InviteQr slug="kart" id={room.id} /></div>}
+      {room.players.length < MAX_KARTS && <div style={{ marginBottom: 12 }}><InviteQr slug="kart" id={room.id} /></div>}
       <ul className="kt-rooms">{room.players.map((p) => <li key={p.id}><span>{EMOJI[p.car]} <b>{p.name}</b>{p.host && <> <span className="badge">{t("hôte", "host")}</span></>}</span>{!p.online && <small className="muted">🔌 {t("déconnecté", "offline")}</small>}</li>)}</ul>
     </section>
     <h3>{t("Ton engin", "Your vehicle")}</h3>

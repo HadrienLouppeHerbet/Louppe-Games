@@ -173,7 +173,7 @@ function Lobby({ live, room, you }: { live: ReturnType<typeof useLive>; room: Li
             👥 <b>{room.players.length}/{room.size}</b>
           </span>
         </div>
-        {host && room.players.length < room.size && <div><InviteQr slug="dog-shepherd" id={room.id} /></div>}
+        {room.players.length < room.size && <div style={{ marginBottom: 12 }}><InviteQr slug="dog-shepherd" id={room.id} /></div>}
         <ul className="ds-roomlist">
           {room.players.map((p) => (
             <li key={p.id} style={duel ? { borderLeft: `4px solid ${TEAM_COLORS[p.team]}` } : undefined}>

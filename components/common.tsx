@@ -3,7 +3,7 @@ import { TempoBadge } from "@/components/Tempo";
 import type { Speed } from "@/lib/timer";
 import FavButton, { favsOf } from "@/components/FavButton";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Cover, Deco, LibHead } from "@/components/Library";
@@ -15,6 +15,7 @@ import type { AvatarConfig } from "@/lib/avatar/avatar";
 import { CATEGORIES, LAST_CAT, PLAYED_GAMES as GAMES } from "@/lib/games";
 import TeacherPanel from "@/components/TeacherPanel";
 import { HostCreate } from "@/components/HostRoom";
+import { InviteQr } from "@/components/Qr";
 import { useGameSounds } from "@/components/Sound";
 
 /** Nombre de places à partir duquel une salle est « sans limite » (L'Imposteur, NO_LIMIT). */
@@ -387,6 +388,7 @@ export function Lobby({ players, maxPlayers, autoStart, meId, canJoin, onJoin, o
   const { t } = useLang();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const roomId = useParams<{ id?: string }>().id;
   const art = GAMES.find((g) => g.slug === game)?.image;
   const run = async (fn: () => Promise<void>) => {
     setErr(null);
@@ -426,6 +428,12 @@ export function Lobby({ players, maxPlayers, autoStart, meId, canJoin, onJoin, o
 
   return (
     <div className="lobby stack">
+      {/* tout joueur de la salle peut inviter, pas seulement l'hôte ou le formateur */}
+      {meId && game && roomId && !full && (
+        <div className="center" style={{ marginBottom: 34 }}>
+          <InviteQr slug={game} id={roomId} className="btn"><b>{players.length} {t(`joueur${players.length > 1 ? "s" : ""} dans la salle`, `player${players.length > 1 ? "s" : ""} in the room`)}</b></InviteQr>
+        </div>
+      )}
       <div className="lobby-stage">
         <div className="lobby-table">
           {/* eslint-disable-next-line @next/next/no-img-element */}

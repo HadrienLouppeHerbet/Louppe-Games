@@ -6,6 +6,7 @@ import { SoundButton, useGameSounds } from "@/components/Sound";
 import StudentBar from "@/components/StudentBar";
 import { Lobby, Modal } from "@/components/common";
 import { amHost, HostBar } from "@/components/HostRoom";
+import { InviteQr } from "@/components/Qr";
 import RoomChat from "@/components/RoomChat";
 import GmConsole from "@/components/werewolf/GmConsole";
 import { RoleArt, RolesHelp, Story } from "@/components/werewolf/Parts";
@@ -93,6 +94,7 @@ export default function WerewolfGame() {
             <HostBar slug="werewolf" room={room} session={session} act={act} minPlayers={5} />
             {room.isGm ? (
               <>
+                {room.players.length < room.maxPlayers && <div className="center"><InviteQr slug="werewolf" id={room.id} className="btn" /></div>}
                 <GmConsole room={room} act={act} />
                 <LeaveButton act={act} onLeft={() => { saveCreds("werewolf", id, null); router.push("/werewolf"); }} />
               </>

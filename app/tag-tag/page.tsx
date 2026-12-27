@@ -197,7 +197,7 @@ export default function Tag() {
                     {p.away ? "…" : end ? p.pts + " pt" : !r.teacher && p === r.players[0] ? t("Hôte", "Host") : p.bot ? "🤖" : "✓"}
                   </div>
                 ))}
-              {host && r.phase === "wait" && r.players.length < r.cap && <InviteQr slug="tag-tag" id={r.code} className="ttAlt" />}
+              {r.phase === "wait" && r.players.length < r.cap && <InviteQr slug="tag-tag" id={r.code} className="ttAlt" />}
               {host && (r.phase === "wait" || r.players.some((p) => p.bot)) && (
                 <div className="ttBots">
                   {r.phase === "wait" && (

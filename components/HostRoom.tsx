@@ -10,7 +10,6 @@ import { api, saveCreds, type Session } from "@/lib/client";
 import { useLang } from "@/lib/i18n";
 import { TEMPO, tempoDef, type Speed } from "@/lib/timer";
 import { TempoPick } from "@/components/Tempo";
-import { InviteQr } from "@/components/Qr";
 
 /** Mêmes valeurs que lib/hosted.ts (le client ne charge pas le module serveur) : 10 salles et 24 h aux échecs. */
 const maxHosted = (slug: string) => slug === "chess" ? 10 : 5;
@@ -172,9 +171,6 @@ export function HostBar({ slug, room, session, act, buttons = [], minPlayers = 1
           <button className="btn small" disabled={busy || room.players.length < minPlayers} onClick={() => run({ action: "start" })}>
             ▶ {room.phase === "end" ? t("Rejouer", "Play again") : t("Lancer la partie", "Start the game")}
           </button>
-        )}
-        {room.phase === "lobby" && (
-          <InviteQr slug={slug} id={room.id}><b>{room.players.length} {t(`joueur${room.players.length > 1 ? "s" : ""} dans la salle`, `player${room.players.length > 1 ? "s" : ""} in the room`)}</b></InviteQr>
         )}
         {buttons.filter((b) => b.show !== false).map((b) => (
           <button key={b.action} className={`btn small ${b.danger ? "danger" : "secondary"}`} disabled={busy} onClick={() => run({ ...b.body, action: b.action })}>{b.label}</button>
