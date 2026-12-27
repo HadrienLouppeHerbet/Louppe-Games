@@ -2,13 +2,21 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { ball, box, part, tube, type Part } from "@/components/kart/models";
-import { materials, rod, soft } from "@/components/kart/vehicles";
+import { materials as shiny, rod, soft } from "@/components/kart/vehicles";
 import { SLOT, type Item, type Place } from "@/lib/animalerie/game";
 
-export type Mats = ReturnType<typeof materials>;
+export type Mats = ReturnType<typeof shiny>;
+/** Matières du jeu : comme celles de la course, avec un mat plus simple à calculer, donc plus fluide. */
+export function materials(gl: THREE.WebGLRenderer): Mats { const m = shiny(gl); (m.gloss as THREE.MeshStandardMaterial).envMapIntensity = 0.45; m.matte.dispose(); return { ...m, matte: new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0xffffff, emissiveIntensity: 0.015 }) }; }
+/** Assombrit le bas et le dessous d'une forme, comme si elle touchait le sol : tout paraît posé, même sans ombres. */
+function settle<T extends THREE.BufferGeometry>(g: T, high = 0.6, floor = 0): T {
+  const p = g.attributes.position, n = g.attributes.normal, c = g.attributes.color;
+  for (let i = 0; i < p.count; i++) { const ny = n.getY(i); if (ny > 0.6) continue; const k = Math.max(0, Math.min(1, (p.getY(i) - floor) / high)), v = (0.7 + 0.3 * k * (2 - k)) * (ny < -0.35 ? 0.86 : 1); c.setXYZ(i, c.getX(i) * v, c.getY(i) * (v * 0.97 + 0.03 * v * v), c.getZ(i) * v); }
+  return g;
+}
 const HALF = Math.PI / 2, EYE = 0x20242c, PINK = 0xf49ab0, WOOD = 0xc98d52, WOOD2 = 0xa86f3c;
-/** Boule étirée : le corps de presque tout. */
-const egg = (rx: number, ry: number, rz: number, color: number, x: number, y: number, z: number, tilt = 0, roll = 0) => part(new THREE.SphereGeometry(1, 12, 8).scale(rx, ry, rz), color, x, y, z, tilt, 0, roll);
+/** Boule étirée : le corps de presque tout. Plus elle est petite, moins elle a de facettes. */
+export const egg = (rx: number, ry: number, rz: number, color: number, x: number, y: number, z: number, tilt = 0, roll = 0) => { const m = Math.max(rx, ry, rz), [a, b] = m < 0.075 ? [6, 4] : m < 0.15 ? [8, 6] : m < 0.3 ? [10, 7] : [14, 8]; return part(new THREE.SphereGeometry(1, a, b).scale(rx, ry, rz), color, x, y, z, tilt, 0, roll); };
 const cone = (r: number, h: number, color: number, x: number, y: number, z: number, rx = 0, rz = 0, seg = 10) => part(new THREE.ConeGeometry(r, h, seg), color, x, y, z, rx, 0, rz);
 const eyes = (x: number, y: number, z: number, r = 0.055) => [-1, 1].flatMap((s) => [ball(r, EYE, s * x, y, z, 8), ball(r * 0.4, 0xffffff, s * x - 0.015, y + r * 0.45, z + r * 0.8, 5)]);
 
@@ -72,13 +80,13 @@ export const ITEMS: Item[] = Object.keys(THING);
 /** Teintes des pelages : chaque petit est un peu différent. */
 const TINT: Record<string, number[]> = { lapin: [0xffffff, 0xf0dcc4, 0xd8d9df, 0xffeedd], cochon: [0xffffff, 0xffe9d2, 0xe9e2dc], oiseau: [0xffffff, 0xfff0c8, 0xe6f6ff], poisson: [0xffffff, 0xfff0c0, 0xffdcdc], chien: [0xffffff, 0xffeed6, 0xe6dcd2], chat: [0xffffff, 0xe9e9ef, 0xfff0dc] };
 export const coatOf = (i: Item, n: number) => { const c = TINT[SLOT[i]?.family]; return c ? c[n % c.length] : 0xffffff; };
-export const itemGeometry = (i: Item) => mergeGeometries(THING[i]())!;
+export const itemGeometry = (i: Item) => settle(mergeGeometries(THING[i]())!, 0.45);
 
 /* --- personnages --- */
 
-export type Look = { shirt: number; pants: number; skin: number; hair: number; style: number; apron?: number; cap?: number };
+export type Look = { shirt: number; pants: number; skin: number; hair: number; style: number; apron?: number; cap?: number; bag?: number; hat?: number; stripe?: number };
 const SKINS = [0xf6cba4, 0xe9b080, 0xb9794a, 0x7d4e2d], HAIRS = [0x3a2618, 0x7a4a24, 0xd9a441, 0x1d1b1f, 0xb5472a, 0x9a9aa2], SHIRTS = [0xef5350, 0x42a5f5, 0xffca28, 0xab47bc, 0x26a69a, 0xff8a65, 0xec407a, 0x7e57c2], PANTS = [0x3f5aa6, 0x4b4f5c, 0x8d6e63, 0x37695a];
-export const lookOf = (n: number): Look => ({ shirt: SHIRTS[n % 8], pants: PANTS[(n >> 2) % 4], skin: SKINS[(n >> 1) % 4], hair: HAIRS[(n >> 3) % 6], style: n % 3 });
+export const lookOf = (n: number): Look => ({ shirt: SHIRTS[n % 8], pants: PANTS[(n >> 2) % 4], skin: SKINS[(n >> 1) % 4], hair: HAIRS[(n >> 3) % 6], style: n % 3, ...(n % 5 === 1 ? { bag: SHIRTS[(n + 3) % 8] } : {}), ...(n % 7 === 3 ? { hat: SHIRTS[(n + 5) % 8] } : {}), ...(n % 4 === 2 ? { stripe: 0xffffff } : {}) });
 export const STAFF_LOOK: Record<string, Look> = {
   me: { shirt: 0xfff4dd, pants: 0x35548c, skin: SKINS[0], hair: 0x7a4a24, style: 3, apron: 0x2e9d5b, cap: 0x2e9d5b },
   caissier: { shirt: 0xffffff, pants: 0x37415c, skin: SKINS[2], hair: 0x1d1b1f, style: 1, apron: 0x7e57c2 },
@@ -91,19 +99,25 @@ export type Doll = { group: THREE.Group; body: THREE.Mesh; legs: THREE.Mesh[]; a
 export function doll(l: Look, mats: Mats): Doll {
   const key = JSON.stringify(l);
   if (!bodies.has(key)) {
-    const b: Part[] = [soft(0.52, 0.58, 0.34, l.shirt, 0, 0.78, 0, 0.15), soft(0.46, 0.2, 0.32, l.pants, 0, 0.5, 0, 0.09), egg(0.32, 0.31, 0.3, l.skin, 0, 1.3, 0.02), ball(0.05, l.skin, 0, 1.26, 0.33, 7), ...eyes(0.12, 1.33, 0.29, 0.045)];
-    b.push(part(new THREE.SphereGeometry(0.34, 14, 8, 0, Math.PI * 2, 0, HALF * 0.95), l.hair, 0, 1.33, -0.04, -0.25), egg(0.3, 0.24, 0.12, l.hair, 0, 1.28, -0.2));
+    const dark = new THREE.Color(l.skin).multiplyScalar(0.55).getHex(), brow = new THREE.Color(l.hair).multiplyScalar(0.75).getHex();
+    const b: Part[] = [soft(0.52, 0.56, 0.36, l.shirt, 0, 0.79, 0, 0.17), soft(0.46, 0.2, 0.33, l.pants, 0, 0.5, 0, 0.09), tube(0.1, 0.12, 0.12, l.skin, 0, 1.06, 0, 0, 0, 12), egg(0.34, 0.33, 0.32, l.skin, 0, 1.32, 0.02), egg(0.05, 0.042, 0.05, l.skin, 0, 1.27, 0.35), ...both((s) => [egg(0.05, 0.062, 0.03, EYE, s * 0.125, 1.35, 0.315), ball(0.02, 0xffffff, s * 0.125 - 0.012, 1.378, 0.345, 6), egg(0.055, 0.014, 0.02, brow, s * 0.13, 1.45, 0.305, 0, -s * 0.12), egg(0.055, 0.035, 0.02, 0xf58f8f, s * 0.21, 1.25, 0.27), egg(0.05, 0.07, 0.04, l.skin, s * 0.335, 1.31, 0)]), egg(0.055, 0.02, 0.02, dark, 0, 1.19, 0.315)];
+    b.push(part(new THREE.TorusGeometry(0.14, 0.035, 4, 12), new THREE.Color(l.shirt).lerp(new THREE.Color(0xffffff), 0.45).getHex(), 0, 1.03, 0.01, HALF));
+    if (l.stripe) b.push(soft(0.535, 0.09, 0.375, l.stripe, 0, 0.8, 0, 0.04));
+    b.push(part(new THREE.SphereGeometry(0.365, 14, 6, 0, Math.PI * 2, 0, HALF * 0.95), l.hair, 0, 1.35, -0.04, -0.25), egg(0.32, 0.26, 0.14, l.hair, 0, 1.29, -0.2), ...both((s) => [egg(0.07, 0.13, 0.1, l.hair, s * 0.31, 1.4, 0.06)]));
+    if (!l.cap && !l.hat) b.push(egg(0.17, 0.08, 0.1, l.hair, -0.12, 1.56, 0.24, 0.4, 0.3), egg(0.15, 0.075, 0.09, l.hair, 0.13, 1.57, 0.22, 0.4, -0.35), egg(0.1, 0.06, 0.1, l.hair, 0.02, 1.7, 0.02));
+    if (l.bag) b.push(soft(0.4, 0.46, 0.2, l.bag, 0, 0.8, -0.27, 0.09), soft(0.28, 0.17, 0.08, new THREE.Color(l.bag).multiplyScalar(0.75).getHex(), 0, 0.71, -0.38, 0.04), ...both((s) => [soft(0.06, 0.5, 0.4, new THREE.Color(l.bag!).multiplyScalar(0.75).getHex(), s * 0.18, 0.84, 0, 0.03)]));
+    if (l.hat) b.push(part(new THREE.SphereGeometry(0.385, 14, 6, 0, Math.PI * 2, 0, HALF), l.hat, 0, 1.4, -0.02), part(new THREE.TorusGeometry(0.36, 0.055, 5, 14), new THREE.Color(l.hat).lerp(new THREE.Color(0xffffff), 0.4).getHex(), 0, 1.42, -0.01, HALF), ball(0.09, 0xffffff, 0, 1.82, -0.02, 9));
     if (l.style === 1) b.push(egg(0.13, 0.13, 0.13, l.hair, 0, 1.68, -0.12)); // chignon
     if (l.style === 2) b.push(egg(0.1, 0.26, 0.1, l.hair, 0, 1.15, -0.34, 0.3)); // queue de cheval
     if (l.apron) b.push(soft(0.42, 0.62, 0.06, l.apron, 0, 0.68, 0.17, 0.03), soft(0.2, 0.12, 0.03, 0xffffff, 0, 0.84, 0.205, 0.01), egg(0.05, 0.04, 0.015, l.apron, 0, 0.84, 0.225));
-    if (l.cap) b.push(part(new THREE.SphereGeometry(0.355, 16, 8, 0, Math.PI * 2, 0, HALF), l.cap, 0, 1.38, 0), part(new THREE.CylinderGeometry(0.27, 0.27, 0.045, 16, 1, false, -HALF, Math.PI), l.cap, 0, 1.4, 0.24), ball(0.045, 0xffffff, 0, 1.74, 0, 7));
-    bodies.set(key, [mergeGeometries(b)!, mergeGeometries([rod([0, 0, 0], [0, -0.32, 0], 0.095, l.pants), soft(0.19, 0.13, 0.3, 0x3a3f4b, 0, -0.4, 0.05, 0.05)])!, mergeGeometries([rod([0, 0, 0], [0, -0.27, 0], 0.075, l.shirt), ball(0.088, l.skin, 0, -0.37, 0, 8)])!]);
+    if (l.cap) b.push(part(new THREE.SphereGeometry(0.385, 14, 6, 0, Math.PI * 2, 0, HALF), l.cap, 0, 1.4, 0), part(new THREE.CylinderGeometry(0.27, 0.27, 0.045, 16, 1, false, -HALF, Math.PI), new THREE.Color(l.cap).multiplyScalar(0.8).getHex(), 0, 1.42, 0.26), ball(0.05, 0xffffff, 0, 1.79, 0, 8), egg(0.09, 0.075, 0.02, 0xffffff, 0, 1.55, 0.35, -0.4));
+    bodies.set(key, [settle(mergeGeometries(b)!, 0.35, 0.45), mergeGeometries([rod([0, 0, 0], [0, -0.32, 0], 0.1, l.pants), soft(0.2, 0.13, 0.31, l.bag ?? 0x3a3f4b, 0, -0.38, 0.05, 0.06), soft(0.21, 0.05, 0.33, 0xfffaf0, 0, -0.445, 0.05, 0.02)])!, mergeGeometries([rod([0, 0, 0], [0, -0.27, 0], 0.075, l.shirt), ball(0.088, l.skin, 0, -0.37, 0, 8)])!]);
   }
   const [bg, lg, ag] = bodies.get(key)!, group = new THREE.Group(), body = new THREE.Mesh(bg, mats.matte);
   const legs = [-1, 1].map((s) => { const m = new THREE.Mesh(lg, mats.matte); m.position.set(s * 0.13, 0.47, 0); return m; });
   const arms = [-1, 1].map((s) => { const m = new THREE.Mesh(ag, mats.matte); m.position.set(s * 0.32, 0.97, 0); return m; });
   body.add(...arms); group.add(body, ...legs);
-  group.traverse((o) => { o.castShadow = true; });
+  body.castShadow = legs[0].castShadow = legs[1].castShadow = true;
   return { group, body, legs, arms, phase: 0 };
 }
 
@@ -213,11 +227,18 @@ export const depotKit = (feed: Item): Kit => ({ glass: [], gloss: [], matte: [so
 export const cashKit = (): Kit => ({ glass: [], matte: [soft(2.6, 0.85, 1.05, 0x35b5a5, 0, 0.42, 0, 0.08), ...[0, 1, 2, 3, 4].map((i) => soft(0.3, 0.6, 0.03, 0xffffff, -1.04 + i * 0.52, 0.42, -0.53, 0.01))], gloss: [soft(2.7, 0.1, 1.15, 0xfff3d6, 0, 0.9, 0, 0.04), soft(0.6, 0.26, 0.45, 0x37415c, 0.6, 1.08, 0.05, 0.05), soft(0.5, 0.34, 0.07, 0x263043, 0.6, 1.36, -0.08, 0.03, -0.3), soft(0.42, 0.26, 0.02, 0x7fe3ff, 0.6, 1.36, -0.03, 0.01, -0.3), tube(0.16, 0.2, 0.08, 0xffd23b, -0.6, 0.98, -0.2, 0, 0, 14), egg(0.13, 0.1, 0.13, 0xffd23b, -0.6, 1.04, -0.2)] });
 export const plantKit = (): Kit => ({ glass: [], gloss: [tube(0.34, 0.25, 0.5, 0xe57f4f, 0, 0.25, 0, 0, 0, 14)], matte: [...Array.from({ length: 7 }, (_, i) => egg(0.1, 0.42, 0.05, i % 2 ? 0x43a047 : 0x66bb6a, Math.cos(i * 0.9) * 0.22, 0.85, Math.sin(i * 0.9) * 0.22, Math.sin(i * 0.9) * 0.5, -Math.cos(i * 0.9) * 0.5)), egg(0.1, 0.5, 0.06, 0x81c784, 0, 0.95, 0)] });
 export const fountainKit = (): Kit => ({ glass: [], matte: [tube(1, 1.05, 0.4, 0xcfd6df, 0, 0.2, 0, 0, 0, 20), tube(0.16, 0.24, 1, 0xdfe5ec, 0, 0.7, 0, 0, 0, 12), tube(0.5, 0.2, 0.2, 0xcfd6df, 0, 1.2, 0, 0, 0, 16)], gloss: [tube(0.88, 0.88, 0.05, 0x4fc3f7, 0, 0.4, 0, 0, 0, 20), tube(0.42, 0.42, 0.05, 0x81d4fa, 0, 1.3, 0, 0, 0, 16), egg(0.13, 0.17, 0.13, 0xe1f5fe, 0, 1.42, 0)] });
-export const treeKit = (): Kit => ({ glass: [], gloss: [], matte: [tube(0.14, 0.2, 1.4, WOOD2, 0, 0.7, 0), egg(0.85, 0.75, 0.85, 0x5fae4b, 0, 1.9, 0), egg(0.6, 0.55, 0.6, 0x74c05c, 0.35, 2.4, 0.1)] });
+/** Arbre : `kind` 0 rond, 1 en fleurs, 2 élancé. */
+export function treeKit(kind = 0): Kit {
+  const G = kind === 1 ? [0xe889ad, 0xf4a9c4, 0xffcfe0] : kind === 2 ? [0x3f8f4a, 0x55a758, 0x7cc46c] : [0x4f9f43, 0x67b855, 0x8fd46f], k: Kit = { glass: [], gloss: [], matte: [tube(0.13, 0.22, 1.5, 0x8f5f3a, 0, 0.75, 0, 0, 0, 12), rod([0, 1.1, 0], [0.42, 1.7, 0.1], 0.07, 0x8f5f3a), rod([0, 1.2, 0], [-0.36, 1.75, -0.1], 0.06, 0x8f5f3a)] };
+  if (kind === 2) k.matte.push(egg(0.78, 0.6, 0.78, G[0], 0, 1.6, 0), egg(0.66, 0.62, 0.66, G[1], 0.04, 2.25, 0), egg(0.48, 0.55, 0.48, G[2], 0, 2.9, 0.02));
+  else k.matte.push(egg(0.82, 0.66, 0.8, G[0], 0, 1.85, -0.05), egg(0.55, 0.5, 0.55, G[0], -0.55, 1.8, 0.2), egg(0.55, 0.48, 0.55, G[1], 0.56, 1.9, 0.18), egg(0.62, 0.55, 0.6, G[1], -0.12, 2.35, 0.05), egg(0.4, 0.34, 0.4, G[2], 0.28, 2.6, 0.14), egg(0.32, 0.26, 0.3, G[2], -0.42, 2.25, 0.42), egg(0.3, 0.22, 0.26, G[2], 0.5, 2.15, 0.5));
+  if (!kind) k.gloss.push(...[[-0.5, 1.75, 0.72], [0.15, 1.7, 0.78], [0.75, 1.75, 0.62], [-0.15, 2.35, 0.65], [0.55, 2.5, 0.45]].map(([x, y, z]) => ball(0.085, 0xe8453c, x, y, z, 8)));
+  return k;
+}
 export const bowlKit = (): Kit => ({ glass: [], matte: [], gloss: [tube(0.3, 0.38, 0.18, 0xe53935, 0, 0.09, 0, 0, 0, 16)] });
 export function kitMesh(k: Kit, mats: Mats) {
   const g = new THREE.Group();
-  for (const m of ["matte", "gloss", "glass"] as const) if (k[m].length) { const x = new THREE.Mesh(mergeGeometries(k[m].map((p) => (p.index ? p.toNonIndexed() : p)))!, mats[m]); x.castShadow = m !== "glass"; x.receiveShadow = m !== "glass"; g.add(x); }
+  for (const m of ["matte", "gloss", "glass"] as const) if (k[m].length) { const q = mergeGeometries(k[m].map((p) => (p.index ? p.toNonIndexed() : p)))!, x = new THREE.Mesh(m === "glass" ? q : settle(q), mats[m]); x.castShadow = m !== "glass"; x.receiveShadow = m !== "glass"; g.add(x); }
   return g;
 }
 

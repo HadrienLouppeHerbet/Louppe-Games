@@ -1,9 +1,10 @@
 /** La rue des animaux : affichage 3D de la rue et des trois lieux (caméra au-dessus du joueur, un peu de biais). On ne montre d'un bâtiment que l'étage où l'on est. */
 import * as THREE from "three";
-import { texture, tube } from "@/components/kart/models";
-import { materials, vehicle, type Rig } from "@/components/kart/vehicles";
+import { ball, tube } from "@/components/kart/models";
+import { soft, vehicle, type Rig } from "@/components/kart/vehicles";
 import { BACK, desks, DOORWAY, floors, has, hasLift, hint, lift, myPlaces, mySlots, openPads, PAD, padCost, PEN, placeAt, PLACES, roomEdge, SHELF, short, SITES, SLOT, SLOTS, stairs, STREET, TABLE, type Agent, type Game, type Item, type Pad, type Place } from "@/lib/animalerie/game";
-import { bowlKit, bushKit, careKit, cashKit, coatOf, depotKit, doll, fountainKit, icons, itemGeometry, ITEMS, kitMesh, liftKit, lookOf, penKit, plantKit, railKit, shelfKit, shelfSpot, signKit, stairsKit, STAFF_LOOK, TABLE_Y, treeKit, type Doll } from "./models";
+import { bowlKit, bushKit, careKit, cashKit, coatOf, depotKit, doll, egg, fountainKit, icons, itemGeometry, ITEMS, kitMesh, liftKit, lookOf, materials, penKit, plantKit, railKit, shelfKit, shelfSpot, signKit, stairsKit, STAFF_LOOK, TABLE_Y, type Doll } from "./models";
+import { fuse, gardenFloor, grass, ground, ledgeKit, paper, planks, planterKit, siding, smudges, tiles, tone, topiaryKit, town, windowKit } from "./decor";
 
 /** La caméra regarde de biais : les commandes du joueur sont tournées d'autant. */
 export const YAW = 0.36;
@@ -22,25 +23,18 @@ export function createView(canvas: HTMLCanvasElement, g: Game, lang: "fr" | "en"
   const en = lang === "en", L = en ? 1 : 0, pics = icons();
   const gl = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
   gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.PCFSoftShadowMap;
+  gl.toneMapping = THREE.NeutralToneMapping; gl.toneMappingExposure = 1.14;
   let ratio = Math.min(window.devicePixelRatio || 1, 1.75), slow = 0, zoom = 1;
   const mats = materials(gl), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(30, 1, 1, 200);
   scene.background = new THREE.Color(0xa9d98a);
-  const sun = new THREE.DirectionalLight(0xfff1d6, 2.1); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.03;
-  Object.assign(sun.shadow.camera, { left: -19, right: 19, top: 19, bottom: -19, near: 1, far: 60 }); scene.add(sun, sun.target, new THREE.HemisphereLight(0xffffff, 0xcdb9a4, 1.75));
+  const sun = new THREE.DirectionalLight(0xffe9c4, 2.75); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.035; sun.shadow.radius = 3.5;
+  Object.assign(sun.shadow.camera, { left: -19, right: 19, top: 19, bottom: -19, near: 1, far: 60 }); scene.add(sun, sun.target, new THREE.HemisphereLight(0xe4efff, 0xc9a67e, 1.3));
+  const blot = smudges();
 
   /* --- décor extérieur --- */
   const flat = (w: number, d: number, x: number, z: number, y: number, m: THREE.Material) => { const p = new THREE.Mesh(new THREE.PlaneGeometry(w, d), m); p.rotation.x = -Math.PI / 2; p.position.set(x, y, z); p.receiveShadow = true; return p; };
   const mat = (color: number | string, map?: THREE.Texture) => new THREE.MeshLambertMaterial({ color, map: map ?? null });
-  const slabs = texture(128, (c) => { c.fillStyle = "#e6dccb"; c.fillRect(0, 0, 128, 128); c.strokeStyle = "#cfc3ae"; c.lineWidth = 3; c.strokeRect(0, 0, 128, 128); c.strokeRect(0, 0, 64, 128); }); slabs.repeat.set(40, 5);
-  const slabs2 = slabs.clone(); slabs2.repeat.set(1.6, 40); slabs2.needsUpdate = true;
-  scene.add(flat(260, 200, 30, 18, -0.06, mat(0x8fca6b)), flat(66, 9.4, -2, 13.7, -0.02, mat(0xffffff, slabs)), flat(66, 8.2, -2, 22.4, -0.03, mat(0x656b78)), flat(66, 4.6, -2, 28.8, -0.02, mat(0xffffff, slabs)));
-  // l'autre route, en travers : la rue débouche dessus en T, face à l'élevage
-  scene.add(flat(8, 150, 35, 18, -0.028, mat(0x656b78)), flat(4, 150, 41, 18, -0.02, mat(0xffffff, slabs2)), flat(2.2, 48.6, 29.9, -15.3, -0.021, mat(0xffffff, slabs2)), flat(2.2, 62, 29.9, 57.4, -0.021, mat(0xffffff, slabs2)));
-  for (let i = 0; i < 11; i++) if (Math.abs(-34 + i * 6 - STREET.crossing) > 3.4) scene.add(flat(2.6, 0.22, -34 + i * 6, 22.4, -0.01, mat(0xffffff)));
-  for (let i = 0; i < 24; i++) if (Math.abs(-53 + i * 6 - STREET.gate) > 3.4) scene.add(flat(0.22, 2.6, 35, -53 + i * 6, -0.01, mat(0xffffff)));
-  for (let i = 0; i < 9; i++) scene.add(flat(3.8, 0.5, STREET.crossing, 18.7 + i * 0.92, -0.008, mat(0xffffff)), flat(0.5, 3.8, 31.4 + i * 0.9, STREET.gate, -0.008, mat(0xffffff)));
-  const trees = [[-13, -4], [-14, 3], [-13, 17.6], [0, 17.8], [15, 17.8], [-4, -12], [6, -12.5], [18, -12], [-6, 34], [-7, 42], [22, 34], [26, 39], [21, 46], [46, -3], [54, -4], [63, -3], [72, -4], [80, 6], [81, 18], [80, 30], [47, 41], [57, 42], [67, 41], [76, 40], [27, 54], [44, 50]];
-  for (const [x, z] of trees) { const t = kitMesh(treeKit(), mats); t.position.set(x, 0, z); t.rotation.y = x; t.scale.setScalar(0.9 + ((Math.abs(x) * 7) & 3) * 0.12); scene.add(t); }
+  scene.add(town(mats, flat)); const turf = grass();
   // les voitures suivent un trajet : le tracteur prend la rue puis tourne vers le bas, la camionnette descend l'autre route puis entre dans la rue
   const path = (pts: [number, number][]) => { const c = new THREE.CurvePath<THREE.Vector3>(), v = pts.map(([x, z]) => new THREE.Vector3(x, 0, z)); c.add(new THREE.LineCurve3(v[0], v[1])); c.add(new THREE.QuadraticBezierCurve3(v[1], v[2], v[3])); c.add(new THREE.LineCurve3(v[3], v[4])); return c; };
   const traffic: { rig: Rig; way: THREE.CurvePath<THREE.Vector3>; long: number; at: number; v: number; now: number; stops: { x: number; z: number; d: number }[] }[] = ([["tractor", 0xe53935, 0xffd23b, 5, [[-34, 24.4], [27, 24.4], [33, 24.4], [33, 30], [33, 88]]], ["pickup", 0x42a5f5, 0xffffff, 7, [[33, -50], [33, 15], [33, 20.4], [27, 20.4], [-34, 20.4]]]] as [string, number, number, number, [number, number][]][]).map(([id, a, b, v, pts]) => {
@@ -73,68 +67,88 @@ export function createView(canvas: HTMLCanvasElement, g: Game, lang: "fr" | "en"
   /** Terrain à vendre : un panneau et un carré d'herbe tondue. */
   function forSale(p: Place) {
     const s = SITES[p], o = new THREE.Group(), w = s.edge[0] - s.x0, t = THEME[p], sign = kitMesh(signKit(), mats), x = p === "elevage" ? 45.4 : s.door.x - (p === "salon" ? 3.4 : 0), z = p === "salon" ? 32 : p === "elevage" ? 11.5 : 8.2;
-    o.add(own(flat(w, s.s - s.n, (s.x0 + s.edge[0]) / 2, (s.n + s.s) / 2, -0.03, mat(0xa9d67f)))); sign.position.set(x, 0, z); o.add(sign);
+    o.add(own(flat(w, s.s - s.n, (s.x0 + s.edge[0]) / 2, (s.n + s.s) / 2, -0.03, mat(0xfbfff0, (() => { const t = turf.clone(); t.repeat.set(w / 8, (s.s - s.n) / 8); t.needsUpdate = true; return t; })())))); sign.position.set(x, 0, z); o.add(sign);
     const m = own(new THREE.Mesh(new THREE.PlaneGeometry(3.1, 1.36), new THREE.MeshLambertMaterial({ map: board(640, 280, (c) => { c.fillStyle = "#fff7e6"; c.fillRect(0, 0, 640, 280); pill(c, 10, 10, 620, 92, 24, t.sign); write(c, en ? "FOR SALE" : "À VENDRE", 320, 60, 66, "#fff"); c.drawImage(pics[p], 24, 112, 156, 156); write(c, s.name[L], 408, 192, 58, "#3b2a1c", 420); }) }))); m.position.set(x, 1.9, z + 0.07); o.add(m);
     return o;
   }
   /** L'élevage : un jardin clos, les box dehors, et une petite maison pour les caisses et la réserve. */
+  const lawns = new Map<number, THREE.Material>();
   function garden(fresh: string[]) {
     const p: Place = "elevage", o = new THREE.Group(), s = SITES[p], t = THEME[p], h = s.house!, edge = roomEdge(g, p), W = edge - s.x0, mid = (edge + s.x0) / 2, cz = (s.n + s.s) / 2, hx = h.x - h.w / 2, hz = h.z + h.d / 2, gap = h.x + DOORWAY;
-    const put = (m: THREE.Object3D, x: number, z: number, id?: string) => { m.position.set(x, 0, z); o.add(m); if (id && fresh.includes(id)) { m.scale.setScalar(0.01); grow.push({ o: m, t: 0 }); } return m; };
-    const lawn = texture(128, (c, q) => { c.fillStyle = "#9ed672"; c.fillRect(0, 0, 128, 128); c.fillStyle = "#a9de7e"; c.fillRect(0, 0, 64, 128); for (let i = 0; i < 50; i++) { c.fillStyle = i % 2 ? "#8ac85f" : "#bbe892"; c.fillRect(q() * 126, q() * 124, 2, 5); } }); lawn.repeat.set(W / 5, (s.s - s.n) / 5);
-    const gravel = (w: number, d: number, x: number, z: number) => o.add(own(flat(w, d, x, z, 0.006, mat(0xecd9ae))));
-    o.add(own(flat(W, s.s - s.n, mid, cz, 0, mat(0xffffff, lawn)))); gravel(edge - s.x0 - 1.4, 3, (s.x0 + edge - 1.4) / 2, 15); gravel(2.6, 3, gap, 12.3); gravel(edge - s.x0 - 1.4, 2.6, (s.x0 + edge - 1.4) / 2, 25.4); gravel(2.2, 12, 51.2, 20);
+    const put = (m: THREE.Object3D, x: number, z: number, id?: string) => { ground(m); m.position.set(x, 0, z); o.add(m); if (id && fresh.includes(id)) { m.scale.setScalar(0.01); grow.push({ o: m, t: 0 }); } return m; };
+    if (!lawns.has(edge)) lawns.set(edge, gardenFloor(s.x0, s.n, W, s.s - s.n, [[(s.x0 + edge - 1.4) / 2, 15, edge - s.x0 - 1.4, 3], [gap, 12.5, 2.6, 4], [(s.x0 + edge - 1.4) / 2, 25.4, edge - s.x0 - 1.4, 2.6], [51.2, 20, 2.2, 12]]));
+    o.add(flat(W, s.s - s.n, mid, cz, 0, lawns.get(edge)!));
     // clôture du jardin, ouverte au portail
     for (const [a, b, c, d] of [[s.x0, s.n, edge, s.n], [edge, s.n, edge, s.s], [s.x0, s.s, edge, s.s], [s.x0, s.n, s.x0, s.door.z - 1.6], [s.x0, s.door.z + 1.6, s.x0, s.s]]) o.add(kitMesh(railKit(a, b, c, d), mats));
-    for (const k of [-1.6, 1.6]) { const m = own(new THREE.Mesh(new THREE.BoxGeometry(0.4, 1.7, 0.4), mat(0xa8553d))); m.position.set(s.door.x, 0.85, s.door.z + k); m.castShadow = true; o.add(m); }
+    const arch = kitMesh({ glass: [], gloss: [-1.6, 1.6].map((z) => tube(0.13, 0.13, 0.26, 0xfff0b0, 0, 2.42, z, 0, 0, 10)), matte: [...[-1.6, 1.6].flatMap((z) => [soft(0.42, 2.1, 0.42, 0xa8553d, 0, 1.05, z, 0.06), soft(0.56, 0.18, 0.56, 0xfff1dc, 0, 2.18, z, 0.05), ...[0, 1, 2, 3].map((i) => egg(0.17, 0.15, 0.17, i % 2 ? 0x5fae4b : 0x74c05c, 0.16, 0.35 + i * 0.36, z + (i % 2 ? 0.2 : -0.18))), ...[0, 1, 2].map((i) => ball(0.075, i % 2 ? 0xffffff : 0xff7aa8, 0.3, 0.5 + i * 0.4, z + (i % 2 ? 0.16 : -0.16), 7))])] }, mats); ground(arch); arch.position.set(s.door.x, 0, s.door.z); o.add(arch);
     // la maison : murs hauts au fond et à gauche, bas ailleurs
-    const planks = texture(256, (c, q) => { for (let i = 0; i < 8; i++) { c.fillStyle = t.wood[i % 3]; c.fillRect(0, i * 32, 256, 32); c.fillStyle = "#00000026"; c.fillRect(0, i * 32, 256, 2); c.fillRect(q() * 250, i * 32, 2, 32); } }); planks.repeat.set(3, 2);
-    o.add(own(flat(h.w, h.d, h.x, h.z, 0.012, mat(0xffffff, planks))));
+    const floor = planks(t.wood); floor.repeat.set(3.2, 2.2);
+    o.add(own(flat(h.w, h.d, h.x, h.z, 0.012, mat(0xffffff, floor))));
     const wall = (w: number, y: number, d: number, x: number, z: number, color: number) => { const m = own(new THREE.Mesh(new THREE.BoxGeometry(w, y, d), mat(color))), b = own(new THREE.Mesh(new THREE.BoxGeometry(w + 0.1, 0.18, d + 0.1), mat(t.band))); m.position.set(x, y / 2, z); b.position.set(x, y, z); m.receiveShadow = m.castShadow = b.castShadow = true; o.add(m, b); };
     wall(h.w + 0.3, 3, 0.3, h.x, s.n + 0.05, t.wall); wall(0.3, 3, h.d, hx, h.z, t.side); wall(0.3, 0.8, h.d, hx + h.w, h.z, t.wall); wall(gap - 1.3 - hx, 0.8, 0.3, (hx + gap - 1.3) / 2, hz, t.wall); wall(hx + h.w - gap - 1.3, 0.8, 0.3, (hx + h.w + gap + 1.3) / 2, hz, t.wall);
-    const sign = own(new THREE.Mesh(new THREE.PlaneGeometry(6.4, 1.17), new THREE.MeshLambertMaterial({ transparent: true, map: board(1024, 188, (c) => { pill(c, 6, 6, 1012, 176, 60, t.sign, "#ffd56b"); write(c, t.name[L], 512, 100, 92, "#fff", 640); c.drawImage(pics.golden, 20, 4, 176, 176); c.drawImage(pics.siamois, 828, 4, 176, 176); }) }))); sign.position.set(h.x + 0.6, 2.05, s.n + 0.24); o.add(sign);
+    skin(o, h.w - 0.1, 3, h.x, s.n + 0.215, 0, siding(t.wall)); skin(o, h.d - 0.1, 3, hx + 0.165, h.z, Math.PI / 2, siding(t.side)); corner(o, h.w, h.x, s.n + 0.2, 0); corner(o, h.d, hx + 0.15, h.z, Math.PI / 2);
+    hang(windowKit(0xfff1dc), h.x - 4.6, 1.95, s.n + 0.22, 0); hang(windowKit(0xfff1dc), h.x + 5.3, 1.95, s.n + 0.22, 0); hang(ledgeKit(0x5f9e4a), hx + 0.17, 1.9, h.z + 2.6, Math.PI / 2);
+    for (const [x, w] of [[(hx + gap - 1.3) / 2, gap - 1.3 - hx], [(hx + h.w + gap + 1.3) / 2, hx + h.w - gap - 1.3]]) hang(planterKit(w - 0.8, 0xa8553d), x, 0, hz + 0.42, 0);
+    const sign = own(new THREE.Mesh(new THREE.PlaneGeometry(6.4, 1.17), new THREE.MeshLambertMaterial({ transparent: true, map: board(1024, 188, (c) => { pill(c, 6, 6, 1012, 176, 60, t.sign, "#ffd56b"); write(c, t.name[L], 512, 100, 92, "#fff", 640); c.drawImage(pics.golden, 20, 4, 176, 176); c.drawImage(pics.siamois, 828, 4, 176, 176); }) }))); sign.position.set(h.x + 0.5, 2.05, s.n + 0.27); o.add(sign);
     o.add(own(flat(2.4, 1.3, gap, hz + 0.9, 0.02, new THREE.MeshLambertMaterial({ transparent: true, map: board(384, 200, (c) => { pill(c, 6, 6, 372, 188, 26, t.mat); write(c, en ? "WELCOME" : "BIENVENUE", 192, 104, 56, "#fff"); }) }))));
     for (const { id, x, z } of mySlots(g, p)) {
       const k = put(new THREE.Group(), x, z, id), yard = kitMesh(penKit(id), mats); yard.scale.set(1.25, 1.1, 1.17); k.add(yard);
       const bowl = kitMesh(bowlKit(), mats); bowl.position.set(-1.8, 0.13, 1.2); k.add(bowl);
       const mound = new THREE.Mesh(new THREE.SphereGeometry(0.27, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), mats.matte), n = mound.geometry.attributes.position.count, col = new Float32Array(n * 3); for (let i = 0; i < n; i++) new THREE.Color(0x9a5f2c).toArray(col, i * 3); mound.geometry.setAttribute("color", new THREE.BufferAttribute(col, 3)); mound.position.set(-1.8, 0.28, 1.2); k.add(mound); mounds.set(id, mound);
-      const tag = own(new THREE.Mesh(new THREE.PlaneGeometry(1.9, 0.62), new THREE.MeshLambertMaterial({ transparent: true, map: board(384, 126, (c) => { pill(c, 5, 5, 374, 116, 30, "#fff7e6", "#7a3b26"); write(c, SLOT[id].name[L], 192, 66, 50, "#5a2c1c", 346); }) }))); tag.position.set(1.2, 0.66, 2.04); tag.rotation.x = -0.35; k.add(tag);
+      const tag = own(new THREE.Mesh(new THREE.PlaneGeometry(1.9, 0.62), new THREE.MeshLambertMaterial({ transparent: true, map: board(384, 126, (c) => { pill(c, 5, 5, 374, 116, 30, "#fff7e6", "#7a3b26"); write(c, SLOT[id].name[L], 192, 66, 50, "#5a2c1c", 346); }) }))); tag.position.set(1.2, 0.66, 2.04); tag.rotation.x = -0.35; k.add(tag); ground(yard);
     }
     put(kitMesh(depotKit(s.feed), mats), s.depot.x, s.depot.z); put(kitMesh(plantKit(), mats), s.coins.x - 1.3, s.cash.z + 2);
     for (const d of desks(g, p)) { put(kitMesh(cashKit(), mats), d.x, d.z, d.i ? "e.caisse2" : undefined); if (!has(g, d.i ? "e.caissier2" : "e.caissier")) spot(o, d.serve[0], d.serve[1], 0.85, "#2f8f83"); }
     spot(o, s.coins.x, s.coins.z, 1.05, "#e8a013");
     if (has(g, "e.fontaine")) put(kitMesh(fountainKit(), mats), s.fountain.x, s.fountain.z, "e.fontaine");
     [[44.4, 35.8], [53, 35.9], [59, 35.7], [59, 8], [44.1, 11.8], ...(edge > 70 ? [[62, 4], [72.5, 4], [75.8, 12], [75.8, 27], [72, 33], [75.6, 35.6], [63, 35.9]] : [])].forEach(([x, z], i) => put(kitMesh(bushKit([0xff7aa8, 0xffd23b, 0xb18bea][i % 3]), mats), x, z));
-    return o;
+    return settleIn(o);
   }
   const spot = (o: THREE.Group, x: number, z: number, q: number, c: string) => o.add(own(flat(q * 2, q * 2, x, z, 0.02, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, map: board(128, 128, (k) => { k.beginPath(); k.arc(64, 64, 56, 0, 7); k.fillStyle = c + "44"; k.fill(); k.lineWidth = 8; k.strokeStyle = c; k.setLineDash([22, 13]); k.stroke(); }) }))));
+  /** Papier peint ou bardage posé contre un mur haut ; ombre douce au pied des murs ; objet accroché. */
+  const skin = (o: THREE.Group, w: number, h: number, x: number, z: number, turn: number, map: THREE.Texture) => { if (w <= 0.1) return; map.repeat.set(w / 2, 1); const m = own(new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat(0xffffff, map))); m.position.set(x, h / 2, z); m.rotation.y = turn; m.receiveShadow = true; o.add(m); };
+  const corner = (o: THREE.Group, w: number, x: number, z: number, turn: number) => { const m = own(new THREE.Mesh(new THREE.PlaneGeometry(w, 1.1), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, map: board(8, 64, (c) => { const k = c.createLinearGradient(0, 0, 0, 64); k.addColorStop(0, "#2b163070"); k.addColorStop(1, "#2b163000"); c.fillStyle = k; c.fillRect(0, 0, 8, 64); }) }))); m.rotation.set(-Math.PI / 2, 0, turn); m.position.set(x + (turn ? 0.55 : 0), 0.016, z + (turn ? 0 : 0.55)); m.renderOrder = -1; o.add(m); };
+  const hang = (k: Parameters<typeof kitMesh>[0], x: number, y: number, z: number, turn: number) => { const m = kitMesh(k, mats); if (!y) ground(m); m.position.set(x, y, z); m.rotation.y = turn; fixed.add(m); };
+  let fixed = new THREE.Group(); const settleIn = (o: THREE.Group) => { if (fixed.children.length) o.add(fuse(fixed, 30, false)); fixed = new THREE.Group(); return o; };
+  /** Tableau : un animal encadré. */
+  const picture = (o: THREE.Group, i: string, x: number, z: number, turn: number, color: string) => { const m = own(new THREE.Mesh(new THREE.PlaneGeometry(1.15, 1.15), mat(0xffffff, board(192, 192, (c) => { c.fillStyle = "#b9793f"; c.fillRect(0, 0, 192, 192); c.fillStyle = "#e0a566"; c.fillRect(5, 5, 182, 182); c.fillStyle = color; c.fillRect(18, 18, 156, 156); c.beginPath(); c.arc(96, 104, 62, 0, 7); c.fillStyle = "#ffffff88"; c.fill(); c.drawImage(pics[i], 28, 28, 136, 136); })))); m.position.set(x, 2, z); m.rotation.y = turn; o.add(m); };
+  /** Tapis à bordure, sous les vitrines et les tables. */
+  const rug = (o: THREE.Group, x: number, z: number, w: number, d: number, color: string) => o.add(own(flat(w, d, x, z, 0.005, new THREE.MeshLambertMaterial({ transparent: true, depthWrite: false, map: board(512, Math.round((512 * d) / w), (c) => { const H2 = Math.round((512 * d) / w); pill(c, 2, 2, 508, H2 - 4, 46, tone(color, -0.12)); pill(c, 16, 16, 480, H2 - 32, 34, "#fff4e0"); pill(c, 30, 30, 452, H2 - 60, 26, "#ffe8c6"); c.setLineDash([14, 12]); c.lineWidth = 5; c.strokeStyle = color; c.beginPath(); c.roundRect(44, 44, 424, H2 - 88, 18); c.stroke(); }) }))));
   /** Un étage d'un lieu, meubles compris. */
   function room(p: Place, f: number, fresh: string[]) {
     if (p === "elevage") return garden(fresh);
     const o = new THREE.Group(), s = SITES[p], t = THEME[p], edge = roomEdge(g, p), x0 = s.x0, W = edge - x0, mid = (edge + x0) / 2, D = s.s - s.n, cz = (s.n + s.s) / 2; o.position.y = f * H;
-    const put = (m: THREE.Object3D, x: number, z: number, id?: string) => { m.position.set(x, 0, z); o.add(m); if (id && fresh.includes(id)) { m.scale.setScalar(0.01); grow.push({ o: m, t: 0 }); } return m; };
-    const tiles = texture(128, (c) => { c.fillStyle = t.tile[0]; c.fillRect(0, 0, 128, 128); c.fillStyle = t.tile[1]; c.fillRect(0, 0, 64, 64); c.fillRect(64, 64, 64, 64); });
-    const planks = texture(256, (c, r) => { for (let i = 0; i < 8; i++) { c.fillStyle = t.wood[i % 3]; c.fillRect(0, i * 32, 256, 32); c.fillStyle = "#00000026"; c.fillRect(0, i * 32, 256, 2); c.fillRect(r() * 250, i * 32, 2, 32); } }); planks.repeat.set(W / 4, 1.2);
+    const put = (m: THREE.Object3D, x: number, z: number, id?: string) => { ground(m); m.position.set(x, 0, z); o.add(m); if (id && fresh.includes(id)) { m.scale.setScalar(0.01); grow.push({ o: m, t: 0 }); } return m; };
+    const check = tiles(t.tile), floor = planks(t.wood); floor.repeat.set(W / 4.2, 1.2);
     // plancher devant la caisse, carrelage ailleurs ; aux étages, le carrelage va jusqu'au bout
-    const front = f ? 0 : 4.8, far = p === "salon"; tiles.repeat.set(W / 2.4, (D - front) / 2.4);
-    o.add(own(flat(W, D - front, mid, cz + (far ? front : -front) / 2, 0, mat(0xffffff, tiles)))); if (front) o.add(own(flat(W, front, mid, far ? s.n + front / 2 : s.s - front / 2, 0, mat(0xffffff, planks)))); else planks.dispose();
+    const front = f ? 0 : 4.8, far = p === "salon"; check.repeat.set(W / 2.4, (D - front) / 2.4);
+    o.add(own(flat(W, D - front, mid, cz + (far ? front : -front) / 2, 0, mat(0xffffff, check)))); if (front) o.add(own(flat(W, front, mid, far ? s.n + front / 2 : s.s - front / 2, 0, mat(0xffffff, floor)))); else floor.dispose();
     // murs : hauts au fond et à gauche, bas devant et à droite pour voir l'intérieur
     const wall = (w: number, h: number, d: number, x: number, z: number, color: number) => { if (w <= 0) return; const m = own(new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(color))), b = own(new THREE.Mesh(new THREE.BoxGeometry(w + 0.06, 0.16, d + 0.06), mat(t.band))), k = own(new THREE.Mesh(new THREE.BoxGeometry(w + 0.04, 0.3, d + 0.04), mat(t.band))); m.position.set(x, h / 2, z); b.position.set(x, h, z); k.position.set(x, 0.15, z); m.receiveShadow = b.castShadow = m.castShadow = true; o.add(m, b, k); };
     const gate = (z: number, h: number, color: number) => { wall(s.door.x - 1.6 - x0, h, 0.3, (x0 + s.door.x - 1.6) / 2, z, color); wall(edge - s.door.x - 1.6, h, 0.3, (edge + s.door.x + 1.6) / 2, z, color); };
     if (far && !f) gate(s.n - 0.05, 3, t.wall); else wall(W + 0.4, 3, 0.3, mid, s.n - 0.05, t.wall);
     wall(0.3, 3, D + 0.3, x0 - 0.05, cz, t.side); wall(0.3, 0.75, D + 0.3, edge + 0.05, cz, t.low);
     if (far || f) wall(W + 0.4, 0.75, 0.3, mid, s.s, t.low); else gate(s.s, 0.75, t.low);
+    // l'habillage : papier peint, coins ombrés, fenêtres, tableaux, jardinières devant la vitrine
+    const open = far && !f, back = open ? [[x0 + 0.1, s.door.x - 1.6], [s.door.x + 1.6, edge]] : [[x0 + 0.1, edge]], sx = far ? (f ? 3 : 1.2) : f || edge < 20 ? -1 : 20;
+    for (const [a, b] of back) { skin(o, b - a, 2.96, (a + b) / 2, s.n + 0.105, 0, paper(t.wall, t.band)); corner(o, b - a, (a + b) / 2, s.n + 0.1, 0); }
+    skin(o, D, 2.96, x0 + 0.105, cz, Math.PI / 2, paper(t.side, t.band)); corner(o, D, x0 + 0.1, cz, Math.PI / 2);
+    const busy: [number, number][] = [[sx, 3.8], ...(open ? [[s.door.x, 1.7] as [number, number]] : []), ...(floors(g, p) > 1 || hasLift(g, p) ? [[s.stairs!, 1], [s.lift!, 1.2]] as [number, number][] : [])], love = p === "salon" ? ["persan", "husky", "noeud", "siamois"] : ["belier", "perruche", "rouge", "cochon", "perroquet"]; let n = 0;
+    for (let x = x0 + 2.1; x < edge - 1; x += 0.5) if (!busy.some(([a, w]) => Math.abs(x - a) < w + 0.95)) { if (n % 2) picture(o, love[(n >> 1) % love.length], x, s.n + 0.125, 0, tone(t.band, 0.6)); else hang(windowKit(t.band), x, 1.98, s.n + 0.11, 0); busy.push([x, 1.35]); n++; }
+    for (let z = s.n + (far ? 2.6 : 2.4), k = 0; z < s.s - 1.4; z += 3.1, k++) if (Math.abs(z - s.depot.z) > 0.4 || f) { if (k % 3 === 0) hang(windowKit(t.band), x0 + 0.11, 1.98, z, Math.PI / 2); else if (k % 3 === 1) hang(ledgeKit(t.band), x0 + 0.11, 1.75, z, Math.PI / 2); else picture(o, love[(k + f + 1) % love.length], x0 + 0.125, z, Math.PI / 2, tone(t.band, 0.6)); }
+    if (!f) for (const [a, b] of far ? [[x0, edge]] : [[x0, s.door.x - 2.3], [s.door.x + 2.3, edge]]) { const m = Math.max(1, Math.round((b - a) / 4)), w = (b - a) / m; for (let i = 0; i < m; i++) hang(planterKit(w - 0.9, t.band), a + w * (i + 0.5), 0, s.s + 0.42, 0); }
+    if (!f && !far) for (const k of [-1.95, 1.95]) hang(topiaryKit(t.band), s.door.x + k, 0, s.s + 0.42, 0);
     // aux étages : la façade des niveaux du dessous, avec ses fenêtres
     if (f) {
       const h = f * H, face = (w: number, turn: number, x: number, z: number) => { const m = own(new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat(0xffffff, board(1024, Math.round((1024 * h) / w), (c) => { const ch = (1024 * h) / w, u = 1024 / w; c.fillStyle = "#" + new THREE.Color(t.low).getHexString(); c.fillRect(0, 0, 1024, ch); for (let k = 0; k < f; k++) for (let i = 0; i < Math.floor(w / 4); i++) { pill(c, (i + 0.5) * (1024 / Math.floor(w / 4)) - u, (k * H + 0.9) * u, 2 * u, 1.7 * u, 0.15 * u, "#bfe6f7", "#ffffff"); } c.fillStyle = "#" + new THREE.Color(t.band).getHexString(); for (let k = 0; k < f; k++) c.fillRect(0, k * H * u, 1024, 0.22 * u); })))); m.rotation.y = turn; m.position.set(x, -h / 2, z); o.add(m); };
       face(W + 0.4, 0, mid, s.s + 0.16); face(D + 0.3, Math.PI / 2, edge + 0.21, cz);
     }
     if (!f) { const w = flat(3, 1.6, s.door.x, far ? s.n + 0.9 : s.s - 0.6, 0.012, new THREE.MeshLambertMaterial({ transparent: true, map: board(384, 200, (c) => { pill(c, 6, 6, 372, 188, 26, t.mat); write(c, en ? "WELCOME" : "BIENVENUE", 192, 104, 56, "#fff"); }) })); o.add(own(w)); }
-    const title = f ? (en ? ["", "1ST FLOOR", "2ND FLOOR"] : ["", "1ER ÉTAGE", "2E ÉTAGE"])[f] : t.name[L], sx = far ? (f ? 3 : 1.2) : f || edge < 20 ? -1 : 20;
-    const sign = own(new THREE.Mesh(new THREE.PlaneGeometry(7.4, 1.35), new THREE.MeshLambertMaterial({ transparent: true, map: board(1024, 188, (c) => { pill(c, 6, 6, 1012, 176, 60, t.sign, "#ffd56b"); write(c, title, 512, 100, 74, "#fff", 640); c.drawImage(pics[t.ends[0]], 20, 4, 176, 176); c.drawImage(pics[t.ends[1]], 828, 4, 176, 176); }) }))); sign.position.set(sx, 2.05, s.n + 0.13); o.add(sign);
+    const title = f ? (en ? ["", "1ST FLOOR", "2ND FLOOR"] : ["", "1ER ÉTAGE", "2E ÉTAGE"])[f] : t.name[L]; const sign = own(new THREE.Mesh(new THREE.PlaneGeometry(7.4, 1.35), new THREE.MeshLambertMaterial({ transparent: true, map: board(1024, 188, (c) => { pill(c, 6, 6, 1012, 176, 60, t.sign, "#ffd56b"); write(c, title, 512, 100, 74, "#fff", 640); c.drawImage(pics[t.ends[0]], 20, 4, 176, 176); c.drawImage(pics[t.ends[1]], 828, 4, 176, 176); }) }))); sign.position.set(sx, 2.05, s.n + 0.17); o.add(sign);
     for (const { id, x, kind } of mySlots(g, p, f)) {
-      if (kind === "care") { put(kitMesh(careKit(id), mats), x, TABLE.z, id); continue; }
-      const k = put(kitMesh(penKit(id), mats), x, PEN.z, id), fam = SLOT[id].family; put(kitMesh(shelfKit(id), mats), x, SHELF.z, id);
+      const hue = "#" + new THREE.Color(t.band).getHexString();
+      if (kind === "care") { rug(o, x, TABLE.z, 4.1, 2.7, hue); put(kitMesh(careKit(id), mats), x, TABLE.z, id); continue; }
+      const k = put(kitMesh(penKit(id), mats), x, PEN.z, id), fam = SLOT[id].family; rug(o, x, SHELF.z, 4, 2.6, hue); put(kitMesh(shelfKit(id), mats), x, SHELF.z, id);
       if (kind === "goods") continue;
       const bowl = kitMesh(bowlKit(), mats), y = fam === "poisson" ? 0.5 : fam === "cochon" ? 0.34 : 0.12; bowl.position.set(-1.45, y, 1.05); k.add(bowl);
       const mound = new THREE.Mesh(new THREE.SphereGeometry(0.27, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), mats.matte), n = mound.geometry.attributes.position.count, col = new Float32Array(n * 3); for (let i = 0; i < n; i++) new THREE.Color(0x9a5f2c).toArray(col, i * 3); mound.geometry.setAttribute("color", new THREE.BufferAttribute(col, 3)); mound.position.set(-1.45, y + 0.15, 1.05); k.add(mound); mounds.set(id, mound);
@@ -143,11 +157,11 @@ export function createView(canvas: HTMLCanvasElement, g: Game, lang: "fr" | "en"
     if (floors(g, p) > 1 && f < 2) { const b = stairs(p).box; put(kitMesh(stairsKit(H, f === 1), mats), b.x, b.z, `${s.key}.etage1`); }
     if (hasLift(g, p)) { const b = lift(p).box; put(kitMesh(liftKit(), mats), b.x, b.z, `${s.key}.ascenseur`); }
     for (const d of desks(g, p)) if (d.f === f) { const k = `${s.key}.${f || ""}`; put(kitMesh(cashKit(), mats), d.x, d.z, d.i ? `${k}caisse2` : undefined); if (!has(g, `${k}caissier${d.i ? 2 : ""}`)) spot(o, d.serve[0], d.serve[1], 0.85, "#2f8f83"); }
-    if (f) return o;
+    if (f) return settleIn(o);
     put(kitMesh(plantKit(), mats), s.coins.x - 1.3, s.cash.z + 2);
     if (has(g, `${s.key}.fontaine`)) put(kitMesh(fountainKit(), mats), s.fountain.x, s.fountain.z, `${s.key}.fontaine`);
     spot(o, s.coins.x, s.coins.z, 1.05, "#e8a013");
-    return o;
+    return settleIn(o);
   }
   /** L'étage qu'on montre : celui du joueur dans son bâtiment, le rez-de-chaussée ailleurs. En escalier, on reste en bas pour voir monter. */
   const level = (a: Agent) => (a.ride?.k === "stairs" ? 0 : a.f);
@@ -178,20 +192,23 @@ export function createView(canvas: HTMLCanvasElement, g: Game, lang: "fr" | "en"
   const water = new THREE.InstancedMesh(new THREE.SphereGeometry(0.4, 14, 10), new THREE.MeshStandardMaterial({ color: 0x8fdcff, transparent: true, opacity: 0.35, roughness: 0.1, envMap: (mats.gloss as THREE.MeshStandardMaterial).envMap, depthWrite: false }), MAX); water.frustumCulled = false; scene.add(water);
   const pile = new THREE.InstancedMesh(tube(0.24, 0.24, 0.09, 0xffc928, 0, 0.045, 0, 0, 0, 16), mats.gloss, 270); pile.frustumCulled = false; pile.castShadow = true; scene.add(pile);
   const mess = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 10, 5).scale(0.34, 0.03, 0.26), new THREE.MeshLambertMaterial({ color: 0x8a6a48 }), 60); mess.frustumCulled = false; scene.add(mess);
-  const count = {} as Record<Item, number>; let bags = 0;
+  const under = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), blot, 240); under.frustumCulled = false; under.renderOrder = -1; scene.add(under);
+  const count = {} as Record<Item, number>; let bags = 0, dots = 0;
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), S = new THREE.Vector3(), E = new THREE.Euler(), C = new THREE.Color(), MUD = new THREE.Color(0x6b4a2c);
   function place(i: Item, x: number, y: number, z: number, h: number, size: number, coat: number, roll = 0, bag = false, dirt = 0) {
     if (count[i] >= MAX) return;
     M.compose(P.set(x, y, z), Q.setFromEuler(E.set(0, h, roll)), S.setScalar(size)); herd[i].setMatrixAt(count[i], M); C.setHex(coatOf(i, coat)); if (dirt > 0) C.lerp(MUD, dirt * 0.75); herd[i].setColorAt(count[i]++, C);
     if (bag && bags < MAX) { M.compose(P.set(x, y + 0.38 * size, z), Q.identity(), S.setScalar(size)); water.setMatrixAt(bags++, M); }
   }
+  /** ombre de contact ronde, au ras du sol */
+  const dot = (x: number, y: number, z: number, size: number) => { if (dots < 240) { M.compose(P.set(x, y + 0.026, z), Q.identity(), S.setScalar(size)); under.setMatrixAt(dots++, M); } };
   const TALL: Record<string, number> = { lapin: 0.44, cochon: 0.36, poisson: 0.44, oiseau: 0.5, chat: 0.5, chien: 0.52 }, isFish = (i: Item) => SLOT[i]?.family === "poisson";
   /** ce que quelqu'un porte : une pile devant lui, qui penche un peu quand il court */
   function stack(a: Agent, d: Doll, now: number) {
     let y = 0.82 + d.group.position.y; const n = a.carry.length, h = d.group.rotation.y; let lead = 0;
     a.carry.forEach((i, k) => {
       // chiens et chats de l'élevage : ils trottent à côté, chacun son tour
-      if (SLOT[i]?.kind === "yard") { const side = lead % 2 ? -0.68 : 0.68, back = 0.15 + Math.floor(lead / 2) * 0.8; lead++; place(i, a.x + Math.cos(h) * side - Math.sin(h) * back, d.group.position.y + (a.moving ? Math.abs(Math.sin(now / 110 + k)) * 0.09 : 0), a.z - Math.sin(h) * side - Math.cos(h) * back, h, 0.9, k + n); return; }
+      if (SLOT[i]?.kind === "yard") { const side = lead % 2 ? -0.68 : 0.68, back = 0.15 + Math.floor(lead / 2) * 0.8; lead++; dot(a.x + Math.cos(h) * side - Math.sin(h) * back, d.group.position.y, a.z - Math.sin(h) * side - Math.cos(h) * back, 1.05); place(i, a.x + Math.cos(h) * side - Math.sin(h) * back, d.group.position.y + (a.moving ? Math.abs(Math.sin(now / 110 + k)) * 0.09 : 0), a.z - Math.sin(h) * side - Math.cos(h) * back, h, 0.9, k + n); return; }
       const lean = a.moving ? Math.sin(now / 130 + k * 0.4) * 0.012 * k : 0, f = 0.48 - (a.moving ? k * 0.02 : 0); place(i, a.x + Math.sin(h) * f + Math.cos(a.h) * lean, y, a.z + Math.cos(h) * f, h, 0.62, k + n, lean, isFish(i)); y += TALL[SLOT[i]?.family] ?? 0.42;
     });
   }
@@ -200,7 +217,7 @@ export function createView(canvas: HTMLCanvasElement, g: Game, lang: "fr" | "en"
   const me = doll(STAFF_LOOK.me, mats), crew = new Map<string, Doll>(), folk = new Map<number, Doll>(); scene.add(me.group);
   const turn = (from: number, to: number, k: number) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * Math.min(1, k);
   function pose(d: Doll, a: Agent, dt: number, speed: number) {
-    d.group.position.set(a.x, yOf(a), a.z); d.group.rotation.y = turn(d.group.rotation.y, a.h, dt * 14); d.phase += dt * speed * 2.6;
+    d.group.position.set(a.x, yOf(a), a.z); d.group.rotation.y = turn(d.group.rotation.y, a.h, dt * 14); d.phase += dt * speed * 2.6; if (d.group.visible) dot(a.x, d.group.position.y, a.z, 1.25);
     const w = a.moving ? Math.sin(d.phase) * 0.75 : 0; d.legs[0].rotation.x = w; d.legs[1].rotation.x = -w; d.body.position.y = a.moving ? Math.abs(Math.cos(d.phase)) * 0.06 : 0;
     const hold = a.carry.some((i) => SLOT[i]?.kind !== "yard") ? -1.25 : 0; d.arms.forEach((m, i) => { m.rotation.x = hold || (i ? w : -w); m.rotation.z = (i ? 1 : -1) * (hold ? -0.15 : 0.16); });
   }
@@ -249,7 +266,7 @@ export function createView(canvas: HTMLCanvasElement, g: Game, lang: "fr" | "en"
       g.events.length = 0;
       for (const k of [...grow]) { k.t += dt * 1.8; const p = Math.min(1, k.t); k.o.scale.setScalar(Math.max(0.01, 1 + 2.4 * (p - 1) ** 3 + 1.4 * (p - 1) ** 2)); if (p >= 1) grow.splice(grow.indexOf(k), 1); }
       drawPads();
-      for (const i of ITEMS) count[i] = 0; bags = 0;
+      for (const i of ITEMS) count[i] = 0; bags = dots = 0;
       const T = now / 1000;
       for (const { id: s, kind, x, z: z0, f, place: site, family } of mySlots(g)) {
         if (!seen(site, f) || Math.abs(x - eye.x) > 34) continue;
@@ -268,7 +285,7 @@ export function createView(canvas: HTMLCanvasElement, g: Game, lang: "fr" | "en"
           if (kind === "goods") { place(s, x - 1.4 + (i % 5) * 0.7, y + 0.24, PEN.z + 0.25 + Math.floor(i / 5) * 0.75, 0.2 * (i % 3) - 0.2, 0.85, i); continue; }
           if (family === "oiseau") { const top = i > 2; place(s, x - 1.1 + (i % 3) * 1.1 + Math.floor(i / 6) * 0.4, y + (top ? 1.38 : 0.78), PEN.z + (top ? -0.6 : 0.55), Math.sin(T * 0.7 + i * 2) * 0.5, s === "perroquet" ? 0.85 : 0.66, i, Math.sin(T * 2 + i) * 0.05); continue; }
           const wet = family === "poisson", hops = family === "lapin", v = wet ? 0.45 : 0.2, a = T * v + i * 1.05, px = Math.sin(a) * 1.35 + Math.sin(i * 2.3) * 0.25, pz = Math.cos(a * 1.3 + i) * 0.6 + 0.35, dx = Math.cos(a) * 1.35, dz = -Math.sin(a * 1.3 + i) * 0.78, hop = wet ? 0.75 + Math.sin(a * 2 + i) * 0.2 : (family === "cochon" ? 0.34 : 0.13) + Math.abs(Math.sin(T * (hops ? 5 : 7) + i)) * (hops ? 0.13 : 0.03);
-          place(s, x + px, y + hop, z0 + pz, Math.atan2(dx, dz), kind === "yard" ? 0.95 : 0.8, i);
+          if (!wet) dot(x + px, y + (family === "cochon" ? 0.35 : kind === "yard" ? 0.13 : 0.12), z0 + pz, 0.85); place(s, x + px, y + hop, z0 + pz, Math.atan2(dx, dz), kind === "yard" ? 0.95 : 0.8, i);
         }
         if (kind === "yard") continue;
         for (let i = 0; i < g.shelf[s]; i++) { const [a, b, c] = shelfSpot(i); place(s, x + a, y + b + (kind === "goods" ? 0 : Math.max(0, Math.sin(T * 3 + i * 1.7 + x)) * 0.03), SHELF.z + c, kind === "goods" ? 0 : Math.sin(T * 0.8 + i * 2.1) * 0.35, kind === "goods" ? 0.72 : 0.6, i, 0, isFish(s)); }
@@ -291,7 +308,7 @@ export function createView(canvas: HTMLCanvasElement, g: Game, lang: "fr" | "en"
         if (b) { b.visible = show; if (show) { const t = bubble(c.want); if (b.material.map !== t) { b.material.map = t; b.material.needsUpdate = true; const w = (t.userData as { w: number }).w; b.scale.set(w * 0.0062, 0.93, 1); } b.position.set(c.x, d.group.position.y + 2.25 + (c.carry.length ? 0.2 : 0), c.z); } }
       }
       for (const i of ITEMS) { herd[i].count = count[i]; herd[i].instanceMatrix.needsUpdate = true; if (herd[i].instanceColor) herd[i].instanceColor!.needsUpdate = true; }
-      water.count = bags; water.instanceMatrix.needsUpdate = true;
+      under.count = dots; under.instanceMatrix.needsUpdate = true; water.count = bags; water.instanceMatrix.needsUpdate = true;
       let heap = 0, spots = 0;
       for (const p of myPlaces(g)) {
         const { coins, mess: dirt } = g.shops[p]!, at = SITES[p].coins; if (!seen(p, 0)) continue;
@@ -317,7 +334,7 @@ export function createView(canvas: HTMLCanvasElement, g: Game, lang: "fr" | "en"
       eye.x += (g.me.x - eye.x) * Math.min(1, dt * 5); eye.z += (g.me.z - eye.z) * Math.min(1, dt * 5); eye.y += (yOf(g.me) - eye.y) * Math.min(1, dt * 7); if (still) eye.set(g.me.x, yOf(g.me), g.me.z);
       const dist = Math.max(27, 17 / Math.max(0.42, camera.aspect)) * zoom, pitch = 0.86, lift = Math.cos(pitch) * dist;
       const ahead = 1.6; camera.position.set(eye.x + Math.sin(YAW) * lift, eye.y + Math.sin(pitch) * dist, eye.z - ahead + Math.cos(YAW) * lift); camera.lookAt(eye.x, eye.y + 0.6, eye.z - ahead); // un peu vers le fond : les enclos
-      sun.position.set(eye.x - 7, eye.y + 20, eye.z + 9); sun.target.position.copy(eye);
+      sun.position.set(eye.x - 10, eye.y + 18, eye.z + 8); sun.target.position.copy(eye);
       gl.render(scene, camera);
     },
     dispose() { watch.disconnect(); toss(scene); for (const t of cache.values()) t.dispose(); gl.dispose(); },
