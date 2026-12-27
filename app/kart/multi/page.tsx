@@ -16,14 +16,14 @@ import { MAX_KARTS, MIN_PLAYERS, type KartRoom } from "@/lib/kart/live/protocol"
 import { useKartLive, type KartLive } from "@/lib/kart/live/useKartLive";
 import { TRACKS } from "@/lib/kart/track";
 
-const Race = dynamic(() => import("@/components/kart/Race"), { ssr: false, loading: () => <div className="kt-game kt-load">🚜</div> });
+const Race = dynamic(() => import("@/components/kart/Race"), { ssr: false, loading: () => <div className="kt-game kt-load">🏁</div> });
 
 export default function KartMulti() {
   const { session } = useSession(), { t } = useLang(), live = useKartLive(), { room, start, you } = live;
   const playing = !!(room && start && you && room.status !== "lobby");
   useEffect(() => { if (!playing) landscape(false); }, [playing]);
   useInvited(live.status === "open", (id) => live.send({ t: "join", room: id }));
-  if (playing) return <Race key={start.seed} live={live} circuit={TRACKS.find((x) => x.id === start.circuit)!} car="tractor" level="normal" onQuit={() => live.send({ t: "leave" })} />;
+  if (playing) return <Race key={start.seed} live={live} circuit={TRACKS.find((x) => x.id === start.circuit)!} car="geometrie" level="normal" onQuit={() => live.send({ t: "leave" })} />;
   return (
     <><StudentBar session={session} />
     <main className="container kt-menu">
@@ -60,7 +60,7 @@ function Lobby({ live, room }: { live: KartLive; room: KartRoom }) {
       <ul className="kt-rooms">{room.players.map((p) => <li key={p.id}><span>{EMOJI[p.car]} <b>{p.name}</b>{p.host && <> <span className="badge">{t("hôte", "host")}</span></>}</span>{!p.online && <small className="muted">🔌 {t("déconnecté", "offline")}</small>}</li>)}</ul>
     </section>
     <h3>{t("Ton engin", "Your vehicle")}</h3>
-    <CarPick value={me?.car ?? "tractor"} onPick={(car) => live.send({ t: "me", car })} />
+    <CarPick value={me?.car ?? "geometrie"} onPick={(car) => live.send({ t: "me", car })} />
     <h3>{t("Le circuit", "The track")}{!host && <small> · {t("choisi par l'hôte", "chosen by the host")}</small>}</h3>
     <CircuitPick value={room.circuit} locked={!host} onPick={(circuit) => live.send({ t: "setup", circuit })} />
     {host && <div className="stack" style={{ marginTop: 14 }}>

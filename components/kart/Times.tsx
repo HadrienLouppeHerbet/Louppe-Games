@@ -5,10 +5,9 @@ import AvatarView from "@/components/AvatarView";
 import type { AvatarConfig } from "@/lib/avatar/avatar";
 import { api } from "@/lib/client";
 import { useLang } from "@/lib/i18n";
-import { EMOJI, formatCs } from "@/lib/kart/race";
+import { carOf, formatCs } from "@/lib/kart/race";
 import { RANK_POINTS } from "@/lib/kart/pointsTable";
 import type { RankRow } from "@/lib/kart/records";
-import { VEHICLES } from "@/lib/kart/sim";
 import { TRACKS } from "@/lib/kart/track";
 import "@/app/dog-shepherd/dog.css";
 
@@ -32,7 +31,7 @@ export default function KartTimes({ circuit, remove, all }: { circuit?: string; 
       <ol className="ds-rank">{list.map((r) => (
         <li key={r.id} className={r.id === data?.me ? "me" : ""}>
           <span className="pos">{r.rank <= 3 ? ["🥇", "🥈", "🥉"][r.rank - 1] : r.rank}</span>{r.avatar ? <AvatarView avatar={r.avatar} size={30} crop="tete" /> : <span className="ds-noav">🏁</span>}
-          <span className="who" style={{ lineHeight: 1.25 }}>{r.name}<span className="small muted" style={{ display: "block" }}>{r.classe}{" "}<span role="img" title={VEHICLES[r.car].name[L]} aria-label={VEHICLES[r.car].name[L]}>{EMOJI[r.car]}</span>{r.level === "multi" && <> <span role="img" title={t("à plusieurs", "with friends")} aria-label={t("à plusieurs", "with friends")}>👥</span></>}</span></span>
+          <span className="who" style={{ lineHeight: 1.25 }}>{r.name}<span className="small muted" style={{ display: "block" }}>{r.classe}{" "}<span role="img" title={carOf(r.car).name[L]} aria-label={carOf(r.car).name[L]}>{carOf(r.car).emoji}</span>{r.level === "multi" && <> <span role="img" title={t("à plusieurs", "with friends")} aria-label={t("à plusieurs", "with friends")}>👥</span></>}</span></span>
           <span className="time">{formatCs(r.time)}</span><span className="pts">{r.points > 0 ? `${r.points} pts` : ""}</span>
           {remove && (sure === r.id ? <><button className="btn danger small" onClick={() => drop(r.id)}>Retirer</button><button className="btn ghost small" onClick={() => setSure(null)}>Annuler</button></>
             : <button className="btn ghost small" title="Retirer ce temps" onClick={() => setSure(r.id)}>🗑</button>)}

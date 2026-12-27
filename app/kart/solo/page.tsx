@@ -14,11 +14,11 @@ import type { Level } from "@/lib/kart/race";
 import type { VehicleId } from "@/lib/kart/sim";
 import { TRACKS, type TrackDef } from "@/lib/kart/track";
 
-const Race = dynamic(() => import("@/components/kart/Race"), { ssr: false, loading: () => <div className="kt-game kt-load">🚜</div> });
+const Race = dynamic(() => import("@/components/kart/Race"), { ssr: false, loading: () => <div className="kt-game kt-load">🏁</div> });
 
 export default function KartSolo() {
   const { t } = useLang(), { session } = useSession();
-  const [car, setCar] = useState<VehicleId>("tractor"), [level, setLevel] = useState<Level>("normal"), [play, setPlay] = useState(false), [circuit, setCircuit] = useState<TrackDef>(TRACKS[0]);
+  const [car, setCar] = useState<VehicleId>("geometrie"), [level, setLevel] = useState<Level>("normal"), [play, setPlay] = useState(false), [circuit, setCircuit] = useState<TrackDef>(TRACKS[0]);
   if (play) return <Race circuit={circuit} car={car} level={level} onQuit={() => { landscape(false); setPlay(false); }} />;
   return (
     <><StudentBar session={session} />

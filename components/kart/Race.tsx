@@ -75,7 +75,7 @@ export default function Race({ car, level, circuit, onQuit, live }: { car: Vehic
     const log: Log = [];
     let steps = 0, code = 4, sent = false;
     let view: ReturnType<typeof createView>;
-    try { view = createView(canvas.current!, race, mine, net ? { tags: begin!.riders.map((r) => (r.id ? r.name : null)), drift: net.drift } : undefined, stored()); shown3d.current = view; } catch { setFailed(true); return; }
+    try { view = createView(canvas.current!, race, mine, net ? { tags: begin!.riders.map((r) => (r.id ? r.name : null)), drift: net.drift } : undefined, stored(), lang === "en"); shown3d.current = view; } catch { setFailed(true); return; }
     if (process.env.NODE_ENV !== "production") (window as unknown as { __kart: unknown }).__kart = { race, net, keys: keys.current, view, bot: () => botInput(race, me) };
     const xs = track.samples.map((s) => s.x), zs = track.samples.map((s) => s.z), x0 = Math.min(...xs), z0 = Math.min(...zs), size = Math.max(Math.max(...xs) - x0, Math.max(...zs) - z0) + 30;
     if (net) { live!.onSnap.current = (b) => net.snap(b); live!.send({ t: "ready" }); }

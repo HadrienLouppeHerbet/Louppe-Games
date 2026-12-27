@@ -4,10 +4,10 @@ import { EMOJI } from "@/lib/kart/race";
 import { useEffect, useMemo, useState } from "react";
 import { useLang } from "@/lib/i18n";
 import { LEVEL_NAMES, LEVELS, type Level } from "@/lib/kart/race";
-import { VEHICLE_IDS, VEHICLES, type VehicleId } from "@/lib/kart/sim";
+import { VEHICLE_IDS, VEHICLES, type Marks, type VehicleId } from "@/lib/kart/sim";
 import { buildTrack, TRACKS, type TrackDef } from "@/lib/kart/track";
 
-const PAINT: Record<VehicleId, [number, number]> = { tractor: [0xe53935, 0x1e88e5], quad: [0xfb8c00, 0x43a047], pickup: [0x1e88e5, 0xfdd835], harvester: [0x43a047, 0xe53935], sled: [0x8e24aa, 0xfdd835] };
+const PAINT: Record<VehicleId, [number, number]> = { geometrie: [0xe53935, 0x1e88e5], minibus: [0x1f7a4d, 0xe53935], crayon: [0xffc21c, 0xe53935], cartable: [0x1f5fc4, 0xff7a1f], bureau: [0xff7a1f, 0x1e88e5], traineau: [0x1e88e5, 0xff7a1f], canin: [0x1f8a55, 0xff7a1f], toutou: [0x1e88e5, 0xe53935] };
 export { EMOJI };
 
 const DIFF: Record<string, number> = { ferme: 1, neige: 2, foret: 3, ecole: 2 };
@@ -29,15 +29,15 @@ export function CircuitPick({ value, onPick, locked }: { value: string; onPick: 
 export function CarPick({ value, onPick }: { value: VehicleId; onPick: (v: VehicleId) => void }) {
   const { t, lang } = useLang(), [photos, setPhotos] = useState<Partial<Record<VehicleId, string>>>({});
   useEffect(() => { import("@/components/kart/vehicles").then((m) => setPhotos(m.portraits(VEHICLE_IDS, PAINT))).catch(() => {}); }, []);
-  const bar = (label: string, v: number) => <span className="kt-bar"><small>{label}</small><i><em style={{ width: `${v * 100}%` }} /></i></span>;
-  const stats = (v: VehicleId) => { const s = VEHICLES[v]; return <span className="kt-stats">{bar(t("Vitesse", "Speed"), (s.top - 25.2) / 1.7)}{bar(t("Départ", "Pick-up"), s.accel / 18)}{bar(t("Virages", "Turning"), (s.turn - 1) / 1.05)}</span>; };
+  const names: Record<keyof Marks, string> = { speed: t("Vitesse", "Speed"), grip: t("Virages", "Turning"), boost: t("Turbos", "Boosts"), items: t("Bonus", "Items"), start: t("Départ", "Pick-up"), weight: t("Poids", "Weight") };
+  const stats = (v: VehicleId) => <span className="kt-stats">{(Object.keys(names) as (keyof Marks)[]).map((k) => { const n = VEHICLES[v].marks[k]; return <span key={k} className="kt-bar" role="img" aria-label={t(`${names[k]} : ${n} sur 5`, `${names[k]}: ${n} out of 5`)}><small>{names[k]}</small><i>{[1, 2, 3, 4, 5].map((q) => <em key={q} className={q <= n ? "on" : ""} />)}</i></span>; })}</span>;
   return <>
     <div className="kt-cars">{VEHICLE_IDS.map((v) => (
       <button key={v} className={v === value ? "on" : ""} aria-pressed={v === value} onClick={() => onPick(v)}>
         {photos[v] ? <img className="kt-photo" src={photos[v]} alt="" /> : <span className="kt-emoji">{EMOJI[v]}</span>}<b>{VEHICLES[v].name[lang === "en" ? 1 : 0]}</b>
         {stats(v)}
       </button>))}</div>
-    <div className="kt-mine">{stats(value)}</div>
+    <div className="kt-mine"><b>{VEHICLES[value].name[lang === "en" ? 1 : 0]}</b>{stats(value)}</div>
   </>;
 }
 

@@ -4,7 +4,7 @@ import { NetRace } from "../lib/kart/live/client.ts";
 import { KartHub, MAX_STUDENT_ROOMS, shortName } from "../lib/kart/live/hub.ts";
 import type { Arrival } from "../lib/kart/live/record.ts";
 import { address, NEUTRAL, pack, raceFrom, unpack, type KartStart, type ServerMsg } from "../lib/kart/live/protocol.ts";
-import { encode } from "../lib/kart/race.ts";
+import { encode, RULES } from "../lib/kart/race.ts";
 import { botInput, step } from "../lib/kart/sim.ts";
 
 type Net = { delay: number; jitter: number };
@@ -32,7 +32,7 @@ function world() {
         const i = botInput(p.net.race, p.net.race.karts[p.net.me]);
         p.net.frame(dt, encode({ gas: i.gas > 0 ? 1 : -1, steer: i.steer > 0.3 ? 1 : i.steer < -0.3 ? -1 : 0, drift: i.drift, use: !!i.use }));
       },
-      hello: () => hub.handle(p.conn, { t: "hello", ticket: "" }, { id, name: `${id} TEST`, staff }),
+      hello: () => hub.handle(p.conn, { t: "hello", ticket: "", rules: RULES }, { id, name: `${id} TEST`, staff }),
       back() { p.conn = hub.connect((m) => down(() => p.take(m))); p.hello(); },
     };
     p.hello();
@@ -52,7 +52,7 @@ const settle = { delay: 0, jitter: 0 };
 const p95 = (a: number[]) => [...a].sort((x, y) => x - y)[Math.floor(a.length * 0.95)] ?? 0;
 
 test("course en ligne : l'état envoyé redonne exactement la même course", () => {
-  const start: KartStart = { circuit: "ecole", seed: 3, riders: ["a", "b", "c", null].map((id, i) => ({ id, name: "J" + i, vehicle: "quad" as const, ...(id ? {} : { skill: 0.94 }) })) };
+  const start: KartStart = { circuit: "ecole", seed: 3, riders: ["a", "b", "c", null].map((id, i) => ({ id, name: "J" + i, vehicle: "toutou" as const, ...(id ? {} : { skill: 0.94 }) })) };
   const a = raceFrom(start), b = raceFrom(start), bots = b.karts.map((k) => k.bot);
   const go = (r: typeof a) => step(r, Object.fromEntries(r.karts.slice(0, 3).map((k) => [k.id, botInput(r, k)])));
   // (pile au bord de l'herbe, un arrondi peut faire basculer un engin : l'état suivant le corrige ; ici, des moments ordinaires)
@@ -138,4 +138,11 @@ test("commandes : un appui bref arrivé en retard compte, une commande trop en a
   assert.equal(seat.queue.length, 0);
   room.race!.karts[seat.kart].item = "shield"; a.send({ t: "in", n: n - 5, c: 22 }); a.send({ t: "in", n: n - 4, c: 4 }); wait(100);
   assert.ok(room.race!.karts[seat.kart].shield > 7);
+});
+
+test("une page restée ouverte sur l'ancienne version est invitée à recharger", () => {
+  const { hub } = world(), got: ServerMsg[] = [], c = hub.connect((m) => { if (!(m instanceof Uint8Array)) got.push(m); });
+  hub.handle(c, { t: "hello", ticket: "" }, { id: "z", name: "Z", staff: false });
+  hub.handle(c, { t: "create" });
+  assert.deepEqual(got.map((m) => m.t), ["error", "error"]); assert.match((got[0] as { message: string }).message, /recharge la page/);
 });

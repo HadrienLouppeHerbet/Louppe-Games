@@ -172,7 +172,7 @@ test("salle : arrivées, lancement, rejouer ; rien au premier affichage ni d'une
 });
 
 test("Grand Prix : départ, bonus, tours, arrivée", () => {
-  const race = newRace({ circuit: TRACKS[0].id, car: "tractor" as never, level: "easy" as never, seed: 5 }, "Toi"), me = race.karts[ME], heard: string[] = [];
+  const race = newRace({ circuit: TRACKS[0].id, car: "geometrie" as never, level: "easy" as never, seed: 5 }, "Toi"), me = race.karts[ME], heard: string[] = [];
   let a = kartMark(race.time, me);
   for (let i = 0; i < 60 * 400 && me.finish === null; i++) { step(race, { [ME]: botInput(race, me) }); const b = kartMark(race.time, me); heard.push(...names(kartCues(a, b, ranking(race).indexOf(me) + 1))); a = b; }
   assert.ok(me.finish !== null);

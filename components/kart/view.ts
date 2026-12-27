@@ -1,10 +1,10 @@
 /** Course des engins de ferme : affichage 3D d'une course (caméra derrière l'engin suivi). */
 import * as THREE from "three";
-import { CHARGE, VEHICLES, type Race, type VehicleId } from "@/lib/kart/sim";
+import { CHARGE, ranking, VEHICLES, type Race, type VehicleId } from "@/lib/kart/sim";
 import { angle, ground as hill, locate } from "@/lib/kart/track";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { box, tube, world } from "./models";
-import { detail, gallop, materials, SHADE, vehicle, type Rig } from "./vehicles";
+import { detail, gallop, materials, SHADE, vehicle, wag, type Rig } from "./vehicles";
 import { createParticles, type Look } from "./particles";
 import { createPost, LEVELS, type Pool } from "./post";
 
@@ -12,12 +12,12 @@ import { createPost, LEVELS, type Pool } from "./post";
 export type Quality = "low" | "auto" | "hd";
 
 /** hauteur de la caméra : plus haut derrière les gros engins, pour voir la route */
-const CAMERA: Record<VehicleId, number> = { tractor: 5.7, harvester: 5.9, pickup: 5, quad: 4.8, sled: 5.6 };
-/** pot d'échappement : à droite, en haut, en avant (m) */
-const PIPE: Partial<Record<VehicleId, [number, number, number]>> = { tractor: [0.45, 2.3, 1.2], harvester: [-0.7, 3, -1.2], pickup: [0.6, 0.5, -2.3], quad: [0.3, 0.7, -1.4] };
+const CAMERA: Record<VehicleId, number> = { geometrie: 5, minibus: 5.6, crayon: 5.1, cartable: 5.2, bureau: 5.3, traineau: 5.4, canin: 5.8, toutou: 5.1 };
+/** pot d'échappement : à droite, en haut, en avant (m) ; le bureau connecté et le traîneau ne fument pas */
+const PIPE: Partial<Record<VehicleId, [number, number, number]>> = { geometrie: [0.65, 0.62, -0.85], minibus: [0.5, 0.4, -2], crayon: [0.46, 0.66, -1.8], cartable: [0.45, 0.4, -1.3], canin: [0.6, 0.5, -2.2], toutou: [0.45, 0.45, -1.5] };
 export const COLORS = [0xe53935, 0x1e88e5, 0xfdd835, 0x43a047, 0x8e24aa, 0xfb8c00];
 
-export function createView(canvas: HTMLCanvasElement, race: Race, follow: number, online?: { tags: (string | null)[]; drift: { x: number; z: number; h: number }[] }, quality: Quality = "auto") {
+export function createView(canvas: HTMLCanvasElement, race: Race, follow: number, online?: { tags: (string | null)[]; drift: { x: number; z: number; h: number }[] }, quality: Quality = "auto", en = false) {
   // avec les effets, l'image est déjà lissée avant d'arriver à l'écran : inutile de la lisser deux fois
   const gl = new THREE.WebGLRenderer({ canvas, antialias: quality === "low", powerPreference: "high-performance" }), touch = window.matchMedia("(pointer: coarse)").matches, calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   gl.toneMapping = THREE.NeutralToneMapping; gl.info.autoReset = false;
@@ -31,7 +31,7 @@ export function createView(canvas: HTMLCanvasElement, race: Race, follow: number
   const rigs: Rig[] = race.karts.map((k) => { const r = vehicle(k.vehicle, COLORS[k.id % 6], COLORS[(k.id + 1) % 6], mats); scene.add(r.group); return r; });
   // ombre précise et reflet : seulement pour les engins proches de la caméra, les autres ont la tache au sol
   const solid = rigs.map((r) => { const list: THREE.Mesh[] = []; r.group.traverse((o) => { const x = o as THREE.Mesh, m = x.material as THREE.Material | undefined; if (m === mats.sculpt || m === mats.matte) { x.receiveShadow = true; list.push(x); } }); return list; });
-  const close = rigs.map(() => false), near = (i: number, on: boolean) => { if (close[i] === on) return; close[i] = on; for (const x of solid[i]) { x.castShadow = on; x.layers.set(on ? 0 : 1); detail(x, on); } };
+  const close = rigs.map(() => false), near = (i: number, on: boolean) => { if (close[i] === on) return; close[i] = on; for (const x of solid[i]) { x.castShadow = on; x.layers.set(on ? 0 : 1); detail(x, on); } for (const x of rigs[i].marks) x.visible = on; };
   // particules : couleur de la poussière, de la boue et des projections selon le décor
   const bits = createParticles(common.uGrain, place.sky.sun, touch ? 420 : 760), theme = race.track.theme, school = theme === "school"; bits.mesh.layers.set(1); scene.add(bits.mesh); bits.uniforms.uFog.value.setHex(place.fog); bits.uniforms.uNear.value = place.near;
   const DUST = snow ? 0xf4f9ff : theme === "forest" ? 0x9a7a58 : school ? 0xb9b6b0 : 0xd9b98a, MUD = snow ? 0xdff4ff : school ? 0xbfe6f5 : theme === "forest" ? 0x4a3018 : 0x5e3c1c, TURF = snow ? 0xffffff : theme === "forest" ? 0x4d8a3a : 0x79b342, n = race.track.samples.length;
@@ -83,7 +83,7 @@ export function createView(canvas: HTMLCanvasElement, race: Race, follow: number
     for (const r of rigs) r.shadow.userData.on = on;
     resize();
   };
-  apply();
+  apply(); let told = -999;
   const watch = new ResizeObserver(resize); watch.observe(canvas);
 
   return {
@@ -99,6 +99,8 @@ export function createView(canvas: HTMLCanvasElement, race: Race, follow: number
       if (++frames > 40 && quality !== "hd") { slow = dt > 0.026 ? slow + 1 : Math.max(0, slow - (rank < 2 ? 0.12 : 0.5)); if (slow > 45 && rank < LEVELS.length - 1) { rank++; apply(); } }
       gl.info.reset(); common.uNow.value = now / 1000;
       for (const s of spin) s.rotation.z += dt * 0.7;
+      // écrans des bureaux connectés : prénom, tour et place
+      if (now - told > 250) { told = now; const order = rigs.some((r) => r.panel) ? ranking(race) : []; rigs.forEach((r, i) => { const k = race.karts[i]; r.panel?.write(k.name, `${en ? "Lap" : "Tour"} ${Math.min(race.track.laps, Math.max(1, k.lap + 1))} / ${race.track.laps}`, order.indexOf(k) + 1, en); }); }
       race.karts.forEach((k, i) => {
         const r = rigs[i], y = ground(k.x, k.z), ahead = ground(k.x + Math.sin(k.heading), k.z + Math.cos(k.heading));
         r.group.position.set(k.x, y + 0.06 + k.y, k.z); tags[i]?.position.set(k.x, y + 4.9 + k.y, k.z);
@@ -111,11 +113,10 @@ export function createView(canvas: HTMLCanvasElement, race: Race, follow: number
         r.body.position.y = Math.sin(now * 0.045 + i) * shake;
         r.body.rotation.y = k.spin > 0 ? (1 - k.spin / 0.9) * Math.PI * 4 : flip[i];
         r.body.rotation.z += ((k.drift ? -k.drift * 0.13 : k.steer * Math.min(1, k.speed / 20) * 0.07) - r.body.rotation.z) * Math.min(1, dt * 9);
-        const rear = k.vehicle === "harvester" ? 1 : -1;
-        r.front.forEach((f) => (f.rotation.y = k.steer * 0.42 * rear));
+        r.front.forEach((f) => (f.rotation.y = -k.steer * 0.42));
         r.wheels.forEach((w) => (w.mesh.rotation.x += (k.speed * dt) / w.r));
         stride[i] += k.speed * dt * 0.62; gallop(r, stride[i], Math.min(1, Math.abs(k.speed) / 9), k.steer);
-        if (r.reel) r.reel.rotation.x += k.speed * dt * 0.5;
+        wag(r, race.time, Math.min(1, Math.abs(k.speed) / 25), k.boost > 0);
         r.flames.forEach((f, j) => { f.visible = k.boost > 0; f.scale.setScalar(0.8 + Math.sin(now * 0.06 + j) * 0.25); });
         r.sparks.forEach((s) => { s.visible = !!k.drift && k.charge > 0.25; (s.material as THREE.MeshBasicMaterial).color.setHex(k.charge > CHARGE[1] ? 0xff7a1a : k.charge > CHARGE[0] ? 0x4db8ff : 0xfff6c8); s.rotation.y = now * 0.03; s.scale.setScalar(0.6 + Math.random() * 0.8); });
         // --- particules : seulement près de l'engin suivi
@@ -181,6 +182,6 @@ export function createView(canvas: HTMLCanvasElement, race: Race, follow: number
       post.render(scene, camera, { karts: rigs.map((r) => r.group), pool, fade: Math.max(0, fade), shut: calm ? 0 : Math.min(1, 1 / 80 / dt), mist });
       if (true_) race.karts.forEach((k, i) => { [k.x, k.z, k.heading] = true_[i]; });
     },
-    dispose() { watch.disconnect(); scene.traverse((o) => { const x = o as THREE.Mesh; x.geometry?.dispose(); }); bits.dispose(); post.dispose(); place.dispose(); gl.dispose(); },
+    dispose() { watch.disconnect(); scene.traverse((o) => { const x = o as THREE.Mesh; x.geometry?.dispose(); }); bits.dispose(); mats.marks.map?.dispose(); for (const r of rigs) r.panel?.texture.dispose(); post.dispose(); place.dispose(); gl.dispose(); },
   };
 }

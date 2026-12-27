@@ -25,7 +25,7 @@ export type KartStart = { circuit: string; seed: number; riders: { id: string | 
 export type KartResult = { kart: number; name: string; bot: boolean; /** centièmes ; null : pas arrivé */ time: number | null; lap: number | null }[];
 
 export type ClientMsg =
-  | { t: "hello"; ticket: string } | { t: "create"; name?: string } | { t: "join"; room: string } | { t: "leave" }
+  | { t: "hello"; ticket: string; /** version du jeu : une page restée ouverte sur l'ancienne est refusée */ rules: number } | { t: "create"; name?: string } | { t: "join"; room: string } | { t: "leave" }
   | { t: "me"; car: VehicleId } | { t: "setup"; circuit?: string; level?: Level; bots?: boolean }
   | { t: "start" } | { t: "ready" } | { t: "again" }
   /** à partir du pas `n`, ma commande est `c` (aussi envoyé régulièrement sans changement) */

@@ -37,10 +37,10 @@ export function createView(canvas: HTMLCanvasElement, g: Game, lang: "fr" | "en"
   const flat = (w: number, d: number, x: number, z: number, y: number, m: THREE.Material) => { const p = new THREE.Mesh(new THREE.PlaneGeometry(w, d), m); p.rotation.x = -Math.PI / 2; p.position.set(x, y, z); p.receiveShadow = true; return p; };
   const mat = (color: number | string, map?: THREE.Texture) => new THREE.MeshLambertMaterial({ color, map: map ?? null });
   scene.add(town(mats, flat)); const turf = grass();
-  // les voitures suivent un trajet : le tracteur prend la rue puis tourne vers le bas, la camionnette descend l'autre route puis entre dans la rue
+  // les voitures suivent un trajet : le minibus scolaire prend la rue puis tourne vers le bas, le pick-up canin descend l'autre route puis entre dans la rue
   const path = (pts: [number, number][]) => { const c = new THREE.CurvePath<THREE.Vector3>(), v = pts.map(([x, z]) => new THREE.Vector3(x, 0, z)); c.add(new THREE.LineCurve3(v[0], v[1])); c.add(new THREE.QuadraticBezierCurve3(v[1], v[2], v[3])); c.add(new THREE.LineCurve3(v[3], v[4])); return c; };
-  const traffic: { rig: Rig; way: THREE.CurvePath<THREE.Vector3>; long: number; at: number; v: number; now: number; stops: { x: number; z: number; d: number }[] }[] = ([["tractor", 0xe53935, 0xffd23b, 5, [[-34, 24.4], [27, 24.4], [33, 24.4], [33, 30], [33, 88]]], ["pickup", 0x42a5f5, 0xffffff, 7, [[33, -50], [33, 15], [33, 20.4], [27, 20.4], [-34, 20.4]]]] as [string, number, number, number, [number, number][]][]).map(([id, a, b, v, pts]) => {
-    const rig = vehicle(id as "tractor", a, b, mats), way = path(pts), long = way.getLength(), stops: { x: number; z: number; d: number }[] = []; scene.add(rig.group);
+  const traffic: { rig: Rig; way: THREE.CurvePath<THREE.Vector3>; long: number; at: number; v: number; now: number; stops: { x: number; z: number; d: number }[] }[] = ([["minibus", 0x1f7a4d, 0xffd23b, 5, [[-34, 24.4], [27, 24.4], [33, 24.4], [33, 30], [33, 88]]], ["canin", 0x42a5f5, 0xffffff, 7, [[33, -50], [33, 15], [33, 20.4], [27, 20.4], [-34, 20.4]]]] as [string, number, number, number, [number, number][]][]).map(([id, a, b, v, pts]) => {
+    const rig = vehicle(id as "minibus", a, b, mats), way = path(pts), long = way.getLength(), stops: { x: number; z: number; d: number }[] = []; scene.add(rig.group);
     for (const q of [{ x: STREET.crossing, z: 22.4 }, { x: 35, z: STREET.gate }]) for (let d = 0; d < long; d += 0.5) { const w = way.getPointAt(d / long); if (Math.hypot(w.x - q.x, w.z - q.z) < 2.6) { stops.push({ ...q, d }); break; } }
     return { rig, way, long, at: long * 0.2, v, now: v, stops };
   });

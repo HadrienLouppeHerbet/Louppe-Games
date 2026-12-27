@@ -1,14 +1,18 @@
 /** Une course de Grand Prix de la ferme : la grille de départ et le rejeu (le navigateur et le serveur partagent ce code). */
-import { COUNTDOWN, createRace, DT, ranking, step, VEHICLE_IDS, type Input, type Race, type VehicleId } from "./sim.ts";
+import { COUNTDOWN, createRace, DT, ranking, step, VEHICLE_IDS, VEHICLES, type Input, type Race, type VehicleId } from "./sim.ts";
 import { buildTrack, TRACKS, type TrackDef } from "./track.ts";
 
 /** À augmenter si la conduite ou un circuit change : une page restée ouverte sur l'ancienne version ne donne plus de record. */
-export const RULES = 2;
+export const RULES = 3;
 export const LEVELS = { easy: 0.86, normal: 0.94, hard: 1 } as const;
 export type Level = keyof typeof LEVELS;
 export const LEVEL_NAMES: Record<Level, [string, string]> = { easy: ["Facile", "Easy"], normal: ["Normal", "Normal"], hard: ["Difficile", "Hard"] };
 /** petite image de chaque engin (listes) */
-export const EMOJI: Record<VehicleId, string> = { tractor: "🚜", quad: "🏍️", pickup: "🚚", harvester: "🌾", sled: "🐕" };
+export const EMOJI: Record<VehicleId, string> = { geometrie: "📐", minibus: "🚌", crayon: "✏️", cartable: "🎒", bureau: "💻", traineau: "🛷", canin: "🛻", toutou: "🐶" };
+/** engins retirés du jeu : des temps du classement ont été faits avec */
+const RETIRED: Record<string, { name: [string, string]; emoji: string }> = { tractor: { name: ["Tracteur", "Tractor"], emoji: "🚜" }, quad: { name: ["Quad", "Quad bike"], emoji: "🏍️" }, pickup: { name: ["Camionnette", "Pickup truck"], emoji: "🚚" }, harvester: { name: ["Moissonneuse", "Harvester"], emoji: "🌾" }, sled: { name: ["Traîneau à chiens", "Dog sled"], emoji: "🐕" } };
+/** nom et petite image de l'engin d'un temps, même s'il n'existe plus */
+export const carOf = (id: string): { name: [string, string]; emoji: string } => Object.hasOwn(VEHICLES, id) ? { name: VEHICLES[id as VehicleId].name, emoji: EMOJI[id as VehicleId] } : Object.hasOwn(RETIRED, id) ? RETIRED[id] : { name: ["Engin", "Vehicle"], emoji: "🏁" };
 /** le joueur part dernier de la grille */
 export const ME = 5;
 export const BOTS = ["Ada", "Max", "Zoé", "Tom", "Lou"];
@@ -20,7 +24,7 @@ export const MAX_STEPS = 8 * 60 * 60;
 export const circuitOf = (id: string): TrackDef | undefined => TRACKS.find((t) => t.id === id);
 export function newRace(s: Setup, name: string): Race {
   const others = VEHICLE_IDS.filter((v) => v !== s.car), base = LEVELS[s.level];
-  return createRace(buildTrack(circuitOf(s.circuit)!), [...BOTS.map((n, i) => ({ name: n, vehicle: others[i % others.length], skill: base + (2 - i) * 0.015 })), { name, vehicle: s.car }], s.seed);
+  return createRace(buildTrack(circuitOf(s.circuit)!), [...BOTS.map((n, i) => ({ name: n, vehicle: others[(i + s.seed) % others.length], skill: base + (2 - i) * 0.015 })), { name, vehicle: s.car }], s.seed);
 }
 export const encode = (i: Input) => i.gas + 1 + 3 * (i.steer + 1) + (i.drift ? 9 : 0) + (i.use ? 18 : 0);
 export const decode = (c: number): Input => ({ gas: (c % 3) - 1, steer: (Math.floor(c / 3) % 3) - 1, drift: Math.floor(c / 9) % 2 === 1, use: c >= 18 });

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/client";
 import { LIVE_PORT } from "@/lib/dogshepherd/live/protocol";
+import { RULES } from "@/lib/kart/race";
 import { KART_PATH, type ClientMsg, type KartResult, type KartRoom, type KartRoomSummary, type KartStart, type Saved, type ServerMsg } from "./protocol";
 
 type State = { status: "connecting" | "open" | "offline" | "refused"; you: { id: string; name: string } | null; rooms: KartRoomSummary[]; room: KartRoom | null; start: KartStart | null; result: KartResult | null; saved: Saved | null; error: string | null };
@@ -42,7 +43,7 @@ export function useKartLive() {
         const { ticket } = await api<{ ticket: string }>("/api/dog-shepherd/live/ticket", { method: "POST" });
         if (!alive) return;
         const sock = new WebSocket(liveUrl()); sock.binaryType = "arraybuffer"; ws.current = sock;
-        sock.onopen = () => sock.send(JSON.stringify({ t: "hello", ticket } satisfies ClientMsg));
+        sock.onopen = () => sock.send(JSON.stringify({ t: "hello", ticket, rules: RULES } satisfies ClientMsg));
         sock.onmessage = (e) => { if (e.data instanceof ArrayBuffer) onSnap.current?.(e.data); else got(JSON.parse(e.data)); };
         sock.onclose = () => { if (ws.current === sock) { ws.current = null; later(); } };
       } catch (e) {

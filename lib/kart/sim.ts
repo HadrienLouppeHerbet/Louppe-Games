@@ -1,5 +1,5 @@
 /**
- * Course des engins de ferme : la conduite. Calcul pur, à pas fixe (60 fois par seconde), sans affichage :
+ * Grand Prix de la ferme : la conduite. Calcul pur, à pas fixe (60 fois par seconde), sans affichage :
  * les mêmes entrées donnent la même course (tests, vérification des temps, courses en ligne : lib/kart/live).
  */
 import { cos, hypot, sin, atan2 } from "./math.ts";
@@ -7,15 +7,24 @@ import { angle, locate, type Track } from "./track.ts";
 
 export const DT = 1 / 60;
 export const COUNTDOWN = 3;
-export type VehicleId = "tractor" | "quad" | "pickup" | "harvester" | "sled";
-/** vitesse de pointe (m/s), reprise, braquage (rad/s), poids */
-export const VEHICLES: Record<VehicleId, { name: [string, string]; top: number; accel: number; turn: number; weight: number }> = {
-  tractor: { name: ["Tracteur", "Tractor"], top: 26.3, accel: 13, turn: 1.75, weight: 1.3 },
-  quad: { name: ["Quad", "Quad bike"], top: 26, accel: 17, turn: 2, weight: 0.8 },
-  pickup: { name: ["Camionnette", "Pickup truck"], top: 26.5, accel: 11.5, turn: 1.7, weight: 1.1 },
-  harvester: { name: ["Moissonneuse", "Harvester"], top: 26.8, accel: 9.5, turn: 1.6, weight: 1.8 },
-  sled: { name: ["Traîneau à chiens", "Dog sled"], top: 26.15, accel: 15, turn: 1.88, weight: 0.95 },
+/** Notes de 1 à 5, celles du menu : vitesse, accroche dans les virages, force des turbos, variété des bonus, départ (reprise), poids. Chaque engin en a 18 à se partager. */
+export type Marks = { speed: number; grip: number; boost: number; items: number; start: number; weight: number };
+const of = (fr: string, en: string, speed: number, grip: number, boost: number, items: number, start: number, weight: number) => ({
+  name: [fr, en] as [string, string], marks: { speed, grip, boost, items, start, weight } satisfies Marks,
+  /** vitesse de pointe (m/s), reprise, braquage (rad/s), force des turbos, chance d'avoir les bons bonus (0 à 1), poids */
+  top: 25.85 + speed * 0.18, accel: 8.5 + start * 1.8, turn: 1.56 + grip * 0.09, boost: 0.79 + boost * 0.07, luck: (items - 1) / 4, weight: 0.55 + weight * 0.25,
+});
+export const VEHICLES = {
+  geometrie: of("Kart géométrie", "Geometry kart", 3, 5, 3, 3, 3, 1),
+  minibus: of("Minibus scolaire", "School minibus", 4, 2, 3, 2, 2, 5),
+  crayon: of("Crayon de course", "Racing pencil", 5, 1, 4, 2, 3, 3),
+  cartable: of("Sac à dos", "Backpack", 2, 3, 3, 5, 2, 3),
+  bureau: of("Bureau connecté", "Smart desk", 3, 3, 5, 4, 2, 1),
+  traineau: of("Traîneau d'école", "School sled", 3, 4, 2, 2, 5, 2),
+  canin: of("Pick-up canin", "Dog pickup", 3, 3, 1, 2, 4, 5),
+  toutou: of("Kart toutou", "Doggy kart", 2, 4, 4, 3, 4, 1),
 };
+export type VehicleId = keyof typeof VEHICLES;
 export const VEHICLE_IDS = Object.keys(VEHICLES) as VehicleId[];
 
 /** gas : −1 (frein) à 1 ; steer : −1 (gauche) à 1 (droite) ; drift : bouton dérapage tenu */
@@ -103,10 +112,10 @@ function botUse(r: Race, k: Kart, tight: number) {
   return k.since > 14 || gaps.some((g) => g < -5 && g > -28);
 }
 
-/** Tirage d'un bonus : plus on est loin derrière, plus on a de chances d'avoir un turbo. */
+/** Tirage d'un bonus : plus on est loin derrière, plus on a de chances d'avoir un turbo. Un engin peu varié tire surtout de la boue et du foin. */
 function draw(r: Race, k: Kart): ItemId {
   r.seed = (Math.imul(r.seed, 1664525) + 1013904223) >>> 0;
-  const late = (ranking(r).indexOf(k) + 1) / r.karts.length, w = [0.1 + 0.5 * late, 0.3 - 0.16 * late, 0.3 - 0.16 * late, 0.25];
+  const late = (ranking(r).indexOf(k) + 1) / r.karts.length, good = 0.5 + VEHICLES[k.vehicle].luck, w = [(0.1 + 0.5 * late) * good, 0.3 - 0.16 * late, 0.3 - 0.16 * late, 0.25 * good];
   let x = (r.seed / 4294967296) * w.reduce((a, b) => a + b);
   return ITEM_IDS.find((_, i) => (x -= w[i]) < 0) ?? "shield";
 }
@@ -143,12 +152,12 @@ function drive(r: Race, k: Kart, input: Input) {
   // flaques, ruisseaux, boue lâchée par un autre ; le bouclier protège de tout
   const patch = !air && k.shield <= 0 && t.mud.some((m) => near(t, k, m, 2.6)), icy = patch && ice;
   k.mud = (patch && !ice) || (!air && k.shield <= 0 && r.drops.some((d) => d.kind === "mud" && hypot(d.x - k.x, d.z - k.z) < 2.7)) || (!air && k.shield <= 0 && t.jumps.some((j) => { const d = ((k.at - Math.round(j.at * n) + n) % n) * t.step; return j.water > 0 && d > 2 && d < 2 + j.water; }));
-  if ((k.grass || k.mud) && k.boost <= 0) top *= k.mud ? 0.42 : 0.55;
+  if ((k.grass || k.mud) && k.boost <= 0) top *= k.mud ? 0.33 + 0.08 * v.weight : 0.55;
   // aspiration : rester une seconde juste derrière quelqu'un
   const behind = r.karts.some((o) => { if (o === k) return false; const dx = o.x - k.x, dz = o.z - k.z, f = dx * sin(k.course) + dz * cos(k.course), w = dx * cos(k.course) - dz * sin(k.course); return f > 2.5 && f < 14 && Math.abs(w) < 1.7; });
   k.draft = clamp(k.draft + (behind && k.speed > 15 ? DT : -DT * 1.6), 0, 1);
   if (k.draft > 0.7) top *= 1.09;
-  if (k.boost > 0) { k.boost -= DT; top *= 1.3; if (!air) k.speed += 26 * DT; }
+  if (k.boost > 0) { k.boost -= DT; top *= 1 + 0.3 * v.boost; if (!air) k.speed += 26 * v.boost * DT; }
   if (!air) {
     if (k.speed > top) k.speed += (top - k.speed) * Math.min(1, DT * 2.4);
     else if (gas > 0) k.speed += v.accel * gas * (1 - (k.speed / top) * 0.72) * DT;
@@ -174,7 +183,7 @@ function drive(r: Race, k: Kart, input: Input) {
   const yaw = k.drift ? k.drift * (1.02 + 0.62 * k.steer * k.drift) : k.steer;
   if (k.drift) k.charge += DT * (0.75 + 0.5 * Math.max(0, k.steer * k.drift));
   if (k.spin <= 0) k.heading = angle(k.heading - yaw * v.turn * hold * DT);
-  k.course = angle(k.course + angle(k.heading - k.course) * Math.min(1, DT * (air || icy ? 1.3 : k.mud ? 2.6 : (k.drift ? 3.4 : 9) * t.grip)));
+  k.course = angle(k.course + angle(k.heading - k.course) * Math.min(1, DT * (air || icy ? 1.3 : k.mud ? 2.6 : (k.drift ? 3.4 : 9) * t.grip * (v.turn / 1.83))));
   k.x += sin(k.course) * k.speed * DT;
   k.z += cos(k.course) * k.speed * DT;
   place(r, k);
@@ -184,13 +193,13 @@ function drive(r: Race, k: Kart, input: Input) {
     const s = t.samples[Math.round(b.at * n) % n], dx = k.x - (s.x - cos(s.heading) * b.side), dz = k.z - (s.z + sin(s.heading) * b.side), d = hypot(dx, dz);
     if (k.shield > 0 || d >= 2.3 || d === 0) continue;
     k.x += (dx / d) * (2.3 - d); k.z += (dz / d) * (2.3 - d);
-    if (k.bump <= 0) { k.speed *= 0.4; k.bump = 0.6; k.boost = 0; k.drift = 0; k.charge = 0; }
+    if (k.bump <= 0) { k.speed *= 0.27 + 0.11 * v.weight; k.bump = 0.6; k.boost = 0; k.drift = 0; k.charge = 0; }
     place(r, k);
   }
   // botte lâchée par un autre : tête-à-queue, et elle éclate ; le bouclier encaisse et disparaît
   if (k.y < 1.4) r.drops = r.drops.filter((d) => {
     if (d.kind !== "bale" || hypot(d.x - k.x, d.z - k.z) > 2.5) return true;
-    if (k.shield > 0) k.shield = 0; else { k.spin = 0.9; k.speed *= 0.45; k.boost = 0; k.drift = 0; k.charge = 0; }
+    if (k.shield > 0) k.shield = 0; else { k.spin = 0.9; k.speed *= 0.33 + 0.11 * v.weight; k.boost = 0; k.drift = 0; k.charge = 0; }
     return false;
   });
   k.bump = Math.max(0, k.bump - DT);

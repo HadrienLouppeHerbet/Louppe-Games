@@ -7,7 +7,7 @@
  * - Fin : tous les joueurs arrivés, ou 40 s après le premier. Le temps de chacun compte pour son record (record.ts), sauf si un robot a conduit pour lui.
  */
 import type { TicketUser } from "../../dogshepherd/live/ticket.ts";
-import { BOTS, decode, LEVELS, type Level } from "../race.ts";
+import { BOTS, decode, LEVELS, RULES, type Level } from "../race.ts";
 import { DT, ranking, step, VEHICLE_IDS, type Input, type Race, type VehicleId } from "../sim.ts";
 import { TRACKS } from "../track.ts";
 import type { Arrival } from "./record.ts";
@@ -57,6 +57,7 @@ export class KartHub {
     if (m.t === "ping") return c.send({ t: "pong", ts: Number(m.ts) || 0 });
     if (m.t === "hello") {
       if (!user) return c.send({ t: "error", message: "Connexion refusée : recharge la page." });
+      if (m.rules !== RULES) return c.send({ t: "error", message: "Le jeu a été mis à jour : recharge la page (F5) pour jouer." });
       if (c.user) return;
       c.user = user;
       c.send({ t: "welcome", you: { id: user.id, name: user.name } });
@@ -122,7 +123,7 @@ export class KartHub {
       if (room.status !== "lobby") throw new LiveError("La course a déjà commencé.");
       if (room.seats.length >= MAX_KARTS) throw new LiveError("La salle est complète.");
       const used = new Set(room.seats.map((s) => s.car));
-      seat = { id: u.id, name: u.name, staff: u.staff, car: VEHICLE_IDS.find((v) => !used.has(v)) ?? "tractor", conn: null, offSince: null, ready: false, kart: -1, helped: false, saved: false, queue: [], code: NEUTRAL, margin: 0, heard: 0 };
+      seat = { id: u.id, name: u.name, staff: u.staff, car: VEHICLE_IDS.find((v) => !used.has(v)) ?? "geometrie", conn: null, offSince: null, ready: false, kart: -1, helped: false, saved: false, queue: [], code: NEUTRAL, margin: 0, heard: 0 };
       if (c.room && c.room !== id) this.leave(c);
       room.seats.push(seat);
     }
