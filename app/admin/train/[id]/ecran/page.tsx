@@ -1,18 +1,20 @@
 "use client";
-import { ScreenQr } from "@/components/Qr";
 /**
  * Écran de classe : la partie en cours, en grand, à projeter au tableau.
  * Vue « spectateur » : les cartes ne sont visibles qu'une fois révélées.
  */
 import { useParams } from "next/navigation";
-import { StepTimer } from "@/components/StepTimer";
 import { useEffect, useState } from "react";
-import { Countdown } from "@/components/common";
+import { useLeft } from "@/components/party/Shell";
+import { ScreenQr } from "@/components/Qr";
+import { Tick, Time } from "@/components/train/icons";
+import { playOrder } from "@/components/train/order";
 import TrainStage from "@/components/train/Stage";
-import { Avatar, LootTokens, nameOf, PlayOrder, WaitingWagon } from "@/components/train/Train";
+import { Avatar, brief, WaitingTrain } from "@/components/train/Train";
 import { api, usePoll, useSession, POLL } from "@/lib/client";
 import { LangProvider } from "@/lib/i18n";
 import type { RoomView } from "@/lib/train/logic";
+import { shortNames } from "@/lib/werewolf/story";
 
 export default function ClassScreen() {
   return (
@@ -20,6 +22,13 @@ export default function ClassScreen() {
       <Screen />
     </LangProvider>
   );
+}
+
+const list = (a: string[]) => (a.length > 1 ? `${a.slice(0, -1).join(", ")} et ${a.at(-1)}` : a[0] ?? "");
+function Clock({ room }: { room: RoomView }) {
+  const tm = room.timer, s = useLeft(room.phase === "roundEnd" ? room.phaseEndsAt : tm?.endsAt ?? null, room.serverNow);
+  const left = tm?.paused ? Math.ceil((tm.left ?? 0) / 1000) : s;
+  return left === null ? null : <span className={`tw-clock ${!tm?.paused && left <= 10 && room.phase !== "roundEnd" ? "low" : ""}`} role="timer"><Time paused={tm?.paused} />{left >= 60 ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}` : left}</span>;
 }
 
 function Screen() {
@@ -42,116 +51,71 @@ function Screen() {
   if (error) return <div className="screen"><div className="error">{(error as Error).message}</div></div>;
   if (!room) return <div className="screen"><p className="muted pulse center">Chargement…</p></div>;
 
-  const player = (pid: string | undefined | null) => room.players.find((p) => p.id === pid);
-  const compact = room.phase === "planning" || room.phase === "resolving";
-
+  const names = shortNames(room.players), lobby = room.phase === "lobby", first = playOrder(room).map((p) => p.id);
   return (
-    <div className="screen">
+    <div className="screen tw-screen">
       <header className="screen-head">
-        <h1>🤠 {room.name}</h1>
+        <h1>{room.name}{!lobby && room.phase !== "end" && <small>Manche {room.phase === "roundEnd" ? room.round - 1 : room.round}</small>}</h1>
         <div className="row">
-          {room.level === "4e" && <span className="badge">💬 Niveau 4e</span>}
-          {room.phase !== "lobby" && room.phase !== "end" && <span className="badge gold">Manche {room.round}</span>}
+          {room.level === "4e" && <span className="badge">Niveau 4e</span>}
+          <Clock room={room} />
           <button className="btn secondary small" onClick={toggleFull}>{full ? "↙ Quitter le plein écran" : "⛶ Plein écran"}</button>
         </div>
       </header>
-
-      {(room.phase === "planning" || room.phase === "resolving") && (
-        <StepTimer slug="train" timer={room.timer} serverNow={room.serverNow} speed={room.speed} lobby={false} canManage={false} act={async () => {}} />
-      )}
-
-      {room.phase !== "lobby" && (
-        // train en grand (replié sur 2-3 lignes si besoin), animations ralenties pour être suivies au tableau
-        <TrainStage
-          room={room}
-          maxScale={3}
-          maxRows={3}
-          speed={1.8}
-          reserveHeight={compact ? 250 : 380}
-          highlightId={room.phase === "resolving" ? room.turn?.playerId : null}
-        />
-      )}
-
-      <section className={`screen-banner ${compact ? "compact" : ""}`}>
-        {room.phase === "lobby" && (
-          <>
-            <div className="screen-big">📱 Rejoignez la salle « {room.name} » sur votre téléphone</div>
-            <ScreenQr slug="train" id={room.id} size="min(26vh, 240px)" />
-            <div className="screen-sub">{room.players.length} / {room.maxPlayers} bandits</div>
-            <div style={{ width: "min(100%, 1100px)", margin: "12px auto 0" }}>
-              <WaitingWagon players={room.players} />
-            </div>
-          </>
-        )}
-
-        {room.phase === "planning" && (
-          <>
-            <div className="screen-big">🃏 Programmez vos {room.planSize} cartes en secret !</div>
-            <PlayOrder room={room} mini />
-          </>
-        )}
-
-        {room.phase === "resolving" && (
-          <>
-            {room.lastPhrase && (
-              <div className="screen-phrase" lang="en">
-                <Avatar char={player(room.lastPhrase.playerId)?.avatar ?? "luz"} size={56} /> « {room.lastPhrase.text} »
-              </div>
-            )}
-            {room.turn ? (
-              <div className="screen-big">
-                👉 <Avatar char={player(room.turn.playerId)?.avatar ?? "luz"} size={44} /> À <b>{nameOf(room, room.turn.playerId)}</b> de révéler sa carte {room.turn.pass + 1}
-                {room.level === "4e" && <span className="screen-sub"> — et de dire sa phrase !</span>}
-              </div>
-            ) : (
-              <div className="screen-big">🚃 Fin de la manche…</div>
-            )}
-            <PlayOrder room={room} mini turnId={room.turn?.playerId} />
-          </>
-        )}
-
-        {room.phase === "roundEnd" && (
-          <>
-            <div className="screen-big">🪝 Le wagon {room.detached?.car ?? ""} se détache !</div>
-            {room.detached && room.detached.loot > 0 && (
-              <div className="screen-phrase">
-                💰 Il contenait <b>&nbsp;{room.detached.loot} $&nbsp;</b>
-                {room.detached.to ? <>→ <Avatar char={player(room.detached.to)?.avatar ?? "luz"} size={56} /> {nameOf(room, room.detached.to)}</> : "… perdus !"}
-              </div>
-            )}
-            <ul className="screen-log">{room.log.slice(-4).map((l, i) => <li key={i}>{l.text}</li>)}</ul>
-            <div className="screen-sub">Manche suivante dans <Countdown endsAt={room.phaseEndsAt} serverNow={room.serverNow} /></div>
-          </>
-        )}
-
-        {room.phase === "end" && (
-          <>
-            <div className="screen-big" style={{ fontSize: "clamp(2rem, 5vw, 4.5rem)" }}>
-              {room.draw ? "🏜️ Partie nulle : plus personne à bord !" : <>🏆 {room.winners.map((w) => nameOf(room, w)).join(" et ")} {room.winners.length > 1 ? "gagnent" : "gagne"} !</>}
-            </div>
-            <div className="screen-avatars">
-              {room.winners.map((w) => <span key={w} className="screen-who"><Avatar char={player(w)?.avatar ?? "luz"} size={110} />{nameOf(room, w)}</span>)}
-            </div>
-          </>
-        )}
-      </section>
-
-      {room.phase !== "lobby" && (
-        <section className="screen-bandits">
-          {room.order.map((pid) => {
-            const p = player(pid)!;
-            return (
-              <div key={pid} className="screen-bandit" style={{ opacity: p.status === "eliminated" ? 0.4 : 1 }}>
-                <Avatar char={p.avatar} size={44} />
-                <div>
-                  <b>{p.name}</b> {p.status === "eliminated" && "☠️"} {room.firstPlayer === pid && room.phase !== "end" && <span className="badge gold">1er</span>}
-                  <div><LootTokens loot={p.loot} /></div>
-                </div>
-              </div>
-            );
-          })}
+      {lobby ? (
+        <section className="screen-banner tw-wait">
+          <div className="screen-big">📱 Rejoignez la salle « {room.name} » sur votre téléphone</div>
+          <ScreenQr slug="train" id={room.id} size="min(30vh, 300px)" />
+          <div className="screen-sub">{room.players.length} / {room.maxPlayers} bandits</div>
         </section>
+      ) : (
+        // animations ralenties pour être suivies au tableau
+        <div className="tw-view"><TrainStage room={room} speed={1.8} max={2.4} big /></div>
+      )}
+      {lobby ? <WaitingTrain players={room.players} /> : (
+        <div className="tw-low">
+          <section className="tw-panel"><Message room={room} /></section>
+          <ol className="tw-rows">
+            {[...first, ...room.order.filter((x) => !first.includes(x))].map((pid, i) => {
+              const p = room.players.find((x) => x.id === pid);
+              if (!p) return null;
+              const out = p.status === "eliminated", loot = p.loot.reduce((a, b) => a + b, 0);
+              return <li key={pid} className={`${out ? "out" : ""} ${room.turn?.playerId === pid ? "turn" : ""} ${room.phase === "end" && room.winners.includes(pid) ? "won" : ""}`}>{!out && room.phase !== "end" && <i>{i + 1}</i>}<Avatar char={p.avatar} size={40} /><span>{names[pid]}</span>{room.phase === "planning" && p.ready && <Tick />}{loot > 0 && <b>{loot} $</b>}</li>;
+            })}
+          </ol>
+        </div>
       )}
     </div>
   );
+}
+
+function Message({ room }: { room: RoomView }) {
+  const names = shortNames(room.players), who = (id: string) => names[id] ?? "?";
+  if (room.phase === "planning") {
+    const alive = playOrder(room);
+    return <div className="tw-text"><h2>Programmez vos {room.planSize} cartes en secret !</h2><p>{alive.filter((p) => p.ready).length} sur {alive.length} sont prêts.</p></div>;
+  }
+  if (room.phase === "resolving") {
+    const last = room.log.filter((l) => l.round === room.round && l.step === room.stepIndex - 1).map((l) => brief(l.text, room.players, names)).join(" ");
+    return (
+      <>
+        {room.turn && <span className="tw-next"><Avatar char={room.players.find((p) => p.id === room.turn!.playerId)?.avatar ?? "luz"} size={90} /></span>}
+        <div className="tw-text">
+          <h2>{room.turn ? `À ${who(room.turn.playerId)} de révéler sa carte ${room.turn.pass + 1}${room.level === "4e" ? ", et de dire sa phrase" : ""}` : "Fin de la manche…"}</h2>
+          {room.lastPhrase && <p className="tw-said" lang="en">“{room.lastPhrase.text}”</p>}
+          {last && <p className="tw-before">{last}</p>}
+        </div>
+      </>
+    );
+  }
+  if (room.phase === "roundEnd") {
+    const d = room.detached, lost = (d?.riders ?? []).map(who);
+    return (
+      <div className="tw-text">
+        <h2>Le wagon {d?.car ?? ""} est tombé !</h2>
+        <p>{lost.length ? `${list(lost)} ${lost.length > 1 ? "tombent" : "tombe"} avec lui.` : "Il était vide."} {!!d?.loot && (d.to ? `Son butin, ${d.loot} $, va à ${who(d.to)}.` : `Son butin, ${d.loot} $, est perdu.`)}</p>
+      </div>
+    );
+  }
+  return <div className="tw-text"><h2>{room.draw ? "Plus personne à bord : partie nulle !" : `${list(room.winners.map(who))} ${room.winners.length > 1 ? "gagnent" : "gagne"} !`}</h2></div>;
 }

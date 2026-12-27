@@ -1,29 +1,36 @@
 "use client";
+import { useMemo } from "react";
 import { useLang, type Lang } from "@/lib/i18n";
-import { cardUrl, frameUrl, portraitUrl, SPRITE } from "@/lib/train/sprites";
-import TrainStage from "./Stage";
+import { cardUrl, portraitUrl } from "@/lib/train/sprites";
+import TrainStage, { type StageRoom } from "./Stage";
 import { CARDS, type Card, type RoomView } from "@/lib/train/logic";
 
-const COLORS = ["#ff6b6b", "#ffd56b", "#4fd69a", "#6ec8ff", "#c79bff", "#ff9f43", "#ff8ad8"];
-export const colorOf = (room: RoomView, id: string) => COLORS[Math.max(0, room.order.indexOf(id)) % COLORS.length];
 export const nameOf = (room: RoomView, id: string | null | undefined) => room.players.find((p) => p.id === id)?.name ?? "?";
 export const cardName = (c: Card, lang: Lang = "fr") => (lang === "fr" ? CARDS[c].name : CARDS[c].en);
 export const cardText = (c: Card, lang: Lang = "fr") => (lang === "fr" ? CARDS[c].text : CARDS[c].textEn);
 
-/** Le train animé (voir Stage.tsx) + légende. */
-export function TrainBoard({ room, meId }: { room: RoomView; meId?: string | null }) {
-  const { t } = useLang();
-  return (
-    <div>
-      <TrainStage room={room} meId={meId} />
-      <div className="small muted center" style={{ marginTop: 6 }}>
-        {t(
-          "Locomotive à gauche · les bandits regardent dans le sens de leur visage · allongé = à terre · le dernier wagon se détache à la fin de chaque manche",
-          "Locomotive on the left · bandits face the way they look · lying down = knocked down · the last car comes loose at the end of each round",
-        )}
-      </div>
-    </div>
-  );
+/** Une ligne du journal avec les prénoms seuls (`names` : shortNames), sans l'emoji du début (absent de certains ordinateurs). */
+export const brief = (text: string, players: { id: string; name: string }[], names: Record<string, string>) =>
+  [...players].sort((a, b) => b.name.length - a.name.length).reduce((s, p) => s.replaceAll(p.name, names[p.id]), text.replace(/^[^\p{L}\d]+/u, ""));
+
+/** Le train dans une boîte (page du formateur). */
+export function TrainBoard({ room }: { room: RoomView }) {
+  return <div className="tw-box"><TrainStage room={room} /></div>;
+}
+
+/** Salle d'attente : les bandits choisis, déjà montés dans le train. */
+export function WaitingTrain({ players, meId }: { players: RoomView["players"]; meId?: string | null }) {
+  const room = useMemo(() => {
+    const zones: StageRoom["zones"] = {}, cars = Math.max(3, Math.ceil(players.length / 2));
+    // un dans chaque wagon, puis un sur chaque toit
+    const seated = players.map((p, i) => {
+      const car = 1 + (i % cars), floor = (i < cars ? 0 : 1) as 0 | 1;
+      (zones[`${car}-${floor}`] ??= []).push(p.id);
+      return { ...p, car, floor, slot: 0, dir: (i % 2 ? 1 : -1) as -1 | 1, stunned: false, hit: null, status: "active" as const, loot: [], ready: false };
+    });
+    return { players: seated, zones, cars: Array.from({ length: cars + 1 }, () => null), phase: "lobby" as const, stepIndex: 0, current: null, turn: null, detached: null, order: [], firstPlayer: "" };
+  }, [players]);
+  return <div className="tw-box lobby"><TrainStage room={room} meId={meId} /></div>;
 }
 
 /** Image de chaque carte dans le pack d'assets. */
@@ -47,34 +54,6 @@ export function CardChip({ card, dim, big }: { card: Card | null; dim?: boolean;
       alt={card ? cardName(card, lang) : "?"}
       title={card ? `${cardName(card, lang)} — ${cardText(card, lang)}` : ""}
     />
-  );
-}
-
-/** Ordre de jeu de la manche : à partir du premier joueur, sans les éliminés. */
-export function playOrder(room: RoomView) {
-  const n = room.order.length;
-  const start = Math.max(0, room.order.indexOf(room.firstPlayer ?? ""));
-  return Array.from({ length: n }, (_, i) => room.players.find((p) => p.id === room.order[(start + i) % n])!).filter((p) => p && p.status !== "eliminated");
-}
-
-/** Bandeau « ordre de jeu » pendant la programmation : numéro, portrait, prénom, prêt ou non. */
-export function PlayOrder({ room, meId, big, mini, turnId }: { room: RoomView; meId?: string | null; big?: boolean; mini?: boolean; turnId?: string | null }) {
-  const { t } = useLang();
-  const planning = room.phase === "planning";
-  return (
-    <div className={`play-order ${big ? "big" : ""} ${mini ? "mini" : ""}`}>
-      {!mini && <div className="play-order-title">{t("Ordre de jeu de la manche", "Play order this round")}</div>}
-      <ol>
-        {playOrder(room).map((p, i) => (
-          <li key={p.id} className={`${p.id === meId ? "me" : ""} ${p.ready || !planning ? "ready" : ""} ${p.id === turnId ? "turn" : ""}`}>
-            <span className="po-num">{i + 1}</span>
-            <Avatar char={p.avatar} size={big ? 56 : mini ? 26 : 34} />
-            <span className="po-name">{p.name}{i === 0 && " ⭐"}</span>
-            {planning && <span className="po-state">{p.ready ? "✅" : "⏳"}</span>}
-          </li>
-        ))}
-      </ol>
-    </div>
   );
 }
 
@@ -123,6 +102,7 @@ export function TrainRules() {
         {cardTable}
         <h3>💫 Touché !</h3>
         <p>Un bandit touché tombe : sa carte suivante sert seulement à se relever. À terre, il ne peut pas être visé.</p>
+        <p>Il tombe <b>du côté où la balle l'a poussé</b> : ses pieds et les flèches jaunes sont du côté du tireur. La pointe à côté de son prénom montre où il regarde encore : c'est par là qu'il avancera ou tirera une fois debout.</p>
         <h3>🏁 Fin de manche</h3>
         <ul>
           <li>Ceux qui sont dans le dernier wagon sont éliminés.</li>
@@ -146,6 +126,7 @@ export function TrainRules() {
       {cardTable}
       <h3>💫 Hit!</h3>
       <p>A bandit who is hit falls down: their next card is only used to get back up. While down, they can't be targeted.</p>
+      <p>They fall <b>the way the bullet pushed them</b>: their feet and the yellow arrows are on the shooter's side. The pointer next to their name shows which way they still face: that is where they will move or shoot once back up.</p>
       <h3>🏁 End of round</h3>
       <ul>
         <li>Everyone in the last car is out.</li>
@@ -153,39 +134,5 @@ export function TrainRules() {
         <li>Only one bandit on board: they win. Only the locomotive left: the most loot wins.</li>
       </ul>
     </>
-  );
-}
-
-/**
- * Salle d'attente : les bandits choisis, en pied avec leur tenue, debout dans l'allée du wagon.
- * Les premiers arrivés sont devant ; les rangées suivantes reculent vers la porte (perspective).
- */
-export function WaitingWagon({ players, meId }: { players: { id: string; name: string; avatar: string }[]; meId?: string | null }) {
-  const PER_ROW = 4;
-  const placed = players.map((p, i) => {
-    const row = Math.floor(i / PER_ROW);
-    const inRow = Math.min(PER_ROW, players.length - row * PER_ROW);
-    const k = i % PER_ROW;
-    const half = Math.max(8, 30 - row * 6); // l'allée se resserre vers le fond
-    const x = inRow === 1 ? 50 : 50 - half + (2 * half * k) / (inRow - 1);
-    const feet = [99, 77, 62, 51, 42][row] ?? 35; // % de la hauteur de la scène (rangées du fond un peu remontées)
-    const h = 75 * 0.75 ** row; // taille du sprite, % de la hauteur (×1,5 par rapport au décor)
-    return { p, row, x, feet, h };
-  });
-  return (
-    <div className="waiting-wagon" role="img" aria-label="wagon">
-      {[...placed].reverse().map(({ p, x, feet, h, row }) => (
-        <div
-          key={p.id}
-          className={`ww-bandit ${p.id === meId ? "me" : ""}`}
-          style={{ left: `${x}%`, top: `${feet - h * (SPRITE.footY / SPRITE.size)}%`, height: `${h}%`, zIndex: 10 - row, animationDelay: `${(x * 37) % 1000}ms` }}
-        >
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={frameUrl(p.avatar, "normal", x <= 50 ? "droite" : "gauche", 0)} alt="" draggable={false} />
-          <span className="ww-name">{p.name.split(" ")[0]}</span>
-        </div>
-      ))}
-      {players.length === 0 && <div className="ww-empty">🚂</div>}
-    </div>
   );
 }

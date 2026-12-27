@@ -38,7 +38,7 @@ export const ROUND_END_MS = 9000;
 
 export const CARDS: Record<Card, { name: string; en: string; emoji: string; text: string; textEn: string }> = {
   move: { name: "Avancer", en: "Move", emoji: "👣", text: "Avance d'un wagon dans la direction où tu regardes. Attention à ne pas tomber du train !", textEn: "Move one car in the direction you are facing. Careful not to fall off the train!" },
-  floor: { name: "Étage", en: "Climb", emoji: "🪜", text: "Monte sur le toit ou redescends à l'intérieur, sans te retourner.", textEn: "Climb onto the roof or go back inside, without turning around." },
+  floor: { name: "Étage", en: "Climb", emoji: "⬆️", text: "Monte sur le toit ou redescends à l'intérieur, sans te retourner.", textEn: "Climb onto the roof or go back inside, without turning around." },
   turn: { name: "Demi-tour", en: "Turn", emoji: "🔄", text: "Retourne-toi : tu regardes dans l'autre sens, sans bouger.", textEn: "Turn around: you now face the other way, without moving." },
   shoot: { name: "Tir", en: "Shoot", emoji: "💥", text: "Touche le premier adversaire debout devant toi au même niveau : il recule d'un wagon et tombe à terre.", textEn: "Hit the first standing opponent in front of you on your level: they are pushed back one car and knocked down." },
   reflex: { name: "Réflexe", en: "Reflex", emoji: "⚡", text: "À terre : tu te relèves et tires aussitôt. Debout : tu te jettes au sol pour esquiver.", textEn: "Knocked down: you get up and shoot at once. Standing: you dive to the floor to dodge." },
@@ -56,6 +56,8 @@ export type Player = {
   floor: 0 | 1; // 0 intérieur, 1 toit
   dir: -1 | 1; // -1 vers la locomotive (avant), +1 vers l'arrière
   stunned: boolean;
+  /** touché : sens où la balle l'a poussé (-1 vers la locomotive, +1 vers l'arrière) ; null s'il est debout ou s'il s'est jeté au sol tout seul */
+  hit?: -1 | 1 | null;
   status: "active" | "ejected" | "eliminated";
   loot: number[];
   plan: Card[] | null;
@@ -97,7 +99,7 @@ export type Room = {
   /** niveau 4e : la phrase dite par le dernier joueur */
   lastPhrase?: { playerId: string; text: string } | null;
   /** fin de manche : le wagon détaché, son butin (dévoilé seulement à ce moment) et qui le récupère */
-  detached?: { car: number; loot: number; to: string | null } | null;
+  detached?: { car: number; loot: number; to: string | null; riders?: string[] } | null;
   phaseEndsAt: number | null;
   /** chrono des étapes (programmation, révélation de chaque carte) : rythme et état (voir lib/timer.ts) */
   speed?: Speed;
@@ -232,6 +234,7 @@ export function startGame(r: Room, rng: Rng = Math.random) {
     p.floor = 0;
     p.dir = i < forward ? -1 : 1;
     p.stunned = false;
+    p.hit = null;
     p.status = "active";
     p.loot = [];
     p.plan = null;
@@ -303,6 +306,7 @@ export function backToLobby(r: Room) {
     p.plan = null;
     p.loot = [];
     p.stunned = false;
+    p.hit = null;
   });
 }
 
@@ -479,9 +483,13 @@ function shoot(r: Room, p: Player) {
     return;
   }
   const dest = t.car + p.dir;
-  say(r, [`💥 ${p.name} touche ${t.name} !`, `💥 ${p.name} hits ${t.name}!`], { playerId: p.id, card: "shoot" });
+  const off = dest < 0 || dest > lastCar(r);
+  say(r, off
+    ? [`💥 ${p.name} touche ${t.name} !`, `💥 ${p.name} hits ${t.name}!`]
+    : [`💥 ${p.name} touche ${t.name}, qui tombe ${dest === 0 ? "dans la locomotive" : `au wagon ${dest}`} !`, `💥 ${p.name} hits ${t.name}, who falls ${dest === 0 ? "in the locomotive" : `in car ${dest}`}!`], { playerId: p.id, card: "shoot" });
   removeFromZone(r, t);
-  if (dest < 0 || dest > lastCar(r)) {
+  t.hit = p.dir;
+  if (off) {
     eject(r, t);
     return;
   }
@@ -494,6 +502,7 @@ function applyCard(r: Room, p: Player, card: Card) {
   if (p.status === "ejected") {
     if (card === "horse" && r.ext.horse) {
       p.status = "active";
+      p.hit = null;
       placeIn(r, p, 0, 0, true);
       p.dir = -1;
       say(r, [`🐎 ${p.name} rattrape le train à cheval et saute dans la locomotive !`, `🐎 ${p.name} catches the train on horseback and jumps into the locomotive!`], { playerId: p.id, card });
@@ -505,6 +514,7 @@ function applyCard(r: Room, p: Player, card: Card) {
   }
   if (p.stunned) {
     p.stunned = false;
+    p.hit = null;
     if (card === "reflex") {
       say(r, [`⚡ ${p.name} se relève d'un bond…`, `⚡ ${p.name} jumps back up…`], { playerId: p.id, card });
       shoot(r, p);
@@ -609,6 +619,7 @@ function endRound(r: Room, now: number) {
   const tail = lastCar(r);
   r.detached = null;
   if (tail > 0) {
+    const riders = [0, 1].flatMap((f) => r.zones[zk(tail, f)] ?? []);
     for (const f of [0, 1])
       for (const id of r.zones[zk(tail, f)] ?? []) {
         const p = find(r, id)!;
@@ -625,7 +636,7 @@ function endRound(r: Room, now: number) {
       best.loot.push(loot);
       say(r, [`💰 ${best.name} récupère le butin du wagon (${loot} $).`, `💰 ${best.name} grabs the loot of the car ($${loot}).`], { playerId: best.id });
     } else if (loot) say(r, [`💸 Le butin du wagon (${loot} $) est perdu.`, `💸 The loot of the car ($${loot}) is lost.`]);
-    r.detached = { car: tail, loot, to: best && loot ? best.id : null };
+    r.detached = { car: tail, loot, to: best && loot ? best.id : null, riders };
     say(r, [`🚃 Le wagon ${tail} est détaché du train.`, `🚃 Car ${tail} is detached from the train.`]);
   }
   if (checkWinner(r)) return;
@@ -799,6 +810,7 @@ export function viewFor(r: Room, viewerId: string | null, admin: boolean) {
       floor: p.floor,
       dir: p.dir,
       stunned: p.stunned,
+      hit: p.hit ?? null,
       status: p.status,
       loot: p.loot,
       wins: p.wins,

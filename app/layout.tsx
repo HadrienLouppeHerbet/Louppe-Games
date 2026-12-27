@@ -37,7 +37,12 @@ const alegreya = localFont({
   src: [{ path: "./fonts/alegreya-sans-700.woff2", weight: "700" }, { path: "./fonts/alegreya-sans-800.woff2", weight: "800" }],
   variable: "--font-alegreya", display: "swap", preload: false,
 });
-const fonts = [nunito, courier, elite, sancreek, paytone, outfit, lilita, russo, exo, fredoka, berkshire, grandstander, titan, sedgwick, barlow, alegreya].map((f) => f.variable).join(" ");
+const ranchers = localFont({ src: "./fonts/ranchers.woff2", weight: "400", variable: "--font-ranchers", display: "swap", preload: false });
+const asap = localFont({
+  src: [{ path: "./fonts/asap-condensed-600.woff2", weight: "600" }, { path: "./fonts/asap-condensed-700.woff2", weight: "700" }],
+  variable: "--font-asap", display: "swap", preload: false,
+});
+const fonts = [nunito, courier, elite, sancreek, paytone, outfit, lilita, russo, exo, fredoka, berkshire, grandstander, titan, sedgwick, barlow, alegreya, ranchers, asap].map((f) => f.variable).join(" ");
 
 export const metadata: Metadata = {
   title: "Louppe Games",

@@ -114,6 +114,25 @@ test("shot in the same car and stunned recovery", () => {
   assert.equal(b.car, carAfterHit);
 });
 
+test("a bandit who is hit remembers which way the shot pushed them, until they get up", () => {
+  const r = room(4, { reflex: true });
+  const [a, b, c, d] = [P(r, 0), P(r, 1), P(r, 2), P(r, 3)];
+  // A (wagon 4) regarde vers la locomotive : B est poussé à gauche ; D (wagon 1) regarde vers l'arrière : C est poussé à droite
+  a.plan = ["shoot", "turn", "move"]; d.plan = ["shoot", "turn", "move"]; b.plan = ["move", "turn", "floor"]; c.plan = ["turn", "reflex", "move"];
+  r.phase = "resolving"; r.stepIndex = 0;
+  r.steps = [{ playerId: a.id, pass: 0 }, { playerId: d.id, pass: 0 }, { playerId: b.id, pass: 0 }, { playerId: c.id, pass: 0 }, { playerId: c.id, pass: 1 }];
+  const seen = (id: string) => viewFor(r, null, false).players.find((p) => p.id === id)!;
+  doStep(r);
+  assert.deepEqual([b.stunned, seen(b.id).hit], [true, -1]);
+  assert.match(r.log.at(-1)!.text, new RegExp(`tombe au wagon ${b.car}`));
+  doStep(r);
+  assert.deepEqual([c.stunned, seen(c.id).hit], [true, 1]);
+  doStep(r);
+  assert.deepEqual([b.stunned, seen(b.id).hit], [false, null]);
+  doStep(r); doStep(r); // C se relève, puis se jette au sol tout seul : aucun tireur
+  assert.deepEqual([c.stunned, seen(c.id).hit], [true, null]);
+});
+
 test("no target: nothing happens", () => {
   const r = room(3);
   const a = P(r, 0);

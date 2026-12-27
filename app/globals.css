@@ -208,18 +208,6 @@ table.tally td { padding: 4px 6px; border-bottom: 1px solid var(--glass-line); }
 .history-row { padding: 6px 0; border-top: 1px solid rgba(255,255,255,.08); flex-wrap: wrap; gap: 6px; }
 .who-av { display: inline-flex; align-items: center; gap: 5px; vertical-align: middle; }
 .head-mini { border-radius: 50%; background: rgb(var(--gl) / .22); flex: none; }
-/* Dernier Wagon : salle d'attente dans le wagon */
-.waiting-wagon { position: relative; width: min(100%, calc(var(--ww-h, 70vh) * 4 / 3)); aspect-ratio: 4 / 3; margin: 0 auto; border-radius: 16px; overflow: hidden;
-  background: #3a1a0c url(/games/train/assets/train/salle-attente.webp) center 70% / cover no-repeat; box-shadow: inset 0 0 60px rgba(0,0,0,.45); }
-.ww-bandit { position: absolute; aspect-ratio: 1; transform: translateX(-50%); animation: ww-bob 2.4s ease-in-out infinite; }
-.ww-bandit img { width: 100%; height: 100%; display: block; filter: drop-shadow(0 6px 4px rgba(0,0,0,.45)); user-select: none; }
-.ww-name { position: absolute; left: 50%; top: 15%; transform: translate(-50%, -100%); white-space: nowrap; font-size: clamp(.6rem, 1.6vw, .9rem); font-weight: 800;
-  padding: 1px 8px; border-radius: 999px; background: rgba(20, 8, 2, .75); color: #ffe9c2; }
-.ww-bandit.me .ww-name { background: var(--glow); color: #2a1a05; }
-.ww-empty { position: absolute; inset: 0; display: grid; place-items: center; font-size: 3rem; opacity: .6; }
-@keyframes ww-bob { 0%, 100% { margin-top: 0; } 50% { margin-top: -.6%; } }
-@media (prefers-reduced-motion: reduce) { .ww-bandit { animation: none; } }
-.lobby-wagon .waiting-wagon { --ww-h: 52vh; }
 .bandit-full { width: 72px; height: 96px; object-fit: cover; object-position: 50% 48%; display: block; margin: 0 auto; filter: drop-shadow(0 3px 2px rgba(0,0,0,.35)); }
 
 /* Pages légales (mentions légales, RGPD) */
