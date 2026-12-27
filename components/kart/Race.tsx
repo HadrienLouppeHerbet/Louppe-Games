@@ -13,11 +13,14 @@ import type { TrackDef } from "@/lib/kart/track";
 import { SoundButton } from "@/components/Sound";
 import { createMotor, listen, play } from "@/lib/sound/engine";
 import { kartCues, kartMark } from "@/lib/sound/live";
-import { COLORS, createView } from "./view";
+import { COLORS, createView, type Quality } from "./view";
 
 export const clock = (s: number) => `${Math.floor(s / 60)}:${(s % 60).toFixed(2).padStart(5, "0")}`;
 export const ITEMS: Record<ItemId, { name: [string, string] }> = { turbo: { name: ["Turbo", "Boost"] }, mud: { name: ["Boue", "Mud"] }, bale: { name: ["Botte de foin", "Hay bale"] }, shield: { name: ["Bouclier", "Shield"] } };
 const css = (c: number) => "#" + c.toString(16).padStart(6, "0");
+/** qualité de l'image choisie sur cet appareil */
+const QUALITY = "kart:qualite";
+const stored = (): Quality => { try { const q = localStorage.getItem(QUALITY); return q === "low" || q === "hd" ? q : "auto"; } catch { return "auto"; } };
 type Hud = { wait: boolean; count: number | null; lap: number; rank: number; time: number; speed: number; wrong: boolean; tip: string; item: ItemId | null; done: { id: number; name: string; time: number | null; me: boolean }[] | null };
 
 /** `live` : course à plusieurs ; le serveur la calcule, on ne peut ni la mettre en pause ni la recommencer. */
@@ -30,6 +33,10 @@ export default function Race({ car, level, circuit, onQuit, live }: { car: Vehic
   /** course annoncée au serveur : sa graine ; `runId` vide : pas connecté ou hors ligne, on joue quand même, sans record */
   const [run, setRun] = useState<{ runId: string; seed: number } | null>(null), [saved, setSaved] = useState<(Finish & { registered: boolean }) | string | null>(null);
   paused.current = pause && !live;
+  const [quality, setQuality] = useState<Quality>(stored), shown3d = useRef<ReturnType<typeof createView> | null>(null);
+  const choose = (q: Quality) => { setQuality(q); try { localStorage.setItem(QUALITY, q); } catch { /* navigation privée */ } shown3d.current?.quality(q); };
+  const picker = <div className="kt-quality"><b id="kt-q">{t("Qualité de l'image", "Picture quality")}</b><div role="group" aria-labelledby="kt-q">{([["low", t("Légère", "Light")], ["auto", "Auto"], ["hd", "HD"]] as [Quality, string][]).map(([q, name]) => <button key={q} aria-pressed={quality === q} onClick={() => choose(q)}>{name}</button>)}</div>
+    <small>{quality === "low" ? t("Sans ombres ni reflets : pour un appareil lent.", "No shadows or reflections: for a slow device.") : quality === "hd" ? t("Tout au maximum : pour un ordinateur puissant.", "Everything at maximum: for a powerful computer.") : t("S'adapte toute seule à ton appareil.", "Adapts to your device by itself.")}</small></div>;
 
   useEffect(() => {
     if (live) return;
@@ -68,7 +75,7 @@ export default function Race({ car, level, circuit, onQuit, live }: { car: Vehic
     const log: Log = [];
     let steps = 0, code = 4, sent = false;
     let view: ReturnType<typeof createView>;
-    try { view = createView(canvas.current!, race, mine, net ? { tags: begin!.riders.map((r) => (r.id ? r.name : null)), drift: net.drift } : undefined); } catch { setFailed(true); return; }
+    try { view = createView(canvas.current!, race, mine, net ? { tags: begin!.riders.map((r) => (r.id ? r.name : null)), drift: net.drift } : undefined, stored()); shown3d.current = view; } catch { setFailed(true); return; }
     if (process.env.NODE_ENV !== "production") (window as unknown as { __kart: unknown }).__kart = { race, net, keys: keys.current, view, bot: () => botInput(race, me) };
     const xs = track.samples.map((s) => s.x), zs = track.samples.map((s) => s.z), x0 = Math.min(...xs), z0 = Math.min(...zs), size = Math.max(Math.max(...xs) - x0, Math.max(...zs) - z0) + 30;
     if (net) { live!.onSnap.current = (b) => net.snap(b); live!.send({ t: "ready" }); }
@@ -112,10 +119,12 @@ export default function Race({ car, level, circuit, onQuit, live }: { car: Vehic
       const W = map.current!.width, px = (x: number) => W - ((x - x0 + 15) / size) * W, pz = (z: number) => W - ((z - z0 + 15) / size) * W;
       c.clearRect(0, 0, W, W); c.lineJoin = "round";
       for (const [w, color] of [[13, "#0009"], [8, "#fff"]] as const) { c.beginPath(); track.samples.forEach((p, i) => c[i ? "lineTo" : "moveTo"](px(p.x), pz(p.z))); c.closePath(); c.lineWidth = w; c.strokeStyle = color; c.stroke(); }
+      // ligne de départ et d'arrivée : un petit damier en travers de la piste
+      const s0 = track.samples[0]; c.save(); c.translate(px(s0.x), pz(s0.z)); c.rotate(-s0.heading); c.fillStyle = "#111"; c.fillRect(-20, -8, 40, 16); c.fillStyle = "#fff"; for (let i = 0; i < 6; i++) for (let j = 0; j < 2; j++) if ((i + j) % 2) c.fillRect(-18 + i * 6, -6 + j * 6, 6, 6); c.restore();
       for (const k of race.karts) { c.beginPath(); c.arc(px(k.x), pz(k.z), k === me ? 11 : 7, 0, 7); c.fillStyle = css(COLORS[k.id]); c.fill(); c.lineWidth = 3; c.strokeStyle = k === me ? "#111" : "#fff"; c.stroke(); }
     };
     raf = requestAnimationFrame(frame);
-    return () => { cancelAnimationFrame(raf); motor.stop(); if (live) live.onSnap.current = null; view.dispose(); };
+    return () => { cancelAnimationFrame(raf); motor.stop(); if (live) live.onSnap.current = null; shown3d.current = null; view.dispose(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [run, begin]);
 
@@ -154,9 +163,9 @@ export default function Race({ car, level, circuit, onQuit, live }: { car: Vehic
         <div><button className="small" {...hold("down")}>{t("Frein", "Brake")}</button><button className="drift" {...hold("drift")}>{t("Dérape", "Drift")}</button></div>
       </div>}
       {pause && live && !done && <div className="kt-panel"><h2>{t("La course continue !", "The race goes on!")}</h2>
-        <button className="btn" onClick={() => setPause(false)}>▶ {t("Reprendre", "Back to the race")}</button><SoundButton className="btn ghost" label /><button className="btn ghost" onClick={onQuit}>{t("Abandonner et quitter", "Give up and leave")}</button></div>}
+        <button className="btn" onClick={() => setPause(false)}>▶ {t("Reprendre", "Back to the race")}</button>{picker}<SoundButton className="btn ghost" label /><button className="btn ghost" onClick={onQuit}>{t("Abandonner et quitter", "Give up and leave")}</button></div>}
       {pause && !live && !done && <div className="kt-panel"><h2>Pause</h2>
-        <button className="btn" onClick={() => setPause(false)}>▶ {t("Continuer", "Resume")}</button><SoundButton className="btn ghost" label /><button className="btn ghost" onClick={again}>{t("Recommencer", "Restart")}</button><button className="btn ghost" onClick={onQuit}>{t("Menu", "Menu")}</button></div>}
+        <button className="btn" onClick={() => setPause(false)}>▶ {t("Continuer", "Resume")}</button>{picker}<SoundButton className="btn ghost" label /><button className="btn ghost" onClick={again}>{t("Recommencer", "Restart")}</button><button className="btn ghost" onClick={onQuit}>{t("Menu", "Menu")}</button></div>}
       {done && <div className="kt-panel"><h2>{place === 1 ? t("🏆 Victoire !", "🏆 You win!") : t(`Arrivée : ${place}${nth}`, `Finished ${place}${nth}`)}</h2>
         <ol>{(live?.result?.map((r) => ({ id: r.kart, name: r.name, time: r.time === null ? null : r.time / 100, me: begin?.riders[r.kart].id === live.you!.id })) ?? done).map((d) => <li key={d.id} className={d.me ? "me" : ""}><span>{d.name}</span><span>{d.time === null ? "…" : clock(d.time)}</span></li>)}</ol>
         {typeof kept === "string" ? <p className="kt-saved small">{kept}</p> : kept && (kept.helped

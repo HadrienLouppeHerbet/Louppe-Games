@@ -69,7 +69,9 @@ const logo = () => sign(16, 7.4, null, words([["MFR", 0.33, 0.55, "#d3982c"], ["
 
 export function schoolDecor(t: Track): THREE.Object3D[] {
   const out: THREE.Object3D[] = [], n = t.samples.length, at = (a: number) => t.samples[((Math.round(a * n) % n) + n) % n];
-  const paint = new THREE.MeshLambertMaterial({ vertexColors: true });
+  const paint = new THREE.MeshLambertMaterial({ vertexColors: true }), leafy = new THREE.MeshLambertMaterial({ vertexColors: true }); leafy.userData.kind = "leaf";
+  /** le toit et les murs ne font pas d'ombre : le soleil éclaire les couloirs */
+  const open = (m: THREE.Mesh) => { m.userData.flat = true; return m; };
   const groups = new Map<string, Part[]>(); // un seul dessin par zone : ce qui est loin n'est pas dessiné
   const add = (zone: string, parts: Part[], x: number, z: number, ry: number, s = 1, y = 0) => {
     const g = mergeGeometries(parts); g.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), ry), new THREE.Vector3(s, s, s)));
@@ -95,9 +97,9 @@ export function schoolDecor(t: Track): THREE.Object3D[] {
   for (let z = HOUSE.z0 + 12; z < HOUSE.z1 - 6; z += 16) for (const [x, ry] of [[HOUSE.x1 + 0.35, Math.PI / 2], [HOUSE.x0 - 0.35, -Math.PI / 2]]) add("facades", glass(6, 4, TEAL, 0x86b9cc, 1.4), x, z, ry);
   // étage bardé de gris, comme sur la cour
   shell.push(box(26, 9, 16, 0x5a6473, mx + 20, 12, HOUSE.z0 + 9), box(26, 9, 16, 0x5a6473, mx - 60, 12, HOUSE.z1 - 9));
-  out.push(new THREE.Mesh(mergeGeometries(shell), new THREE.MeshLambertMaterial({ vertexColors: true })));
+  out.push(open(new THREE.Mesh(mergeGeometries(shell), new THREE.MeshLambertMaterial({ vertexColors: true }))));
   add("toit", [part(hip(wide, deep, 13, 9), TILE), part(hip(27, 17, 4, 16.5), SLATE, 20, 0, HOUSE.z0 + 9 - mz), part(hip(27, 17, 4, 16.5), SLATE, -60, 0, HOUSE.z1 - 9 - mz)], mx, mz, 0);
-  const slab = new THREE.Mesh(new THREE.PlaneGeometry(wide, deep).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0xb5aea4 })); slab.position.set(mx, 0.01, mz); out.push(slab);
+  const slab = new THREE.Mesh(new THREE.PlaneGeometry(wide, deep).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0xb5aea4 })); slab.position.set(mx, 0.01, mz); out.push(open(slab));
 
   // --- les pièces
   const ROOMS: Record<string, Room> = {
@@ -115,11 +117,12 @@ export function schoolDecor(t: Track): THREE.Object3D[] {
   const plain = (base: string, line: string) => { const x = texture(128, (c) => { c.fillStyle = base; c.fillRect(0, 0, 128, 128); c.strokeStyle = line; c.lineWidth = 2; c.strokeRect(0, 0, 128, 128); }); x.repeat.set(4, 2); return x; };
   const floors = { wood, grey: plain("#74777c", "#696c71"), pale: plain("#c9c0b4", "#b9b0a4") };
   const tiles = texture(256, (c) => { c.fillStyle = "#e7e7e3"; c.fillRect(0, 0, 256, 256); c.strokeStyle = "#c4c4c0"; c.lineWidth = 2; for (let k = 0; k <= 256; k += 32) { c.beginPath(); c.moveTo(k, 0); c.lineTo(k, 256); c.moveTo(0, k); c.lineTo(256, k); c.stroke(); } c.fillStyle = "#ffffff"; for (const x of [66, 162]) { c.fillRect(x, 66, 28, 60); } });
+  const waxed = Object.fromEntries(Object.entries(floors).map(([k, map]) => { const m = new THREE.MeshLambertMaterial({ map }); m.userData.wax = true; return [k, m]; }));
   const roofMat = new THREE.MeshBasicMaterial({ map: tiles, side: THREE.DoubleSide });
   for (const [name, r] of Object.entries(ROOMS)) {
     const i0 = Math.round(r.from * n), count = Math.round(r.to * n) - i0, edge = 6.8 + r.depth;
-    out.push(ribbon(t, -edge, edge, 0.03, 4, new THREE.MeshLambertMaterial({ map: floors[r.floor] }), i0, count));
-    out.push(ribbon(t, (s) => -s.road, (s) => s.road, 0.07, 4, new THREE.MeshLambertMaterial({ map: floors[r.floor] }), i0, count));
+    out.push(ribbon(t, -edge, edge, 0.03, 4, waxed[r.floor], i0, count));
+    out.push(ribbon(t, (s) => -s.road, (s) => s.road, 0.07, 4, waxed[r.floor], i0, count));
     out.push(ribbon(t, -edge, edge, H, 1, roofMat, i0, count));
     // murs : plinthe, bas de couleur, haut clair
     const pos: number[] = [], col: number[] = [], bands: [number, number, number][] = [[0, 0.35, 0xffffff], [0.35, 3.4, r.low], [3.4, 3.6, 0xffffff], [3.6, H, r.high]];
@@ -204,6 +207,6 @@ export function schoolDecor(t: Track): THREE.Object3D[] {
   // petits panneaux jaunes « sol mouillé » à côté des flaques
   for (const w of t.mud) { const side = Math.sign(w.side) * 5.9, s = at(w.at - 0.004); add("sol", [box(0.9, 1.6, 0.1, 0xffd21f, 0, 0.8, 0.25, -0.22), box(0.9, 1.6, 0.1, 0xffd21f, 0, 0.8, -0.25, 0.22), box(0.14, 0.6, 0.12, DARK, 0, 1, -0.36, 0.22)], s.x - Math.cos(s.heading) * side, s.z + Math.sin(s.heading) * side, s.heading); }
 
-  for (const parts of groups.values()) out.push(new THREE.Mesh(mergeGeometries(parts), paint));
+  for (const [zone, parts] of groups) { const m = new THREE.Mesh(mergeGeometries(parts), /^(bois|lierre)/.test(zone) ? leafy : paint); out.push(zone === "toit" || zone === "lierre" ? open(m) : m); }
   return out;
 }
