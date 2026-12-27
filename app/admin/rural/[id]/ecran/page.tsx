@@ -3,7 +3,8 @@
  * Rural Empire : écran collectif à projeter (vue spectateur : les idées, votes et placements en cours
  * restent cachés, seuls les compteurs et les décisions définitives s'affichent).
  */
-import QRCode from "qrcode";
+import { Qr } from "@/components/Qr";
+import { invitePath } from "@/lib/invite";
 import { StepTimer } from "@/components/StepTimer";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
@@ -427,24 +428,14 @@ function BoughtBlock({ room, team }: { room: RoomView; team: TeamView }) {
 }
 
 function WaitingRoom({ room }: { room: RoomView }) {
-  const [qr, setQr] = useState<string | null>(null);
-  const [url, setUrl] = useState("");
-  useEffect(() => {
-    const u = `${window.location.origin}/rural/${room.id}`;
-    setUrl(u);
-    QRCode.toString(u, { type: "svg", margin: 1, errorCorrectionLevel: "M" })
-      .then((s) => setQr(s.replace("<svg", '<svg width="100%" height="100%"')))
-      .catch(() => setQr(null));
-  }, [room.id]);
   return (
     <>
       <section className="screen-banner">
         <div className="screen-big">📱 Rejoignez la salle « {room.name} » sur votre téléphone</div>
         <div className="row" style={{ justifyContent: "center", gap: 28 }}>
-          <div style={{ width: "min(30vh, 260px)", aspectRatio: "1", background: "#fff", borderRadius: 14, padding: 8, lineHeight: 0 }} dangerouslySetInnerHTML={qr ? { __html: qr } : undefined} />
+          <Qr path={invitePath("rural", room.id)} size="min(30vh, 260px)" />
           <div className="stack" style={{ textAlign: "left" }}>
-            <div className="screen-sub">Scannez le QR code, ou allez dans <b>Jeux → Rural Empire</b>.</div>
-            <div className="screen-sub" style={{ wordBreak: "break-all" }}>{url.replace(/^https?:\/\//, "")}</div>
+            <div className="screen-sub">Scannez le code, puis écrivez votre prénom et votre nom.<br />Ou allez dans <b>Jeux → Rural Empire</b>.</div>
             <div className="screen-big">{room.players.length} / {room.maxPlayers} élèves</div>
           </div>
         </div>

@@ -96,7 +96,8 @@ export function world(t: Track): { scene: THREE.Scene; spin: THREE.Object3D[] } 
   scene.add(ribbon(t, (s) => -s.road - 0.7, (s) => -s.road, 0.09, 1, curb), ribbon(t, (s) => s.road, (s) => s.road + 0.7, 0.09, 1, curb));
 
   const n = t.samples.length;
-  const arrows = texture(128, (c) => { c.fillStyle = "#ff8a00"; c.fillRect(0, 0, 128, 128); c.fillStyle = "#ffe94d"; for (const y of [0, 64]) { c.beginPath(); c.moveTo(8, y + 12); c.lineTo(64, y + 52); c.lineTo(120, y + 12); c.lineTo(120, y + 30); c.lineTo(64, y + 64); c.lineTo(8, y + 30); c.fill(); } });
+  // flèches de turbo : la pointe en haut du dessin, donc dans le sens de la course
+  const arrows = texture(128, (c) => { c.fillStyle = "#ff8a00"; c.fillRect(0, 0, 128, 128); c.fillStyle = "#ffe94d"; for (const y of [0, 64]) { c.beginPath(); c.moveTo(8, y + 52); c.lineTo(64, y + 12); c.lineTo(120, y + 52); c.lineTo(120, y + 34); c.lineTo(64, y); c.lineTo(8, y + 34); c.fill(); } });
   arrows.repeat.set(1, 1.4);
   for (const pad of t.pads) scene.add(ribbon(t, pad.side - 2, pad.side + 2, 0.13, 2, new THREE.MeshBasicMaterial({ map: arrows }), Math.round(pad.at * n) - 2 + n, 4));
   const check = texture(128, (c) => { for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) { c.fillStyle = (i + j) % 2 ? "#fff" : "#16181d"; c.fillRect(i * 16, j * 16, 16, 16); } });

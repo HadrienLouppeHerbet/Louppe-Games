@@ -3,6 +3,7 @@ import { useState } from "react";
 import { createPortal } from "react-dom";
 import { ChatLog } from "@/components/RoomChat";
 import AdminGate from "@/components/AdminGate";
+import { InviteQr } from "@/components/Qr";
 import ImposterTools from "@/components/imposter/Tools";
 import { EndPanel, History, nameOf, OrderPanel, RevealPanel, Tally } from "@/components/imposter/Board";
 import { api, usePoll, POLL } from "@/lib/client";
@@ -480,6 +481,7 @@ function RoomPanel({ id, onDeleted }: { id: string; onDeleted: () => void }) {
               ▶ {room.phase === "end" ? "Rejouer (nouveau mot)" : "Lancer la partie"}
             </button>
           )}
+          {room.phase === "lobby" && <InviteQr slug="imposter" id={room.id} className="btn secondary" />}
           {room.phase === "clues" && <button className="btn secondary" disabled={busy} onClick={() => act({ action: "skip" })}>⏭ Passer le tour de {nameOf(room, room.currentSpeaker)}</button>}
           {room.phase === "voting" && <button className="btn secondary" disabled={busy} onClick={() => act({ action: "forceVote" })}>⚖️ Clore le vote maintenant</button>}
           {room.phase === "reveal" && <button className="btn secondary" disabled={busy} onClick={() => act({ action: "nextRound" })}>⏩ Manche suivante</button>}

@@ -1,4 +1,5 @@
 "use client";
+import { ScreenQr } from "@/components/Qr";
 /**
  * Écran de classe : la partie en cours, en grand, à projeter au tableau.
  * Vue « spectateur » : les cartes ne sont visibles qu'une fois révélées.
@@ -75,6 +76,7 @@ function Screen() {
         {room.phase === "lobby" && (
           <>
             <div className="screen-big">📱 Rejoignez la salle « {room.name} » sur votre téléphone</div>
+            <ScreenQr slug="train" id={room.id} size="min(26vh, 240px)" />
             <div className="screen-sub">{room.players.length} / {room.maxPlayers} bandits</div>
             <div style={{ width: "min(100%, 1100px)", margin: "12px auto 0" }}>
               <WaitingWagon players={room.players} />

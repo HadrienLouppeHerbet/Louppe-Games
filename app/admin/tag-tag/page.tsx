@@ -6,6 +6,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import AdminGate from "@/components/AdminGate";
+import { InviteQr } from "@/components/Qr";
 import { DEFAULT_MAP, mapById, playableMaps } from "@/lib/tagtag/maps";
 import { TEACHER_CAP } from "@/lib/tagtag/rules";
 import { PHASE, useTagWatch } from "./useWatch";
@@ -72,7 +73,8 @@ function Rooms() {
                     <button className="btn ghost" onClick={() => confirm("Fermer la salle ? Tous les élèves en sortent.") && send({ t: "close", code: r.code })}>Fermer</button>
                   </div>
                 )}
-                {r.teacher && r.phase === "wait" && r.players.length < 2 && <p className="small muted" style={{ margin: 0 }}>Les élèves ouvrent Tag-Tag puis « Rejoindre ». Il faut au moins 2 joueurs.</p>}
+                {r.phase === "wait" && <InviteQr slug="tag-tag" id={r.code} className="btn secondary" />}
+                {r.teacher && r.phase === "wait" && r.players.length < 2 && <p className="small muted" style={{ margin: 0 }}>Les élèves scannent le QR code, ou ouvrent Tag-Tag puis « Rejoindre ». Il faut au moins 2 joueurs.</p>}
                 <Link className="btn" href={`/admin/tag-tag/ecran?salle=${r.code}`} target="_blank">📺 Écran de classe</Link>
               </section>
             );

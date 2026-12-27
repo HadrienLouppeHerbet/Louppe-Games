@@ -9,6 +9,7 @@ import { useEffect, useState } from "react";
 import { GameBar } from "@/components/common";
 import DogRules from "@/components/dogshepherd/Rules";
 import StudentBar from "@/components/StudentBar";
+import { InviteQr, useInvited } from "@/components/Qr";
 import LivePlay from "@/components/dogshepherd/LivePlay";
 import { landscape } from "@/components/dogshepherd/landscape";
 import { TEAM_COLORS } from "@/components/dogshepherd/render";
@@ -26,6 +27,7 @@ export default function DogShepherdMulti() {
   const { t } = useLang();
   const live = useLive();
   const { room, start, you } = live;
+  useInvited(live.status === "open", (id) => live.send({ t: "join", room: id }));
 
   // une partie démarre : plein écran en paysage sur téléphone (le geste vient du clic « Lancer » de l'hôte ;
   // pour les autres joueurs, le navigateur peut refuser : ils tournent leur téléphone eux-mêmes)
@@ -171,6 +173,7 @@ function Lobby({ live, room, you }: { live: ReturnType<typeof useLive>; room: Li
             👥 <b>{room.players.length}/{room.size}</b>
           </span>
         </div>
+        {host && room.players.length < room.size && <div><InviteQr slug="dog-shepherd" id={room.id} /></div>}
         <ul className="ds-roomlist">
           {room.players.map((p) => (
             <li key={p.id} style={duel ? { borderLeft: `4px solid ${TEAM_COLORS[p.team]}` } : undefined}>

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Chess } from "chess.js";
-import {acceptDraw,createRoom,createSolo,join,offerDraw,play,refuseDraw,resign,robot,robotTurn,ROBOT_DELAY,start,view} from "../lib/chess/logic.ts";
+import {acceptDraw,createRoom,createSolo,join,offerDraw,play,refuseDraw,resign,robot,robotTurn,ROBOT_DELAY,ROBOT_OPENING,start,view} from "../lib/chess/logic.ts";
 import {victoryImage} from "../lib/chess/victory.ts";
 import {Position} from "../lib/chess/engine.ts";
 import {chessPoints,expected,ratingAfter} from "../lib/chess/elo.ts";
@@ -262,4 +262,25 @@ test("Échecs : l'hôte choisit sa couleur, échangée à chaque nouvelle partie
     start(r);
     assert.deepEqual(names(r),first.map(n=>n==="Tom" ? "Zoé" : n));
   }
+});
+
+test("contre le robot avec les noirs : il ouvre la partie, et on garde sa couleur en rejouant",()=>{
+  const {room,me}=createSolo("Léa",0,"b");
+  assert.equal(room.players[1],me);
+  assert.throws(()=>play(room,me.id,{ply:0,from:"e7",to:"e5"}));
+  assert.equal(robotTurn(room,Date.now()),false);
+  assert.equal(robotTurn(room,Date.now()+ROBOT_OPENING+50),true);
+  assert.equal(room.moves.length,1);
+  play(room,me.id,{ply:1,from:"e7",to:"e5"});
+  assert.equal(robotTurn(room,Date.now()+ROBOT_DELAY+50),true);
+  assert.equal(room.moves.length,3);
+  resign(room,me.id);
+  assert.equal(room.winner,room.players[0].id);
+  start(room);
+  assert.equal(room.players[1],me);
+  assert.ok(room.botAt);
+  // sans choix : les blancs, et le robot attend
+  const w=createSolo("Tom",1);
+  assert.equal(w.room.players[0],w.me);
+  assert.ok(!w.room.botAt);
 });

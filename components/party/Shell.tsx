@@ -8,6 +8,7 @@ import { Lobby, Modal, RulesButton, useGameRoom } from "@/components/common";
 import Confetti from "@/components/Confetti";
 import { amHost, HostBar, type HostButton } from "@/components/HostRoom";
 import RoomChat from "@/components/RoomChat";
+import { ScreenQr } from "@/components/Qr";
 import { SoundButton } from "@/components/Sound";
 import StudentBar from "@/components/StudentBar";
 import type { AvatarConfig } from "@/lib/avatar/avatar";
@@ -176,6 +177,7 @@ export function PartyScreen<V extends PartyV>({ slug, tools, children }: { slug:
       {room.phase === "lobby" ? (
         <section className="screen-banner">
           <div className="screen-big">📱 Rejoignez la salle « {short(room.name)} » sur votre appareil</div>
+          <ScreenQr slug={slug} id={room.id} />
           <div className="screen-sub">{room.players.length} / {room.maxPlayers} joueurs{room.players.length ? " · " + room.players.map((p) => short(p.name)).join(", ") : ""}</div>
         </section>
       ) : children(room)}

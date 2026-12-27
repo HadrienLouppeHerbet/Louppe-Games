@@ -14,16 +14,23 @@ export default function Menu() {
   // couleur de celui qui crée la salle (1re partie ; ensuite les couleurs s'échangent)
   const [color, setColor] = useState<"w" | "b">("w");
   const extra = () => ({ body: { hostColor: color }, node: <>
-    <div className="rl-label">{t("Ta couleur","Your color")}</div>
-    <div className="rl-chips" role="radiogroup" aria-label={t("Ta couleur","Your color")}>
-      {(["w","b"] as const).map(c => <button key={c} type="button" role="radio" aria-checked={color===c} className={color===c ? "active" : ""} onClick={()=>setColor(c)}>
-        <span style={{display:"inline-block",width:40,verticalAlign:"middle",marginRight:8}}><Piece type="k" color={c}/></span>{c==="w" ? t("Blancs","White") : t("Noirs","Black")}
-      </button>)}
-    </div>
+    <ColorPick color={color} onPick={setColor}/>
     <div className="small muted">{t("Les blancs commencent. Si vous rejouez, les couleurs s'échangent.","White moves first. If you play again, colors swap.")}</div>
   </> });
   return <RoomList slug="chess" hosting={{min:2,max:2,def:2,extra}} solo={<Solo/>}
     rules={<Rules/>} extra={<Link className="btn ghost small" href="/chess/parties">🎬 {t("Visionnage", "Replays")}</Link>}/>;
+}
+
+function ColorPick({color,onPick}: {color: "w" | "b"; onPick: (c: "w" | "b") => void}) {
+  const { t } = useLang();
+  return <>
+    <div className="rl-label">{t("Ta couleur","Your color")}</div>
+    <div className="rl-chips" role="radiogroup" aria-label={t("Ta couleur","Your color")}>
+      {(["w","b"] as const).map(c => <button key={c} type="button" role="radio" aria-checked={color===c} className={color===c ? "active" : ""} onClick={()=>onPick(c)}>
+        <span style={{display:"inline-block",width:40,verticalAlign:"middle",marginRight:8}}><Piece type="k" color={c}/></span>{c==="w" ? t("Blancs","White") : t("Noirs","Black")}
+      </button>)}
+    </div>
+  </>;
 }
 
 function Rules() {
@@ -55,24 +62,26 @@ function Solo() {
   const {t} = useLang();
   const [busy,setBusy] = useState(false);
   const [error,setError] = useState("");
+  const [color,setColor] = useState<"w" | "b">("w");
   const [rating,setRating] = useState<number | null>(null);
   useEffect(()=>{ if(session?.student) api<{rating:number}>("/api/chess/rating").then(d=>setRating(d.rating)).catch(()=>{}); },[session?.student]);
   async function launch(level:number) {
     setBusy(true);
     try {
-      const res = await api<{id:string;pid:string;token:string}>("/api/chess/solo",{body:{level}});
+      const res = await api<{id:string;pid:string;token:string}>("/api/chess/solo",{body:{level,color}});
       saveCreds("chess",res.id,{pid:res.pid,token:res.token});
       router.push("/chess/"+res.id);
     } catch(e) { setError((e as Error).message); setBusy(false); }
   }
   return <div className="card stack">
     {rating !== null && <p style={{margin:0}}>♟️ {t("Ta cote aux échecs","Your chess rating")} : <b>{rating}</b></p>}
+    <ColorPick color={color} onPick={setColor}/>
     <h2>{t("Choisis ton adversaire","Choose your opponent")}</h2>
     {!session?.student && <p>{t("Connecte-toi pour jouer.","Sign in to play.")}</p>}
     {error && <div className="error">{error}</div>}
     {[t("Facile","Easy")+" · ≈ 400",t("Normal","Normal")+" · ≈ 1200",t("Difficile","Hard")+" · ≈ 1600"].map((label,i)=>
       <button key={i} className="btn secondary" disabled={busy || !session?.student} onClick={()=>launch(i)}>
-        <span style={{display:"inline-block",width:48,flexShrink:0}}><Piece type={i===0?"p":i===1?"n":"k"} color="b"/></span>{label}
+        <span style={{display:"inline-block",width:48,flexShrink:0}}><Piece type={i===0?"p":i===1?"n":"k"} color={color==="w" ? "b" : "w"}/></span>{label}
       </button>)}
   </div>;
 }

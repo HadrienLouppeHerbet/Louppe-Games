@@ -1,4 +1,5 @@
 "use client";
+import { ScreenQr } from "@/components/Qr";
 /**
  * Échecs : écran de classe, la partie en cours en grand, à projeter au tableau
  * pendant que les deux élèves jouent sur leur appareil (vue spectateur).
@@ -59,6 +60,7 @@ export default function ChessScreen() {
       {room.phase === "lobby" ? (
         <section className="screen-banner">
           <div className="screen-big">📱 Rejoignez la salle « {short(room.name)} » sur votre appareil</div>
+          <ScreenQr slug="chess" id={room.id} />
           <div className="screen-sub">{room.players.length} / 2 joueurs{room.players.length ? " · " + room.players.map((p) => short(p.name)).join(", ") : ""}</div>
         </section>
       ) : (

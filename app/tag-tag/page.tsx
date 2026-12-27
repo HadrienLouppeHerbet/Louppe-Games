@@ -4,6 +4,7 @@ import { useLang } from "@/lib/i18n";
 import { useSession, useAdminAway, api } from "@/lib/client";
 import StudentBar from "@/components/StudentBar";
 import { GameBar } from "@/components/common";
+import { InviteQr, useInvited } from "@/components/Qr";
 import { LIVE_PATH, LIVE_PORT } from "@/lib/dogshepherd/live/protocol";
 import { expand, type View } from "@/lib/tagtag/game";
 import { motion } from "@/lib/tagtag/motion";
@@ -111,6 +112,7 @@ export default function Tag() {
       socket.current?.close();
     };
   }, []);
+  useInvited(status === "ok", (code) => send({ t: "join", code, g: savedModel() }));
   const heard = useRef<Frame | null>(null);
   useEffect(listen, []);
   useEffect(() => {
@@ -195,6 +197,7 @@ export default function Tag() {
                     {p.away ? "…" : end ? p.pts + " pt" : !r.teacher && p === r.players[0] ? t("Hôte", "Host") : p.bot ? "🤖" : "✓"}
                   </div>
                 ))}
+              {host && r.phase === "wait" && r.players.length < r.cap && <InviteQr slug="tag-tag" id={r.code} className="ttAlt" />}
               {host && (r.phase === "wait" || r.players.some((p) => p.bot)) && (
                 <div className="ttBots">
                   {r.phase === "wait" && (

@@ -30,6 +30,8 @@ export type Room = {
 
 /** le robot attend un peu avant de jouer, pour qu'on voie son coup */
 export const ROBOT_DELAY = 5000;
+/** premier coup du robot quand il a les blancs */
+export const ROBOT_OPENING = 2000;
 
 export function createRoom(name: string, autoStart = true): Room {
   return { id: randomId(8), name, createdAt: Date.now(), updatedAt: Date.now(), gamesPlayed: 0,
@@ -66,6 +68,7 @@ export function start(r: Room) {
   r.gamesPlayed++;
   r.phase = "play";
   r.startedAt = Date.now();
+  if (r.solo && r.players[0].bot) r.botAt = Date.now() + ROBOT_OPENING;
 }
 
 export function join(r: Room, name: string) {
@@ -78,12 +81,14 @@ export function join(r: Room, name: string) {
   return p;
 }
 
-export function createSolo(name: string, level: unknown) {
+/** Partie contre le robot ; `color` : couleur de l'élève (blancs par défaut), gardée quand il rejoue. */
+export function createSolo(name: string, level: unknown, color?: unknown) {
   const room = createRoom("Solo · " + name);
   const me = join(room, name);
   room.solo = true;
   room.level = level === 1 || level === 2 ? level : 0;
-  room.players.push({ id: randomId(), token: randomId(24), name: "Robot · " + levels[room.level], bot: true });
+  const bot: Player = { id: randomId(), token: randomId(24), name: "Robot · " + levels[room.level], bot: true };
+  room.players = color === "b" ? [bot, me] : [me, bot];
   start(room);
   return { room, me };
 }

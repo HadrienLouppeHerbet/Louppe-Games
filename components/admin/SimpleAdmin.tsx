@@ -6,6 +6,7 @@ import { Who } from "@/components/AvatarView";
 import { ChatLog } from "@/components/RoomChat";
 import Liveness, { ByLiveness, isAsleep } from "@/components/admin/Liveness";
 import { TempoPick } from "@/components/Tempo";
+import { InviteQr } from "@/components/Qr";
 import { TEMPO, tempoDef, type Speed } from "@/lib/timer";
 import type { ChatMessage } from "@/lib/chat";
 
@@ -159,6 +160,7 @@ function Panel<V extends BaseView, S>({ def, id, onDeleted }: { def: AdminDef<V,
               ▶ {room.phase === "end" ? "Rejouer" : "Lancer la partie"}
             </button>
           )}
+          {room.phase === "lobby" && <InviteQr slug={def.slug} id={room.id} className="btn secondary" />}
           {room.phase !== "lobby" && <button className="btn ghost" disabled={busy} onClick={() => act({ action: "lobby" })}>↩ Retour au salon</button>}
           {confirm ? (
             <>

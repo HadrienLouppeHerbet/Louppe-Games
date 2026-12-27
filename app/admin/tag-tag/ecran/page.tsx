@@ -1,4 +1,5 @@
 "use client";
+import { ScreenQr } from "@/components/Qr";
 /**
  * Tag-Tag : écran de classe d'une salle (/admin/tag-tag/ecran?salle=<code>), à projeter au tableau.
  * On voit la partie comme la voit un joueur (ses murs, son champ de vision) :
@@ -124,6 +125,7 @@ function TagScreen() {
         {lobby && (
           <div className="screen-banner tt-lobby">
             <div className="screen-big">{r.phase === "end" ? `🏆 ${info.players.filter((p) => p.pts === best).map((p) => p.name).join(" · ")}` : info.teacher ? "📱 Rejoignez la salle du formateur" : "📱 En attente du lancement par l'hôte"}</div>
+            {r.phase === "wait" && info.players.length < info.cap && <ScreenQr slug="tag-tag" id={code} size="min(30vh, 280px)" />}
             <div className="screen-sub">
               {info.players.length}/{info.cap} joueurs · {r.rounds} manche{r.rounds > 1 ? "s" : ""} de {r.seconds} s
             </div>

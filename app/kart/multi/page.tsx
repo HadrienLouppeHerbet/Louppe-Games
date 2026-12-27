@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { GameBar } from "@/components/common";
 import StudentBar from "@/components/StudentBar";
+import { InviteQr, useInvited } from "@/components/Qr";
 import { CarPick, CircuitPick, EMOJI, LevelPick } from "@/components/kart/Picks";
 import KartRules from "@/components/kart/Rules";
 import { landscape } from "@/components/dogshepherd/landscape";
@@ -21,6 +22,7 @@ export default function KartMulti() {
   const { session } = useSession(), { t } = useLang(), live = useKartLive(), { room, start, you } = live;
   const playing = !!(room && start && you && room.status !== "lobby");
   useEffect(() => { if (!playing) landscape(false); }, [playing]);
+  useInvited(live.status === "open", (id) => live.send({ t: "join", room: id }));
   if (playing) return <Race key={start.seed} live={live} circuit={TRACKS.find((x) => x.id === start.circuit)!} car="tractor" level="normal" onQuit={() => live.send({ t: "leave" })} />;
   return (
     <><StudentBar session={session} />
@@ -54,6 +56,7 @@ function Lobby({ live, room }: { live: KartLive; room: KartRoom }) {
   const { t } = useLang(), me = room.players.find((p) => p.id === live.you!.id), host = !!me?.host, here = room.players.filter((p) => p.online).length, few = here < MIN_PLAYERS;
   return <>
     <section className="card stack kt-room"><h2>{room.name} <small>👥 {room.players.length}/{MAX_KARTS}</small></h2>
+      {host && room.players.length < MAX_KARTS && <div><InviteQr slug="kart" id={room.id} /></div>}
       <ul className="kt-rooms">{room.players.map((p) => <li key={p.id}><span>{EMOJI[p.car]} <b>{p.name}</b>{p.host && <> <span className="badge">{t("hôte", "host")}</span></>}</span>{!p.online && <small className="muted">🔌 {t("déconnecté", "offline")}</small>}</li>)}</ul>
     </section>
     <h3>{t("Ton engin", "Your vehicle")}</h3>

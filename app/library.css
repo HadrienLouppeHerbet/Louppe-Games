@@ -626,3 +626,6 @@ div.drawer { cursor: default; }
   [data-theme="bibliotheque"] .n1 li[data-all="6"], [data-theme="bibliotheque"] .n2 li[data-all="6"], [data-theme="bibliotheque"] .n3 li[data-all="6"], [data-theme="bibliotheque"] .n4 li[data-all="6"], [data-theme="bibliotheque"] .n5 li[data-all="6"], [data-theme="bibliotheque"] .n6 li[data-all="6"] { left: calc(var(--x0) + 45rem); top: calc(var(--y0) + 29rem); width: 26.875rem; height: 7rem; }
 }
 @media (prefers-reduced-motion: reduce) { .box, .tile, .hero { transition: none; } }
+
+/* page de connexion : message d’erreur lisible sur le parchemin */
+.login .pan .error { background: #fbe3dc; border: 2px solid #b3261e; color: #7d1a14; font-weight: 700; }

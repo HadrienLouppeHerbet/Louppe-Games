@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { ChatLog } from "@/components/RoomChat";
 import AdminGate from "@/components/AdminGate";
+import { InviteQr } from "@/components/Qr";
 import GmConsole from "@/components/werewolf/GmConsole";
 import { nameOf } from "@/components/werewolf/Parts";
 import { api, usePoll, POLL } from "@/lib/client";
@@ -156,6 +157,7 @@ function RoomPanel({ id, onDeleted }: { id: string; onDeleted: () => void }) {
           </div>
         </div>
         <div className="row">
+          {room.phase === "lobby" && <InviteQr slug="werewolf" id={room.id} />}
           {room.gmId && (
             <button className="btn ghost small" onClick={() => act({ action: "kick", target: room.gmId }).catch(() => {})}>
               Retirer le MJ
