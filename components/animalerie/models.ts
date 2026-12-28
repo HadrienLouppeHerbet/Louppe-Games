@@ -5,9 +5,30 @@ import { ball, box, part, tube, type Part } from "@/components/kart/models";
 import { materials as shiny, rod, soft } from "@/components/kart/vehicles";
 import { DECOR, SLOT, type Item, type Place } from "@/lib/animalerie/game";
 
-export type Mats = ReturnType<typeof shiny>;
+/** Matières de la course, plus : `body` animaux et personnes, `cloth` toile (stores, parapluies), `water` eau, `glow` ampoules. */
+export type Mats = ReturnType<typeof shiny> & { body: THREE.Material; cloth: THREE.Material; water: THREE.Material; glow: THREE.Material };
 /** Matières du jeu : comme celles de la course, avec un mat plus simple à calculer, donc plus fluide. */
-export function materials(gl: THREE.WebGLRenderer): Mats { const m = shiny(gl); (m.gloss as THREE.MeshStandardMaterial).envMapIntensity = 0.45; m.matte.dispose(); return { ...m, matte: new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0xffffff, emissiveIntensity: 0.015 }) }; }
+export function materials(gl: THREE.WebGLRenderer): Mats { const m = shiny(gl); (m.gloss as THREE.MeshStandardMaterial).envMapIntensity = 0.45; m.matte.dispose(); 
+  const matte = () => new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0xffffff, emissiveIntensity: 0.015 }), kind = (x: THREE.Material, k: string) => { x.userData.kind = k; return x; };
+  return { ...m, gloss: kind(m.gloss, "gloss") as typeof m.gloss, glass: kind(m.glass, "glass") as typeof m.glass, matte: kind(matte(), "matte") as unknown as typeof m.matte, body: kind(matte(), "body"), cloth: kind(matte(), "cloth"), water: kind(m.gloss.clone(), "water"), glow: kind(new THREE.MeshBasicMaterial({ vertexColors: true }), "glow") };
+}
+/** Soude les points identiques : même forme, trois à cinq fois moins de points à calculer. */
+export function weld(g: THREE.BufferGeometry): THREE.BufferGeometry {
+  if (g.index) return g;
+  const names = Object.keys(g.attributes), n = g.attributes.position.count, arrays = names.map((k) => g.attributes[k] as THREE.BufferAttribute), wide = arrays.reduce((s, a) => s + a.itemSize, 0), all = new Float32Array(n * wide);
+  let shift = 0; for (const a of arrays) { const src = a.array, k = a.itemSize; for (let i = 0; i < n; i++) for (let j = 0; j < k; j++) all[i * wide + shift + j] = Math.round(src[i * k + j] * 4096) / 4096; shift += k; }
+  const bits = new Int32Array(all.buffer), size = 1 << Math.ceil(Math.log2(n * 2 + 2)), table = new Int32Array(size).fill(-1), kept: number[] = [], index = new Uint32Array(n);
+  for (let i = 0; i < n; i++) {
+    let h = 17; for (let j = 0; j < wide; j++) h = Math.imul(h ^ (all[i * wide + j] === 0 ? 0 : bits[i * wide + j]), 0x5bd1e995) ^ (h >>> 13);
+    for (let at = h & (size - 1); ; at = (at + 1) & (size - 1)) {
+      const k = table[at]; if (k < 0) { table[at] = kept.length; index[i] = kept.length; kept.push(i); break; }
+      let same = true; for (let j = 0, a = kept[k] * wide, b = i * wide; j < wide; j++) if (all[a + j] !== all[b + j]) { same = false; break; }
+      if (same) { index[i] = k; break; }
+    }
+  }
+  const out = new THREE.BufferGeometry(); names.forEach((name, q) => { const src = arrays[q].array, k = arrays[q].itemSize, to = new Float32Array(kept.length * k); kept.forEach((i, w) => { for (let j = 0; j < k; j++) to[w * k + j] = src[i * k + j]; }); out.setAttribute(name, new THREE.BufferAttribute(to, k)); });
+  out.setIndex(new THREE.BufferAttribute(kept.length < 65536 ? new Uint16Array(index) : index, 1)); g.dispose(); return out;
+}
 /** Assombrit le bas et le dessous d'une forme, comme si elle touchait le sol : tout paraît posé, même sans ombres. */
 function settle<T extends THREE.BufferGeometry>(g: T, high = 0.6, floor = 0): T {
   const p = g.attributes.position, n = g.attributes.normal, c = g.attributes.color;
@@ -96,7 +117,7 @@ export const ITEMS: Item[] = Object.keys(THING);
 /** Teintes des pelages : chaque petit est un peu différent. */
 const TINT: Record<string, number[]> = { lapin: [0xffffff, 0xf0dcc4, 0xd8d9df, 0xffeedd], cochon: [0xffffff, 0xffe9d2, 0xe9e2dc], oiseau: [0xffffff, 0xfff0c8, 0xe6f6ff], poisson: [0xffffff, 0xfff0c0, 0xffdcdc], tortue: [0xffffff, 0xf4e6c0, 0xdff0d8], chien: [0xffffff, 0xffeed6, 0xe6dcd2], chat: [0xffffff, 0xe9e9ef, 0xfff0dc] };
 export const coatOf = (i: Item, n: number) => { const c = TINT[SLOT[i]?.family]; return c ? c[n % c.length] : 0xffffff; };
-export const itemGeometry = (i: Item) => settle(mergeGeometries(THING[i]())!, 0.45);
+export const itemGeometry = (i: Item) => weld(settle(mergeGeometries(THING[i]())!, 0.45));
 
 /* --- personnages --- */
 
@@ -111,8 +132,10 @@ export const STAFF_LOOK: Record<string, Look> = {
   serveur: { shirt: 0xffffff, pants: 0x2b2f3a, skin: SKINS[2], hair: 0x3a2618, style: 2, apron: 0x7a4a2a },
   menage: { shirt: 0xd8f1ff, pants: 0x37415c, skin: SKINS[3], hair: 0x1d1b1f, style: 2, apron: 0x1e9ac0 },
 };
-const bodies = new Map<string, [THREE.BufferGeometry, THREE.BufferGeometry, THREE.BufferGeometry]>();
-export type Doll = { group: THREE.Group; body: THREE.Mesh; legs: THREE.Mesh[]; arms: THREE.Mesh[]; phase: number };
+const bodies = new Map<string, THREE.BufferGeometry>();
+/** Une personne : un seul dessin, articulé par cinq os (corps, jambes, bras). */
+export type Doll = { group: THREE.Group; skin: THREE.SkinnedMesh; body: THREE.Bone; legs: THREE.Bone[]; arms: THREE.Bone[]; phase: number };
+const LIMBS: [number, number, number][] = [[0, 0, 0], [-0.13, 0.47, 0], [0.13, 0.47, 0], [-0.32, 0.97, 0], [0.32, 0.97, 0]], BIND = LIMBS.map(([x, y, z]) => new THREE.Matrix4().makeTranslation(-x, -y, -z));
 export function doll(l: Look, mats: Mats): Doll {
   const key = JSON.stringify(l);
   if (!bodies.has(key)) {
@@ -128,19 +151,20 @@ export function doll(l: Look, mats: Mats): Doll {
     if (l.style === 2) b.push(egg(0.1, 0.26, 0.1, l.hair, 0, 1.15, -0.34, 0.3)); // queue de cheval
     if (l.apron) b.push(soft(0.42, 0.62, 0.06, l.apron, 0, 0.68, 0.17, 0.03), soft(0.2, 0.12, 0.03, 0xffffff, 0, 0.84, 0.205, 0.01), egg(0.05, 0.04, 0.015, l.apron, 0, 0.84, 0.225));
     if (l.cap) b.push(part(new THREE.SphereGeometry(0.385, 14, 6, 0, Math.PI * 2, 0, HALF), l.cap, 0, 1.4, 0), part(new THREE.CylinderGeometry(0.27, 0.27, 0.045, 16, 1, false, -HALF, Math.PI), new THREE.Color(l.cap).multiplyScalar(0.8).getHex(), 0, 1.42, 0.26), ball(0.05, 0xffffff, 0, 1.79, 0, 8), egg(0.09, 0.075, 0.02, 0xffffff, 0, 1.55, 0.35, -0.4));
-    bodies.set(key, [settle(mergeGeometries(b)!, 0.35, 0.45), mergeGeometries([rod([0, 0, 0], [0, -0.32, 0], 0.1, l.pants), soft(0.2, 0.13, 0.31, l.bag ?? 0x3a3f4b, 0, -0.38, 0.05, 0.06), soft(0.21, 0.05, 0.33, 0xfffaf0, 0, -0.445, 0.05, 0.02)])!, mergeGeometries([rod([0, 0, 0], [0, -0.27, 0], 0.075, l.shirt), ball(0.088, l.skin, 0, -0.37, 0, 8)])!]);
+    const [trunk, leg, arm] = [settle(mergeGeometries(b)!, 0.35, 0.45), mergeGeometries([rod([0, 0, 0], [0, -0.32, 0], 0.1, l.pants), soft(0.2, 0.13, 0.31, l.bag ?? 0x3a3f4b, 0, -0.38, 0.05, 0.06), soft(0.21, 0.05, 0.33, 0xfffaf0, 0, -0.445, 0.05, 0.02)])!, mergeGeometries([rod([0, 0, 0], [0, -0.27, 0], 0.075, l.shirt), ball(0.088, l.skin, 0, -0.37, 0, 8)])!];
+    bodies.set(key, weld(mergeGeometries([trunk, leg, leg, arm, arm].map((g, i) => { const c = g.clone().translate(...LIMBS[i]), n = c.attributes.position.count, id = new Float32Array(n * 4), w = new Float32Array(n * 4); for (let v = 0; v < n; v++) { id[v * 4] = i; w[v * 4] = 1; } c.setAttribute("skinIndex", new THREE.BufferAttribute(id, 4)); c.setAttribute("skinWeight", new THREE.BufferAttribute(w, 4)); return c; }))!));
   }
-  const [bg, lg, ag] = bodies.get(key)!, group = new THREE.Group(), body = new THREE.Mesh(bg, mats.matte);
-  const legs = [-1, 1].map((s) => { const m = new THREE.Mesh(lg, mats.matte); m.position.set(s * 0.13, 0.47, 0); return m; });
-  const arms = [-1, 1].map((s) => { const m = new THREE.Mesh(ag, mats.matte); m.position.set(s * 0.32, 0.97, 0); return m; });
-  body.add(...arms); group.add(body, ...legs);
-  body.castShadow = legs[0].castShadow = legs[1].castShadow = true;
-  return { group, body, legs, arms, phase: 0 };
+  const group = new THREE.Group(), skin = new THREE.SkinnedMesh(bodies.get(key)!, mats.body), bones = LIMBS.map(([x, y, z]) => { const o = new THREE.Bone(); o.position.set(x, y, z); return o; }), [body, l1, l2, a1, a2] = bones;
+  body.add(a1, a2); group.add(body, l1, l2, skin); skin.bind(new THREE.Skeleton(bones, BIND), new THREE.Matrix4());
+  // immobile : la pose n'est pas renvoyée à la carte graphique
+  const sk = skin.skeleton, send = sk.update.bind(sk); let was = NaN; sk.update = () => { let k = 0; for (const o of [group, ...bones]) { const e = o.matrixWorld.elements; k += e[12] * 1.7 + e[13] * 3.1 + e[14] * 5.3 + e[0] * 7.9 + e[1] * 11.3 + e[2] * 13.1 + e[6] * 17.9; } if (k !== was) { was = k; send(); } }; skin.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.95, 0), 1.35);
+  skin.castShadow = skin.receiveShadow = true;
+  return { group, skin, body, legs: [l1, l2], arms: [a1, a2], phase: 0 };
 }
 
 /* --- meubles : matière mate, brillante, vitre --- */
 
-export type Kit = { matte: Part[]; gloss: Part[]; glass: Part[] };
+export type Kit = { matte: Part[]; gloss: Part[]; glass: Part[]; cloth?: Part[]; water?: Part[]; glow?: Part[] };
 /** sol de l'enclos, couleur de la vitrine */
 const COLOR: Record<string, [number, number]> = { nain: [0x8bcf5e, 0xf48fb1], belier: [0x9ccf6a, 0xc98a4e], angora: [0xcfe0ee, 0x9a86d8], cochon: [0xf0cf8e, 0xffa726], rosette: [0xe8c58a, 0xa0522d], hamster: [0xf6dca6, 0xe39a2e], tortue: [0xa9d77a, 0x5f9e4a], cafe: [0xd9b27c, 0xc0603a], gateau: [0xd9b27c, 0xec6f9c], caniche: [0xf6d9e4, 0xec407a], dalmatien: [0xd9e3ea, 0x4b5361], berger: [0xb6d58c, 0x3a2b22], corgi: [0xf3dca4, 0xd27a2c], canari: [0xd8eaa8, 0xf2b417], perruche: [0xbfe3a0, 0x43a047], perroquet: [0xbfe3a0, 0xe53935], rouge: [0x4fc3f7, 0xf4742a], clown: [0x4fc3f7, 0x0288d1], combattant: [0x4fc3f7, 0x7b4fe0], chirurgien: [0x4fc3f7, 0x1c5fd6], nourriture: [0xd9b27c, 0x43a35a], accessoire: [0xd9b27c, 0x3f7de0], golden: [0xa5d6a7, 0xb87a38], husky: [0xdfeaf2, 0x4b6a92], teckel: [0xb9d99a, 0x7a4322], tigre: [0xe1bee7, 0xe08a3a], siamois: [0xf1e0cf, 0x5a3d2e], persan: [0xdcd8f0, 0x8e7cc3] };
 const TOP = 4, DEEP = 3;
@@ -202,7 +226,7 @@ export function barKit(id: string): Kit {
   const c = COLOR[id][1], k: Kit = { matte: [], gloss: [], glass: [] }, cake = id === "gateau";
   k.matte.push(soft(3.9, 0.86, 0.9, WOOD, 0, 0.43, 0.95, 0.06), ...Array.from({ length: 8 }, (_, i) => soft(0.4, 0.66, 0.04, i % 2 ? 0xfff3df : c, -1.68 + i * 0.48, 0.43, 1.41, 0.02)), soft(3.8, 1.9, 0.36, WOOD2, 0, 0.95, -1.25, 0.04)); k.gloss.push(soft(4, 0.1, 1.05, 0xfff3d6, 0, 0.9, 0.95, 0.04));
   for (const y of [0.55, 1.1, 1.62]) { k.matte.push(soft(3.6, 0.07, 0.5, WOOD, 0, y, -1.08, 0.02)); for (let i = 0; i < 9; i++) k.gloss.push(i % 3 === 1 ? tube(0.09, 0.09, 0.24, 0x7a4a2a, -1.6 + i * 0.4, y + 0.16, -1, 0, 0, 9) : tube(0.1, 0.07, 0.15, [0xffffff, c, 0xffd56b][i % 3], -1.6 + i * 0.4, y + 0.11, -1, 0, 0, 9)); }
-  for (let i = 0; i < 8; i++) k.matte.push(soft(0.5, 0.06, 0.95, i % 2 ? 0xffffff : c, -1.75 + i * 0.5, 2.16, -0.95, 0.02, 0.32)); for (const x of [-1.95, 1.95]) k.gloss.push(rod([x, 0, -1.4], [x, 2.3, -1.4], 0.05, 0xfff3d6));
+  k.cloth = Array.from({ length: 8 }, (_, i) => soft(0.5, 0.06, 0.95, i % 2 ? 0xffffff : c, -1.75 + i * 0.5, 2.16, -0.95, 0.02, 0.32)); for (const x of [-1.95, 1.95]) k.gloss.push(rod([x, 0, -1.4], [x, 2.3, -1.4], 0.05, 0xfff3d6));
   if (cake) { k.gloss.push(soft(1.3, 0.08, 0.6, c, 1.15, 1, 0.9, 0.02), soft(1.3, 0.08, 0.6, c, 1.15, 1.52, 0.9, 0.02), tube(0.24, 0.24, 0.16, 0xffc1d6, 0.85, 1.13, 0.9, 0, 0, 14), tube(0.24, 0.24, 0.16, 0x8a5a38, 1.45, 1.13, 0.9, 0, 0, 14), ball(0.06, 0xe53935, 0.85, 1.25, 0.9, 7), ball(0.06, 0xfff3d6, 1.45, 1.25, 0.9, 7)); k.glass.push(part(new THREE.BoxGeometry(1.26, 0.46, 0.56), 0xffffff, 1.15, 1.27, 0.9)); }
   else k.gloss.push(soft(1.05, 0.56, 0.55, 0xd6dde4, 1.2, 1.24, 0.8, 0.07), soft(1.08, 0.12, 0.6, c, 1.2, 1.54, 0.8, 0.04), ...[-0.25, 0.25].flatMap((x) => [tube(0.06, 0.05, 0.12, 0x37415c, 1.2 + x, 1.2, 1.12, 0, 0, 9), rod([1.2 + x, 1.22, 1.12], [1.2 + x, 1.18, 1.36], 0.025, 0x37415c)]), tube(0.12, 0.09, 0.28, 0x7a4a2a, 0.45, 1.09, 0.8, 0, 0, 10));
   return k;
@@ -216,7 +240,7 @@ export function terraceKit(x0: number, z0: number, x1: number, z1: number, light
   const k: Kit = { matte: [], gloss: [], glass: [] }, L = Math.hypot(x1 - x0, z1 - z0), n = Math.round(L / 2.8), at = (u: number) => [x0 + (x1 - x0) * u, z0 + (z1 - z0) * u];
   for (let i = 0; i <= n; i++) { const [x, z] = at(i / n), tall = lights && i % 2 === 0; k.gloss.push(soft(0.12, tall ? 2.7 : 1, 0.12, tall ? 0x6b4a30 : 0xfff3d6, x, tall ? 1.35 : 0.5, z, 0.03)); }
   k.gloss.push(rod([x0, 1, z0], [x1, 1, z1], 0.06, 0xfff3d6)); k.glass.push(part(new THREE.BoxGeometry(Math.abs(x1 - x0) || 0.04, 0.8, Math.abs(z1 - z0) || 0.04), 0xffffff, (x0 + x1) / 2, 0.5, (z0 + z1) / 2));
-  if (lights) for (let i = 0, m = Math.round(L * 1.4); i <= m; i++) { const u = i / m, [x, z] = at(u); k.gloss.push(ball(0.085, [0xffe27a, 0xff9f7a, 0x9be7ff, 0xffb3d1][i % 4], x, 2.62 - Math.abs(Math.sin((u * n * Math.PI) / 2)) * 0.45, z, 7)); }
+  if (lights) for (let i = 0, m = Math.round(L * 1.4); i <= m; i++) { const u = i / m, [x, z] = at(u); (k.glow ??= []).push(ball(0.085, [0xffe27a, 0xff9f7a, 0x9be7ff, 0xffb3d1][i % 4], x, 2.62 - Math.abs(Math.sin((u * n * Math.PI) / 2)) * 0.45, z, 7)); }
   return k;
 }
 /** Vitre entre la salle et la terrasse, dans une boîte de w × d. */
@@ -227,11 +251,12 @@ export const benchKit = (): Kit => ({ glass: [], gloss: [], matte: [...[-0.25, 0
 export function decorKit(id: string): Kit {
   const k: Kit = { matte: [], gloss: [], glass: [] }, { w, d } = DECOR[id].box, X = w / 2, Z = d / 2;
   if (id === "a.1voliere") {
+    k.water = [tube(0.43, 0.43, 0.04, 0x6fd0f2, 2.3, 0.72, 0.9, 0, 0, 16)];
     k.matte.push(soft(w, 0.4, d, 0xfff1dc, 0, 0.2, 0, 0.08), box(w - 0.3, 0.06, d - 0.3, 0x9ccf6a, 0, 0.42, 0)); k.gloss.push(soft(w + 0.08, 0.12, d + 0.08, 0x43a047, 0, 0.36, 0, 0.04));
     for (const z of [-Z + 0.1, Z - 0.1]) { for (let i = 0; i <= 24; i++) k.gloss.push(rod([-X + 0.1 + (i * (w - 0.2)) / 24, 0.4, z], [-X + 0.1 + (i * (w - 0.2)) / 24, z < 0 || i % 6 === 0 ? 2.6 : 1.1, z], i % 6 ? 0.016 : 0.055, 0xf2c14e)); for (const y of z < 0 ? [1.5, 2.6] : [1.1, 2.6]) k.gloss.push(rod([-X + 0.1, y, z], [X - 0.1, y, z], 0.05, 0xf2c14e)); }
     for (const x of [-X + 0.1, -X / 2, 0, X / 2, X - 0.1]) k.gloss.push(rod([x, 2.6, -Z + 0.1], [x, 2.6, Z - 0.1], 0.04, 0xf2c14e)); for (const x of [-X + 0.1, X - 0.1]) k.gloss.push(rod([x, 1.5, -Z + 0.1], [x, 1.5, Z - 0.1], 0.03, 0xf2c14e));
     for (const [x, z, h] of [[-4.4, -0.5, 1.5], [0.2, 0.3, 1.7], [4.3, -0.4, 1.4]]) k.matte.push(rod([x, 0.4, z], [x + 0.1, h, z], 0.11, WOOD2), rod([x, h * 0.6, z], [x + 0.9, h * 0.75, z + 0.1], 0.05, WOOD2), rod([x, h * 0.7, z], [x - 0.9, h * 0.85, z], 0.05, WOOD2), egg(0.7, 0.36, 0.5, 0x4caf50, x + 0.1, h + 0.2, z - 0.1), egg(0.45, 0.28, 0.4, 0x74c05c, x - 0.35, h + 0.36, z + 0.1), egg(0.42, 0.26, 0.36, 0x8fd46f, x + 0.5, h + 0.34, z));
-    k.matte.push(rod([-3.2, 1.25, 0.9], [-1.2, 1.25, 0.9], 0.05, WOOD2), rod([1.6, 1.4, 0.8], [3.2, 1.4, 0.8], 0.05, WOOD2)); k.gloss.push(tube(0.5, 0.35, 0.2, 0xcfd6df, 2.3, 0.62, 0.9, 0, 0, 16), tube(0.43, 0.43, 0.04, 0x6fd0f2, 2.3, 0.72, 0.9, 0, 0, 16)); for (const x of [-5.2, -2.4, 1.2, 5.2]) { tuft(k, x, 1.2, 0x5ea33a); k.matte.push(ball(0.09, 0xff7aa8, x + 0.2, 0.62, 1.1, 7)); }
+    k.matte.push(rod([-3.2, 1.25, 0.9], [-1.2, 1.25, 0.9], 0.05, WOOD2), rod([1.6, 1.4, 0.8], [3.2, 1.4, 0.8], 0.05, WOOD2)); k.gloss.push(tube(0.5, 0.35, 0.2, 0xcfd6df, 2.3, 0.62, 0.9, 0, 0, 16)); for (const x of [-5.2, -2.4, 1.2, 5.2]) { tuft(k, x, 1.2, 0x5ea33a); k.matte.push(ball(0.09, 0xff7aa8, x + 0.2, 0.62, 1.1, 7)); }
   } else if (id === "a.2aquarium") {
     k.gloss.push(soft(w, 0.6, d, 0x2c4a78, 0, 0.3, 0, 0.1), soft(w + 0.06, 0.12, d + 0.06, 0xffd23b, 0, 0.58, 0, 0.04)); k.matte.push(box(w - 0.3, 0.1, d - 0.3, 0x86d3ea, 0, 0.66, 0), egg(1.6, 0.1, 0.7, 0xf6dfa0, 1.6, 0.68, 0), egg(1.5, 0.1, 0.6, 0xf6dfa0, -1.7, 0.68, 0.1));
     k.glass.push(part(new THREE.BoxGeometry(w - 0.2, 1.4, d - 0.2), 0xffffff, 0, 1.35, 0)); for (const x of [-X + 0.1, X - 0.1]) for (const z of [-Z + 0.1, Z - 0.1]) k.gloss.push(soft(0.13, 1.5, 0.13, 0x2c4a78, x, 1.35, z, 0.03));
@@ -267,23 +292,24 @@ export function careKit(id: string): Kit {
   const table = (top: number, leg: number) => { k.gloss.push(soft(2, 0.12, 1.15, top, 0, TABLE_Y - 0.06, 0, 0.05), rod([0, 0.1, 0], [0, TABLE_Y - 0.1, 0], 0.13, leg), soft(1.3, 0.1, 0.9, leg, 0, 0.05, 0, 0.04)); };
   const { w, d } = SLOT[id], shelf = () => k.matte.push(soft(0.6, 0.75, 1, 0xfff0f5, w / 2 - 0.3, 0.38, 0, 0.06)); // desserte aux flacons
   shelf();
-  if (id === "bain") k.gloss.push(soft(2.1, 0.62, 1.3, W, 0, 0.45, 0, 0.25), soft(1.8, 0.1, 1, 0x7fd8f5, 0, 0.74, 0, 0.05), ...[-0.8, 0.8].flatMap((x) => [-0.45, 0.45].map((z) => ball(0.12, 0xf2b417, x, 0.1, z, 8))), rod([-1.15, 0.5, 0], [-1.15, 1.45, 0], 0.045, 0xb8c4cf), rod([-1.15, 1.45, 0], [-0.75, 1.5, 0], 0.045, 0xb8c4cf), tube(0.16, 0.07, 0.12, 0xb8c4cf, -0.7, 1.42, 0));
+  if (id === "bain") k.water = [soft(1.8, 0.1, 1, 0x7fd8f5, 0, 0.74, 0, 0.05)], k.gloss.push(soft(2.1, 0.62, 1.3, W, 0, 0.45, 0, 0.25), ...[-0.8, 0.8].flatMap((x) => [-0.45, 0.45].map((z) => ball(0.12, 0xf2b417, x, 0.1, z, 8))), rod([-1.15, 0.5, 0], [-1.15, 1.45, 0], 0.045, 0xb8c4cf), rod([-1.15, 1.45, 0], [-0.75, 1.5, 0], 0.045, 0xb8c4cf), tube(0.16, 0.07, 0.12, 0xb8c4cf, -0.7, 1.42, 0));
   else if (id === "brossage") { table(0xffb3c9, 0x9aa7b5); k.gloss.push(soft(0.4, 0.07, 0.16, 0x8e5bd0, -0.75, TABLE_Y + 0.04, 0.4, 0.03), rod([-0.55, TABLE_Y + 0.05, 0.4], [-0.25, TABLE_Y + 0.05, 0.4], 0.035, 0x8e5bd0)); }
   else if (id === "coupe") { table(0xbfe8dc, 0x9aa7b5); k.gloss.push(rod([-0.9, 0.8, -0.45], [-0.9, 1.75, -0.45], 0.04, 0x9aa7b5), rod([-0.9, 1.75, -0.45], [-0.1, 1.75, -0.45], 0.04, 0x9aa7b5), ...[-1, 1].flatMap((s) => [part(new THREE.TorusGeometry(0.08, 0.025, 6, 12), 0xe53935, -0.75 + s * 0.09, TABLE_Y + 0.03, 0.48, HALF), rod([-0.75 + s * 0.05, TABLE_Y + 0.04, 0.4], [-0.75 - s * 0.06, TABLE_Y + 0.04, 0.12], 0.02, 0xc7d0da)])); }
   else if (id === "spa") { // grand bassin : trois places, jets, transats à canards et marches
-    k.gloss.push(soft(7.5, 0.7, d, 0xb18bea, -0.35, 0.35, 0, 0.3), soft(7.6, 0.1, d + 0.1, 0xf2e9ff, -0.35, 0.7, 0, 0.05), soft(6.9, 0.08, d - 0.7, 0x74dcf4, -0.35, 0.74, 0, 0.04), ...[-1, 0, 1].map((i) => part(new THREE.TorusGeometry(0.72, 0.09, 6, 20), 0xffffff, i * 2.6, 0.78, 0, HALF)), ...[-1.3, 1.3].flatMap((x) => [rod([x, 0.75, -1.35], [x, 1.5, -1.35], 0.07, 0xd6dde4), rod([x, 1.5, -1.35], [x, 1.42, -0.95], 0.07, 0xd6dde4), tube(0.05, 0.1, 0.62, 0xbdf0fb, x, 1.08, -0.9, 0, 0, 9)]));
+    k.water = [soft(6.9, 0.08, d - 0.7, 0x74dcf4, -0.35, 0.74, 0, 0.04)]; k.gloss.push(soft(7.5, 0.7, d, 0xb18bea, -0.35, 0.35, 0, 0.3), soft(7.6, 0.1, d + 0.1, 0xf2e9ff, -0.35, 0.7, 0, 0.05), ...[-1, 0, 1].map((i) => part(new THREE.TorusGeometry(0.72, 0.09, 6, 20), 0xffffff, i * 2.6, 0.78, 0, HALF)), ...[-1.3, 1.3].flatMap((x) => [rod([x, 0.75, -1.35], [x, 1.5, -1.35], 0.07, 0xd6dde4), rod([x, 1.5, -1.35], [x, 1.42, -0.95], 0.07, 0xd6dde4), tube(0.05, 0.1, 0.62, 0xbdf0fb, x, 1.08, -0.9, 0, 0, 9)]));
     k.matte.push(...[0, 1].map((i) => soft(1.6, 0.24 * (2 - i), 0.32, 0xf2e9ff, -0.2, 0.12 * (2 - i), d / 2 + 0.12 + i * 0.26, 0.04)), ...[[-3.2, 0.9], [1.3, 1], [-1.3, 0.95]].flatMap(([x, z]) => [egg(0.17, 0.12, 0.21, 0xffd93b, x, 0.86, z), ball(0.11, 0xffd93b, x, 1.02, z + 0.12, 8), cone(0.05, 0.1, 0xff8a2a, x, 1, z + 0.24, HALF)]));
   }
   else if (id === "sechage") { table(0xffd9b0, 0x9aa7b5); k.gloss.push(rod([-1.15, 0, -0.35], [-1.15, 1.75, -0.35], 0.06, 0x9aa7b5), rod([-1.15, 1.75, -0.35], [-0.6, 1.8, -0.15], 0.05, 0x9aa7b5), tube(0.15, 0.24, 0.42, 0xff7043, -0.42, 1.68, -0.08, 0, 0.7, 14), tube(0.25, 0.25, 0.05, 0xfff3d6, -0.27, 1.52, -0.08, 0, 0.7, 14), soft(0.5, 0.18, 0.4, 0x9ad7ee, -0.7, TABLE_Y + 0.09, 0.35, 0.06), soft(0.46, 0.14, 0.36, 0xffffff, -0.7, TABLE_Y + 0.24, 0.35, 0.06)); }
   else if (id === "massage") { table(0xc7ead8, 0xb98a5a); k.matte.push(soft(1.9, 0.12, 1, 0xffffff, 0, TABLE_Y, 0, 0.05), soft(0.4, 0.14, 0.8, 0x8fd0b4, -0.78, TABLE_Y + 0.1, 0, 0.06), ...[0, 1, 2].map((i) => egg(0.13 - i * 0.03, 0.05, 0.11 - i * 0.02, 0x6f7a86, 0.7, TABLE_Y + 0.1 + i * 0.08, 0.35))); k.gloss.push(tube(0.07, 0.08, 0.16, 0xfff3d6, -1.25, 0.96, -0.45, 0, 0, 10), ball(0.045, 0xffa726, -1.25, 1.09, -0.45, 6), rod([-1.25, 0, -0.45], [-1.25, 0.88, -0.45], 0.05, 0xb98a5a)); }
   else if (id === "podium") { // estrade, tapis rouge, ampoules et arche étoilée
-    k.matte.push(soft(4.7, 0.42, d, 0xfff3e2, -0.35, 0.21, 0, 0.08), soft(4.3, 0.06, 1.5, 0xd8344a, -0.35, 0.44, 0, 0.02), soft(4.5, 1.1, 0.14, 0x7e57c2, -0.35, 0.95, -d / 2 + 0.12, 0.05)); k.gloss.push(...Array.from({ length: 11 }, (_, i) => ball(0.085, i % 2 ? 0xffe27a : 0xffffff, -2.6 + i * 0.45, 0.4, d / 2 + 0.02, 8)), ...Array.from({ length: 11 }, (_, i) => ball(0.07, i % 2 ? 0xffe27a : 0xff9fd0, -2.5 + i * 0.43, 1.52, -d / 2 + 0.14, 7)), ...[-1.9, -0.35, 1.2].map((x) => part(new THREE.CylinderGeometry(0.24, 0.24, 0.05, 5), 0xffd23b, x, 1, -d / 2 + 0.22, HALF)), ...[-2.55, 1.85].flatMap((x) => [tube(0.05, 0.07, 0.8, 0xffd23b, x, 0.82, 1.1, 0, 0, 9), ball(0.1, 0xffd23b, x, 1.26, 1.1, 8)]), rod([-2.55, 1.15, 1.1], [-1.6, 0.95, 1.15], 0.035, 0xd8344a));
+    k.matte.push(soft(4.7, 0.42, d, 0xfff3e2, -0.35, 0.21, 0, 0.08), soft(4.3, 0.06, 1.5, 0xd8344a, -0.35, 0.44, 0, 0.02), soft(4.5, 1.1, 0.14, 0x7e57c2, -0.35, 0.95, -d / 2 + 0.12, 0.05)); k.glow = [...Array.from({ length: 11 }, (_, i) => ball(0.085, i % 2 ? 0xffe27a : 0xffffff, -2.6 + i * 0.45, 0.4, d / 2 + 0.02, 8)), ...Array.from({ length: 11 }, (_, i) => ball(0.07, i % 2 ? 0xffe27a : 0xff9fd0, -2.5 + i * 0.43, 1.52, -d / 2 + 0.14, 7))]; k.gloss.push(...[-1.9, -0.35, 1.2].map((x) => part(new THREE.CylinderGeometry(0.24, 0.24, 0.05, 5), 0xffd23b, x, 1, -d / 2 + 0.22, HALF)), ...[-2.55, 1.85].flatMap((x) => [tube(0.05, 0.07, 0.8, 0xffd23b, x, 0.82, 1.1, 0, 0, 9), ball(0.1, 0xffd23b, x, 1.26, 1.1, 8)]), rod([-2.55, 1.15, 1.1], [-1.6, 0.95, 1.15], 0.035, 0xd8344a));
   }
   else if (id === "griffes") { table(0xffe08a, 0x8a6fc0); k.gloss.push(soft(0.7, 0.16, 0.4, 0xff7aa8, -0.5, TABLE_Y + 0.06, 0.32, 0.07), ...[0xff5a5f, 0x42a5f5, 0xffca28].map((c, i) => tube(0.05, 0.06, 0.16, c, 0.5 + i * 0.15, TABLE_Y + 0.08, 0.42, 0, 0, 8))); }
   else if (id === "noeud") { table(0xd8c2ff, 0xe08fb4); k.gloss.push(...[-1, 1].map((s) => cone(0.16, 0.3, 0xff4f8b, -0.75 + s * 0.16, TABLE_Y + 0.14, 0.38, 0, s * HALF, 12)), ball(0.09, 0xff86b0, -0.75, TABLE_Y + 0.14, 0.38, 8), tube(0.07, 0.09, 0.22, 0xffd56b, 0.6, TABLE_Y + 0.11, 0.4, 0, 0, 10), ball(0.05, 0xff86b0, 0.6, TABLE_Y + 0.26, 0.4, 7)); }
   else { // studio photo : grand fond de couleur, accessoires, parapluies et appareil sur pied
     k.matte.push(soft(5.2, 0.14, d, 0xffe3ee, -0.4, 0.07, 0, 0.05), soft(3.6, 1.55, 0.12, 0x7fc8f0, 0, 0.85, -d / 2 + 0.15, 0.04), soft(3.5, 0.1, 2.2, 0x9ad7f5, 0, 0.17, -0.45, 0.04), ...[[-1.1, 1.15, 0.4], [-0.7, 1.25, 0.3], [0.9, 1, 0.42], [1.3, 1.08, 0.28]].map(([x, y, r]) => egg(r, r * 0.62, 0.06, 0xffffff, x, y, -d / 2 + 0.24)), tube(0.75, 0.8, 0.12, 0xfff3d6, 0, 0.26, 0, 0, 0, 22), egg(0.3, 0.3, 0.3, 0xff7aa8, -1.4, 0.48, -0.5), egg(0.22, 0.22, 0.22, 0xffd23b, -1.05, 0.42, -0.2), soft(0.5, 0.42, 0.5, 0x8f7ae0, 1.35, 0.42, -0.5, 0.05), box(0.12, 0.43, 0.51, 0xffd23b, 1.35, 0.42, -0.5));
-    k.gloss.push(...[-1, 1].flatMap((s) => [rod([s * 2.2 - 0.1, 0.1, 0.1], [s * 2.2 - 0.1, 1.75, 0.1], 0.04, 0x37415c), part(new THREE.CylinderGeometry(0.12, 0.42, 0.34, 14), 0xfff6c8, s * 2 - 0.1, 1.75, 0.05, 0.4, 0, s * 1.1)]), ...[-0.22, 0.02, 0.26].map((x) => rod([1.5, 1, 1.15], [1.38 + x, 0.14, 1.15 + (x > 0.2 ? -0.25 : 0.22)], 0.03, 0x37415c)), soft(0.42, 0.3, 0.26, 0x2b2f3a, 1.5, 1.14, 1.15, 0.05), tube(0.1, 0.12, 0.2, 0x55607a, 1.45, 1.14, 0.95, HALF, 0, 12), ball(0.035, 0xff5252, 1.62, 1.31, 1.2, 6));
+    k.cloth = [-1, 1].map((s) => part(new THREE.CylinderGeometry(0.12, 0.42, 0.34, 14), 0xfff6c8, s * 2 - 0.1, 1.75, 0.05, 0.4, 0, s * 1.1));
+    k.gloss.push(...[-1, 1].flatMap((s) => [rod([s * 2.2 - 0.1, 0.1, 0.1], [s * 2.2 - 0.1, 1.75, 0.1], 0.04, 0x37415c)]), ...[-0.22, 0.02, 0.26].map((x) => rod([1.5, 1, 1.15], [1.38 + x, 0.14, 1.15 + (x > 0.2 ? -0.25 : 0.22)], 0.03, 0x37415c)), soft(0.42, 0.3, 0.26, 0x2b2f3a, 1.5, 1.14, 1.15, 0.05), tube(0.1, 0.12, 0.2, 0x55607a, 1.45, 1.14, 0.95, HALF, 0, 12), ball(0.035, 0xff5252, 1.62, 1.31, 1.2, 6));
   }
   return k;
 }
@@ -314,7 +340,7 @@ export function railKit(x0: number, z0: number, x1: number, z1: number): Kit {
 export const depotKit = (feed: Item): Kit => ({ glass: [], gloss: [], matte: [soft(1.7, 0.12, 2.1, WOOD2, 0, 0.12, 0, 0.03), soft(1.7, 0.1, 2.1, WOOD, 0, 0.95, 0, 0.03), ...[-0.78, 0.78].flatMap((x) => [-0.98, 0.98].map((z) => soft(0.12, 1.8, 0.12, WOOD2, x, 0.9, z, 0.03))), ...[0, 1, 2, 3, 4, 5].flatMap((i) => THING[feed]().map((g) => g.translate(-0.35 + (i % 2) * 0.7, i < 4 ? 0.18 : 1, -0.6 + (i >> 1) * 0.62 - (i > 3 ? 0.6 : 0)))), ...THING[feed]().map((g) => g.translate(0.3, 1, 0.5))] });
 export const cashKit = (): Kit => ({ glass: [], matte: [soft(2.6, 0.85, 1.05, 0x35b5a5, 0, 0.42, 0, 0.08), ...[0, 1, 2, 3, 4].map((i) => soft(0.3, 0.6, 0.03, 0xffffff, -1.04 + i * 0.52, 0.42, -0.53, 0.01))], gloss: [soft(2.7, 0.1, 1.15, 0xfff3d6, 0, 0.9, 0, 0.04), soft(0.6, 0.26, 0.45, 0x37415c, 0.6, 1.08, 0.05, 0.05), soft(0.5, 0.34, 0.07, 0x263043, 0.6, 1.36, -0.08, 0.03, -0.3), soft(0.42, 0.26, 0.02, 0x7fe3ff, 0.6, 1.36, -0.03, 0.01, -0.3), tube(0.16, 0.2, 0.08, 0xffd23b, -0.6, 0.98, -0.2, 0, 0, 14), egg(0.13, 0.1, 0.13, 0xffd23b, -0.6, 1.04, -0.2)] });
 export const plantKit = (): Kit => ({ glass: [], gloss: [tube(0.34, 0.25, 0.5, 0xe57f4f, 0, 0.25, 0, 0, 0, 14)], matte: [...Array.from({ length: 7 }, (_, i) => egg(0.1, 0.42, 0.05, i % 2 ? 0x43a047 : 0x66bb6a, Math.cos(i * 0.9) * 0.22, 0.85, Math.sin(i * 0.9) * 0.22, Math.sin(i * 0.9) * 0.5, -Math.cos(i * 0.9) * 0.5)), egg(0.1, 0.5, 0.06, 0x81c784, 0, 0.95, 0)] });
-export const fountainKit = (): Kit => ({ glass: [], matte: [tube(1, 1.05, 0.4, 0xcfd6df, 0, 0.2, 0, 0, 0, 20), tube(0.16, 0.24, 1, 0xdfe5ec, 0, 0.7, 0, 0, 0, 12), tube(0.5, 0.2, 0.2, 0xcfd6df, 0, 1.2, 0, 0, 0, 16)], gloss: [tube(0.88, 0.88, 0.05, 0x4fc3f7, 0, 0.4, 0, 0, 0, 20), tube(0.42, 0.42, 0.05, 0x81d4fa, 0, 1.3, 0, 0, 0, 16), egg(0.13, 0.17, 0.13, 0xe1f5fe, 0, 1.42, 0)] });
+export const fountainKit = (): Kit => ({ glass: [], matte: [tube(1, 1.05, 0.4, 0xcfd6df, 0, 0.2, 0, 0, 0, 20), tube(0.16, 0.24, 1, 0xdfe5ec, 0, 0.7, 0, 0, 0, 12), tube(0.5, 0.2, 0.2, 0xcfd6df, 0, 1.2, 0, 0, 0, 16)], gloss: [], water: [tube(0.88, 0.88, 0.05, 0x4fc3f7, 0, 0.4, 0, 0, 0, 20), tube(0.42, 0.42, 0.05, 0x81d4fa, 0, 1.3, 0, 0, 0, 16), egg(0.13, 0.17, 0.13, 0xe1f5fe, 0, 1.42, 0)] });
 /** Arbre : `kind` 0 rond, 1 en fleurs, 2 élancé. */
 export function treeKit(kind = 0): Kit {
   const G = kind === 1 ? [0xe889ad, 0xf4a9c4, 0xffcfe0] : kind === 2 ? [0x3f8f4a, 0x55a758, 0x7cc46c] : [0x4f9f43, 0x67b855, 0x8fd46f], k: Kit = { glass: [], gloss: [], matte: [tube(0.13, 0.22, 1.5, 0x8f5f3a, 0, 0.75, 0, 0, 0, 12), rod([0, 1.1, 0], [0.42, 1.7, 0.1], 0.07, 0x8f5f3a), rod([0, 1.2, 0], [-0.36, 1.75, -0.1], 0.06, 0x8f5f3a)] };
@@ -326,7 +352,7 @@ export function treeKit(kind = 0): Kit {
 export const bowlKit = (): Kit => ({ glass: [], matte: [], gloss: [tube(0.3, 0.38, 0.18, 0xe53935, 0, 0.09, 0, 0, 0, 16)] });
 export function kitMesh(k: Kit, mats: Mats) {
   const g = new THREE.Group();
-  for (const m of ["matte", "gloss", "glass"] as const) if (k[m].length) { const q = mergeGeometries(k[m].map((p) => (p.index ? p.toNonIndexed() : p)))!, x = new THREE.Mesh(m === "glass" ? q : settle(q), mats[m]); x.castShadow = m !== "glass"; x.receiveShadow = m !== "glass"; g.add(x); }
+  for (const m of ["matte", "gloss", "cloth", "water", "glow", "glass"] as const) if (k[m]?.length) { const q = mergeGeometries(k[m]!.map((p) => (p.index ? p.toNonIndexed() : p)))!, x = new THREE.Mesh(m === "glass" || m === "glow" ? q : weld(settle(q)), mats[m]); x.castShadow = m !== "glass" && m !== "water"; x.receiveShadow = m !== "glass" && m !== "glow"; g.add(x); }
   return g;
 }
 

@@ -4,7 +4,8 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { ball, box, part, texture, tube, type Part } from "@/components/kart/models";
 import { rod, soft } from "@/components/kart/vehicles";
 import { SITES, STREET } from "@/lib/animalerie/world";
-import { egg, kitMesh, treeKit, type Kit, type Mats } from "./models";
+import { note } from "./light";
+import { egg, kitMesh, treeKit, weld, type Kit, type Mats } from "./models";
 
 type Ctx = CanvasRenderingContext2D;
 const hex = (c: number) => "#" + new THREE.Color(c).getHexString();
@@ -53,7 +54,7 @@ export function ground(o: THREE.Object3D, y = 0.008) {
 export function fuse(o: THREE.Object3D, cell = 1e4, cast = true): THREE.Group {
   const out = new THREE.Group(), sets = new Map<string, { m: THREE.Mesh; list: THREE.BufferGeometry[] }>(), at = new THREE.Vector3(); o.updateMatrixWorld(true);
   o.traverse((x) => { const m = x as THREE.Mesh; if (!m.isMesh) return; at.setFromMatrixPosition(m.matrixWorld); const k = [(m.material as THREE.Material).uuid, m.castShadow, Math.floor(at.x / cell), Math.floor(at.z / cell)].join(), g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone(); g.applyMatrix4(m.matrixWorld); if (!sets.has(k)) sets.set(k, { m, list: [] }); sets.get(k)!.list.push(g); m.geometry.dispose(); });
-  for (const { m, list } of sets.values()) { const x = new THREE.Mesh(mergeGeometries(list)!, m.material); x.castShadow = cast && m.castShadow; x.receiveShadow = m.receiveShadow; x.renderOrder = m.renderOrder; out.add(x); for (const g of list) g.dispose(); }
+  for (const { m, list } of sets.values()) { const x = new THREE.Mesh(weld(mergeGeometries(list)!), m.material); x.userData.own = m.userData.own; x.castShadow = cast && m.castShadow; x.receiveShadow = m.receiveShadow; x.renderOrder = m.renderOrder; out.add(x); for (const g of list) g.dispose(); }
   return out;
 }
 
@@ -72,7 +73,7 @@ export function planterKit(w: number, c: number): Kit {
 export const topiaryKit = (c: number): Kit => ({ glass: [], gloss: [tube(0.32, 0.24, 0.46, c, 0, 0.23, 0, 0, 0, 16), tube(0.36, 0.36, 0.09, 0xfff7ea, 0, 0.46, 0, 0, 0, 16)], matte: [rod([0, 0.4, 0], [0, 1, 0], 0.05, 0x8a5a34), egg(0.36, 0.34, 0.36, 0x4f9f43, 0, 0.72, 0), egg(0.27, 0.26, 0.27, 0x67b855, 0, 1.2, 0), ball(0.06, 0xffffff, 0.2, 0.86, 0.25, 6), ball(0.06, 0xff8fb3, -0.16, 1.28, 0.2, 6), ball(0.06, 0xff8fb3, -0.24, 0.7, 0.26, 6)] });
 
 /* --- la ville --- */
-const lampKit = (): Kit => ({ glass: [], matte: [], gloss: [tube(0.17, 0.22, 0.24, 0x2f4858, 0, 0.12, 0, 0, 0, 12), tube(0.05, 0.07, 2.7, 0x2f4858, 0, 1.45, 0, 0, 0, 10), tube(0.2, 0.13, 0.36, 0xfff0b0, 0, 2.96, 0, 0, 0, 8), tube(0.05, 0.27, 0.18, 0x2f4858, 0, 3.22, 0, 0, 0, 8), ball(0.06, 0xffd23b, 0, 3.34, 0, 8), tube(0.17, 0.12, 0.06, 0x2f4858, 0, 2.76, 0, 0, 0, 8)] });
+const lampKit = (): Kit => ({ glass: [], matte: [], glow: [tube(0.2, 0.13, 0.36, 0xfff0b0, 0, 2.96, 0, 0, 0, 8)], gloss: [tube(0.17, 0.22, 0.24, 0x2f4858, 0, 0.12, 0, 0, 0, 12), tube(0.05, 0.07, 2.7, 0x2f4858, 0, 1.45, 0, 0, 0, 10), tube(0.05, 0.27, 0.18, 0x2f4858, 0, 3.22, 0, 0, 0, 8), ball(0.06, 0xffd23b, 0, 3.34, 0, 8), tube(0.17, 0.12, 0.06, 0x2f4858, 0, 2.76, 0, 0, 0, 8)] });
 const benchKit = (): Kit => ({ glass: [], gloss: [...[-0.7, 0.7].flatMap((x) => [rod([x, 0, 0.18], [x, 0.44, 0.14], 0.04, 0x2f4858), rod([x, 0, -0.2], [x, 0.9, -0.28], 0.04, 0x2f4858)])], matte: [...[-0.12, 0.06, 0.24].map((z) => soft(1.8, 0.07, 0.15, 0xd6985a, 0, 0.47, z, 0.03)), ...[0.66, 0.86].map((y) => soft(1.8, 0.15, 0.07, 0xd6985a, 0, y, -0.25, 0.03))] });
 const binKit = (): Kit => ({ glass: [], matte: [], gloss: [tube(0.25, 0.21, 0.66, 0x3d9a6b, 0, 0.35, 0, 0, 0, 14), tube(0.28, 0.28, 0.08, 0x2f7a55, 0, 0.7, 0, 0, 0, 14), egg(0.25, 0.1, 0.25, 0x2f7a55, 0, 0.74, 0)] });
 const hydrantKit = (): Kit => ({ glass: [], matte: [], gloss: [tube(0.2, 0.23, 0.1, 0xc62828, 0, 0.05, 0, 0, 0, 12), tube(0.14, 0.15, 0.5, 0xe53935, 0, 0.32, 0, 0, 0, 12), egg(0.17, 0.12, 0.17, 0xe53935, 0, 0.6, 0), ball(0.05, 0xffd23b, 0, 0.73, 0, 7), tube(0.07, 0.07, 0.42, 0xffd23b, 0, 0.4, 0, 0, Math.PI / 2, 10)] });
@@ -95,9 +96,9 @@ const lawnAt = (x: number, z: number) => { // l'herbe libre : ni lieu, ni trotto
 /** La rue, l'autre route en T, les maisons, les arbres et les fleurs. */
 export function town(mats: Mats, flat: (w: number, d: number, x: number, z: number, y: number, m: THREE.Material) => THREE.Mesh) {
   const o = new THREE.Group(), still = new THREE.Group(), homes = new THREE.Group(), rep = (t: THREE.Texture, x: number, y: number) => { const c = t.clone(); c.repeat.set(x, y); c.needsUpdate = true; return c; };
-  const turf = grass(), stone = pavers(), road = asphalt(), white = lambert(null, 0xf6f3ea);
-  const walk = (w: number, d: number, x: number, z: number, y: number) => o.add(flat(w, d, x, z, y, lambert(rep(stone, w / 5.2, d / 5.2)))), tar = (w: number, d: number, x: number, z: number, y: number) => o.add(flat(w, d, x, z, y, lambert(rep(road, w / 4, d / 4))));
-  o.add(flat(260, 200, 30, 18, -0.06, lambert(rep(turf, 34, 26)))); walk(66, 9.4, -2, 13.7, -0.02); tar(66, 8.2, -2, 22.4, -0.03); walk(66, 4.6, -2, 28.8, -0.02);
+  const turf = grass(), stone = pavers(), road = asphalt(), white = note(lambert(null, 0xf6f3ea), { under: 2 });
+  const walk = (w: number, d: number, x: number, z: number, y: number) => o.add(flat(w, d, x, z, y, note(lambert(rep(stone, w / 5.2, d / 5.2)), { relief: [7, 0.72, 0.95], key: "paves", soil: true, under: 4 }))), tar = (w: number, d: number, x: number, z: number, y: number) => o.add(flat(w, d, x, z, y, note(lambert(rep(road, w / 4, d / 4)), { relief: [5, 0.62, 0.92], key: "bitume", soil: true, under: 4 })));
+  o.add(flat(260, 200, 30, 18, -0.06, note(lambert(rep(turf, 34, 26)), { relief: [6, 0.7, 0.95], key: "herbe", soil: true, under: 5 }))); walk(66, 9.4, -2, 13.7, -0.02); tar(66, 8.2, -2, 22.4, -0.03); walk(66, 4.6, -2, 28.8, -0.02);
   tar(8, 150, 35, 18, -0.028); walk(4, 150, 41, 18, -0.02); walk(2.2, 48.6, 29.9, -15.3, -0.021); walk(2.2, 62, 29.9, 57.4, -0.021);
   for (let i = 0; i < 11; i++) if (Math.abs(-34 + i * 6 - STREET.crossing) > 3.4) o.add(flat(2.6, 0.2, -34 + i * 6, 22.4, -0.01, white));
   for (let i = 0; i < 24; i++) if (Math.abs(-53 + i * 6 - STREET.gate) > 3.4) o.add(flat(0.2, 2.6, 35, -53 + i * 6, -0.01, white));
@@ -142,6 +143,6 @@ export function gardenFloor(x0: number, n: number, w: number, d: number, paths: 
   c.save(); c.beginPath(); for (const [x, z, pw, pd] of paths) c.roundRect((x - pw / 2 - x0) * k, (z - pd / 2 - n) * k, pw * k, pd * k, 0.7 * k); c.clip(); for (let i = 0; i < w * d * 9; i++) { c.fillStyle = ["#d9b87c", "#f7e6bf", "#c7a267"][i % 3]; c.beginPath(); c.ellipse(q() * cv.width, q() * cv.height, 1.5 + q() * 2.5, 1.2 + q() * 1.6, q() * 3, 0, 7); c.fill(); } c.restore();
   const free = (x: number, z: number) => !paths.some(([a, b, pw, pd]) => Math.abs(x - a) < pw / 2 + 0.3 && Math.abs(z - b) < pd / 2 + 0.3);
   for (let i = 0; i < w * d * 0.3; i++) { const x = x0 + q() * w, z = n + q() * d; if (!free(x, z)) continue; const px = (x - x0) * k, pz = (z - n) * k; c.fillStyle = ["#ffffff", "#ffe066", "#ffa9c8"][i % 3]; for (let j = 0; j < 5; j++) { c.beginPath(); c.arc(px + Math.cos(j * 1.257) * 3.4, pz + Math.sin(j * 1.257) * 3, 2.3, 0, 7); c.fill(); } c.fillStyle = "#f2a52b"; c.beginPath(); c.arc(px, pz, 1.8, 0, 7); c.fill(); }
-  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return lambert(t);
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return note(lambert(t), { under: 3 });
 }
 

@@ -76,6 +76,14 @@ function bake(size: number, h: Field, deep: number, color: (i: number) => number
 const rgb = (hex: string) => [1, 3, 5].map((k) => parseInt(hex.slice(k, k + 2), 16)), blend = (a: number[], b: number[], t: number) => a.map((v, i) => v + (b[i] - v) * t);
 const step = (a: number, b: number, v: number) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 
+/** Relief, creux ombrés et rugosité tirés d'un dessin : ce qui est plus sombre que son entourage (joints, veines) est en creux. `rough` : rugosité des bosses, puis des creux. */
+export function emboss(map: THREE.Texture, size: number, deep: number, rough: [number, number]) {
+  const cv = document.createElement("canvas"), c = cv.getContext("2d", { willReadFrequently: true })!; cv.width = cv.height = size; c.drawImage(map.image as HTMLCanvasElement, 0, 0, size, size);
+  const px = c.getImageData(0, 0, size, size).data, lum = Float32Array.from({ length: size * size }, (_, i) => { const j = ((size - 1 - Math.floor(i / size)) * size + (i % size)) * 4; return (px[j] * 0.3 + px[j + 1] * 0.6 + px[j + 2] * 0.1) / 255; }); // l'image est lue de bas en haut
+  const wide = soften(lum, size, Math.round(size / 28)), fine = fbm(size, 24, 24, 3, 41), h = lum.map((v, i) => 0.6 + Math.max(-0.3, Math.min(0.12, v - wide[i])) + (fine[i] - 0.5) * 0.05);
+  const { normalMap, orm } = bake(size, h, deep, () => [0, 0, 0], (i) => rough[0] + (rough[1] - rough[0]) * step(0.58, 0.42, h[i]) + (fine[i] - 0.5) * 0.16); return { normalMap, orm };
+}
+
 /** Herbe ou neige, autour de la piste. */
 export function meadow(size: number, theme: Theme, pal: string[]): Surface {
   const p = pal.map(rgb), wide = fbm(size, 3, 3, 4, 11);
@@ -119,7 +127,7 @@ const PLACE = `#include <project_vertex>
     kPlace = instanceMatrix * kPlace;
   #endif
   vPlace = (modelMatrix * kPlace).xyz;`;
-function patch(mat: THREE.MeshStandardMaterial, u: Shared, key: string, head: string, surface: string, light = "") {
+export function patch(mat: THREE.MeshStandardMaterial, u: Shared, key: string, head: string, surface: string, light = "") {
   mat.customProgramCacheKey = () => "kart-" + key;
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u);

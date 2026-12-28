@@ -9,8 +9,9 @@ export type Puff = Partial<Pick<Bit, "vx" | "vy" | "vz" | "life" | "size" | "gro
 
 export function createParticles(uGrain: { value: THREE.Texture | null }, sun: THREE.Vector3, max: number) {
   const bits: Bit[] = Array.from({ length: max }, () => ({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, life: 0, full: 1, size: 1, grow: 0, pull: 0, floor: -99, kind: 0, turn: 0, r: 1, g: 1, b: 1, a: 1 }));
-  const geo = new THREE.BufferGeometry(), place = new THREE.BufferAttribute(new Float32Array(max * 3), 3), tint = new THREE.BufferAttribute(new Float32Array(max * 4), 4), info = new THREE.BufferAttribute(new Float32Array(max * 3), 3);
-  geo.setAttribute("position", place); geo.setAttribute("aTint", tint); geo.setAttribute("aInfo", info); for (const a of [place, tint, info]) a.setUsage(THREE.DynamicDrawUsage);
+  // trois listes à tour de rôle : on n'écrit jamais dans celle que la carte graphique est en train de lire (sinon elle attend)
+  const geo = new THREE.BufferGeometry(), rings = [0, 1, 2].map(() => [3, 4, 3].map((k) => new THREE.BufferAttribute(new Float32Array(max * k), k).setUsage(THREE.DynamicDrawUsage)));
+  const use = (r: THREE.BufferAttribute[]) => ["position", "aTint", "aInfo"].forEach((name, i) => geo.setAttribute(name, r[i])); let turn = 0; use(rings[0]);
   const u = { uGrain, uScale: { value: 500 }, uSun: { value: sun.clone() }, uFog: { value: new THREE.Color() }, uNear: { value: 90 } };
   const mat = new THREE.ShaderMaterial({
     uniforms: u, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
@@ -44,6 +45,7 @@ export function createParticles(uGrain: { value: THREE.Texture | null }, sun: TH
     },
     update(dt: number, height: number, fov: number) {
       u.uScale.value = height / (2 * Math.tan((fov * Math.PI) / 360));
+      turn = (turn + 1) % 3; const [place, tint, info] = rings[turn]; use(rings[turn]);
       const P = place.array as Float32Array, T = tint.array as Float32Array, I = info.array as Float32Array;
       bits.forEach((b, i) => {
         if (b.life <= 0) { I[i * 3] = 0; P[i * 3 + 1] = -99; return; }

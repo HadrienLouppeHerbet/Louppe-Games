@@ -20,25 +20,28 @@ export const LEVELS: Level[] = [
 ];
 /** Plan qui reflète : un point, sa pente (vers le haut), son rayon. */
 export type Pool = { at: THREE.Vector3; up: THREE.Vector3; r: number };
+/** Réglages d'une vue de dessus : `top` : hauteur de l'air éclairé au-dessus du sol (0 : depuis l'œil) ; `fall` : l'air s'éclaircit en montant ; `deep` : épaisseur d'air qui compte ; `mid`, `half` : boîte de ce qui reste net */
+export type Scope = { top: number; fall: number; deep: number; mid: [number, number, number]; half: [number, number, number] };
+const RACE: Scope = { top: 0, fall: 0.035, deep: 85, mid: [0, 2.2, 0.4], half: [2, 2.05, 3.6] };
 const KARTS = 6;
 const VERT = "varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 1.0, 1.0); }";
 const quadMat = (uniforms: Record<string, THREE.IUniform>, fragmentShader: string, defines = {}) => new THREE.ShaderMaterial({ uniforms, defines, vertexShader: VERT, fragmentShader: "varying vec2 vUv;\n" + fragmentShader, depthTest: false, depthWrite: false, toneMapped: false, blending: THREE.NoBlending });
 
-export function createPost(gl: THREE.WebGLRenderer, sun: THREE.DirectionalLight, look: Shared, grade: Grade, glow: THREE.Color) {
+export function createPost(gl: THREE.WebGLRenderer, sun: THREE.DirectionalLight, look: Shared, grade: Grade, glow: THREE.Color, scope = RACE) {
   const soft = { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter } as const, flat = { ...soft, type: THREE.UnsignedByteType } as const;
-  let main: THREE.WebGLRenderTarget | null = null, level = LEVELS[1], W = 1, H = 1;
+  let main: THREE.WebGLRenderTarget | null = null, level = LEVELS[1], W = 1, H = 1, fresh = false;
   const half = [0, 1].map(() => new THREE.WebGLRenderTarget(1, 1, flat)), small = [0, 1].map(() => new THREE.WebGLRenderTarget(1, 1, soft)), seen = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 0 });
   const quad = new FullScreenQuad(), uDepth = { value: null as THREE.Texture | null }, uInv = { value: new THREE.Matrix4() }, uPix = { value: new THREE.Vector2() };
   const uKart = { value: Array.from({ length: KARTS }, () => new THREE.Matrix4()) }, uWorld = { value: new THREE.Matrix4() };
 
   // 1. à demi-taille : recoins sombres (rouge), brume éclairée (vert), engins à ne pas flouter (bleu)
-  const scan = quadMat({ uDepth, uInv, uPix, uWorld, uKart, uProj: { value: new THREE.Matrix4() }, uShadow: { value: new THREE.Matrix4() }, uMap: { value: null }, uSun: { value: new THREE.Vector3() }, uEye: { value: new THREE.Vector3() }, uMist: { value: 1 } }, `
-    uniform highp sampler2D uDepth; uniform highp sampler2DShadow uMap; uniform mat4 uInv, uWorld, uProj, uShadow, uKart[${KARTS}]; uniform vec2 uPix; uniform vec3 uSun, uEye; uniform float uMist;
+  const scan = quadMat({ uDepth, uInv, uPix, uWorld, uKart, uProj: { value: new THREE.Matrix4() }, uShadow: { value: new THREE.Matrix4() }, uMap: { value: null }, uSun: { value: new THREE.Vector3() }, uEye: { value: new THREE.Vector3() }, uMist: { value: 1 }, uAir: { value: new THREE.Vector4(scope.top, scope.fall, scope.deep, 0) }, uMid: { value: new THREE.Vector3(...scope.mid) }, uHalf: { value: new THREE.Vector3(...scope.half) } }, `
+    uniform highp sampler2D uDepth; uniform highp sampler2DShadow uMap; uniform mat4 uInv, uWorld, uProj, uShadow, uKart[${KARTS}]; uniform vec2 uPix; uniform vec3 uSun, uEye, uMid, uHalf; uniform vec4 uAir; uniform float uMist;
     vec3 spot(vec2 uv) { vec4 p = uInv * vec4(uv * 2.0 - 1.0, texture2D(uDepth, uv).r * 2.0 - 1.0, 1.0); return p.xyz / p.w; }
     void main() {
       vec3 p = spot(vUv); float dice = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))), ao = 1.0, rays = 0.0, kart = 0.0;
       vec3 w = (uWorld * vec4(p, 1.0)).xyz;
-      if (-p.z < 60.0) for (int i = 0; i < ${KARTS}; i++) { vec3 k = abs((uKart[i] * vec4(w, 1.0)).xyz - vec3(0.0, 2.2, 0.4)); if (k.x < 2.0 && k.y < 2.05 && k.z < 3.6) kart = 1.0; }
+      if (-p.z < 60.0) for (int i = 0; i < ${KARTS}; i++) { vec3 k = abs((uKart[i] * vec4(w, 1.0)).xyz - uMid); if (k.x < uHalf.x && k.y < uHalf.y && k.z < uHalf.z) kart = 1.0; }
       #if AO > 0
         if (-p.z < 90.0) {
           vec3 l = p - spot(vUv - vec2(uPix.x, 0.0)), r = spot(vUv + vec2(uPix.x, 0.0)) - p, d = p - spot(vUv - vec2(0.0, uPix.y)), u = spot(vUv + vec2(0.0, uPix.y)) - p;
@@ -48,9 +51,9 @@ export function createPost(gl: THREE.WebGLRenderer, sun: THREE.DirectionalLight,
         }
       #endif
       #if RAYS > 0
-        vec3 ray = w - uEye; float far = length(ray), end = min(far, 85.0); ray /= far;
-        for (int i = 0; i < RAYS; i++) { vec3 q = uEye + ray * end * (float(i) + dice) / float(RAYS); vec4 s = uShadow * vec4(q, 1.0); float in1 = step(0.0, s.x) * step(s.x, 1.0) * step(0.0, s.y) * step(s.y, 1.0); rays += mix(1.0, texture(uMap, vec3(s.xy, s.z - 0.002)), in1) * exp(-max(0.0, q.y) * 0.035); }
-        float c = dot(ray, uSun); rays *= end / 85.0 / float(RAYS) * (0.16 + 0.84 * pow(max(0.0, c * 0.5 + 0.5), 5.0)) * uMist * (far > 280.0 ? 0.3 : 1.0);
+        vec3 ray = w - uEye; float far = length(ray); ray /= far; float from = uAir.x > 0.0 && ray.y < -0.05 ? clamp((uEye.y - uAir.w - uAir.x) / -ray.y, 0.0, far) : 0.0, end = min(far - from, 85.0);
+        for (int i = 0; i < RAYS; i++) { vec3 q = uEye + ray * (from + end * (float(i) + dice) / float(RAYS)); vec4 s = uShadow * vec4(q, 1.0); float in1 = step(0.0, s.x) * step(s.x, 1.0) * step(0.0, s.y) * step(s.y, 1.0); rays += mix(1.0, texture(uMap, vec3(s.xy, s.z - 0.002)), in1) * exp(-max(0.0, q.y - uAir.w) * uAir.y); }
+        float c = dot(ray, uSun); rays *= end / uAir.z / float(RAYS) * (0.16 + 0.84 * pow(max(0.0, c * 0.5 + 0.5), 5.0)) * uMist * (far > 280.0 ? 0.3 : 1.0);
       #endif
       gl_FragColor = vec4(ao, clamp(rays, 0.0, 1.0), kart, 1.0);
     }`, { AO: 8, RAYS: 8 });
@@ -116,19 +119,24 @@ export function createPost(gl: THREE.WebGLRenderer, sun: THREE.DirectionalLight,
   }
 
   const api = {
+    /** glisse vers un autre étalonnage (`k` : part du chemin) */
+    tone(to: Grade, k: number) {
+      const f = finish.uniforms, a = f.uDark.value as THREE.Vector3, b = f.uLight.value as THREE.Vector3, c = f.uTone.value as THREE.Vector3;
+      a.lerp(t.set(to.dark[0], to.dark[1], to.dark[2]), k); b.lerp(t.set(to.light[0], to.light[1], to.light[2]), k); c.x += (to.contrast - c.x) * k; c.y += (to.vivid - c.y) * k;
+    },
     setup(l: Level, w: number, h: number) {
-      const fresh = !main || main.samples !== l.samples; level = l; W = Math.max(2, Math.round(w * l.scale)); H = Math.max(2, Math.round(h * l.scale));
+      const renew = !main || main.samples !== l.samples; level = l; fresh = false; W = Math.max(2, Math.round(w * l.scale)); H = Math.max(2, Math.round(h * l.scale));
       if (!l.post) { main?.depthTexture?.dispose(); main?.dispose(); main = null; return; }
-      if (fresh) { main?.depthTexture?.dispose(); main?.dispose(); main = new THREE.WebGLRenderTarget(W, H, { type: THREE.HalfFloatType, samples: l.samples, depthTexture: new THREE.DepthTexture(W, H, THREE.UnsignedIntType) }); }
+      if (renew) { main?.depthTexture?.dispose(); main?.dispose(); main = new THREE.WebGLRenderTarget(W, H, { type: THREE.HalfFloatType, samples: l.samples, depthTexture: new THREE.DepthTexture(W, H, THREE.UnsignedIntType) }); }
       main!.setSize(W, H); for (const x of half) x.setSize(Math.ceil(W / 2), Math.ceil(H / 2)); for (const x of small) x.setSize(Math.ceil(W / 4), Math.ceil(H / 4));
       if (l.mirror) seen.setSize(Math.ceil(W * l.mirror), Math.ceil(H * l.mirror));
       scan.defines = { AO: l.ao, RAYS: l.rays }; scan.needsUpdate = true;
     },
     /** `karts` : engins (restent nets) ; `shut` : part du mouvement gardée dans le flou ; `mist` : 0 à l'intérieur */
-    render(scene: THREE.Scene, camera: THREE.PerspectiveCamera, o: { karts: THREE.Object3D[]; pool: Pool | null; fade: number; shut: number; mist: number }) {
+    render(scene: THREE.Scene, camera: THREE.PerspectiveCamera, o: { karts: THREE.Object3D[]; pool: Pool | null; fade: number; shut: number; mist: number; /** hauteur du sol */ floor?: number; /** garde le reflet de l'image d'avant (rien ne se voit, et c'est plus fluide) */ hold?: boolean }) {
       camera.updateMatrixWorld();
       look.uSpot.value.w = 0; look.tMirror.value = null;
-      const on = level.mirror > 0 && o.pool && o.fade > 0 && reflect(scene, camera, o.pool);
+      const on = level.mirror > 0 && o.pool && o.fade > 0 && ((o.hold && fresh) || reflect(scene, camera, o.pool)); fresh = !!on;
       if (on) { look.tMirror.value = seen.texture; look.uSpot.value.set(o.pool!.at.x, o.pool!.at.y, o.pool!.at.z, o.fade); look.uSlope.value.set(o.pool!.up.x, o.pool!.up.y, o.pool!.up.z, o.pool!.r); }
       if (!level.post || !main) { gl.setRenderTarget(null); gl.render(scene, camera); return; }
       gl.setRenderTarget(main); gl.clear(); gl.render(scene, camera);
@@ -137,7 +145,7 @@ export function createPost(gl: THREE.WebGLRenderer, sun: THREE.DirectionalLight,
       const f = finish.uniforms, blur = o.shut > 0, lit = level.ao > 0 || level.rays > 0;
       if (lit || blur) {
         o.karts.forEach((k, i) => { if (i < KARTS) uKart.value[i].copy(k.matrixWorld).invert(); });
-        const s = scan.uniforms; s.uProj.value.copy(camera.projectionMatrix); s.uShadow.value.copy(sun.shadow.matrix); s.uMap.value = sun.shadow.map?.depthTexture ?? null; s.uEye.value.copy(camera.position); s.uSun.value.copy(sun.position).sub(sun.target.position).normalize(); s.uMist.value = o.mist * grade.mist;
+        const s = scan.uniforms; s.uProj.value.copy(camera.projectionMatrix); s.uShadow.value.copy(sun.shadow.matrix); s.uMap.value = sun.shadow.map?.depthTexture ?? null; s.uEye.value.copy(camera.position); s.uSun.value.copy(sun.position).sub(sun.target.position).normalize(); s.uMist.value = o.mist * grade.mist; s.uAir.value.w = o.floor ?? 0;
         pass(scan, half[0]);
         if (lit) { const e = camera.projectionMatrix.elements; smooth.uniforms.uZ.value.set(e[14], e[10]); for (const [a, b, x, y] of [[0, 1, 2 / W, 0], [1, 0, 0, 2 / H]]) { smooth.uniforms.tMap.value = half[a].texture; smooth.uniforms.uDir.value.set(x, y); pass(smooth, half[b]); } }
       }

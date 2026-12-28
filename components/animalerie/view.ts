@@ -1,9 +1,14 @@
 /** La rue des animaux : affichage 3D de la rue et des trois lieux (caméra au-dessus du joueur, un peu de biais). On ne montre d'un bâtiment que l'étage où l'on est. */
 import * as THREE from "three";
-import { ball, tube } from "@/components/kart/models";
+import { ball, box, tube } from "@/components/kart/models";
 import { soft, vehicle, type Rig } from "@/components/kart/vehicles";
 import { BACK, BENCHES, CAFE, DECOR, desks, DOORWAY, floors, GLASS, has, hasLift, hint, lift, myPlaces, mySlots, openPads, PAD, padCost, PEN, petX, placeAt, PLACES, roomEdge, seatOf, SHELF, short, SITES, SLOT, SLOTS, stairs, STREET, TABLE, type Agent, type Game, type Item, type Pad, type Place } from "@/lib/animalerie/game";
 import { barKit, benchKit, bowlKit, bushKit, cafeTableKit, careKit, cashKit, catTreeKit, coatOf, decorKit, depotKit, doll, egg, fountainKit, icons, itemGeometry, ITEMS, kitMesh, liftKit, lookOf, materials, paneKit, penKit, plantKit, railKit, shelfKit, shelfSpot, signKit, stairsKit, STAFF_LOOK, terraceKit, topOf, type Doll } from "./models";
+import { createParticles, type Puff } from "@/components/kart/particles";
+import { createPost, type Pool } from "@/components/kart/post";
+import { makeSky } from "@/components/kart/sky";
+import { grain, shared } from "@/components/kart/surface";
+import { beamMaterial, beams, GRADES, LEVELS, matter, note, SCOPE, SKY, SUN } from "./light";
 import { fuse, gardenFloor, grass, ground, ledgeKit, paper, planks, planterKit, siding, smudges, tiles, tone, topiaryKit, town, windowKit } from "./decor";
 
 /** La caméra regarde de biais : les commandes du joueur sont tournées d'autant. */
@@ -11,6 +16,8 @@ export const YAW = 0.36;
 const MAX = 150;
 /** Hauteur d'un étage. */
 const H = 3.4;
+/** Parquet ciré : relief des lames, rugosité, reflet discret. */
+const WAXED = { relief: [5, 0.45, 0.8] as [number, number, number], wax: 0.09, under: 2 };
 /** Couleurs de chaque lieu : carrelage, plancher, murs, bandeau. */
 const THEME: Record<Place, { tile: [string, string]; wood: string[]; wall: number; side: number; low: number; band: number; sign: string; mat: string; name: [string, string]; ends: [Item, Item] }> = {
   animalerie: { tile: ["#fff6e6", "#d3efe4"], wood: ["#e8bd86", "#e2b47b", "#edc691"], wall: 0xffe2b8, side: 0xffe9c9, low: 0xffd49c, band: 0x2f8f83, sign: "#2f8f83", mat: "#e8604c", name: ["L'ANIMALERIE", "THE PET SHOP"], ends: ["nain", "perroquet"] },
@@ -23,24 +30,35 @@ const iconOf = (o: Pad) => (o.kind === "soigneur" && o.place === "salon" ? "toil
 export type Quality = "auto" | "low" | "hd";
 export function createView(canvas: HTMLCanvasElement, g: Game, lang: "fr" | "en", start: Quality = "auto") {
   const en = lang === "en", L = en ? 1 : 0, pics = icons();
-  const gl = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
-  gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.PCFSoftShadowMap;
+  const touch = window.matchMedia("(pointer: coarse)").matches, calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const gl = new THREE.WebGLRenderer({ canvas, antialias: start === "low", powerPreference: "high-performance" });
+  gl.shadowMap.type = THREE.PCFShadowMap; gl.info.autoReset = false;
   gl.toneMapping = THREE.NeutralToneMapping; gl.toneMappingExposure = 1.14;
-  let quality = start; const sharp = () => Math.min(window.devicePixelRatio || 1, quality === "low" ? 1 : quality === "hd" ? 2.5 : 1.75); let ratio = sharp(), slow = 0, zoom = 1;
-  const mats = materials(gl), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(30, 1, 1, 200);
+  // sans images à grande plage de lumière, on reste sur l'affichage simple
+  const able = gl.extensions.has("EXT_color_buffer_float") || gl.extensions.has("EXT_color_buffer_half_float");
+  const first = (q: Quality) => (!able || q === "low" ? 4 : q === "hd" ? 0 : touch ? 2 : 1);
+  let quality = start, rank = first(start), plain = LEVELS[rank].plain, ratio = 1, slow = 0, zoom = 1;
+  const mats = materials(gl), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(30, 1, 1, 200); camera.layers.enable(1);
+  // le ciel calculé éclaire tout et se voit dans l'eau, les vitres et les objets vernis ; `common` : grain, heure et miroir partagés par les matières
+  const common = shared(), sky = makeSky(gl, SKY, 128); common.uGrain.value = grain(256); scene.environment = sky.env;
   scene.background = new THREE.Color(0xa9d98a);
-  const sun = new THREE.DirectionalLight(0xffe9c4, 2.75); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.035; sun.shadow.radius = 3.5;
-  Object.assign(sun.shadow.camera, { left: -19, right: 19, top: 19, bottom: -19, near: 1, far: 60 }); scene.add(sun, sun.target, new THREE.HemisphereLight(0xe4efff, 0xc9a67e, 1.3));
+  const sun = new THREE.DirectionalLight(0xffe9c4, 2.75), hemi = new THREE.HemisphereLight(0xe4efff, 0xc9a67e, 1.3); sun.castShadow = true; sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.035; sun.shadow.radius = 3;
+  Object.assign(sun.shadow.camera, { left: -19, right: 19, top: 19, bottom: -19, near: 1, far: 60 }); scene.add(sun, sun.target, hemi);
+  const post = createPost(gl, sun, common, GRADES.rue, new THREE.Color(0xffe6bd), SCOPE), looks = matter(common, touch ? 256 : 512), ray = beamMaterial(common);
+  /** Les bulles et les textes sont dessinés après les effets : toujours nets. */
+  const ui = new THREE.Scene();
+  /** Matières simples ou complètes selon la qualité, pour tout ce qu'on ajoute au décor. */
+  const add = <T extends THREE.Object3D>(o: T) => { looks.dress(o, plain); scene.add(o); return o; };
   const blot = smudges();
 
   /* --- décor extérieur --- */
   const flat = (w: number, d: number, x: number, z: number, y: number, m: THREE.Material) => { const p = new THREE.Mesh(new THREE.PlaneGeometry(w, d), m); p.rotation.x = -Math.PI / 2; p.position.set(x, y, z); p.receiveShadow = true; return p; };
   const mat = (color: number | string, map?: THREE.Texture) => new THREE.MeshLambertMaterial({ color, map: map ?? null });
-  scene.add(town(mats, flat)); const turf = grass();
+  const city = town(mats, flat); city.traverse((x) => x.layers.set(1)); add(city); const turf = grass();
   // les voitures suivent un trajet : le minibus scolaire prend la rue puis tourne vers le bas, le pick-up canin descend l'autre route puis entre dans la rue
   const path = (pts: [number, number][]) => { const c = new THREE.CurvePath<THREE.Vector3>(), v = pts.map(([x, z]) => new THREE.Vector3(x, 0, z)); c.add(new THREE.LineCurve3(v[0], v[1])); c.add(new THREE.QuadraticBezierCurve3(v[1], v[2], v[3])); c.add(new THREE.LineCurve3(v[3], v[4])); return c; };
   const traffic: { rig: Rig; way: THREE.CurvePath<THREE.Vector3>; long: number; at: number; v: number; now: number; stops: { x: number; z: number; d: number }[] }[] = ([["minibus", 0x1f7a4d, 0xffd23b, 5, [[-34, 24.4], [27, 24.4], [33, 24.4], [33, 30], [33, 88]]], ["canin", 0x42a5f5, 0xffffff, 7, [[33, -50], [33, 15], [33, 20.4], [27, 20.4], [-34, 20.4]]]] as [string, number, number, number, [number, number][]][]).map(([id, a, b, v, pts]) => {
-    const rig = vehicle(id as "minibus", a, b, mats), way = path(pts), long = way.getLength(), stops: { x: number; z: number; d: number }[] = []; scene.add(rig.group);
+    const rig = vehicle(id as "minibus", a, b, mats), way = path(pts), long = way.getLength(), stops: { x: number; z: number; d: number }[] = []; rig.group.traverse((x) => { x.layers.set(1); const m = x as THREE.Mesh; if (m.material === mats.sculpt || m.material === mats.matte) m.castShadow = m.receiveShadow = true; }); add(rig.group);
     for (const q of [{ x: STREET.crossing, z: 22.4 }, { x: 35, z: STREET.gate }]) for (let d = 0; d < long; d += 0.5) { const w = way.getPointAt(d / long); if (Math.hypot(w.x - q.x, w.z - q.z) < 2.6) { stops.push({ ...q, d }); break; } }
     return { rig, way, long, at: long * 0.2, v, now: v, stops };
   });
@@ -53,16 +71,16 @@ export function createView(canvas: HTMLCanvasElement, g: Game, lang: "fr" | "en"
   /* --- les lieux : un groupe par étage, refait quand on y construit --- */
   const rooms = new Map<Place, THREE.Group[]>(), lots = new Map<Place, THREE.Group>(); let built = -1;
   const grow: { o: THREE.Object3D; t: number }[] = [], mounds = new Map<string, THREE.Mesh>();
-  const toss = (o: THREE.Object3D) => o.traverse((x) => { const m = x as THREE.Mesh; m.geometry?.dispose(); if (m.userData.own) { const y = m.material as THREE.MeshBasicMaterial; y.map?.dispose(); y.dispose(); } });
+  const toss = (o: THREE.Object3D) => o.traverse((x) => { const m = x as THREE.Mesh; m.geometry?.dispose(); if (m.userData.own) looks.drop(m); });
   const own = <T extends THREE.Object3D>(o: T) => { o.userData.own = true; return o; };
   function rebuild() {
     const first = built < 0, fresh = first ? [] : g.built.slice(built); built = g.built.length;
     for (const p of PLACES) {
-      if (!has(g, p)) { if (!lots.has(p)) { const l = forSale(p); scene.add(l); lots.set(p, l); } continue; }
+      if (!has(g, p)) { if (!lots.has(p)) { const l = add(forSale(p)); lots.set(p, l); } continue; }
       const l = lots.get(p); if (l) { scene.remove(l); toss(l); lots.delete(p); }
       if (first || !rooms.has(p) || fresh.some((id) => (PAD[id] ?? SLOT[id])?.place === p)) {
         for (const old of rooms.get(p) ?? []) { scene.remove(old); toss(old); }
-        const list = Array.from({ length: floors(g, p) }, (_, f) => room(p, f, fresh)); rooms.set(p, list); scene.add(...list);
+        const list = Array.from({ length: floors(g, p) }, (_, f) => room(p, f, fresh)); rooms.set(p, list); list.forEach(add);
       }
     }
   }
@@ -77,18 +95,18 @@ export function createView(canvas: HTMLCanvasElement, g: Game, lang: "fr" | "en"
   const lawns = new Map<number, THREE.Material>();
   function garden(fresh: string[]) {
     const p: Place = "elevage", o = new THREE.Group(), s = SITES[p], t = THEME[p], h = s.house!, edge = roomEdge(g, p), W = edge - s.x0, mid = (edge + s.x0) / 2, cz = (s.n + s.s) / 2, hx = h.x - h.w / 2, hz = h.z + h.d / 2, gap = h.x + DOORWAY;
-    const put = (m: THREE.Object3D, x: number, z: number, id?: string) => { ground(m); m.position.set(x, 0, z); o.add(m); if (id && fresh.includes(id)) { m.scale.setScalar(0.01); grow.push({ o: m, t: 0 }); } return m; };
+    const put = (m: THREE.Object3D, x: number, z: number, id?: string) => { ground(m); m.position.set(x, 0, z); if (id && fresh.includes(id)) { o.add(m); m.scale.setScalar(0.01); grow.push({ o: m, t: 0 }); } else solid.add(m); return m; };
     if (!lawns.has(edge)) lawns.set(edge, gardenFloor(s.x0, s.n, W, s.s - s.n, [[(s.x0 + edge - 1.4) / 2, 15, edge - s.x0 - 1.4, 3], [gap, 12.5, 2.6, 4], [(s.x0 + edge - 1.4) / 2, 25.4, edge - s.x0 - 1.4, 2.6], [51.2, 20, 2.2, 12], ...(edge > 70 ? [[67.75, 21, 2, 11], [70, 11.4, 12, 2.2]] as [number, number, number, number][] : [])]));
     o.add(flat(W, s.s - s.n, mid, cz, 0, lawns.get(edge)!));
     // clôture du jardin, ouverte au portail
-    for (const [a, b, c, d] of [[s.x0, s.n, edge, s.n], [edge, s.n, edge, s.s], [s.x0, s.s, edge, s.s], [s.x0, s.n, s.x0, s.door.z - 1.6], [s.x0, s.door.z + 1.6, s.x0, s.s]]) o.add(kitMesh(railKit(a, b, c, d), mats));
-    const arch = kitMesh({ glass: [], gloss: [-1.6, 1.6].map((z) => tube(0.13, 0.13, 0.26, 0xfff0b0, 0, 2.42, z, 0, 0, 10)), matte: [...[-1.6, 1.6].flatMap((z) => [soft(0.42, 2.1, 0.42, 0xa8553d, 0, 1.05, z, 0.06), soft(0.56, 0.18, 0.56, 0xfff1dc, 0, 2.18, z, 0.05), ...[0, 1, 2, 3].map((i) => egg(0.17, 0.15, 0.17, i % 2 ? 0x5fae4b : 0x74c05c, 0.16, 0.35 + i * 0.36, z + (i % 2 ? 0.2 : -0.18))), ...[0, 1, 2].map((i) => ball(0.075, i % 2 ? 0xffffff : 0xff7aa8, 0.3, 0.5 + i * 0.4, z + (i % 2 ? 0.16 : -0.16), 7))])] }, mats); ground(arch); arch.position.set(s.door.x, 0, s.door.z); o.add(arch);
+    for (const [a, b, c, d] of [[s.x0, s.n, edge, s.n], [edge, s.n, edge, s.s], [s.x0, s.s, edge, s.s], [s.x0, s.n, s.x0, s.door.z - 1.6], [s.x0, s.door.z + 1.6, s.x0, s.s]]) solid.add(kitMesh(railKit(a, b, c, d), mats));
+    const arch = kitMesh({ glass: [], gloss: [-1.6, 1.6].map((z) => tube(0.13, 0.13, 0.26, 0xfff0b0, 0, 2.42, z, 0, 0, 10)), matte: [...[-1.6, 1.6].flatMap((z) => [soft(0.42, 2.1, 0.42, 0xa8553d, 0, 1.05, z, 0.06), soft(0.56, 0.18, 0.56, 0xfff1dc, 0, 2.18, z, 0.05), ...[0, 1, 2, 3].map((i) => egg(0.17, 0.15, 0.17, i % 2 ? 0x5fae4b : 0x74c05c, 0.16, 0.35 + i * 0.36, z + (i % 2 ? 0.2 : -0.18))), ...[0, 1, 2].map((i) => ball(0.075, i % 2 ? 0xffffff : 0xff7aa8, 0.3, 0.5 + i * 0.4, z + (i % 2 ? 0.16 : -0.16), 7))])] }, mats); ground(arch); arch.position.set(s.door.x, 0, s.door.z); solid.add(arch);
     // la maison : murs hauts au fond et à gauche, bas ailleurs
     const floor = planks(t.wood); floor.repeat.set(3.2, 2.2);
-    o.add(own(flat(h.w, h.d, h.x, h.z, 0.012, mat(0xffffff, floor))));
-    const wall = (w: number, y: number, d: number, x: number, z: number, color: number) => { const m = own(new THREE.Mesh(new THREE.BoxGeometry(w, y, d), mat(color))), b = own(new THREE.Mesh(new THREE.BoxGeometry(w + 0.1, 0.18, d + 0.1), mat(t.band))); m.position.set(x, y / 2, z); b.position.set(x, y, z); m.receiveShadow = m.castShadow = b.castShadow = true; o.add(m, b); };
+    o.add(own(flat(h.w, h.d, h.x, h.z, 0.012, note(mat(0xffffff, floor), { ...WAXED, key: "bois-elevage" }))));
+    const wall = (w: number, y: number, d: number, x: number, z: number, color: number) => { solid.add(kitMesh({ gloss: [], glass: [], matte: [box(w, y, d, color, x, y / 2, z), box(w + 0.1, 0.18, d + 0.1, t.band, x, y, z)] }, mats)); };
     wall(h.w + 0.3, 3, 0.3, h.x, s.n + 0.05, t.wall); wall(0.3, 3, h.d, hx, h.z, t.side); wall(0.3, 0.8, h.d, hx + h.w, h.z, t.wall); wall(gap - 1.3 - hx, 0.8, 0.3, (hx + gap - 1.3) / 2, hz, t.wall); wall(hx + h.w - gap - 1.3, 0.8, 0.3, (hx + h.w + gap + 1.3) / 2, hz, t.wall);
-    skin(o, h.w - 0.1, 3, h.x, s.n + 0.215, 0, siding(t.wall)); skin(o, h.d - 0.1, 3, hx + 0.165, h.z, Math.PI / 2, siding(t.side)); corner(o, h.w, h.x, s.n + 0.2, 0); corner(o, h.d, hx + 0.15, h.z, Math.PI / 2);
+    skin(o, h.w - 0.1, 3, h.x, s.n + 0.215, 0, siding(t.wall), "bardage"); skin(o, h.d - 0.1, 3, hx + 0.165, h.z, Math.PI / 2, siding(t.side), "bardage"); corner(o, h.w, h.x, s.n + 0.2, 0); corner(o, h.d, hx + 0.15, h.z, Math.PI / 2);
     hang(windowKit(0xfff1dc), h.x - 4.6, 1.95, s.n + 0.22, 0); hang(windowKit(0xfff1dc), h.x + 5.3, 1.95, s.n + 0.22, 0); hang(ledgeKit(0x5f9e4a), hx + 0.17, 1.9, h.z + 2.6, Math.PI / 2);
     for (const [x, w] of [[(hx + gap - 1.3) / 2, gap - 1.3 - hx], [(hx + h.w + gap + 1.3) / 2, hx + h.w - gap - 1.3]]) hang(planterKit(w - 0.8, 0xa8553d), x, 0, hz + 0.42, 0);
     const sign = own(new THREE.Mesh(new THREE.PlaneGeometry(6.4, 1.17), new THREE.MeshLambertMaterial({ transparent: true, map: board(1024, 188, (c) => { pill(c, 6, 6, 1012, 176, 60, t.sign, "#ffd56b"); write(c, t.name[L], 512, 100, 92, "#fff", 640); c.drawImage(pics.golden, 20, 4, 176, 176); c.drawImage(pics.siamois, 828, 4, 176, 176); }) }))); sign.position.set(h.x + 0.5, 2.05, s.n + 0.27); o.add(sign);
@@ -96,7 +114,7 @@ export function createView(canvas: HTMLCanvasElement, g: Game, lang: "fr" | "en"
     for (const { id, x, z } of mySlots(g, p)) {
       const k = put(new THREE.Group(), x, z, id), yard = kitMesh(penKit(id), mats); yard.scale.set(1.25, 1.1, 1.17); k.add(yard);
       const bowl = kitMesh(bowlKit(), mats); bowl.position.set(-1.8, 0.13, 1.2); k.add(bowl);
-      const mound = new THREE.Mesh(new THREE.SphereGeometry(0.27, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), mats.matte), n = mound.geometry.attributes.position.count, col = new Float32Array(n * 3); for (let i = 0; i < n; i++) new THREE.Color(0x9a5f2c).toArray(col, i * 3); mound.geometry.setAttribute("color", new THREE.BufferAttribute(col, 3)); mound.position.set(-1.8, 0.28, 1.2); k.add(mound); mounds.set(id, mound);
+      const mound = new THREE.Mesh(new THREE.SphereGeometry(0.27, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), mats.matte), n = mound.geometry.attributes.position.count, col = new Float32Array(n * 3); for (let i = 0; i < n; i++) new THREE.Color(0x9a5f2c).toArray(col, i * 3); mound.geometry.setAttribute("color", new THREE.BufferAttribute(col, 3)); mound.position.set(x - 1.8, 0.28, z + 1.2); o.add(mound); mounds.set(id, mound);
       const tag = own(new THREE.Mesh(new THREE.PlaneGeometry(1.9, 0.62), new THREE.MeshLambertMaterial({ transparent: true, map: board(384, 126, (c) => { pill(c, 5, 5, 374, 116, 30, "#fff7e6", "#7a3b26"); write(c, SLOT[id].name[L], 192, 66, 50, "#5a2c1c", 346); }) }))); tag.position.set(1.2, 0.66, 2.04); tag.rotation.x = -0.35; k.add(tag); ground(yard);
     }
     put(kitMesh(depotKit(s.feed), mats), s.depot.x, s.depot.z); put(kitMesh(plantKit(), mats), s.coins.x - 1.3, s.cash.z + 2);
@@ -109,10 +127,11 @@ export function createView(canvas: HTMLCanvasElement, g: Game, lang: "fr" | "en"
   }
   const spot = (o: THREE.Group, x: number, z: number, q: number, c: string) => o.add(own(flat(q * 2, q * 2, x, z, 0.02, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, map: board(128, 128, (k) => { k.beginPath(); k.arc(64, 64, 56, 0, 7); k.fillStyle = c + "44"; k.fill(); k.lineWidth = 8; k.strokeStyle = c; k.setLineDash([22, 13]); k.stroke(); }) }))));
   /** Papier peint ou bardage posé contre un mur haut ; ombre douce au pied des murs ; objet accroché. */
-  const skin = (o: THREE.Group, w: number, h: number, x: number, z: number, turn: number, map: THREE.Texture) => { if (w <= 0.1) return; map.repeat.set(w / 2, 1); const m = own(new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat(0xffffff, map))); m.position.set(x, h / 2, z); m.rotation.y = turn; m.receiveShadow = true; o.add(m); };
+  const skin = (o: THREE.Group, w: number, h: number, x: number, z: number, turn: number, map: THREE.Texture, key: string) => { if (w <= 0.1) return; map.repeat.set(w / 2, 1); const m = own(new THREE.Mesh(new THREE.PlaneGeometry(w, h), note(mat(0xffffff, map), { relief: [4, 0.75, 0.9], key }))); m.position.set(x, h / 2, z); m.rotation.y = turn; m.receiveShadow = true; o.add(m); };
   const corner = (o: THREE.Group, w: number, x: number, z: number, turn: number) => { const m = own(new THREE.Mesh(new THREE.PlaneGeometry(w, 1.1), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, map: board(8, 64, (c) => { const k = c.createLinearGradient(0, 0, 0, 64); k.addColorStop(0, "#2b163070"); k.addColorStop(1, "#2b163000"); c.fillStyle = k; c.fillRect(0, 0, 8, 64); }) }))); m.rotation.set(-Math.PI / 2, 0, turn); m.position.set(x + (turn ? 0.55 : 0), 0.016, z + (turn ? 0 : 0.55)); m.renderOrder = -1; o.add(m); };
   const hang = (k: Parameters<typeof kitMesh>[0], x: number, y: number, z: number, turn: number) => { const m = kitMesh(k, mats); if (!y) ground(m); m.position.set(x, y, z); m.rotation.y = turn; fixed.add(m); };
-  let fixed = new THREE.Group(); const settleIn = (o: THREE.Group) => { if (fixed.children.length) o.add(fuse(fixed, 30, false)); fixed = new THREE.Group(); return o; };
+  /** Meubles et murs d'un étage : fondus ensemble, sauf ce qui vient d'être acheté et grandit encore. */
+  let solid = new THREE.Group(), fixed = new THREE.Group(), sunny: { x: number; y: number; z: number }[] = []; const settleIn = (o: THREE.Group) => { if (fixed.children.length) o.add(fuse(fixed, 30, false)); fixed = new THREE.Group(); if (solid.children.length) o.add(fuse(solid, 16)); solid = new THREE.Group(); if (sunny.length) { const b = beams(sunny, ray); b.visible = !plain; b.userData.beam = true; o.add(b); } sunny = []; return o; };
   /** Tableau : un animal encadré. */
   const picture = (o: THREE.Group, i: string, x: number, z: number, turn: number, color: string) => { const m = own(new THREE.Mesh(new THREE.PlaneGeometry(1.15, 1.15), mat(0xffffff, board(192, 192, (c) => { c.fillStyle = "#b9793f"; c.fillRect(0, 0, 192, 192); c.fillStyle = "#e0a566"; c.fillRect(5, 5, 182, 182); c.fillStyle = color; c.fillRect(18, 18, 156, 156); c.beginPath(); c.arc(96, 104, 62, 0, 7); c.fillStyle = "#ffffff88"; c.fill(); c.drawImage(pics[i], 28, 28, 136, 136); })))); m.position.set(x, 2, z); m.rotation.y = turn; o.add(m); };
   /** Tapis à bordure, sous les vitrines et les tables. */
@@ -121,13 +140,13 @@ export function createView(canvas: HTMLCanvasElement, g: Game, lang: "fr" | "en"
   function room(p: Place, f: number, fresh: string[]) {
     if (p === "elevage") return garden(fresh);
     const o = new THREE.Group(), s = SITES[p], t = THEME[p], edge = roomEdge(g, p), x0 = s.x0, W = edge - x0, mid = (edge + x0) / 2, D = s.s - s.n, cz = (s.n + s.s) / 2, deck = p === "animalerie" && f === CAFE.f, end = deck ? CAFE.x : edge, W1 = end - x0, mid1 = (end + x0) / 2; o.position.y = f * H;
-    const put = (m: THREE.Object3D, x: number, z: number, id?: string) => { ground(m); m.position.set(x, 0, z); o.add(m); if (id && fresh.includes(id)) { m.scale.setScalar(0.01); grow.push({ o: m, t: 0 }); } return m; };
+    const put = (m: THREE.Object3D, x: number, z: number, id?: string) => { ground(m); m.position.set(x, 0, z); if (id && fresh.includes(id)) { o.add(m); m.scale.setScalar(0.01); grow.push({ o: m, t: 0 }); } else solid.add(m); return m; };
     const check = tiles(t.tile), floor = planks(t.wood); floor.repeat.set(W / 4.2, 1.2);
     // plancher devant la caisse, carrelage ailleurs ; aux étages, le carrelage va jusqu'au bout
     const front = f ? 0 : 4.8, far = p === "salon"; check.repeat.set(W1 / 2.4, (D - front) / 2.4);
-    o.add(own(flat(W1, D - front, mid1, cz + (far ? front : -front) / 2, 0, mat(0xffffff, check)))); if (front) o.add(own(flat(W, front, mid, far ? s.n + front / 2 : s.s - front / 2, 0, mat(0xffffff, floor)))); else floor.dispose();
+    o.add(own(flat(W1, D - front, mid1, cz + (far ? front : -front) / 2, 0, note(mat(0xffffff, check), { relief: [5, 0.3, 0.75], key: "carreaux-" + p, wax: 0.13, under: 2 })))); if (front) o.add(own(flat(W, front, mid, far ? s.n + front / 2 : s.s - front / 2, 0, note(mat(0xffffff, floor), { ...WAXED, key: "bois-" + p })))); else floor.dispose();
     // murs : hauts au fond et à gauche, bas devant et à droite pour voir l'intérieur
-    const wall = (w: number, h: number, d: number, x: number, z: number, color: number) => { if (w <= 0) return; const m = own(new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(color))), b = own(new THREE.Mesh(new THREE.BoxGeometry(w + 0.06, 0.16, d + 0.06), mat(t.band))), k = own(new THREE.Mesh(new THREE.BoxGeometry(w + 0.04, 0.3, d + 0.04), mat(t.band))); m.position.set(x, h / 2, z); b.position.set(x, h, z); k.position.set(x, 0.15, z); m.receiveShadow = b.castShadow = m.castShadow = true; o.add(m, b, k); };
+    const wall = (w: number, h: number, d: number, x: number, z: number, color: number) => { if (w <= 0) return; solid.add(kitMesh({ gloss: [], glass: [], matte: [box(w, h, d, color, x, h / 2, z), box(w + 0.06, 0.16, d + 0.06, t.band, x, h, z), box(w + 0.04, 0.3, d + 0.04, t.band, x, 0.15, z)] }, mats)); };
     const gate = (z: number, h: number, color: number) => { wall(s.door.x - 1.6 - x0, h, 0.3, (x0 + s.door.x - 1.6) / 2, z, color); wall(edge - s.door.x - 1.6, h, 0.3, (edge + s.door.x + 1.6) / 2, z, color); };
     if (far && !f) gate(s.n - 0.05, 3, t.wall); else wall(W1 + 0.4, 3, 0.3, mid1, s.n - 0.05, t.wall);
     wall(0.3, 3, D + 0.3, x0 - 0.05, cz, t.side); if (!deck) wall(0.3, 0.75, D + 0.3, edge + 0.05, cz, t.low);
@@ -135,11 +154,11 @@ export function createView(canvas: HTMLCanvasElement, g: Game, lang: "fr" | "en"
     if (deck) terrace(o);
     // l'habillage : papier peint, coins ombrés, fenêtres, tableaux, jardinières devant la vitrine
     const open = far && !f, back = open ? [[x0 + 0.1, s.door.x - 1.6], [s.door.x + 1.6, edge]] : [[x0 + 0.1, end]], sx = far ? (f ? 3 : 1.2) : f || edge < 20 ? -1 : 20;
-    for (const [a, b] of back) { skin(o, b - a, 2.96, (a + b) / 2, s.n + 0.105, 0, paper(t.wall, t.band)); corner(o, b - a, (a + b) / 2, s.n + 0.1, 0); }
-    skin(o, D, 2.96, x0 + 0.105, cz, Math.PI / 2, paper(t.side, t.band)); corner(o, D, x0 + 0.1, cz, Math.PI / 2);
+    for (const [a, b] of back) { skin(o, b - a, 2.96, (a + b) / 2, s.n + 0.105, 0, paper(t.wall, t.band), "papier-" + p); corner(o, b - a, (a + b) / 2, s.n + 0.1, 0); }
+    skin(o, D, 2.96, x0 + 0.105, cz, Math.PI / 2, paper(t.side, t.band), "papier-" + p); corner(o, D, x0 + 0.1, cz, Math.PI / 2);
     const busy: [number, number][] = [[sx, 3.8], ...(open ? [[s.door.x, 1.7] as [number, number]] : []), ...(floors(g, p) > 1 || hasLift(g, p) ? [[s.stairs!, 1], [s.lift!, 1.2]] as [number, number][] : [])], love = p === "salon" ? ["persan", "husky", "noeud", "siamois"] : ["belier", "perruche", "rouge", "cochon", "perroquet"]; let n = 0;
     for (let x = x0 + 2.1; x < end - 1; x += 0.5) if (!busy.some(([a, w]) => Math.abs(x - a) < w + 0.95)) { if (n % 2) picture(o, love[(n >> 1) % love.length], x, s.n + 0.125, 0, tone(t.band, 0.6)); else hang(windowKit(t.band), x, 1.98, s.n + 0.11, 0); busy.push([x, 1.35]); n++; }
-    for (let z = s.n + (far ? 2.6 : 2.4), k = 0; z < s.s - 1.4; z += 3.1, k++) if (Math.abs(z - s.depot.z) > 0.4 || f) { if (k % 3 === 0) hang(windowKit(t.band), x0 + 0.11, 1.98, z, Math.PI / 2); else if (k % 3 === 1) hang(ledgeKit(t.band), x0 + 0.11, 1.75, z, Math.PI / 2); else picture(o, love[(k + f + 1) % love.length], x0 + 0.125, z, Math.PI / 2, tone(t.band, 0.6)); }
+    for (let z = s.n + (far ? 2.6 : 2.4), k = 0; z < s.s - 1.4; z += 3.1, k++) if (Math.abs(z - s.depot.z) > 0.4 || f) { if (k % 3 === 0) { hang(windowKit(t.band), x0 + 0.11, 1.98, z, Math.PI / 2); sunny.push({ x: x0 + 0.16, y: 1.98, z }); } else if (k % 3 === 1) hang(ledgeKit(t.band), x0 + 0.11, 1.75, z, Math.PI / 2); else picture(o, love[(k + f + 1) % love.length], x0 + 0.125, z, Math.PI / 2, tone(t.band, 0.6)); }
     if (!f) for (const [a, b] of far ? [[x0, edge]] : [[x0, s.door.x - 2.3], [s.door.x + 2.3, edge]]) { const m = Math.max(1, Math.round((b - a) / 4)), w = (b - a) / m; for (let i = 0; i < m; i++) hang(planterKit(w - 0.9, t.band), a + w * (i + 0.5), 0, s.s + 0.42, 0); }
     if (!f && !far) for (const k of [-1.95, 1.95]) hang(topiaryKit(t.band), s.door.x + k, 0, s.s + 0.42, 0);
     // aux étages : la façade des niveaux du dessous, avec ses fenêtres
@@ -156,7 +175,7 @@ export function createView(canvas: HTMLCanvasElement, g: Game, lang: "fr" | "en"
       const k = put(kitMesh(penKit(id), mats), x, PEN.z, id), fam = SLOT[id].family; rug(o, x, SHELF.z, 4, 2.6, hue); put(kitMesh(shelfKit(id), mats), x, SHELF.z, id);
       if (kind === "goods") continue;
       const bowl = kitMesh(bowlKit(), mats), y = fam === "poisson" ? 0.5 : fam === "cochon" ? 0.34 : 0.12; bowl.position.set(-1.45, y, 1.05); k.add(bowl);
-      const mound = new THREE.Mesh(new THREE.SphereGeometry(0.27, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), mats.matte), n = mound.geometry.attributes.position.count, col = new Float32Array(n * 3); for (let i = 0; i < n; i++) new THREE.Color(0x9a5f2c).toArray(col, i * 3); mound.geometry.setAttribute("color", new THREE.BufferAttribute(col, 3)); mound.position.set(-1.45, y + 0.15, 1.05); k.add(mound); mounds.set(id, mound);
+      const mound = new THREE.Mesh(new THREE.SphereGeometry(0.27, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), mats.matte), n = mound.geometry.attributes.position.count, col = new Float32Array(n * 3); for (let i = 0; i < n; i++) new THREE.Color(0x9a5f2c).toArray(col, i * 3); mound.geometry.setAttribute("color", new THREE.BufferAttribute(col, 3)); mound.position.set(x - 1.45, y + 0.15, PEN.z + 1.05); o.add(mound); mounds.set(id, mound);
     }
     put(kitMesh(depotKit(s.feed), mats), s.depot.x, s.depot.z); put(kitMesh(plantKit(), mats), edge - 0.8, s.s - 0.8); put(kitMesh(plantKit(), mats), x0 + 0.7, s.n + 0.8);
     if (floors(g, p) > 1 && f < 2) { const b = stairs(p).box; put(kitMesh(stairsKit(H, f === 1), mats), b.x, b.z, `${s.key}.etage1`); }
@@ -171,8 +190,8 @@ export function createView(canvas: HTMLCanvasElement, g: Game, lang: "fr" | "en"
   }
   /** La terrasse du café, en plein air au bout du 2e étage. */
   function terrace(o: THREE.Group) {
-    const s = SITES.animalerie, x1 = roomEdge(g, "animalerie"), w = x1 - CAFE.x, floor = planks(["#b9804c", "#c58d58", "#ad7443"]), add = (k: Parameters<typeof kitMesh>[0], x = 0, z = 0) => { const m = kitMesh(k, mats); m.position.set(x, 0, z); o.add(m); return m; };
-    floor.repeat.set(w / 4.2, 4); o.add(own(flat(w, s.s - s.n, CAFE.x + w / 2, (s.n + s.s) / 2, 0.004, mat(0xffffff, floor))));
+    const s = SITES.animalerie, x1 = roomEdge(g, "animalerie"), w = x1 - CAFE.x, floor = planks(["#b9804c", "#c58d58", "#ad7443"]), add = (k: Parameters<typeof kitMesh>[0], x = 0, z = 0) => { const m = kitMesh(k, mats); m.position.set(x, 0, z); solid.add(m); return m; };
+    floor.repeat.set(w / 4.2, 4); o.add(own(flat(w, s.s - s.n, CAFE.x + w / 2, (s.n + s.s) / 2, 0.004, note(mat(0xffffff, floor), { relief: [6, 0.6, 0.9], key: "bois-terrasse", under: 2 }))));
     add(terraceKit(CAFE.x + 0.2, s.n, x1, s.n)); add(terraceKit(x1, s.n, x1, s.s)); add(terraceKit(CAFE.x + 0.2, s.s, x1, s.s, false));
     for (const b of GLASS.slice(0, 2)) add(paneKit(b.w, b.d), b.x, b.z);
     const tree = add(catTreeKit(), GLASS[2].x, GLASS[2].z); ground(tree);
@@ -192,7 +211,7 @@ export function createView(canvas: HTMLCanvasElement, g: Game, lang: "fr" | "en"
     for (const [id, p] of pads) if (!open.some((o) => o.id === id)) { scene.remove(p.m); p.map.dispose(); p.m.geometry.dispose(); pads.delete(id); }
     for (const o of open) {
       let p = pads.get(o.id);
-      if (!p) { const cv = document.createElement("canvas"); cv.width = cv.height = 256; const map = new THREE.CanvasTexture(cv); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4; const m = flat(2.3, 2.3, o.x, o.z, o.f * H + 0.02, new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false })); m.receiveShadow = false; m.rotation.z = YAW; scene.add(m); pads.set(o.id, (p = { m, cv, map, key: "" })); }
+      if (!p) { const cv = document.createElement("canvas"); cv.width = cv.height = 256; const map = new THREE.CanvasTexture(cv); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4; const m = flat(2.3, 2.3, o.x, o.z, o.f * H + 0.02, new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false })); m.receiveShadow = false; m.rotation.z = YAW; add(m); pads.set(o.id, (p = { m, cv, map, key: "" })); }
       const cost = padCost(g, o), done = (g.paid[o.id] ?? 0) / cost, rich = g.money >= cost * (1 - done), key = `${Math.round(done * 100)}/${rich}/${cost}`;
       if (key !== p.key) { p.key = key; paintPad(p.cv.getContext("2d")!, o, done, rich, cost); p.map.needsUpdate = true; }
     }
@@ -204,11 +223,20 @@ export function createView(canvas: HTMLCanvasElement, g: Game, lang: "fr" | "en"
   }
 
   /* --- animaux et sacs : un seul dessin par sorte --- */
-  const herd = Object.fromEntries(ITEMS.map((i) => { const m = new THREE.InstancedMesh(itemGeometry(i), mats.matte, MAX); m.frustumCulled = false; m.castShadow = true; m.setColorAt(0, new THREE.Color(1, 1, 1)); scene.add(m); return [i, m]; })) as Record<Item, THREE.InstancedMesh>;
-  const water = new THREE.InstancedMesh(new THREE.SphereGeometry(0.4, 14, 10), new THREE.MeshStandardMaterial({ color: 0x8fdcff, transparent: true, opacity: 0.35, roughness: 0.1, envMap: (mats.gloss as THREE.MeshStandardMaterial).envMap, depthWrite: false }), MAX); water.frustumCulled = false; scene.add(water);
-  const pile = new THREE.InstancedMesh(tube(0.24, 0.24, 0.09, 0xffc928, 0, 0.045, 0, 0, 0, 16), mats.gloss, 270); pile.frustumCulled = false; pile.castShadow = true; scene.add(pile);
-  const mess = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 10, 5).scale(0.34, 0.03, 0.26), new THREE.MeshLambertMaterial({ color: 0x8a6a48 }), 60); mess.frustumCulled = false; scene.add(mess);
-  const under = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), blot, 240); under.frustumCulled = false; under.renderOrder = -1; scene.add(under);
+  /** Montre les `n` premiers exemplaires, et n'envoie qu'eux à la carte graphique. */
+  const show = (m: THREE.InstancedMesh, n: number) => { m.count = n; m.visible = n > 0; if (n) for (const a of [m.instanceMatrix, m.instanceColor]) if (a) { a.clearUpdateRanges(); a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = true; } };
+  /** Trois listes de places à tour de rôle : on n'écrit jamais dans celle que la carte graphique est en train de lire (sinon elle attend, et l'image saccade). */
+  const rings: { m: THREE.InstancedMesh; list: [THREE.InstancedBufferAttribute, THREE.InstancedBufferAttribute | null][] }[] = []; let turnOf = 0;
+  const lively = <T extends THREE.InstancedMesh>(m: T) => {
+    rings.push({ m, list: [0, 1, 2].map((k) => (k ? [m.instanceMatrix.clone() as THREE.InstancedBufferAttribute, (m.instanceColor?.clone() ?? null) as THREE.InstancedBufferAttribute | null] : [m.instanceMatrix, m.instanceColor])) });
+    for (const [a, b] of rings[rings.length - 1].list) { a.setUsage(THREE.DynamicDrawUsage); b?.setUsage(THREE.DynamicDrawUsage); } return m;
+  };
+  const rotate = () => { turnOf = (turnOf + 1) % 3; for (const { m, list } of rings) [m.instanceMatrix, m.instanceColor] = list[turnOf]; };
+  const herd = Object.fromEntries(ITEMS.map((i) => { const m = new THREE.InstancedMesh(itemGeometry(i), mats.body, MAX); m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.setColorAt(0, new THREE.Color(1, 1, 1)); m.layers.set(1); add(lively(m)); return [i, m]; })) as Record<Item, THREE.InstancedMesh>;
+  const water = new THREE.InstancedMesh(new THREE.SphereGeometry(0.4, 14, 10), new THREE.MeshStandardMaterial({ color: 0x8fdcff, transparent: true, opacity: 0.35, roughness: 0.1, envMap: (mats.gloss as THREE.MeshStandardMaterial).envMap, depthWrite: false }), MAX); water.frustumCulled = false; lively(water).layers.set(1); scene.add(water);
+  const pile = new THREE.InstancedMesh(tube(0.24, 0.24, 0.09, 0xffc928, 0, 0.045, 0, 0, 0, 16), mats.gloss, 270); pile.frustumCulled = false; lively(pile).castShadow = true; add(pile);
+  const mess = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 10, 5).scale(0.34, 0.03, 0.26), new THREE.MeshLambertMaterial({ color: 0x8a6a48 }), 60); mess.frustumCulled = false; lively(mess).layers.set(1); add(mess);
+  const under = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), blot, 240); under.frustumCulled = false; under.renderOrder = -1; lively(under).layers.set(1); scene.add(under);
   const count = {} as Record<Item, number>; let bags = 0, dots = 0;
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), S = new THREE.Vector3(), E = new THREE.Euler(), C = new THREE.Color(), MUD = new THREE.Color(0x6b4a2c);
   function place(i: Item, x: number, y: number, z: number, h: number, size: number, coat: number, roll = 0, bag = false, dirt = 0) {
@@ -245,7 +273,7 @@ export function createView(canvas: HTMLCanvasElement, g: Game, lang: "fr" | "en"
   }
 
   /* --- personnages --- */
-  const me = doll(STAFF_LOOK.me, mats), crew = new Map<string, Doll>(), folk = new Map<number, Doll>(); scene.add(me.group);
+  const me = doll(STAFF_LOOK.me, mats), crew = new Map<string, Doll>(), folk = new Map<number, Doll>(); add(me.group);
   const turn = (from: number, to: number, k: number) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * Math.min(1, k);
   function pose(d: Doll, a: Agent, dt: number, speed: number) {
     d.group.position.set(a.x, yOf(a), a.z); d.group.rotation.y = turn(d.group.rotation.y, a.h, dt * 14); d.phase += dt * speed * 2.6; if (d.group.visible) dot(a.x, d.group.position.y, a.z, 1.25);
@@ -263,34 +291,61 @@ export function createView(canvas: HTMLCanvasElement, g: Game, lang: "fr" | "en"
   const labels: { s: THREE.Sprite; t: number }[] = [];
   function label(text: string, x: number, y: number, z: number, color = "#ffe45e") {
     if (labels.length > 14) return;
-    const s = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthTest: false, map: board(256, 80, (c) => { c.font = '900 58px "Baloo 2", system-ui, sans-serif'; c.textAlign = "center"; c.textBaseline = "middle"; c.lineWidth = 12; c.lineJoin = "round"; c.strokeStyle = "#3b2500"; c.strokeText(text, 128, 42, 240); c.fillStyle = color; c.fillText(text, 128, 42, 240); }) })); s.scale.set(1.9, 0.6, 1); s.position.set(x, y, z); s.renderOrder = 9; scene.add(s); labels.push({ s, t: 0 });
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthTest: false, map: board(256, 80, (c) => { c.font = '900 58px "Baloo 2", system-ui, sans-serif'; c.textAlign = "center"; c.textBaseline = "middle"; c.lineWidth = 12; c.lineJoin = "round"; c.strokeStyle = "#3b2500"; c.strokeText(text, 128, 42, 240); c.fillStyle = color; c.fillText(text, 128, 42, 240); }) })); s.scale.set(1.9, 0.6, 1); s.position.set(x, y, z); s.renderOrder = 9; ui.add(s); labels.push({ s, t: 0 });
   }
-  const bits = new THREE.InstancedMesh(new THREE.BoxGeometry(0.14, 0.14, 0.05), new THREE.MeshLambertMaterial(), 70); bits.frustumCulled = false; scene.add(bits);
+  const bits = new THREE.InstancedMesh(new THREE.BoxGeometry(0.14, 0.14, 0.05), new THREE.MeshLambertMaterial(), 70); bits.frustumCulled = false; bits.layers.set(1); add(bits);
   const confetti = Array.from({ length: 70 }, () => ({ x: 0, floor: 0, y: -9, z: 0, vx: 0, vy: 0, vz: 0, life: 0 })); let next = 0;
   const burst = (x: number, z: number, n: number, gold = false, y = 0) => { for (let i = 0; i < n; i++) { const a = Math.random() * 7, v = 1 + Math.random() * 2.6; Object.assign(confetti[next], { x, y: y + 0.8, z, vx: Math.cos(a) * v, vz: Math.sin(a) * v, vy: 3 + Math.random() * 3.5, life: 1.3, floor: y }); bits.setColorAt(next, C.setHex(gold ? 0xffc928 : [0xff5a5f, 0xffd23b, 0x3fbf74, 0x42a5f5, 0xab47bc][i % 5])); next = (next + 1) % 70; } if (bits.instanceColor) bits.instanceColor.needsUpdate = true; };
-  const arrow = kitMesh({ matte: [], glass: [], gloss: [tube(0.16, 0.16, 0.5, 0xff5a3c, 0, 0.75, 0, 0, 0, 12), tube(0.42, 0.01, 0.5, 0xff5a3c, 0, 0.27, 0, 0, 0, 16)] }, mats); scene.add(arrow);
-  const guide = kitMesh({ matte: [], glass: [], gloss: [tube(0.02, 0.2, 0.46, 0xff5a3c, 0, 0.06, 0, Math.PI / 2, 0, 3)] }, mats); scene.add(guide);
+  const arrow = kitMesh({ matte: [], glass: [], gloss: [tube(0.16, 0.16, 0.5, 0xff5a3c, 0, 0.75, 0, 0, 0, 12), tube(0.42, 0.01, 0.5, 0xff5a3c, 0, 0.27, 0, 0, 0, 16)] }, mats); arrow.traverse((x) => x.layers.set(1)); add(arrow);
+  const guide = kitMesh({ matte: [], glass: [], gloss: [tube(0.02, 0.2, 0.46, 0xff5a3c, 0, 0.06, 0, Math.PI / 2, 0, 3)] }, mats); guide.traverse((x) => x.layers.set(1)); add(guide);
 
   // cercle qui se remplit aux pieds du joueur quand il repose ce qu'il porte
-  const ring = new THREE.Mesh(new THREE.RingGeometry(0.72, 0.98, 48), new THREE.MeshBasicMaterial({ color: 0xff7a2f, side: THREE.DoubleSide })); ring.rotation.x = -Math.PI / 2; ring.visible = false; scene.add(ring);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.72, 0.98, 48), new THREE.MeshBasicMaterial({ color: 0xff7a2f, side: THREE.DoubleSide })); ring.rotation.x = -Math.PI / 2; ring.visible = false; ring.layers.set(1); scene.add(ring);
+
+  /* --- dans l'air : poussière dorée, feuilles, gouttes, gaz des voitures --- */
+  const air = createParticles(common.uGrain, SUN, touch ? 240 : 460); air.mesh.layers.set(1); air.uniforms.uFog.value.setHex(0xe2ecee); air.uniforms.uNear.value = 200; scene.add(air.mesh);
+  const puff = (p: Puff) => air.add(p), chance = (n: number, dt: number) => { const k = n * dt; return Math.floor(k) + (Math.random() < k % 1 ? 1 : 0); };
+  const LEAF = [0x7cc058, 0xf4a9c4, 0xe0b04a], spouts: Partial<Record<Place, string>> = { animalerie: "a.fontaine", elevage: "e.fontaine" };
+  function breathe(dt: number) {
+    const outside = !inside || inside === "elevage", y0 = shown * H, me = g.me;
+    if (outside) for (let i = chance(3, dt); i > 0; i--) puff({ x: eye.x + (Math.random() - 0.6) * 22, z: eye.z + (Math.random() - 0.5) * 18, y: 3 + Math.random() * 3, vx: 0.7, vz: -0.3, vy: -0.75, color: LEAF[Math.floor(Math.random() * 3)], look: "leaf", size: 0.2, life: 7, floor: 0.04 });
+    for (let i = chance(outside ? 5 : 9, dt); i > 0; i--) puff({ x: eye.x + (Math.random() - 0.5) * 18, z: eye.z + (Math.random() - 0.5) * 13, y: y0 + 0.4 + Math.random() * 2.6, vx: 0.12, vy: 0.08, vz: (Math.random() - 0.5) * 0.2, color: 0xffedc0, look: "drop", size: 0.055, life: 5, a: 0.55 });
+    // la poussière des pas, sur le sable et le trottoir
+    if (outside && me.moving && !me.ride) for (let i = chance(7, dt); i > 0; i--) puff({ x: me.x - Math.sin(me.h) * 0.2 + (Math.random() - 0.5) * 0.3, z: me.z - Math.cos(me.h) * 0.2, y: 0.08, vy: 0.35, color: inside ? 0xd9bd8a : 0xcfc4ae, look: "cloud", size: 0.22, grow: 0.7, life: 0.7, a: 0.3 });
+    for (const v of traffic) { const { x, z } = v.rig.group.position, h = v.rig.group.rotation.y; if (v.now > 0.5 && Math.hypot(x - eye.x, z - eye.z) < 24) for (let i = chance(6, dt); i > 0; i--) puff({ x: x - Math.sin(h) * 2.4, z: z - Math.cos(h) * 2.4, y: 0.3, vy: 0.4, color: 0xc4c2bd, look: "cloud", size: 0.3, grow: 0.8, life: 0.9, a: 0.22 }); }
+    for (const p of myPlaces(g)) { const id = spouts[p], at = SITES[p].fountain; if (!id || !has(g, id) || !seen(p, 0) || Math.hypot(at.x - eye.x, at.z - eye.z) > 16) continue; for (let i = chance(46, dt); i > 0; i--) { const a = Math.random() * 6.3, v = 0.55 + Math.random() * 0.4; puff({ x: at.x, z: at.z, y: 1.5, vx: Math.cos(a) * v, vz: Math.sin(a) * v, vy: 2.3 + Math.random() * 0.5, pull: 7, color: 0xd9f4ff, look: "drop", size: 0.085, life: 1.2, floor: 0.44, a: 0.85 }); } }
+    air.update(dt, canvas.height, camera.fov);
+  }
 
   const eye = new THREE.Vector3(g.me.x, g.me.f * H, g.me.z);
-  const resize = () => { gl.setPixelRatio(ratio); gl.setSize(canvas.clientWidth, canvas.clientHeight, false); camera.aspect = canvas.clientWidth / Math.max(1, canvas.clientHeight); camera.updateProjectionMatrix(); };
-  resize(); const watch = new ResizeObserver(resize); watch.observe(canvas);
-  const shade = (on: boolean) => { if (gl.shadowMap.enabled === on) return; gl.shadowMap.enabled = sun.castShadow = on; scene.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.Material | undefined; if (m && "needsUpdate" in m) m.needsUpdate = true; }); };
-  if (quality === "low") shade(false);
+  const resize = () => {
+    const w = canvas.clientWidth, h = canvas.clientHeight, l = LEVELS[rank]; ratio = Math.min(window.devicePixelRatio || 1, l.ratio * (touch ? 1.3 : 1));
+    gl.setPixelRatio(ratio); gl.setSize(w, h, false); camera.aspect = w / Math.max(1, h); camera.updateProjectionMatrix(); post.setup(l, Math.round(w * ratio), Math.round(h * ratio));
+  };
+  /** Passe au niveau d'image `rank` : matières, lumière, ombres, effets, finesse. */
+  function apply() {
+    const l = LEVELS[rank], on = l.shadow > 0; plain = l.plain; air.keep = l.keep; slow = frames = 0; looks.dress(scene, plain); scene.traverse((o) => { if (o.userData.beam) o.visible = !plain; });
+    sun.intensity = plain ? 2.75 : 3.5; hemi.intensity = plain ? 1.3 : 0.5; scene.environmentIntensity = 0.62; scene.environment = plain ? null : sky.env;
+    if (gl.shadowMap.enabled !== on) { gl.shadowMap.enabled = sun.castShadow = on; scene.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.Material | undefined; if (m && "needsUpdate" in m) m.needsUpdate = true; }); }
+    if (on && sun.shadow.mapSize.x !== l.shadow) sun.shadow.mapSize.setScalar(l.shadow);
+    resize();
+  }
+  const side = new THREE.Vector3(1, 0, 0).cross(SUN).normalize(), over = new THREE.Vector3().crossVectors(SUN, side), aim = new THREE.Vector3(), pool: Pool = { at: new THREE.Vector3(), up: new THREE.Vector3(0, 1, 0), r: 1e3 };
+  let fade = 0, mist = 1, flat0 = 0, odd = false;
   let last = 0, frames = 0, helpAt = 0, help: ReturnType<typeof hint> = null;
+  apply(); const watch = new ResizeObserver(resize); watch.observe(canvas);
 
   return {
     icons: pics,
-    cost: () => `${gl.info.render.calls} dessins, ${gl.info.render.triangles} triangles, finesse ${ratio.toFixed(2)}, ombres ${gl.shadowMap.enabled}`,
-    quality(q: Quality) { quality = q; ratio = sharp(); slow = frames = 0; shade(q !== "low"); resize(); },
+    cost: () => `${gl.info.render.calls} dessins, ${gl.info.render.triangles} triangles, niveau ${rank}, finesse ${ratio.toFixed(2)}`,
+    quality(q: Quality) { quality = q; const r = first(q); if (r !== rank) { rank = r; apply(); } },
     zoom(k: number) { zoom = Math.max(0.7, Math.min(1.5, zoom * k)); },
     help: () => help,
     draw(now: number, still = false) {
       const raw = (now - last) / 1000 || 0.016, dt = Math.min(0.1, raw); last = now;
-      // appareil lent : on baisse la finesse, puis on retire les ombres
-      if (++frames > 40 && raw < 0.5 && quality === "auto") { slow = Math.max(0, slow + (raw > 0.026 ? 1 : -0.6)); if (slow > 45) { slow = 0; if (ratio > 0.9) { ratio = Math.max(0.85, ratio * 0.8); resize(); } else if (gl.shadowMap.enabled) shade(false); } }
+      // appareil lent : on baisse l'image d'un niveau, et l'affichage simple ne vient que si ça rame vraiment
+      if (++frames > 40 && raw < 0.5 && quality === "auto") { slow = Math.max(0, slow + (raw > (rank < 3 ? 0.026 : 0.036) ? 1 : -0.6)); if (slow > 45 && rank < LEVELS.length - 1) { rank++; apply(); } }
+      gl.info.reset(); common.uNow.value = now / 1000;
       if (g.built.length !== built) rebuild();
       inside = placeAt(g, g.me.x, g.me.z); shown = level(g.me);
       for (const [p, list] of rooms) list.forEach((o, f) => { o.visible = seen(p, f); });
@@ -300,7 +355,7 @@ export function createView(canvas: HTMLCanvasElement, g: Game, lang: "fr" | "en"
       g.events.length = 0;
       for (const k of [...grow]) { k.t += dt * 1.8; const p = Math.min(1, k.t); k.o.scale.setScalar(Math.max(0.01, 1 + 2.4 * (p - 1) ** 3 + 1.4 * (p - 1) ** 2)); if (p >= 1) grow.splice(grow.indexOf(k), 1); }
       drawPads();
-      for (const i of ITEMS) count[i] = 0; bags = dots = 0;
+      rotate(); for (const i of ITEMS) count[i] = 0; bags = dots = 0;
       const T = now / 1000;
       for (const { id: s, kind, x, z: z0, f, place: site, family } of mySlots(g)) {
         if (!seen(site, f) || Math.abs(x - eye.x) > 34) continue;
@@ -333,11 +388,11 @@ export function createView(canvas: HTMLCanvasElement, g: Game, lang: "fr" | "en"
       if (g.me.ride?.k === "lift") { const k = g.me.ride.t / g.me.ride.long; me.group.position.z -= 1.6 * Math.min(1, 4 * Math.min(k, 1 - k)); }
       // on ne dessine que les gens proches, à l'étage montré
       const near = (a: Agent) => { const p = placeAt(g, a.x, a.z); return Math.hypot(a.x - eye.x, a.z - eye.z) < 32 && (a.ride ? a.ride.k === "stairs" && p === inside && shown === 0 : seen(p, a.f)); };
-      for (const p of myPlaces(g)) g.shops[p]!.staff.forEach((s, i) => { const id = `${p}${i}`; let d = crew.get(id); if (!d) { d = doll(STAFF_LOOK[p === "salon" && s.kind === "soigneur" ? "toiletteur" : s.kind], mats); scene.add(d.group); crew.set(id, d); } d.group.visible = near(s); if (!d.group.visible) return; pose(d, s, dt, 4); stack(s, d, now); if (!s.moving && (s.kind === "menage" || s.goal.startsWith("care"))) d.arms[1].rotation.x = -0.8 + Math.sin(now / 120) * 0.4; });
+      for (const p of myPlaces(g)) g.shops[p]!.staff.forEach((s, i) => { const id = `${p}${i}`; let d = crew.get(id); if (!d) { d = doll(STAFF_LOOK[p === "salon" && s.kind === "soigneur" ? "toiletteur" : s.kind], mats); add(d.group); crew.set(id, d); } d.group.visible = near(s); if (!d.group.visible) return; pose(d, s, dt, 4); stack(s, d, now); if (!s.moving && (s.kind === "menage" || s.goal.startsWith("care"))) d.arms[1].rotation.x = -0.8 + Math.sin(now / 120) * 0.4; });
       const clients = myPlaces(g).flatMap((p) => g.shops[p]!.clients);
-      for (const [id, d] of folk) if (!clients.some((c) => c.id === id)) { scene.remove(d.group); folk.delete(id); const b = bubbles.get(id); if (b) { scene.remove(b); b.material.dispose(); bubbles.delete(id); } }
+      for (const [id, d] of folk) if (!clients.some((c) => c.id === id)) { scene.remove(d.group); d.skin.skeleton.dispose(); folk.delete(id); const b = bubbles.get(id); if (b) { ui.remove(b); b.material.dispose(); bubbles.delete(id); } }
       for (const c of clients) {
-        let d = folk.get(c.id); if (!d) { d = doll(lookOf(c.look % 24), mats); d.group.rotation.y = c.h; const k = 0.9 + (c.look % 5) * 0.035; d.group.scale.setScalar(k); scene.add(d.group); folk.set(c.id, d); }
+        let d = folk.get(c.id); if (!d) { d = doll(lookOf(c.look % 24), mats); d.group.rotation.y = c.h; const k = 0.9 + (c.look % 5) * 0.035; d.group.scale.setScalar(k); add(d.group); folk.set(c.id, d); }
         d.group.visible = near(c); if (!d.group.visible) { const b = bubbles.get(c.id); if (b) b.visible = false; continue; }
         pose(d, c, dt, 3.2); stack(c, d, now);
         // assis à la terrasse, sa commande devant lui
@@ -345,20 +400,21 @@ export function createView(canvas: HTMLCanvasElement, g: Game, lang: "fr" | "en"
         // l'animal amené au salon trotte à côté de son maître, sauf quand il est sur la table
         if (c.pet && !(c.at && seated(c))) { const h = d.group.rotation.y; place(c.pet, c.x + Math.cos(h) * 0.62 - Math.sin(h) * 0.25, d.group.position.y + (c.moving ? Math.abs(Math.sin(now / 110 + c.id)) * 0.09 : 0), c.z - Math.sin(h) * 0.62 - Math.cos(h) * 0.25, h, 0.78, c.id, 0, false, c.state === "out" ? 0 : 1 - c.clean / (c.clean + c.want.length)); }
         let b = bubbles.get(c.id); const show = c.want.length > 0 && !!placeAt(g, c.x, c.z);
-        if (show && !b) { b = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false })); b.renderOrder = 5; bubbles.set(c.id, b); scene.add(b); }
+        if (show && !b) { b = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false })); b.renderOrder = 5; bubbles.set(c.id, b); ui.add(b); }
         if (b) { b.visible = show; if (show) { const t = bubble(c.want); if (b.material.map !== t) { b.material.map = t; b.material.needsUpdate = true; const w = (t.userData as { w: number }).w; b.scale.set(w * 0.0062, 0.93, 1); } b.position.set(c.x, d.group.position.y + 2.25 + (c.carry.length ? 0.2 : 0), c.z); } }
       }
-      for (const i of ITEMS) { herd[i].count = count[i]; herd[i].instanceMatrix.needsUpdate = true; if (herd[i].instanceColor) herd[i].instanceColor!.needsUpdate = true; }
-      under.count = dots; under.instanceMatrix.needsUpdate = true; water.count = bags; water.instanceMatrix.needsUpdate = true;
+      for (const i of ITEMS) show(herd[i], count[i]);
+      show(under, dots); show(water, bags);
       let heap = 0, spots = 0;
       for (const p of myPlaces(g)) {
         const { coins, mess: dirt } = g.shops[p]!, at = SITES[p].coins; if (!seen(p, 0)) continue;
         for (let i = 0, n = coins ? Math.min(90, Math.ceil(Math.sqrt(coins) * 2)) : 0; i < n; i++) { M.compose(P.set(at.x - 0.55 + (i % 3) * 0.55, 0.02 + Math.floor(i / 9) * 0.1, at.z - 0.55 + (Math.floor(i / 3) % 3) * 0.55), Q.identity(), S.setScalar(1)); pile.setMatrixAt(heap++, M); }
         for (const m of dirt) for (let k = 0; k < 3; k++) { M.compose(P.set(m.x + (k - 1) * 0.3, 0.02, m.z + (k % 2) * 0.22), Q.identity(), S.setScalar((1 - m.t) * (k === 1 ? 1 : 0.6))); mess.setMatrixAt(spots++, M); }
       }
-      pile.count = heap; pile.instanceMatrix.needsUpdate = true; mess.count = spots; mess.instanceMatrix.needsUpdate = true;
-      confetti.forEach((b, i) => { b.life -= dt; b.vy -= dt * 9; b.x += b.vx * dt; b.y = Math.max(b.floor + 0.05, b.y + b.vy * dt); b.z += b.vz * dt; M.compose(P.set(b.x, b.y, b.z), Q.setFromEuler(E.set(T * 6 + i, T * 4, i)), S.setScalar(b.life > 0 ? Math.min(1, b.life * 2) : 0)); bits.setMatrixAt(i, M); }); bits.instanceMatrix.needsUpdate = true;
-      for (const l of [...labels]) { l.t += dt; l.s.position.y += dt * 1.1; l.s.material.opacity = Math.min(1, 2.4 - l.t * 2); if (l.t > 1.2) { scene.remove(l.s); l.s.material.map?.dispose(); l.s.material.dispose(); labels.splice(labels.indexOf(l), 1); } }
+      show(pile, heap); show(mess, spots);
+      bits.visible = confetti.some((b) => b.life > 0);
+      if (bits.visible) confetti.forEach((b, i) => { b.life -= dt; b.vy -= dt * 9; b.x += b.vx * dt; b.y = Math.max(b.floor + 0.05, b.y + b.vy * dt); b.z += b.vz * dt; M.compose(P.set(b.x, b.y, b.z), Q.setFromEuler(E.set(T * 6 + i, T * 4, i)), S.setScalar(b.life > 0 ? Math.min(1, b.life * 2) : 0)); bits.setMatrixAt(i, M); }); if (bits.visible) bits.instanceMatrix.needsUpdate = true;
+      for (const l of [...labels]) { l.t += dt; l.s.position.y += dt * 1.1; l.s.material.opacity = Math.min(1, 2.4 - l.t * 2); if (l.t > 1.2) { ui.remove(l.s); l.s.material.map?.dispose(); l.s.material.dispose(); labels.splice(labels.indexOf(l), 1); } }
       // les voitures s'arrêtent quand quelqu'un traverse
       const walks = (q: { x: number; z: number }) => (q.x === STREET.crossing ? g.me.z > 17 && g.me.z < 28 && Math.abs(g.me.x - q.x) < 3 : g.me.x > 30 && g.me.x < 40 && Math.abs(g.me.z - q.z) < 3);
       for (const v of traffic) {
@@ -375,9 +431,21 @@ export function createView(canvas: HTMLCanvasElement, g: Game, lang: "fr" | "en"
       eye.x += (g.me.x - eye.x) * Math.min(1, dt * 5); eye.z += (g.me.z - eye.z) * Math.min(1, dt * 5); eye.y += (yOf(g.me) - eye.y) * Math.min(1, dt * 7); if (still) eye.set(g.me.x, yOf(g.me), g.me.z);
       const dist = Math.max(27, 17 / Math.max(0.42, camera.aspect)) * zoom, pitch = 0.86, lift = Math.cos(pitch) * dist;
       const ahead = 1.6; camera.position.set(eye.x + Math.sin(YAW) * lift, eye.y + Math.sin(pitch) * dist, eye.z - ahead + Math.cos(YAW) * lift); camera.lookAt(eye.x, eye.y + 0.6, eye.z - ahead); // un peu vers le fond : les enclos
-      sun.position.set(eye.x - 10, eye.y + 18, eye.z + 8); sun.target.position.copy(eye);
-      gl.render(scene, camera);
+      breathe(dt);
+      // en Auto, les ombres et les reflets sont refaits une image sur deux, à tour de rôle
+      odd = !odd; gl.shadowMap.autoUpdate = rank === 0; gl.shadowMap.needsUpdate = !odd || frames < 3;
+      // l'ombre suit le joueur, calée sur sa grille pour ne pas trembler
+      aim.copy(eye); const cell = 38 / sun.shadow.mapSize.x, u = aim.dot(side), v = aim.dot(over); aim.addScaledVector(side, Math.round(u / cell) * cell - u).addScaledVector(over, Math.round(v / cell) * cell - v);
+      sun.target.position.copy(aim); sun.position.copy(aim).addScaledVector(SUN, 22);
+      // sols cirés : le reflet s'installe en douceur quand on entre, et s'efface en changeant d'étage
+      const h = SITES.elevage.house!, indoor = inside === "elevage" ? Math.abs(g.me.x - h.x) < h.w / 2 + 5 && g.me.z < h.z + h.d / 2 + 4 : !!inside;
+      if (!indoor || flat0 !== shown) { fade -= dt * 4; if (fade <= 0) { fade = 0; flat0 = shown; } } else fade = Math.min(1, fade + dt * 3);
+      pool.at.set(eye.x, flat0 * H + (inside === "elevage" ? 0.012 : 0), eye.z);
+      mist += ((inside && inside !== "elevage" ? 0.55 : 1) - mist) * Math.min(1, dt * 2.5); post.tone(GRADES[inside ?? "rue"], still ? 1 : Math.min(1, dt * 2.5));
+      const sharp = [me.group]; for (const d of [...crew.values(), ...folk.values()]) if (sharp.length < 6 && d.group.visible && Math.hypot(d.group.position.x - eye.x, d.group.position.z - eye.z) < 6) sharp.push(d.group);
+      post.render(scene, camera, { karts: sharp, pool, fade, shut: calm ? 0 : Math.min(0.4, 1 / 150 / dt), mist, floor: shown * H, hold: rank > 0 && !odd });
+      gl.autoClear = false; gl.setRenderTarget(null); gl.render(ui, camera); gl.autoClear = true;
     },
-    dispose() { watch.disconnect(); toss(scene); for (const t of cache.values()) t.dispose(); gl.dispose(); },
+    dispose() { watch.disconnect(); toss(scene); toss(ui); air.dispose(); post.dispose(); looks.dispose(); sky.dispose(); ray.dispose(); common.uGrain.value?.dispose(); sun.shadow.map?.depthTexture?.dispose(); sun.shadow.dispose(); for (const t of cache.values()) t.dispose(); gl.dispose(); },
   };
 }
