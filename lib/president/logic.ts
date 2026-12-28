@@ -6,10 +6,13 @@
  *  - La carte la plus forte (le 2) ferme le tas tout de suite. Celui qui a posé en dernier vide le tas et rejoue.
  *  - Carré magique : quatre cartes de même valeur à la suite sur le tas (4 d'un coup, 2 paires ou 4 cartes une par une)
  *    ferment le tas ; celui qui le complète rejoue.
- *  - « Ta gueule ! » : poser la même valeur que le joueur d'avant fait sauter le tour du suivant (il n'a pas passé).
+ *  - « Ta gueule ! » : poser la même valeur que le joueur d'avant fait sauter le tour du suivant. Il n'a pas passé :
+ *    s'il est le seul à pouvoir encore répondre, la main lui revient (on ne gagne pas le tas sans le laisser jouer).
+ *  - Finir sur la carte la plus forte (le 2, ou le 3 en révolution) : trou du cul d'office. S'il y a plusieurs fautifs,
+ *    le premier reste trou du cul et les suivants se placent juste devant lui.
  *  - Quatre cartes identiques d'un coup : aussi une révolution, l'ordre des forces s'inverse jusqu'à la fin de la manche.
- *  - Dès la 2e manche, le dernier donne ses 2 meilleures cartes au président, qui lui en rend 2 au choix
- *    (1 carte entre le vice-président et le vice-dernier, à partir de 4 joueurs). Le dernier commence.
+ *  - Dès la 2e manche, le trou du cul donne ses 2 meilleures cartes au président, qui lui en rend 2 au choix
+ *    (1 carte entre le vice-président et le vice trou du cul, à partir de 4 joueurs). Le trou du cul commence.
  *  - Points d'une manche : le nombre de joueurs qu'on a battus. Le plus de points après `rounds` manches gagne.
  */
 import { speedOf, turnMs, untimed, type Speed } from "../timer.ts";
@@ -90,8 +93,10 @@ export type Room = {
   /** joueur dont le tour vient d'être sauté (« Ta gueule ! ») */
   skipped?: string | null;
   revolution: boolean;
-  /** joueurs qui ont fini, dans l'ordre */
+  /** joueurs qui ont fini, dans l'ordre (les fautifs n'y entrent qu'en fin de manche) */
   ranks: string[];
+  /** joueurs qui ont fini sur la carte la plus forte, dans l'ordre : le premier est trou du cul */
+  burned?: string[];
   /** ordre d'arrivée de la manche précédente */
   lastRanks: string[];
   /** échange : nombre de cartes que le président et le vice-président doivent encore rendre */
@@ -176,7 +181,7 @@ function deal(r: Room, rng: Rng, now: number) {
   for (const p of r.players) p.hand = [];
   deck.forEach((c, i) => must(r, r.order[(i + r.round) % r.order.length]).hand.push(c));
   for (const p of r.players) p.hand = sorted(p.hand);
-  Object.assign(r, { pile: [], passed: [], revolution: false, ranks: [], owe: {}, swaps: [], trickWinner: null, skipVotes: [], phaseEndsAt: null });
+  Object.assign(r, { pile: [], passed: [], revolution: false, ranks: [], burned: [], owe: {}, swaps: [], trickWinner: null, skipVotes: [], phaseEndsAt: null });
   say(r, `🃏 Manche ${r.round} sur ${r.rounds}.`, `🃏 Round ${r.round} of ${r.rounds}.`);
   const n = r.lastRanks.length;
   if (!n) {
@@ -210,7 +215,7 @@ export function give(r: Room, id: string, cards: number[], now = Date.now()) {
   delete r.owe[id];
   r.lastActionAt = now;
   if (Object.keys(r.owe).length) return;
-  say(r, "🔁 Les échanges sont faits. Le dernier commence.", "🔁 Cards are swapped. The last player starts.");
+  say(r, "🔁 Les échanges sont faits. Le trou du cul commence.", "🔁 Cards are swapped. The asshole starts.");
   begin(r, r.order.indexOf(r.lastRanks[n - 1]), now);
 }
 
@@ -263,7 +268,8 @@ export function play(r: Room, id: string, cards: number[], now = Date.now()) {
   r.skipped = null;
   const k = cards.length, same = sameOnTop(r.pile);
   const magic = same >= 4, hush = same > k && !magic;
-  const closes = magic || strength(v, r.revolution) === TOP;
+  const top = strength(v, r.revolution) === TOP; // avant une éventuelle révolution
+  const closes = magic || top;
   say(r, `${p.name} pose ${k > 1 ? `${k} × ` : ""}${VALUES[v]}.`, `${p.name} plays ${k > 1 ? `${k} × ` : ""}${VALUES_EN[v]}.`);
   if (magic) say(r, "✨ Carré magique ! Le tas est fermé.", "✨ Magic square! The pile is closed.");
   if (k === 4) {
@@ -271,11 +277,18 @@ export function play(r: Room, id: string, cards: number[], now = Date.now()) {
     say(r, r.revolution ? "🔥 Révolution ! Les plus petites cartes deviennent les plus fortes." : "🔥 Contre-révolution ! L'ordre normal revient.", r.revolution ? "🔥 Revolution! The lowest cards are now the strongest." : "🔥 Counter-revolution! Back to the normal order.");
   }
   if (!p.hand.length) {
-    r.ranks.push(id);
-    say(r, r.ranks.length === 1 ? `🎩 ${p.name} est président !` : `✅ ${p.name} a fini.`, r.ranks.length === 1 ? `🎩 ${p.name} is president!` : `✅ ${p.name} is out of cards.`);
+    const burned = (r.burned ??= []);
+    if (top) {
+      burned.push(id);
+      const first = burned.length === 1;
+      say(r, `🧻 ${p.name} finit sur un ${VALUES[v]} : ${first ? "trou du cul" : "juste devant le trou du cul"} !`, `🧻 ${p.name} went out on a ${VALUES_EN[v]}: ${first ? "asshole" : "just ahead of the asshole"}!`);
+    } else {
+      r.ranks.push(id);
+      say(r, r.ranks.length === 1 ? `🎩 ${p.name} est président !` : `✅ ${p.name} a fini.`, r.ranks.length === 1 ? `🎩 ${p.name} is president!` : `✅ ${p.name} is out of cards.`);
+    }
     const left = r.order.filter((x) => must(r, x).hand.length);
     if (left.length === 1) {
-      r.ranks.push(left[0]);
+      r.ranks.push(left[0], ...[...burned].reverse());
       return endRound(r, now);
     }
   }
@@ -292,22 +305,26 @@ export function pass(r: Room, id: string, now = Date.now()) {
   next(r, now);
 }
 
-/** Au suivant qui a des cartes et n'a pas passé (`hush` : on en saute un) ; s'il n'y en a plus, le tas est fini. */
+/** Au suivant qui a des cartes et n'a pas passé (`hush` : on en saute un, sauf s'il est le seul à pouvoir répondre) ; s'il n'y en a plus, le tas est fini. */
 function next(r: Room, now: number, hush = false) {
   r.skipped = null;
   const last = r.pile[r.pile.length - 1].playerId;
+  const can: number[] = [];
   for (let k = 1; k <= r.order.length; k++) {
     const i = (r.turnIdx + k) % r.order.length, id = r.order[i];
-    if (id === last || r.passed.includes(id) || !must(r, id).hand.length) continue;
-    if (hush && !r.skipped) {
-      r.skipped = id;
-      say(r, `🤫 Ta gueule ! ${must(r, id).name} passe son tour.`, `🤫 Hush! ${must(r, id).name} misses a turn.`);
-      continue;
-    }
-    r.turnIdx = i;
-    return clock(r, now);
+    if (id !== last && !r.passed.includes(id) && must(r, id).hand.length) can.push(i);
   }
-  endTrick(r, now);
+  if (!can.length) return endTrick(r, now);
+  if (hush) {
+    const { id, name } = must(r, r.order[can[0]]);
+    if (can.length > 1) {
+      r.skipped = id;
+      can.shift();
+      say(r, `🤫 Ta gueule ! ${name} saute son tour.`, `🤫 Hush! ${name} misses a turn.`);
+    } else say(r, `🤫 Ta gueule ! Mais seul ${name} peut encore répondre : à ${name} de jouer.`, `🤫 Hush! But only ${name} can still answer: ${name} plays.`);
+  }
+  r.turnIdx = can[0];
+  clock(r, now);
 }
 function endTrick(r: Room, now: number) {
   r.trickWinner = r.pile[r.pile.length - 1].playerId;
@@ -357,6 +374,14 @@ export function botPlay(r: Room, id: string): number[] | null {
   const opts = options(r, hand).sort((a, b) => strength(a.v, r.revolution) - strength(b.v, r.revolution));
   const take = (v: number, n: number) => hand.filter((c) => valueOf(c) === v).slice(0, n);
   if (!opts.length) return null;
+  // finir sur la carte la plus forte rend trou du cul : il la pose avant ses dernières autres cartes, ou il attend
+  const top = r.revolution ? 0 : TOP, vals = [...new Set(hand.map(valueOf))];
+  if (vals.includes(top) && vals.length <= 2) {
+    const o = opts.find((x) => x.v === top), need = r.pile[0]?.cards.length;
+    const other = hand.filter((c) => valueOf(c) !== top).length;
+    if (other && o) return take(top, need ?? o.n.length);
+    if (need && (other || hand.length) === need) return null;
+  }
   if (!r.pile.length) {
     // il finit s'il peut, sinon il se débarrasse de ses plus faibles, toutes ensemble (mais garde un carré pour la fin)
     const pick = opts.find((o) => o.n.length < 4) ?? opts[0];
@@ -447,7 +472,7 @@ export function nextRound(r: Room, rng: Rng = Math.random) {
   deal(r, rng, Date.now());
 }
 export function backToLobby(r: Room) {
-  Object.assign(r, { phase: "lobby", round: 0, order: [], pile: [], passed: [], ranks: [], lastRanks: [], owe: {}, swaps: [], winners: [], actBy: null, phaseEndsAt: null, revolution: false });
+  Object.assign(r, { phase: "lobby", round: 0, order: [], pile: [], passed: [], ranks: [], burned: [], lastRanks: [], owe: {}, swaps: [], winners: [], actBy: null, phaseEndsAt: null, revolution: false });
   if (!r.solo) r.players = r.players.filter((p) => !p.bot);
   for (const p of r.players) Object.assign(p, { hand: [], title: null, points: 0 });
 }
@@ -480,7 +505,7 @@ export function viewFor(r: Room, viewerId: string | null, admin: boolean) {
     id: r.id, name: r.name, maxPlayers: r.maxPlayers, autoStart: r.autoStart, rounds: r.rounds, fill: r.fill, solo: !!r.solo, speed: speedOf(r.speed),
     phase: r.phase, round: r.round, current: currentId(r), order: r.order, pile: r.pile, passed: r.passed, revolution: r.revolution,
     skipped: r.skipped ?? null, magic: sameOnTop(r.pile) >= 4,
-    trickWinner: r.trickWinner, ranks: r.ranks, owe: r.owe,
+    trickWinner: r.trickWinner, ranks: r.ranks, burned: r.burned ?? [], owe: r.owe,
     players: r.players.map((p) => ({
       id: p.id, name: p.name, look: p.look ?? null, bot: !!p.bot, away: !!p.away, wins: p.wins, points: p.points, title: p.title, cards: p.hand.length,
       place: over ? 1 + r.players.filter((o) => o.points > p.points).length : null,

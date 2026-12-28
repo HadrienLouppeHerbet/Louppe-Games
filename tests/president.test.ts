@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { advance, back, createRoom, createSolo, currentId, give, join, kick, options, pass, play, startGame, STUCK_MS, titleOf, TURN_MS, valueOf, viewFor, type Room } from "../lib/president/logic.ts";
+import { advance, back, botPlay, createRoom, createSolo, currentId, give, join, kick, options, pass, play, startGame, STUCK_MS, titleOf, TURN_MS, valueOf, viewFor, type Room } from "../lib/president/logic.ts";
 
 function seeded(seed: number) {
   return () => {
@@ -99,7 +99,7 @@ test("« Ta gueule » : même valeur que le joueur d'avant, le suivant saute son
   assert.equal(r.skipped, null);
   no(0); no(1);
   assert.equal(cur(), 2); // il rejoue dans le même tas
-  // plus personne après le joueur sauté : le tas est gagné
+  // à trois : le 3e est sauté, puis il peut jouer
   const b = hands([5, 9, 9], [5, 6, 10], [7, 8, 11]);
   b.put(0, 5); b.put(1, 5); // saute le 3e
   assert.equal(b.cur(), 0);
@@ -107,8 +107,39 @@ test("« Ta gueule » : même valeur que le joueur d'avant, le suivant saute son
   const c = hands([5, 9], [5, 10], [4, 8]);
   c.r.passed = [c.r.order[2]];
   c.put(0, 5); c.put(1, 5);
+  // le 3e a passé, le 1er est le seul à pouvoir répondre : il n'est pas sauté
+  assert.equal(c.r.phase, "play");
+  assert.equal(c.cur(), 0);
+  assert.equal(c.r.skipped, null);
+  c.no(0);
   assert.equal(c.r.phase, "trickEnd");
   assert.equal(c.r.trickWinner, c.r.order[1]);
+});
+
+test("finir sur la carte la plus forte : trou du cul, le premier fautif reste dernier", () => {
+  const { r, put, no, cur } = hands([12], [12, 3], [4, 6], [5, 7]);
+  put(0, 12);
+  assert.deepEqual([r.ranks, r.burned], [[], [r.order[0]]]);
+  advance(r, 5000);
+  assert.equal(cur(), 1);
+  put(1, 3); no(2); no(3); advance(r, 10_000);
+  put(1, 12); advance(r, 15_000); // deuxième fautif
+  put(2, 4); put(3, 5); put(2, 6);
+  assert.equal(r.phase, "roundEnd");
+  assert.deepEqual(r.ranks, [2, 3, 1, 0].map((i) => r.order[i]));
+  assert.deepEqual(r.order.map((id) => P(r, id).title), ["last", "viceLast", "president", "vice"]);
+  assert.deepEqual(r.order.map((id) => P(r, id).points), [0, 1, 3, 2]);
+  // en révolution : le 3 est interdit pour finir, le 2 est permis
+  for (const [v, bad] of [[0, true], [12, false]] as const) {
+    const b = hands([v], [5, 6], [7, 8]);
+    b.r.revolution = true;
+    b.put(0, v);
+    assert.equal(b.r.burned!.length, bad ? 1 : 0);
+    assert.equal(b.r.ranks.length, bad ? 0 : 1);
+  }
+  // un robot pose son 2 avant sa dernière carte
+  const d = hands([5, 12], [6, 7], [8, 9]);
+  assert.deepEqual(botPlay(d.r, d.r.order[0])!.map(valueOf), [12]);
 });
 
 test("carré magique : 2 paires ou 4 cartes une par une ferment le tas, sans révolution", () => {
@@ -122,8 +153,13 @@ test("carré magique : 2 paires ou 4 cartes une par une ferment le tas, sans ré
   advance(a.r, 5000);
   assert.equal(a.cur(), 1);
   const b = hands([5, 5, 9], [4, 7, 10], [5, 5, 11]);
-  b.put(0, 5); b.no(1); b.put(2, 5); // saute le 1er : il a encore un 5
+  b.put(0, 5); b.no(1); b.put(2, 5); // seul le 1er peut répondre : c'est à lui
+  assert.equal(b.cur(), 0);
+  b.put(0, 5); // la main revient au 3e, qui complète le carré
+  assert.equal(b.cur(), 2);
+  b.put(2, 5);
   assert.equal(b.r.phase, "trickEnd");
+  assert.ok(viewFor(b.r, null, false).magic);
   const c = hands([5, 9], [5, 10], [4, 4], [5, 11], [5, 12]);
   c.put(0, 5); c.put(1, 5); c.put(3, 5); // saute 2, puis 4
   assert.equal(c.r.phase, "play");

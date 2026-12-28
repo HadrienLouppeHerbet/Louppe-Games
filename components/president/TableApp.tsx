@@ -146,6 +146,7 @@ export function PresidentTableApp({ room, act }: { room: RoomView; act: Act }) {
     swapping ? t(`Choisis ${me.owe} carte${me.owe > 1 ? "s" : ""} à donner à ${nm(me.got?.from)}.`, `Pick ${me.owe} card${me.owe > 1 ? "s" : ""} to give to ${nm(me.got?.from)}.`)
     : room.phase === "swap" ? t(`On attend les cartes de ${boss.map(nm).join(" et ")}…`, `Waiting for cards from ${boss.map(nm).join(" and ")}…`)
     : room.phase === "trickEnd" ? t(room.trickWinner === me.id ? "Tu remportes le tas !" : `${nm(room.trickWinner)} remporte le tas.`, `${nm(room.trickWinner)} ${room.trickWinner === me.id ? "win" : "wins"} the pile.`)
+    : room.burned.includes(me.id) ? t(`Tu as fini sur la carte la plus forte : ${room.burned[0] === me.id ? "trou du cul" : "juste devant le trou du cul"} !`, `You went out on the strongest card: ${room.burned[0] === me.id ? "asshole" : "just ahead of the asshole"}!`)
     : !me.hand.length ? t("Tu as fini ! Regarde la suite.", "You're done! Watch the rest.")
     : !myTurn ? (room.passed.includes(me.id) ? t(`Tu as passé. Au tour de ${nm(room.current)}.`, `You passed. ${nm(room.current)}'s turn.`) : t(`Au tour de ${nm(room.current)}.`, `${nm(room.current)}'s turn.`))
     : me.stuck ? t("Tu ne peux rien poser : tu passes.", "You can't play: you pass.")
@@ -157,12 +158,13 @@ export function PresidentTableApp({ room, act }: { room: RoomView; act: Act }) {
       {header}
       <section className={`pr-players n${others.length}`} aria-label={t("Joueurs", "Players")}>
         {others.map((p) => {
-          const rank = room.ranks.indexOf(p.id);
+          const fault = room.burned.indexOf(p.id);
+          const rank = fault >= 0 ? room.players.length - 1 - fault : room.ranks.indexOf(p.id);
           return (
             <div key={p.id} className={`pr-player ${room.current === p.id || room.owe[p.id] ? "turn" : ""} ${room.passed.includes(p.id) ? "passed" : ""} ${rank >= 0 ? "done" : ""}`}>
               {head(p)}
               <span className="pr-name">{p.title && <i title={TITLES[p.title][lang]}>{TITLES[p.title].icon}</i>}{nm(p.id)}{p.away && " 💤"}</span>
-              <span className="pr-count">{rank >= 0 ? `✓ ${t(rank ? `${rank + 1}e` : "1er", `#${rank + 1}`)}` : room.passed.includes(p.id) ? t("passe", "pass") : <><b>{p.cards}</b><i className="pr-mini" aria-label={t("cartes", "cards")} /></>}</span>
+              <span className="pr-count">{rank >= 0 ? `${fault >= 0 ? titleAt(rank, room.players.length).icon : "✓"} ${t(rank ? `${rank + 1}e` : "1er", `#${rank + 1}`)}` : room.passed.includes(p.id) ? t("passe", "pass") : <><b>{p.cards}</b><i className="pr-mini" aria-label={t("cartes", "cards")} /></>}</span>
               <small>{p.points} pts</small>
             </div>
           );
@@ -172,7 +174,7 @@ export function PresidentTableApp({ room, act }: { room: RoomView; act: Act }) {
       <main className="pr-mid">
         {room.revolution && <p className="pr-rev">🔥 {t("Révolution : le 3 est le plus fort !", "Revolution: the 3 is the strongest!")}</p>}
         {room.magic && <p className="pr-flash" role="status">✨ {t("Carré magique !", "Magic square!")}</p>}
-        {room.skipped && <p className="pr-flash hush" role="status">🤫 {t("Ta gueule !", "Hush!")} {room.skipped === me.id ? t("Tu passes ton tour.", "You miss a turn.") : t(`${nm(room.skipped)} passe son tour.`, `${nm(room.skipped)} misses a turn.`)}</p>}
+        {room.skipped && <p className="pr-flash hush" role="status">🤫 {t("Ta gueule !", "Hush!")} {room.skipped === me.id ? t("Tu sautes ton tour.", "You miss a turn.") : t(`${nm(room.skipped)} saute son tour.`, `${nm(room.skipped)} misses a turn.`)}</p>}
         {!start && (
           <div className="pr-pile">
             {room.pile.slice(-4).map((x, i, a) => {

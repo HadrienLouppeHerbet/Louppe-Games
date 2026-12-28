@@ -146,7 +146,7 @@ export const GAMES: GameInfo[] = [
     name: "Président",
     subject: "Stratégie",
     description:
-      "Débarrasse-toi de toutes tes cartes avant les autres pour devenir président. À la manche suivante, le dernier te donne ses deux meilleures cartes… sauf si une révolution renverse tout !",
+      "Débarrasse-toi de toutes tes cartes avant les autres pour devenir président. À la manche suivante, le trou du cul te donne ses deux meilleures cartes… sauf si une révolution renverse tout !",
     short: "Vide ta main le premier et deviens président !",
     emoji: "🎩",
     image: "/games/president.webp",
