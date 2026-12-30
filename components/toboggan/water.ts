@@ -4,12 +4,14 @@
  * Elle est posée là où la piste l'envoie (`Track.flow`) : elle monte à l'extérieur des virages.
  */
 import * as THREE from "three";
-import { R, WET, type Track } from "@/lib/toboggan/game";
+import { EDGE, R, WET, type Track } from "@/lib/toboggan/game";
 import { GRADE, gradeUniforms, NOISE, type Mood } from "./light";
 
 /** points d'un bord à l'autre ; la nappe dépasse un peu de WET pour que son bord ondule */
 export const WCOLS = 21;
-const WIDE = 1.18, DEEP = 0.34;
+/** l'eau s'arrête juste sous le rebord du tube */
+const TOP = EDGE + 0.08;
+const WIDE = 1.18, DEEP = 0.55;
 /** hauteur de l'eau au-dessus de la paroi, à `a` radians : plate comme un vrai liquide, plus épaisse à l'extérieur du virage */
 export function depth(flow: number, a: number) {
   const u = (a - flow) / WET;
@@ -87,7 +89,7 @@ float relief(vec2 p){ return noise(vec2(p.x * 1.7 + 0.4 * sin(p.y * 0.35), p.y *
     ring(i: number, s: number, track: Track, wall: (a: number, h: number, out: THREE.Vector3) => THREE.Vector3, right: THREE.Vector3) {
       const flow = track.flow(s);
       for (let j = 0; j < WCOLS; j++) {
-        const k = ((j / (WCOLS - 1)) * 2 - 1) * WIDE, a = flow + k * WET, m = i * WCOLS + j;
+        const k = ((j / (WCOLS - 1)) * 2 - 1) * WIDE, a = Math.max(-TOP, Math.min(TOP, flow + k * WET)), m = i * WCOLS + j;
         wall(a, 0.025 + depth(flow, a), P);
         // la surface est plate : sa normale est celle du milieu de l'eau
         U.set(0, Math.cos(flow), 0).addScaledVector(right, -Math.sin(flow));

@@ -58,10 +58,12 @@ test("eau : elle part à l'extérieur du virage ; hors de l'eau on ralentit, dan
     g.track.items.length = 0;
     const ride = (off: number, secs: number) => { for (let i = 0; i < secs * 60; i++) { g.a = g.track.flow(g.s) + off; g.w = 0; g.from = g.track.items.length; step(g, 0, 1 / 60); } return g.v; };
     const slow = ride(0, 10), quick = ride(0, 30); assert.ok(quick > slow + 3 && quick < slow + 12, `${m.id} : ${slow} puis ${quick}`);
-    const pace = g.pace, off = ride(g.track.flow(g.s) > 0 ? -0.5 : 0.5, 0.8); assert.ok(off < quick - 2 && g.pace <= pace + 0.2);
+    const pace = g.pace, off = ride(g.track.flow(g.s) > 0 ? -WET - 0.1 : WET + 0.1, 0.8); assert.ok(off < quick - 1.5 && off > quick * 0.8 && g.pace <= pace + 0.2);
     for (let i = 0; i < 4; i++) ride(0, 40); assert.ok(g.v <= m.v1 && g.v > m.v1 - 1);
   }
 });
+
+test("eau : on peut contourner un obstacle posé au milieu sans en sortir", () => assert.ok(WET > TOUCH + 0.2));
 
 test("obstacles : plus serrés après 500 m, toujours un passage", () => {
   for (const m of MAPS) for (let seed = 0; seed < 6; seed++) {

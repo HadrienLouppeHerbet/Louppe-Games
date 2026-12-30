@@ -26,11 +26,11 @@ export type MapDef = {
  * `gap` est réglé avec le joueur automatique des tests (tests/tobogganBot.ts) ; à revoir avec de vraies parties.
  */
 export const MAPS: MapDef[] = [
-  { id: "piscine", name: ["Piscine municipale", "City pool"], price: 0, v0: 12, v1: 28, ramp: 0.2, bend: 0.024, rock: 59, gap: 74, grip: 1.25 },
-  { id: "jungle", name: ["Jungle perdue", "Lost jungle"], price: 600, v0: 12.5, v1: 29, ramp: 0.21, bend: 0.0245, rock: 55, gap: 62, grip: 1.22 },
-  { id: "pirates", name: ["Île aux pirates", "Pirate island"], price: 1000, v0: 13, v1: 30, ramp: 0.22, bend: 0.025, rock: 53, gap: 53, grip: 1.2 },
-  { id: "banquise", name: ["Banquise", "Ice floe"], price: 1600, v0: 13, v1: 30, ramp: 0.22, bend: 0.0245, rock: 53, gap: 47, grip: 0.95 },
-  { id: "volcan", name: ["Volcan", "Volcano"], price: 2200, v0: 13.5, v1: 31, ramp: 0.23, bend: 0.026, rock: 48, gap: 39, grip: 1.15 },
+  { id: "piscine", name: ["Piscine municipale", "City pool"], price: 0, v0: 12, v1: 28, ramp: 0.2, bend: 0.024, rock: 59, gap: 86, grip: 1.25 },
+  { id: "jungle", name: ["Jungle perdue", "Lost jungle"], price: 600, v0: 12.5, v1: 29, ramp: 0.21, bend: 0.0245, rock: 55, gap: 65, grip: 1.22 },
+  { id: "pirates", name: ["Île aux pirates", "Pirate island"], price: 1000, v0: 13, v1: 30, ramp: 0.22, bend: 0.025, rock: 53, gap: 54, grip: 1.2 },
+  { id: "banquise", name: ["Banquise", "Ice floe"], price: 1600, v0: 13, v1: 30, ramp: 0.22, bend: 0.0245, rock: 53, gap: 45, grip: 0.95 },
+  { id: "volcan", name: ["Volcan", "Volcano"], price: 2200, v0: 13.5, v1: 31, ramp: 0.23, bend: 0.026, rock: 48, gap: 37, grip: 1.15 },
   { id: "neon", name: ["Ville néon", "Neon city"], price: 3000, v0: 14, v1: 32, ramp: 0.24, bend: 0.0265, rock: 45, gap: 33, grip: 1.12 },
   { id: "espace", name: ["Espace", "Space"], price: 3800, v0: 14.5, v1: 33, ramp: 0.25, bend: 0.027, rock: 43, gap: 26, grip: 1.02 },
 ];
@@ -50,13 +50,15 @@ export const skinOf = (id: unknown) => SKINS.find((s) => s.id === id);
 
 /** rayon du tube (m) et bord (radians) */
 export const R = 3, EDGE = 1.3;
-/** demi-largeur de l'eau (radians) */
-export const WET = 0.46;
+/** demi-largeur de l'eau (radians) : plus large que TOUCH, pour qu'on puisse contourner un obstacle sans sortir de l'eau */
+export const WET = 0.75;
 /**
  * Contacts, réglés sur la taille des dessins (components/toboggan/view.ts) : le nageur fait SWIMMER m d'une main à l'autre, un obstacle ROCK m.
  * TOUCH : écart (radians) sous lequel les deux dessins se touchent vraiment ; FACE : en dessous, c'est en pleine face, sinon sur le côté.
  */
 export const SWIMMER = 2, ROCK = 1.6, FACE = 0.24, TOUCH = (SWIMMER * 0.46 + ROCK * 0.46) / (R - 0.4) * 0.8;
+/** hors de l'eau : part de l'élan qui reste, et rapidité du freinage */
+export const DRAG = { KEEP: 0.75, RATE: 1.1 };
 /** pièces en plus quand on ramasse une rangée entière */
 export const LINE_BONUS = 1;
 export type Item = { n: number; s: number; a: number; kind: "coin" | "rock"; line: number; of: number };
@@ -103,7 +105,7 @@ export class Track {
     if (this.coinAt <= this.rockAt) {
       // deux rangées sur trois dans l'eau ; les autres sur le tube sec, d'un côté ou de l'autre : y aller fait ralentir
       const s = this.coinAt, of = 3 + Math.floor(r() * 3), len = (of - 1) * 3.5, dry = s > 60 && r() < 0.35 ? (r() < 0.5 ? -1 : 1) : 0, line = this.lines++;
-      const put = (x: number, off: number) => { const w = this.flow(x), side = dry && Math.abs(w + dry * 0.7) > 0.98 ? -dry : dry; return clamp(w + (side ? side * 0.7 : off), -0.98, 0.98); };
+      const put = (x: number, off: number) => { const w = this.flow(x), side = dry && Math.abs(w + dry * (WET + 0.2)) > 0.98 ? -dry : dry; return clamp(w + (side ? side * (WET + 0.2) : off), -0.98, 0.98); };
       const a0 = put(s, (r() * 2 - 1) * 0.3), a1 = put(s + len, (r() * 2 - 1) * 0.3);
       for (let i = 0; i < of; i++) this.wait.push({ s: s + i * 3.5, a: a0 + ((a1 - a0) * i) / (of - 1), kind: "coin", line, of });
       this.row = { from: s - 7, to: s + len + 7, a0, a1 };
@@ -177,7 +179,7 @@ export function step(g: Game, want: number, dt: number) {
   g.lean += (clamp(want || 0, -1, 1) - g.lean) * Math.min(1, (dt * 11) / (1 + INERTIA.HEAVY * rush(g.v)));
   g.dry = Math.abs(g.a - g.track.flow(g.s)) > WET;
   if (!g.dry && !g.stun) g.pace = Math.min(m.v1, g.pace + m.ramp * dt);
-  g.v += (g.pace * (g.dry ? 0.6 : 1) - g.v) * Math.min(1, dt * (g.dry ? 1.6 : 0.9));
+  g.v += (g.pace * (g.dry ? DRAG.KEEP : 1) - g.v) * Math.min(1, dt * (g.dry ? DRAG.RATE : 0.9));
   g.s += g.v * dt;
   g.track.ensure(g.s + 220);
   const force = swing(g.track.bend(g.s), g.v) + grab(g.lean, g.a, g.v) * (g.stun ? 0.55 : 1) - GRAVITY * Math.sin(g.a);
