@@ -8,6 +8,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import AdminGate from "@/components/AdminGate";
+import AdminTabs from "@/components/AdminTabs";
 import AvatarView from "@/components/AvatarView";
 import { api } from "@/lib/client";
 import { PLAYED_GAMES } from "@/lib/games";
@@ -57,13 +58,14 @@ function Players() {
 
   return (
     <div className="st">
+      <AdminTabs />
       <header className="st-hero">
         <div className="st-hero-in">
           <div>
             <div className="st-brand">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={IMG + "deco-sparkle.webp"} alt="" />
-              LOUPPE GAMES <span>|</span> <Link href="/admin">Espace formateur</Link> <span>|</span> <Link href="/admin/stats">Tableau de bord</Link>
+              LOUPPE GAMES <span>|</span> <Link href="/admin">Espace formateur</Link>
             </div>
             <h1>Stats par joueur</h1>
             <div className="st-period">{data ? `${data.name} · ${data.classe}` : "Cherche un élève par son nom ou sa classe"}</div>

@@ -1,8 +1,8 @@
 "use client";
 /** Espace formateur : les avis des élèves, jeu par jeu, et leurs idées de nouveaux jeux. */
-import Link from "next/link";
 import { useEffect, useState } from "react";
 import AdminGate from "@/components/AdminGate";
+import AdminTabs from "@/components/AdminTabs";
 import { QUESTIONS, type Avis } from "@/lib/avisForm";
 import { api } from "@/lib/client";
 import { PLAYED_GAMES } from "@/lib/games";
@@ -27,13 +27,11 @@ function List() {
     </li>
   );
   return (
-    <div className="stack admin-wide">
-      <section className="row between">
-        <div>
+    <div className="stack">
+      <AdminTabs />
+      <section>
           <h1 style={{ margin: 0 }}>💬 Avis des élèves</h1>
           <p className="muted" style={{ margin: 0 }}>Un avis par élève inscrit et par jeu. Les élèves ne voient pas ceux des autres.</p>
-        </div>
-        <Link href="/admin" className="btn ghost small">← Mes jeux</Link>
       </section>
       {err && <div className="error">{err}</div>}
       {!data && !err && <p className="muted pulse">Chargement…</p>}

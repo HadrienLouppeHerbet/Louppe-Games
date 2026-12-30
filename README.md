@@ -48,6 +48,14 @@ Rural Empire : durée des étapes. L'Imposteur et Loup-Garou avancent avec l'hô
 - **Avis** (élèves inscrits, bouton dans la barre du site) : trois questions à une touche et une idée facultative par jeu, ou une idée de nouveau jeu. Questions : `lib/avisForm.ts` ; lecture : **Espace formateur → 💬 Avis**.
 - **Quoi de neuf ?** : à son retour sur l'accueil, l'élève voit une fois ce qui est sorti depuis son dernier passage (5 nouveautés au plus). À chaque nouveauté, ajouter une ligne à la fin de `lib/news.ts`.
 
+### 📊 Tableau de bord (formateur)
+
+Cinq onglets : vue d'ensemble, stats par joueur, **stats par jeu**, avis, classement.
+
+- **Stats par jeu** (`/admin/jeux`) : durée moyenne, puis les chiffres propres à chaque jeu (échecs : couleur qui gagne, écart de niveau ; Dog Shepherd : brebis rentrées, cartes difficiles…). Calculs dans `lib/gameStats.ts`.
+- À la fin de chaque partie, `lib/gameLog.ts` note des faits sans aucun nom (1 000 parties par jeu). Les parties d'avant sont relues dans l'historique des élèves, sans durée pour les jeux en salle. Les formateurs ne sont pas comptés.
+- Nouveau jeu : ajouter ses faits dans `lib/gameFacts.ts` et ses chiffres dans `lib/gameStats.ts`.
+
 ### 🔊 Les sons (tous les jeux)
 
 - Bruitages fabriqués par le navigateur : aucun fichier, aucune musique existante (`lib/sound/engine.ts`).

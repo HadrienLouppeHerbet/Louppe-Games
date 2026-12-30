@@ -1,0 +1,15 @@
+/* Stats par jeu : complète stats.css (tableau de bord). */
+.pg-pick { display: flex; flex-wrap: wrap; gap: 8px; }
+.pg-pick button { appearance: none; cursor: pointer; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 4px 14px 4px 6px; border-radius: 999px; border: 1px solid rgb(var(--tint) / .45); background: rgb(var(--tint) / .08); color: var(--snow); font: 800 .95rem var(--text); }
+.pg-pick img, .pg-pick button > span { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; display: grid; place-items: center; }
+.pg-pick small { color: var(--ice); font-weight: 800; }
+.pg-pick button:hover, .pg-pick button:focus-visible { border-color: var(--glow); }
+.pg-pick button.on { border-color: var(--glow); background: rgb(var(--gl) / .18); color: var(--glow); }
+.pg-icon { flex: none; width: 58px; height: 58px; display: grid; place-items: center; font-size: 1.9rem; border-radius: 16px; background: rgb(var(--tint) / .12); }
+.pg-value { font-size: 1.8rem; }
+.pg-sub { margin: 0; font-size: .88rem; font-weight: 700; color: var(--ice); }
+.pg-panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 20px; }
+.pg-panel { display: flex; flex-direction: column; gap: 14px; }
+.pg-panel .st-game b { width: auto; min-width: 56px; white-space: nowrap; }
+.pg-panel .st-game-name small { display: block; margin: 0; }
+@media (max-width: 640px) { .pg-pick { flex-wrap: nowrap; overflow-x: auto; padding: 14px; } .pg-pick button { flex: none; } }

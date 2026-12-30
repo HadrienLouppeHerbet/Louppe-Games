@@ -9,10 +9,11 @@
  *   normal 500, 450… 50 ; facile la moitié ; difficile × 1,5. Calculés à la lecture, jamais stockés.
  */
 import { randomBytes } from "node:crypto";
+import { logGame } from "../gameLog.ts";
 import { kv, withLock } from "../store.ts";
 import { CONTEST_MAPS, mapById, MAPS } from "./maps.ts";
 import { pointsFor } from "./pointsTable.ts";
-import { ALL_MODES, DOGS, isClassic, MAX_TICKS, MODES, replay, TICK_RATE, type ClassicMode, type DogKind, type InputLog, type Mode, type Tight } from "./sim.ts";
+import { ALL_MODES, DOGS, isClassic, MAX_TICKS, MODE_INFO, MODES, replay, TICK_RATE, type ClassicMode, type DogKind, type InputLog, type Mode, type Tight } from "./sim.ts";
 
 export const GAME = "dog-shepherd";
 
@@ -300,6 +301,7 @@ export async function finishRun(runId: string, rawLog: unknown, who: { id?: stri
   const { points: score = null, ...over } = g.over;
   const res: Finish = { ...over, ticks: g.over.tick, map: run.map, mode: run.mode, mapBest: null, newBest: false, done: 0, maps: MAP_IDS.length, rank: null, avg: null, points: 0, score, best: null };
   const sid = run.sid;
+  await logGame(GAME, { at: Date.now(), n: 1, solo: true, ms: (res.ticks / TICK_RATE) * 1000, f: dogFacts(run.mode, run.map, res, [run.dog]), p: [{ w: res.perfect ? 1 : 0 }] }, sid);
   if (!sid) return res;
   if (run.mode === "concours") return finishContest(run, res, sid, log);
   if (!isClassic(run.mode)) return res;
@@ -330,6 +332,12 @@ export async function finishRun(runId: string, rawLog: unknown, who: { id?: stri
   }
   return res;
 }
+
+/** Faits d'une partie pour « Stats par jeu » (mêmes mots que l'historique). */
+export const dogFacts = (mode: Mode, map: string, o: { saved: number; total: number; score?: number | null }, dogs: DogKind[]) => ({
+  mode: MODE_INFO[mode].fr, map: mapById(map)?.name.fr ?? map, dogs: dogs.map((d) => DOGS.find((x) => x.id === d)?.name ?? d),
+  ...(mode === "concours" ? { stars: o.score ?? 0 } : { saved: o.saved, total: o.total }),
+});
 
 /** Concours : garde la meilleure partie de l'élève sur la carte, et sa place. */
 async function finishContest(run: Run, res: Finish, sid: string, log: InputLog): Promise<Finish> {

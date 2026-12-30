@@ -11,7 +11,7 @@ import { kv, withLock } from "../store.ts";
 import type { Room } from "./logic.ts";
 
 /** `w` / `b` : identifiant de l'élève inscrit, null pour un invité (ou un compte supprimé) */
-type Meta = { id: string; at: number; w: string | null; b: string | null; winner: "w" | "b" | null; reason: string; plies: number };
+export type Meta = { id: string; at: number; w: string | null; b: string | null; winner: "w" | "b" | null; reason: string; plies: number };
 export type ReplayPlayer = { name: string | null; classe: string };
 export type ReplayRow = { id: string; at: number; white: ReplayPlayer; black: ReplayPlayer; winner: "w" | "b" | null; reason: string; plies: number; mine: "w" | "b" | null };
 export type ReplayGame = ReplayRow & { moves: string[] };
@@ -20,6 +20,8 @@ export type ReplayGame = ReplayRow & { moves: string[] };
 export const MAX_GAMES = 500;
 const INDEX = "chess:games";
 const key = (id: string) => `chess:game:${id}`;
+/** Toutes les parties gardées, sans les coups. */
+export const listIndex = () => index();
 const index = async () => (await kv.get<Meta[]>(INDEX)) ?? [];
 
 /** Fin d'une partie à deux : garde ses coups ; `ids` dans l'ordre blancs, noirs. Renvoie l'identifiant de la partie gardée. */

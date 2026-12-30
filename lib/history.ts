@@ -2,6 +2,8 @@
  * Historique des parties des élèves inscrits.
  * Enregistré une seule fois par partie, au moment où la salle passe en phase « end ».
  */
+import { readDetail, roomFacts, type Facts } from "./gameFacts.ts";
+import { logGame } from "./gameLog.ts";
 import { addFixedGame, addGame, applyGame, savePoints, type Points } from "./points.ts";
 import { getSchool, staffIds } from "./school.ts";
 import { kv } from "./store.ts";
@@ -65,6 +67,7 @@ export async function logIfEnded<R extends Endable>(game: string, room: R, outco
     const vsBots = !!room.solo || humans <= 1;
     // classement réservé aux parties entre inscrits : un seul invité parmi les joueurs, et la partie ne compte que pour les formateurs
     const bots = new Set(players?.filter((p) => p.bot).map((p) => p.name));
+    await logRoom(game, room, at, humans, vsBots, list.filter((o) => !bots.has(o.name) && !staff.has(byName.get(o.name.toLowerCase()) ?? "")));
     const withGuest = !vsBots && list.some((o) => !bots.has(o.name) && !byName.has(o.name.toLowerCase()));
     await Promise.all(
       list.map(async (o) => {
@@ -84,6 +87,14 @@ export async function logIfEnded<R extends Endable>(game: string, room: R, outco
   } catch (e) {
     console.error("historique", e); // ne jamais bloquer la partie pour ça
   }
+}
+
+/** Journal sans nom de « Stats par jeu » ; `list` : résultats des vrais joueurs, hors formateurs. */
+async function logRoom(game: string, room: Endable & { endedAt?: number | null; playAt?: number }, at: number, n: number, solo: boolean, list: Outcome[]) {
+  if (!list.length) return;
+  const rows = list.map((o) => ({ ...readDetail(game, o.detail, room.name), w: { win: 1, draw: 0.5, lose: 0 }[o.result] }));
+  const f: Facts = Object.assign({}, ...rows.map((r) => r.f), roomFacts(game, room));
+  await logGame(game, { at, n, ...(solo ? { solo: true as const } : {}), ...(room.playAt ? { ms: (room.endedAt ?? at) - room.playAt } : {}), f, p: rows.map(({ f: _, ms: __, ...p }) => p) });
 }
 
 /** Parties solo d'avant les points : reconnues au nom de la salle (« Solo · … » au rami, « Test · … » à Rural Empire). */

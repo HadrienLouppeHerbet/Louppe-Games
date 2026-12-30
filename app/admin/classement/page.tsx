@@ -8,6 +8,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import AdminGate from "@/components/AdminGate";
+import AdminTabs from "@/components/AdminTabs";
 import AvatarView from "@/components/AvatarView";
 import { api } from "@/lib/client";
 import { PLAYED_GAMES as GAMES } from "@/lib/games";
@@ -77,6 +78,7 @@ function Ranking() {
 
   return (
     <div className="st">
+      <AdminTabs />
       <header className="st-hero">
         <div className="st-hero-in">
           <div>

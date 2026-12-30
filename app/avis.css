@@ -30,3 +30,11 @@
 .ava-q { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0 0 8px; } .ava-q > b { flex-basis: 100%; }
 .ava-list { display: grid; gap: 8px; margin: 10px 0 0; padding: 0; list-style: none; }
 .ava-list li { display: flex; align-items: center; gap: 8px; } .ava-list li > span { flex: 1; min-width: 0; overflow-wrap: anywhere; } .ava-list small { display: block; }
+
+/* onglets du tableau de bord (espace formateur) */
+.adm-tabs { display: flex; flex-wrap: wrap; gap: 6px; padding: 6px; border-radius: 18px; background: rgb(var(--panel) / .97); border: 2px solid var(--ln); }
+.adm-tabs a { flex: 1 1 auto; display: flex; justify-content: center; align-items: center; gap: 8px; min-height: 46px; padding: 0 16px; border-radius: 12px; font-weight: 800; color: var(--snow); text-decoration: none; white-space: nowrap; }
+.adm-tabs a:hover { background: rgb(var(--tint) / .15); }
+.adm-tabs a.on { background: linear-gradient(#ffe08a, #ffc14d); color: #2a1a05; }
+.adm-tabs a:focus-visible { outline: 3px solid var(--ice); outline-offset: 2px; }
+@media (max-width: 640px) { .adm-tabs a { padding: 0 10px; font-size: .92rem; } }

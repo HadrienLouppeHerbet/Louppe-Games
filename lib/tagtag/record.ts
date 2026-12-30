@@ -7,10 +7,11 @@
  * Les invités n'ont ni points ni historique, et une partie avec un invité ne compte au classement que pour les formateurs. Appelé par le serveur en direct (ds-live), jamais par Next.js.
  */
 import { addHistory, placesBy } from "../history.ts";
+import { logGame } from "../gameLog.ts";
 import { addFixedGame } from "../points.ts";
 import { getSchool, staffIds } from "../school.ts";
 import { coefOf } from "../gameCoef.ts";
-import type { Room } from "./game.ts";
+import { mapOf, type Room } from "./game.ts";
 import { POINTS_PER_ROUND } from "./rules.ts";
 
 export { POINTS_PER_ROUND };
@@ -37,8 +38,8 @@ export function outcomes(r: Room): TagOutcome[] {
   });
 }
 
-/** Enregistre la partie terminée. `ids` : place du joueur → identifiant de compte (« invite:… » pour un invité). */
-export async function recordTagGame(r: Room, ids: Map<number, string>) {
+/** Enregistre la partie terminée. `ms` : durée ; `ids` : place du joueur → identifiant de compte (« invite:… » pour un invité). */
+export async function recordTagGame(r: Room, ids: Map<number, string>, ms?: number) {
   const at = Date.now();
   const res = outcomes(r);
   const registered = (n: number) => { const id = ids.get(n); return !!id && !id.startsWith("invite:"); };
@@ -51,7 +52,10 @@ export async function recordTagGame(r: Room, ids: Map<number, string>) {
     const entry = { game: TAG_GAME, room: `Salle ${r.code}`, at, result: o.result, players: r.players.length, detail, detailEn, place: o.place };
     return { o, id: ids.get(o.n)!, entry };
   });
-  const staff = guests ? staffIds(await getSchool()) : new Set<string>();
+  const players = res.map((o) => ({ id: ids.get(o.n) ?? "", w: { win: 1, draw: 0.5, lose: 0 }[o.result], s: r.players.find((p) => p.n === o.n)!.pts }));
+  const facts = { map: mapOf(r)?.name.fr ?? r.map, rounds: r.rounds, seconds: r.seconds };
+  const staff = staffIds(await getSchool()), pupils = players.filter((p) => !staff.has(p.id));
+  if (pupils.length) await logGame(TAG_GAME, { at, n: players.length, ms, f: facts, p: pupils.map(({ w, s }) => ({ w, s })) });
   await Promise.all(
     list.map(async ({ o, id, entry }) => {
       try {

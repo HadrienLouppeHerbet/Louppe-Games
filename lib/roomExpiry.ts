@@ -5,10 +5,15 @@
  */
 export const ENDED_TTL_MS = 5 * 60_000;
 
-type Endable = { phase?: unknown; endedAt?: number | null; updatedAt?: number };
+/** `playAt` : début de la partie en cours (0 : au salon ; absent : inconnu, partie commencée avant ce suivi) */
+type Endable = { phase?: unknown; endedAt?: number | null; playAt?: number; createdAt?: number; updatedAt?: number };
+/** salle créée depuis moins longtemps que ça et déjà en jeu : la partie commence (seul contre les robots) */
+const JUST_CREATED = 10_000;
 
-/** À appeler avant d'enregistrer : note l'heure de fin de partie (ou l'efface si la partie a repris). */
+/** À appeler avant d'enregistrer : note l'heure de début et de fin de partie (ou efface la fin si une partie a repris). */
 export function markEnded(r: Endable, now = Date.now()) {
+  if (r.phase === "lobby") r.playAt = 0;
+  else if (r.phase !== "end" && (r.playAt === 0 || r.endedAt || (r.playAt === undefined && now - (r.createdAt ?? 0) < JUST_CREATED))) r.playAt = now;
   if (r.phase === "end") {
     if (!r.endedAt) r.endedAt = now;
   } else if (r.endedAt) r.endedAt = null;

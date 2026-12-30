@@ -90,6 +90,7 @@ export default function Confidentialite() {
       <h2>4. Qui a accès aux données</h2>
       <ul>
         <li>Le formateur, depuis l'espace formateur protégé par mot de passe.</li>
+        <li>Le formateur seul, pour les chiffres de chaque jeu (durée, scores, choix faits pendant les parties), notés sans aucun nom.</li>
         <li>Le formateur seul, pour les avis et les idées de jeux, avec le nom de l'élève.</li>
         <li>Les autres joueurs d'une même salle, uniquement pour les pseudos et ce qui est affiché pendant la partie.</li>
         <li>Les personnes connectées au site, pour revoir les parties d'échecs à deux : prénom et classe des élèves inscrits (jamais le nom de famille ; un invité apparaît comme « Invité »), coups joués et résultat.</li>

@@ -1,4 +1,5 @@
 /** Splash Toboggan : cagnotte et records de chaque élève inscrit, gardés sur le serveur (Redis). C'est le serveur qui compte les pièces et fait payer. */
+import { logGame } from "../gameLog.ts";
 import { kv, withLock } from "../store.ts";
 import { bank, cleanSave, limits, mapOf, MAPS, pick, type MapId, type Save } from "./game.ts";
 
@@ -30,17 +31,20 @@ export async function startRun(id: string, map: unknown, now = Date.now()) {
  */
 export async function finishRun(id: string, runId: unknown, dist: unknown, coins: unknown, now = Date.now()) {
   if (typeof dist !== "number" || typeof coins !== "number" || !(dist >= 0 && dist < 200000) || !Number.isInteger(coins) || coins < 0) throw new Error("Descente invalide.");
-  let best = 0, record = false;
+  let best = 0, record = false, done: Run | null = null;
   const save = await change(id, async (s) => {
     const run = await kv.get<Run>(runKey(id));
     if (!run || run.id !== runId) throw new Error("Cette descente a déjà été comptée.");
     const max = limits(mapOf(run.map)!, run.seed, dist);
     if (coins > max.coins || (now - run.at) / 1000 < max.seconds * 0.97 - 1.5) throw new Error("Descente invalide.");
     await kv.del(runKey(id));
+    done = run;
     best = s.best[run.map] ?? 0;
     record = Math.floor(dist) > best;
     return bank(s, run.map, dist, coins);
   });
+  const run = done as Run | null;
+  if (run) await logGame("toboggan", { at: now, n: 1, solo: true, ms: now - run.at, f: { map: mapOf(run.map)!.name[0], record }, p: [{ w: record ? 1 : 0, s: Math.floor(dist), v: coins }] }, id);
   return { save, record };
 }
 export const choose = (id: string, kind: "skin" | "map", what: unknown, buy: boolean) => change(id, (s) => pick(s, kind, what, buy));

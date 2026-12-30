@@ -301,6 +301,8 @@ export function tagServer() {
       send(s.ws, { room: v, me: n, now, ...echo });
     } else send(s.ws, { f: shorten(v), now, ...echo });
   }
+  /** début de la partie en cours de chaque salle (durée, pour « Stats par jeu ») */
+  const begun = new WeakMap<Room, number>();
   let last = Date.now(),
     tick = 0;
   const loop = setInterval(() => {
@@ -332,11 +334,13 @@ export function tagServer() {
         continue;
       }
       const before = r.phase;
+      if (before === "wait" || before === "end") begun.delete(r);
+      else if (!begun.has(r)) begun.set(r, now);
       const inputs = controls.get(r)!;
       for (const p of r.players) if (p.bot) inputs.set(p.n, botInput(r, p, now));
       for (let i = 0; i < ms; i += 25) step(r, inputs, now, Math.min(25, ms - i) / 1000);
       // partie terminée : points du vainqueur au classement, historique des inscrits ; avec des robots, la partie ne compte pas
-      if (before !== "end" && r.phase === "end" && !r.players.some((p) => p.bot)) void recordTagGame(r, new Map(accounts.get(r))).catch((e) => console.error("tag-tag", e));
+      if (before !== "end" && r.phase === "end" && !r.players.some((p) => p.bot)) void recordTagGame(r, new Map(accounts.get(r)), begun.has(r) ? now - begun.get(r)! : undefined).catch((e) => console.error("tag-tag", e));
     }
     for (const s of users.values()) if (s.v === 3 && s.room) feed(s, s.room, s.p!.n, now, tick);
     if (tick % 2) return;

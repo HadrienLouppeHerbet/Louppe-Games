@@ -4,10 +4,11 @@
  * de robots confondus. Les 10 premiers de chaque circuit ont des points au classement général (pointsTable.ts), perdus s'ils sont dépassés.
  */
 import { randomBytes } from "node:crypto";
+import { logGame } from "../gameLog.ts";
 import { getSchool } from "../school.ts";
 import { kv, withLock } from "../store.ts";
 import { pointsFor } from "./pointsTable.ts";
-import { circuitOf, LEVELS, MAX_STEPS, replay, RULES, type Level, type Log, type Setup } from "./race.ts";
+import { circuitOf, LEVEL_NAMES, LEVELS, MAX_STEPS, replay, RULES, type Level, type Log, type Setup } from "./race.ts";
 import { VEHICLES, type VehicleId } from "./sim.ts";
 import { TRACKS } from "./track.ts";
 
@@ -96,6 +97,7 @@ export async function finishRun(runId: string, rawLog: unknown, who: { id?: stri
   if (!res) throw new KartError("Course pas terminée.");
   if (res.time / 100 > (Date.now() - run.at) / 1000 + 5) throw new KartError("Course invalide.");
   const out: Finish = { ...res, circuit: run.circuit, level: run.level, best: null, record: false, rank: null, points: 0 };
+  await logGame(GAME, { at: Date.now(), n: 1, solo: true, ms: res.time * 10, f: { circuit: circuitOf(run.circuit)!.name[0], level: LEVEL_NAMES[run.level][0], car: VEHICLES[run.car].name[0] }, p: [{ w: res.place === 1 ? 1 : 0, v: res.place }] }, run.sid);
   return run.sid ? { ...out, ...(await saveTime(run.circuit, run.sid, { time: res.time, lap: res.lap, car: run.car, level: run.level, at: Date.now() }, res.place === 1)) } : out;
 }
 

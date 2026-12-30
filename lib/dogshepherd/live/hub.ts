@@ -45,7 +45,7 @@ type Room = {
 };
 
 /** Résultat d'une partie (pour les points et l'historique, étape suivante). */
-export type LiveResult = { room: string; kind: LiveKind; level: ClassicMode; map: string; players: { id: string; name: string; team: number }[]; over: NonNullable<Game["over"]> };
+export type LiveResult = { room: string; kind: LiveKind; level: ClassicMode; map: string; players: { id: string; name: string; team: number }[]; dogs: DogKind[]; over: NonNullable<Game["over"]> };
 
 const LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ";
 const mapsOf = (kind: LiveKind) => (kind === "duel" ? DUEL_MAPS : MAPS);
@@ -367,7 +367,7 @@ export class LiveHub {
       this.broadcast(room, { t: "over", over: g.over });
       this.pushRoom(room);
       this.opts.onOver?.({
-        room: room.id, kind: room.kind, level: room.level, map: room.map, over: g.over,
+        room: room.id, kind: room.kind, level: room.level, map: room.map, over: g.over, dogs: room.start!.dogs,
         players: order.map((id, i) => ({ id, name: room.seats.find((s) => s.id === id)?.name ?? "?", team: room.start!.teams[i] })),
       });
     }

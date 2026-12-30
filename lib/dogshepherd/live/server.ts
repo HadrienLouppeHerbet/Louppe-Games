@@ -11,13 +11,24 @@ import { createServer } from "node:http";
 import { WebSocketServer, type WebSocket } from "ws";
 import { kartServer } from "../../kart/live/server.ts";
 import { tagServer } from "../../tagtag/server.ts";
+import { logGame } from "../../gameLog.ts";
+import { dogFacts, GAME } from "../records.ts";
+import { TICK_RATE } from "../sim.ts";
 import { LiveHub } from "./hub.ts";
 import { LIVE_PATH, LIVE_PORT, type ServerMsg } from "./protocol.ts";
 import { readTicket } from "./ticket.ts";
 
 const PORT = Number(process.env.DS_LIVE_PORT) || LIVE_PORT;
 /** essais en local : DS_LIVE_MIN=1 pour lancer une partie seul */
-const hub = new LiveHub({ minPlayers: Number(process.env.DS_LIVE_MIN) || undefined });
+const hub = new LiveHub({
+  minPlayers: Number(process.env.DS_LIVE_MIN) || undefined,
+  // « Stats par jeu » : rien sur les joueurs, sauf si l'un d'eux a gagné
+  onOver: (r) => void logGame(GAME, {
+    at: Date.now(), n: r.players.length, ms: (r.over.tick / TICK_RATE) * 1000,
+    f: { ...dogFacts(r.kind === "duel" ? "duel" : r.level, r.map, r.over, r.dogs), team: true },
+    p: r.players.map((p) => ({ w: r.kind !== "duel" ? (r.over.perfect ? 1 : 0) : r.over.winner == null ? 0.5 : r.over.winner === p.team ? 1 : 0 })),
+  }, r.players.length === 1 ? r.players[0].id : null),
+});
 
 const kart = kartServer();
 

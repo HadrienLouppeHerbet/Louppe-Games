@@ -6,6 +6,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import AdminGate from "@/components/AdminGate";
+import AdminTabs from "@/components/AdminTabs";
 import { api } from "@/lib/client";
 import { PLAYED_GAMES } from "@/lib/games";
 import type { Dashboard, Period, StudentStat } from "@/lib/dashboard";
@@ -38,13 +39,14 @@ function Stats() {
   const p = data ? (month ? data.month : data.week) : null;
   return (
     <div className="st">
+      <AdminTabs />
       <header className="st-hero">
         <div className="st-hero-in">
           <div>
             <div className="st-brand">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={IMG + "deco-sparkle.webp"} alt="" />
-              LOUPPE GAMES <span>|</span> <Link href="/admin">Espace formateur</Link> <span>|</span> <Link href="/admin/joueurs">Stats par joueur</Link>
+              LOUPPE GAMES <span>|</span> <Link href="/admin">Espace formateur</Link>
             </div>
             <h1>Tableau de bord</h1>
             {p && p.days.length > 0 && (
