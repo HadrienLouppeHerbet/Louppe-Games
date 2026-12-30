@@ -16,6 +16,7 @@ const PATHS = {
   cle: "M8 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 12h9M18 12v4",
   donnees: "M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6zM9 12l2 2 4-4",
   crayon: "M4 20l1-5L16 4l4 4L9 19zM14 6l4 4",
+  avis: "M4 5h16v11h-8l-5 4v-4H4zM8 9h8M8 12h5",
   bas: "M12 4v11M7 10l5 5 5-5M5 20h14",
 } as const;
 export function Icon({ n }: { n: keyof typeof PATHS }) {

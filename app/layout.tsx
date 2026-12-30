@@ -11,6 +11,7 @@ import "./globals.css";
 import "./games.css";
 import "./themes.css";
 import "./library.css";
+import "./avis.css";
 
 /*
  * Polices hébergées par le site lui-même (téléchargées au moment de la compilation) :

@@ -13,7 +13,7 @@ const EMAIL = "herbet.hadrien@gmail.com";
 
 export const LEGAL = {
   /** Date de dernière mise à jour des deux pages. */
-  updated: "9 décembre 2026",
+  updated: "30 décembre 2026",
 
   /** Éditeur du site (LCEN, art. 6 III). */
   editeur: {

@@ -7,6 +7,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
+import News from "@/components/News";
 import AvatarView from "@/components/AvatarView";
 import { favsOf } from "@/components/FavButton";
 import { Cover, Deco, Icon, LibHead, PlayersTag, Shelves } from "@/components/Library";
@@ -77,6 +78,7 @@ function Home({ session, groups }: { session: Session; groups: Group[] }) {
         ))}
       </nav>
       <Deco />
+      <News session={session} />
     </main>
   );
 }

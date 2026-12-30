@@ -50,9 +50,10 @@ export default function Confidentialite() {
             <td>
               Prénom, nom et classe ; mot de passe (enregistré uniquement sous forme chiffrée irréversible, jamais lisible) ;
               avatar choisi ; thème du site et pièces d'échecs choisis ; jeux favoris ; historique des 100 dernières parties (jeu, salle, date, résultat) ;
-              coups joués dans les parties d'échecs à deux, pour les revoir.
+              coups joués dans les parties d'échecs à deux, pour les revoir ; avis donnés sur les jeux et idées proposées (facultatif) ;
+              dernière nouveauté du site déjà vue.
             </td>
-            <td>Retrouver son compte, son avatar et ses résultats d'une séance à l'autre.</td>
+            <td>Retrouver son compte, son avatar et ses résultats d'une séance à l'autre ; améliorer les jeux ; ne montrer chaque nouveauté qu'une fois.</td>
           </tr>
           <tr>
             <td>Formateur</td>
@@ -89,6 +90,7 @@ export default function Confidentialite() {
       <h2>4. Qui a accès aux données</h2>
       <ul>
         <li>Le formateur, depuis l'espace formateur protégé par mot de passe.</li>
+        <li>Le formateur seul, pour les avis et les idées de jeux, avec le nom de l'élève.</li>
         <li>Les autres joueurs d'une même salle, uniquement pour les pseudos et ce qui est affiché pendant la partie.</li>
         <li>Les personnes connectées au site, pour revoir les parties d'échecs à deux : prénom et classe des élèves inscrits (jamais le nom de famille ; un invité apparaît comme « Invité »), coups joués et résultat.</li>
         <li>
@@ -114,6 +116,7 @@ export default function Confidentialite() {
           <tr><td>Salles de jeu (joueurs, indices, votes)</td><td>Effacées automatiquement 24 heures après la dernière activité.</td></tr>
           <tr><td>Session d'un élève invité</td><td>12 heures (cookie), ou jusqu'à la déconnexion.</td></tr>
           <tr><td>Compte élève inscrit, avatar et historique</td><td>{LEGAL.dureeComptes}. Supprimer le compte efface aussi l'historique.</td></tr>
+          <tr><td>Avis sur les jeux et idées proposées, dernière nouveauté vue</td><td>Jusqu'à la suppression du compte (ou avant, par le formateur ou en changeant son avis).</td></tr>
           <tr><td>Parties d'échecs à deux (coups joués, résultat)</td><td>Les 500 dernières parties du site. Supprimer un compte retire l'élève de ses parties.</td></tr>
           <tr><td>Session d'un élève inscrit ou du formateur</td><td>30 jours (cookie), ou jusqu'à la déconnexion.</td></tr>
           <tr><td>Adresses IP des tentatives de connexion formateur</td><td>15 minutes.</td></tr>
@@ -130,7 +133,7 @@ export default function Confidentialite() {
         <li><code>lg_eleve</code>, <code>lg_inscrit</code> : garder l'élève connecté (12 heures pour un invité, 30 jours pour un inscrit) ; pour un invité, aussi son avatar, son thème et ses pièces d'échecs.</li>
         <li><code>lg_admin</code> : garder le formateur connecté (30 jours).</li>
         <li>
-          Stockage local du navigateur (sur ton appareil uniquement) : langue et thème choisis, dernière classe et dernier compte utilisés,
+          Stockage local du navigateur (sur ton appareil uniquement) : langue et thème choisis, dernière classe et dernier compte utilisés, dernière nouveauté vue par un invité,
           et identifiant de joueur dans une salle pour pouvoir y revenir.
         </li>
       </ul>

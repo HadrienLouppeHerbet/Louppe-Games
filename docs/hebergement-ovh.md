@@ -28,7 +28,7 @@
 3. Recréer l'alias dans `~/.ssh/config` :
    ```
    Host louppe-vps
-       HostName 148.113.255.197
+       HostName 51.77.145.123
        User ubuntu
        IdentityFile ~/.ssh/louppe_games_vps
    ```

@@ -43,6 +43,11 @@ Rural Empire : durée des étapes. L'Imposteur et Loup-Garou avancent avec l'hô
 | 🛝 Splash Toboggan | Adresse | seul | 30 s à 2 min 30 par descente (estimé) |
 | 🐈 Tag-Tag | Poursuite | 2 et plus, ou robots | ~4 min (3 manches de 60 s) |
 
+### 💬 Avis et nouveautés
+
+- **Avis** (élèves inscrits, bouton dans la barre du site) : trois questions à une touche et une idée facultative par jeu, ou une idée de nouveau jeu. Questions : `lib/avisForm.ts` ; lecture : **Espace formateur → 💬 Avis**.
+- **Quoi de neuf ?** : à son retour sur l'accueil, l'élève voit une fois ce qui est sorti depuis son dernier passage (5 nouveautés au plus). À chaque nouveauté, ajouter une ligne à la fin de `lib/news.ts`.
+
 ### 🔊 Les sons (tous les jeux)
 
 - Bruitages fabriqués par le navigateur : aucun fichier, aucune musique existante (`lib/sound/engine.ts`).

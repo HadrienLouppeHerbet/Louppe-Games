@@ -5,7 +5,7 @@ import FavButton, { favsOf } from "@/components/FavButton";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { createPortal } from "react-dom";
+import Modal from "@/components/Modal";
 import { Cover, Deco, LibHead } from "@/components/Library";
 import StudentBar from "@/components/StudentBar";
 import { api, loadCreds, POLL, roomPollMs, saveCreds, useAdminAway, usePoll, useSession, type Session } from "@/lib/client";
@@ -18,32 +18,12 @@ import { HostCreate } from "@/components/HostRoom";
 import { InviteQr } from "@/components/Qr";
 import { useGameSounds } from "@/components/Sound";
 
+export { Modal };
+
 /** Nombre de places à partir duquel une salle est « sans limite » (L'Imposteur, NO_LIMIT). */
 const NO_LIMIT = 99;
 
 type Summary = { id: string; name: string; players: number; maxPlayers: number; phase: string; solo?: boolean; host?: string | null };
-
-/** Fenêtre modale simple (Échap / clic dehors pour fermer), posée sur la page entière et non dans le panneau qui l'ouvre. */
-export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
-  const { t } = useLang();
-  useEffect(() => {
-    const k = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", k);
-    return () => window.removeEventListener("keydown", k);
-  }, [onClose]);
-  return createPortal(
-    <div className="modal" role="dialog" aria-modal="true" onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="card stack modal-box">
-        <div className="row between">
-          <h2 style={{ margin: 0 }}>{title}</h2>
-          <button className="btn ghost small" onClick={onClose} aria-label={t("Fermer", "Close")}>✕</button>
-        </div>
-        {children}
-      </div>
-    </div>,
-    document.body,
-  );
-}
 
 export function RulesButton({ children }: { children: React.ReactNode }) {
   const { t } = useLang();

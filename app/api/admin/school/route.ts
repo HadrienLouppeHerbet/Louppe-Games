@@ -1,4 +1,6 @@
 import { isAdmin, makeStudent } from "@/lib/auth";
+import { deleteAvis } from "@/lib/avis";
+import { deleteNewsSeen } from "@/lib/newsSeen";
 import { deleteHistory } from "@/lib/history";
 import { deletePoints } from "@/lib/points";
 import { deleteToboggan } from "@/lib/toboggan/saves";
@@ -50,6 +52,8 @@ export async function POST(req: Request) {
         await deleteHistory(id);
         await deletePoints(id);
         await deleteToboggan(id);
+        await deleteAvis(id);
+        await deleteNewsSeen(id);
         await deleteDogRecords(id);
         await deleteKartRecords(id);
         await deleteRating(id);

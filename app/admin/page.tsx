@@ -120,6 +120,7 @@ export default function AdminHome() {
           <div className="row">
             {session?.admin && <Link className="btn small" href="/admin/stats">📊 Tableau de bord</Link>}
             {session?.admin && <Link className="btn small" href="/admin/joueurs">👤 Stats par joueur</Link>}
+            {session?.admin && <Link className="btn small" href="/admin/avis">💬 Avis</Link>}
             <Link className="btn small" href="/admin/classement">🏆 Classement</Link>
             {session?.admin && <Link className="btn secondary small" href="/admin/classes">👥 Classes & élèves inscrits</Link>}
             <SiteQr />
