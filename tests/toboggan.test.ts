@@ -65,7 +65,19 @@ test("eau : elle part à l'extérieur du virage ; hors de l'eau on ralentit, dan
 
 test("eau : on peut contourner un obstacle posé au milieu sans en sortir", () => assert.ok(WET > TOUCH + 0.2));
 
-test("obstacles : plus serrés après 500 m, toujours un passage", () => {
+test("obstacles : la première minute, rares, sur les côtés, loin de l'eau et des pièces", () => {
+  for (const m of MAPS) for (let seed = 0; seed < 20; seed++) {
+    const t = new Track(m, seed); t.ensure(5000);
+    const rocks = t.items.filter((x) => x.kind === "rock"), early = rocks.filter((x) => x.s < t.calm);
+    assert.ok(t.calm >= m.v0 * 60 && early.length < t.calm / 90, `${m.id} : ${early.length} obstacles`);
+    for (const x of early) {
+      assert.ok(Math.abs(x.a) > 0.75 && Math.abs(x.a - t.flow(x.s)) > TOUCH + 0.1, "sur le côté, on passe au milieu de l'eau");
+      assert.ok(t.items.every((c) => c.kind === "rock" || Math.abs(c.s - x.s) > 1.6 || Math.abs(c.a - x.a) > TOUCH), "jamais sur une pièce");
+    }
+  }
+});
+
+test("obstacles : plus serrés après la première minute, toujours un passage", () => {
   for (const m of MAPS) for (let seed = 0; seed < 6; seed++) {
     const t = new Track(m, seed); t.ensure(5000);
     const rocks = t.items.filter((x) => x.kind === "rock"), per = (a: number, b: number) => rocks.filter((x) => x.s >= a && x.s < b).length / (b - a);

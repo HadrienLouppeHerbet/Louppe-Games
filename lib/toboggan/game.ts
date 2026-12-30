@@ -5,7 +5,7 @@
  * Un virage le pousse vers l'extérieur ; l'élève penche le corps (`lean`, de -1 à 1) pour compenser.
  * Passé le bord (EDGE), il tombe : la descente est finie.
  * L'eau part elle aussi à l'extérieur des virages (`Track.flow`). Dans l'eau et sans choc, l'élan (`pace`) monte lentement jusqu'à v1 ;
- * hors de l'eau, le tube freine. Après 500 m, les obstacles se resserrent et arrivent parfois par deux.
+ * hors de l'eau, le tube freine. La première minute, les obstacles sont rares et sur les côtés ; ensuite ils se resserrent peu à peu et arrivent parfois par deux.
  *
  * La piste est tirée d'une graine (`seed`) donnée par le serveur, qui peut donc recompter les pièces possibles (lib/toboggan/saves.ts).
  */
@@ -26,13 +26,13 @@ export type MapDef = {
  * `gap` est réglé avec le joueur automatique des tests (tests/tobogganBot.ts) ; à revoir avec de vraies parties.
  */
 export const MAPS: MapDef[] = [
-  { id: "piscine", name: ["Piscine municipale", "City pool"], price: 0, v0: 12, v1: 28, ramp: 0.2, bend: 0.024, rock: 59, gap: 86, grip: 1.25 },
-  { id: "jungle", name: ["Jungle perdue", "Lost jungle"], price: 600, v0: 12.5, v1: 29, ramp: 0.21, bend: 0.0245, rock: 55, gap: 65, grip: 1.22 },
-  { id: "pirates", name: ["Île aux pirates", "Pirate island"], price: 1000, v0: 13, v1: 30, ramp: 0.22, bend: 0.025, rock: 53, gap: 54, grip: 1.2 },
-  { id: "banquise", name: ["Banquise", "Ice floe"], price: 1600, v0: 13, v1: 30, ramp: 0.22, bend: 0.0245, rock: 53, gap: 45, grip: 0.95 },
-  { id: "volcan", name: ["Volcan", "Volcano"], price: 2200, v0: 13.5, v1: 31, ramp: 0.23, bend: 0.026, rock: 48, gap: 37, grip: 1.15 },
-  { id: "neon", name: ["Ville néon", "Neon city"], price: 3000, v0: 14, v1: 32, ramp: 0.24, bend: 0.0265, rock: 45, gap: 33, grip: 1.12 },
-  { id: "espace", name: ["Espace", "Space"], price: 3800, v0: 14.5, v1: 33, ramp: 0.25, bend: 0.027, rock: 43, gap: 26, grip: 1.02 },
+  { id: "piscine", name: ["Piscine municipale", "City pool"], price: 0, v0: 12, v1: 28, ramp: 0.2, bend: 0.024, rock: 59, gap: 104, grip: 1.25 },
+  { id: "jungle", name: ["Jungle perdue", "Lost jungle"], price: 600, v0: 12.5, v1: 29, ramp: 0.21, bend: 0.0245, rock: 55, gap: 87, grip: 1.22 },
+  { id: "pirates", name: ["Île aux pirates", "Pirate island"], price: 1000, v0: 13, v1: 30, ramp: 0.22, bend: 0.025, rock: 53, gap: 71, grip: 1.2 },
+  { id: "banquise", name: ["Banquise", "Ice floe"], price: 1600, v0: 13, v1: 30, ramp: 0.22, bend: 0.0245, rock: 53, gap: 57, grip: 0.95 },
+  { id: "volcan", name: ["Volcan", "Volcano"], price: 2200, v0: 13.5, v1: 31, ramp: 0.23, bend: 0.026, rock: 48, gap: 53, grip: 1.15 },
+  { id: "neon", name: ["Ville néon", "Neon city"], price: 3000, v0: 14, v1: 32, ramp: 0.24, bend: 0.0265, rock: 45, gap: 45, grip: 1.12 },
+  { id: "espace", name: ["Espace", "Space"], price: 3800, v0: 14.5, v1: 33, ramp: 0.25, bend: 0.027, rock: 43, gap: 35, grip: 1.02 },
 ];
 export const mapOf = (id: unknown) => MAPS.find((m) => m.id === id);
 
@@ -79,12 +79,14 @@ export class Track {
   private ri: () => number;
   private turn = 0;
   private coinAt = 22;
-  private rockAt = 100;
+  private rockAt = 180;
+  /** distance (m) parcourue en une minute par quelqu'un qui ne fait aucune faute : avant, la piste est facile */
+  readonly calm: number;
   private lines = 0;
   /** déjà tirés, pas encore rangés dans `items` : une rangée de pièces peut chevaucher un obstacle */
   private wait: Omit<Item, "n">[] = [];
   private row = { from: -99, to: -99, a0: 0, a1: 0 };
-  constructor(map: MapDef, seed: number) { this.map = map; this.rp = rng(seed); this.ri = rng(seed ^ 0x5bd1e995); }
+  constructor(map: MapDef, seed: number) { this.map = map; this.calm = map.v0 * 60 + map.ramp * 1800; this.rp = rng(seed); this.ri = rng(seed ^ 0x5bd1e995); }
 
   ensure(s: number) {
     this.lay(s);
@@ -111,14 +113,18 @@ export class Track {
       this.row = { from: s - 7, to: s + len + 7, a0, a1 };
       this.coinAt += len + m.gap * (1 + Math.min(1.2, s / 1300)) * (0.7 + r() * 0.6);
     } else {
-      // de plus en plus serrés après 500 m, jusqu'à 2 fois plus nombreux vers 2 000 m, et parfois par deux avec un passage au milieu
-      const s = this.rockAt, hard = clamp((s - 500) / 1500, 0, 1), w = this.flow(s), row = this.row;
-      let a = clamp(w + (r() * 2 - 1) * (r() < 0.75 ? 0.4 : 0.9), -0.95, 0.95);
-      const twin = r() < hard * 0.5;
-      if (s > row.from && s < row.to) { const c = row.a0 + (row.a1 - row.a0) * clamp((s - row.from - 7) / (row.to - row.from - 14), 0, 1); if (Math.abs(a - c) < 0.8) a = c > 0 ? c - 0.8 : c + 0.8; }
-      else if (twin) { const c = clamp(w, -0.3, 0.3); this.wait.push({ s: s + 0.3, a: c - 0.69, kind: "rock", line: -1, of: 0 }); a = c + 0.69; }
-      this.wait.push({ s, a, kind: "rock", line: -1, of: 0 });
-      this.rockAt += (m.rock / (1 + hard * 1.4)) * (0.65 + r() * 0.7);
+      // pendant la première minute : rares, et toujours sur un côté, à l'opposé de l'eau dans un virage ; ensuite de plus en plus serrés, parfois au milieu, puis par deux avec un passage
+      const s = this.rockAt, early = s < this.calm, hard = clamp((s - this.calm) / 2500, 0, 1), w = this.flow(s), row = this.row;
+      const edge = (Math.abs(w) > 0.12 ? -Math.sign(w) : r() < 0.5 ? -1 : 1) * (0.78 + r() * 0.17), mid = clamp(w + (r() * 2 - 1) * 0.4, -0.95, 0.95);
+      let a = !early && r() < 0.25 + hard * 0.4 ? mid : edge, keep = !early || this.coinAt - s > 7;
+      const twin = !early && r() < hard * 0.3;
+      if (s > row.from && s < row.to) {
+        const c = row.a0 + (row.a1 - row.a0) * clamp((s - row.from - 7) / (row.to - row.from - 14), 0, 1), near = Math.abs(a - c) < 0.8;
+        // au début, jamais d'obstacle à côté des pièces : on le saute
+        if (near && early) keep = false; else if (near) a = c > 0 ? c - 0.8 : c + 0.8;
+      } else if (twin) { const c = clamp(w, -0.3, 0.3); this.wait.push({ s: s + 0.3, a: c - 0.69, kind: "rock", line: -1, of: 0 }); a = c + 0.69; }
+      if (keep) this.wait.push({ s, a, kind: "rock", line: -1, of: 0 });
+      this.rockAt += m.rock * (early ? 2.4 : 1.8 - hard * 0.9) * (0.65 + r() * 0.7);
     }
     const sure = Math.min(this.coinAt, this.rockAt);
     this.wait.sort((x, y) => x.s - y.s);
