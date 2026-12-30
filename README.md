@@ -199,8 +199,7 @@ du temps, sauf si l'hôte la passe : ~9 min par année au tempo normal, ~6 min e
 - Règles sans affichage dans `lib/animalerie/game.ts` (testées avec un joueur automatique), affichage dans `components/animalerie/`.
 - 3 parties par élève, enregistrées toutes seules : dans le navigateur, et sur le serveur pour les inscrits (`lib/animalerie/saves.ts`). La plus récente gagne. Classement aux pièces gagnées dans sa meilleure partie, sans points ; le formateur y voit aussi l'avancement. Adresse et clés gardent l'ancien nom : `animalerie`.
 
-### 🛝 Splash Toboggan (« Bientôt disponible »)
-- Pas encore ouvert : il est dans `SOON_GAMES` (`lib/games.ts`), avec un tampon sur sa boîte ; en ligne, seul le formateur peut aller sur `/toboggan`. Pour l’ouvrir : remettre sa fiche dans `GAMES`.
+### 🛝 Splash Toboggan
 - Jeu solo en 3D (three.js) : on glisse le doigt (ou la souris, ou les flèches) pour pencher son nageur, sans passer par-dessus bord, et on ramasse des pièces.
 - Une seule cagnotte pour 24 nageurs (12 baigneurs, 12 animaux) et 7 cartes, de plus en plus dures. Prix calculés avec un joueur automatique : 40 min à 2 h de jeu par carte.
 - L'eau monte à l'extérieur des virages : il faut y rester, le tube sec freine. Sans choc, on accélère lentement jusqu'à une limite ; après 500 m, les obstacles se resserrent. Environ une rangée de pièces sur trois est hors de l'eau.

@@ -339,10 +339,6 @@ export const GAMES: GameInfo[] = [
       short: "Round up the flock as fast as you can!",
     },
   },
-];
-
-/** Jeux en cours de développement : « Bientôt » sur l'accueil (bouton Jouer grisé), « En développement » dans l'espace formateur, pas de classement. */
-export const SOON_GAMES: GameInfo[] = [
   {
     slug: "toboggan",
     category: "action", players: [1, 1], alone: true,
@@ -362,6 +358,9 @@ export const SOON_GAMES: GameInfo[] = [
     },
   },
 ];
+
+/** Jeux en cours de développement : « Bientôt » sur l'accueil (bouton Jouer grisé), « En développement » dans l'espace formateur, pas de classement. */
+export const SOON_GAMES: GameInfo[] = [];
 /** Jeu pas encore ouvert aux élèves : sa page et son API ne répondent qu'au formateur (et à tous en développement). */
 export const isSoon = (slug: string) => SOON_GAMES.some((g) => g.slug === slug);
 

@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { test } from "node:test";
 import { bank, cleanSave, EDGE, limits, mapOf, MAPS, newGame, newSave, nextMap, pick, SKINS, step, grab, GRAVITY, swing, TOUCH, FACE, Track, WET } from "../lib/toboggan/game.ts";
-import { isSoon } from "../lib/games.ts";
 import { boards, choose, deleteToboggan, finishRun, getSave, startRun } from "../lib/toboggan/saves.ts";
 import { kv } from "../lib/store.ts";
 import { hourly, playBot } from "./tobogganBot.ts";
@@ -149,7 +148,7 @@ test("serveur : deux achats en même temps ne dépensent qu'une fois ; classemen
 
 test("images : chaque nageur, carte et obstacle a la sienne", () => {
   const has = (f: string) => assert.ok(existsSync(new URL(`../public/${f}.webp`, import.meta.url)), f);
-  for (const s of SKINS) for (const k of ["face", "dos", ...(isSoon("toboggan") ? [] : ["choc"])]) has(`toboggan/${k}-${s.id}`); // planches de choc : obligatoires à l'ouverture du jeu
+  for (const s of SKINS) for (const k of ["face", "dos", "choc"]) has(`toboggan/${k}-${s.id}`);
   for (const m of MAPS) for (const f of [`fond-${m.id}`, `carte-${m.id}`, `obstacle-${m.id}`, `decor-${m.id}-1`, `decor-${m.id}-2`, `sol-${m.id}`, `petit-${m.id}-1`, `petit-${m.id}-2`]) has(`toboggan/${f}`);
   for (const f of ["toboggan/piece", "games/toboggan", "games/boites/toboggan"]) has(f);
   assert.equal(new Set(SKINS.map((s) => s.id)).size, 24);

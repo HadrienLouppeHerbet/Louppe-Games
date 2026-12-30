@@ -31,6 +31,7 @@ export const NEWS: NewsItem[] = [
   { n: 10, day: "2026-12-27", slug: "animalerie", fr: "Ouvre ton magasin et fais grandir ta rue.", en: "Open your shop and grow your street." },
   { n: 11, day: "2026-12-30", slug: "toboggan", fr: "Un toboggan géant : il arrive bientôt !", en: "A giant water slide: coming soon!" },
   { n: 12, day: "2026-12-30", account: true, emoji: "💬", title: { fr: "Donne ton avis", en: "Tell us what you think" }, fr: "Touche « Avis » en haut ou en bas de l'écran.", en: "Tap “Review” at the top or bottom of the screen." },
+  { n: 13, day: "2026-12-30", slug: "toboggan", fr: "Le toboggan géant est ouvert : à toi de glisser !", en: "The giant water slide is open: your turn!" },
 ];
 export const LAST_NEWS = NEWS[NEWS.length - 1].n;
 /** au plus, dans la fenêtre (les plus récentes) */
@@ -39,6 +40,8 @@ export const NEWS_MAX = 5;
 /**
  * Les nouveautés à montrer, la plus récente d'abord. `seen` : dernier numéro déjà vu ;
  * jamais rien vu (null) : seulement ce qui est sorti après l'inscription (`since`, AAAA-MM-JJ). Un nouveau n'a donc rien à lire.
+ * Un jeu annoncé deux fois (« bientôt » puis « ouvert ») : seulement la dernière ligne.
  */
 export const freshNews = (seen: number | null, since: string | null, all = NEWS) =>
-  all.filter((x) => (seen !== null ? x.n > seen : since !== null && x.day > since)).slice(-NEWS_MAX).reverse();
+  all.filter((x) => (seen !== null ? x.n > seen : since !== null && x.day > since))
+    .filter((x, i, l) => !x.slug || !l.slice(i + 1).some((y) => y.slug === x.slug)).slice(-NEWS_MAX).reverse();

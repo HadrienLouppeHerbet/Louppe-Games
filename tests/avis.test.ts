@@ -58,6 +58,7 @@ test("nouveautés : seulement depuis le dernier passage, une seule fois, rien po
   assert.equal(freshNews(null, "2026-01-01").length, NEWS_MAX);
   assert.deepEqual(freshNews(null, NEWS.at(-1)!.day), []);
   assert.deepEqual(freshNews(null, null), []);
+  assert.deepEqual(freshNews(10, null).filter((x) => x.slug === "toboggan").map((x) => x.n), [13], "un jeu annoncé deux fois : la dernière ligne");
   const old = Date.parse("2026-11-01"), now = Date.parse("2027-06-01");
   assert.equal((await newsFor("a", old)).length, NEWS_MAX);
   assert.deepEqual(await newsFor("b", now), []);
