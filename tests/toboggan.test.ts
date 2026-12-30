@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { test } from "node:test";
-import { bank, cleanSave, EDGE, limits, mapOf, MAPS, newGame, newSave, nextMap, pick, SKINS, step, grab, GRAVITY, swing, TOUCH, FACE, Track, WET } from "../lib/toboggan/game.ts";
+import { bank, cleanSave, EDGE, GRAB, pull, limits, mapOf, MAPS, newGame, newSave, nextMap, pick, SKINS, step, grab, GRAVITY, swing, TOUCH, FACE, Track, WET } from "../lib/toboggan/game.ts";
 import { boards, choose, deleteToboggan, finishRun, getSave, startRun } from "../lib/toboggan/saves.ts";
 import { kv } from "../lib/store.ts";
 import { hourly, playBot } from "./tobogganBot.ts";
@@ -88,6 +88,23 @@ test("obstacles : plus serrés après la première minute, toujours un passage",
   assert.ok(dry > 0.15 && dry < 0.45, `${dry} des pièces hors de l'eau`);
 });
 
+test("début facile : les virages attirent de plus en plus fort ; même très maladroit, on tient plus de 30 s sur la piscine", () => {
+  for (const m of MAPS) {
+    const t = new Track(m, 1), p = [0, 0.5, 1, 1.5, 2, 5].map((x) => pull(t, x * t.calm));
+    assert.ok(p[0] < 0.4 && p[2] < 0.8 && p[4] === 1 && p[5] === 1 && p.every((x, i) => !i || x >= p[i - 1]), m.id);
+  }
+  assert.ok(hourly(POOL, -1.2, 40).seconds > 30);
+});
+
+test("pièces : ramassées dès que les bras les touchent", () => {
+  const got = (off: number) => {
+    const g = newGame(POOL, 1); g.track.ensure(400); g.track.items.length = 0; g.track.items.push({ n: 0, s: 10, a: 0, kind: "coin", line: 0, of: 3 });
+    while (g.s < 14) { g.a = off; g.w = 0; step(g, 0, 1 / 60); }
+    return g.coins;
+  };
+  assert.deepEqual([0, GRAB - 0.03, 0.03 - GRAB, GRAB + 0.03].map(got), [1, 1, 1, 0]);
+});
+
 test("contacts : de face, à gauche, à droite ; un obstacle qu'on ne touche pas ne compte pas", () => {
   const meet = (off: number) => {
     const g = newGame(POOL, 1), hits: (number | undefined)[] = [];
@@ -103,8 +120,8 @@ test("contacts : de face, à gauche, à droite ; un obstacle qu'on ne touche pas
 test("prix : de 40 min pour la première carte à 2 h pour la dernière, pour un joueur moyen", () => {
   const wanted = [40, 55, 74, 88, 106, 120];
   MAPS.slice(1).forEach((m, i) => {
-    // on gagne la carte suivante en jouant sur la dernière achetée ; moyenne d'un débutant et d'un joueur moyen
-    const rate = (hourly(MAPS[i], 0, 60).perHour + hourly(MAPS[i], 0.4, 60).perHour) / 2, min = (m.price / rate) * 60;
+    // on gagne la carte suivante en jouant sur la dernière achetée ; moyenne d'un élève très maladroit et d'un débutant
+    const rate = (hourly(MAPS[i], -1.2, 60).perHour + hourly(MAPS[i], -0.2, 60).perHour) / 2, min = (m.price / rate) * 60;
     assert.ok(min > wanted[i] * 0.78 && min < wanted[i] * 1.22, `${m.id} : ${Math.round(min)} min au lieu de ${wanted[i]}`);
   });
   const secs = MAPS.map((m) => hourly(m, 0.3, 60).seconds);

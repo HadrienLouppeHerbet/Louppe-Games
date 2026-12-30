@@ -26,13 +26,13 @@ export type MapDef = {
  * `gap` est réglé avec le joueur automatique des tests (tests/tobogganBot.ts) ; à revoir avec de vraies parties.
  */
 export const MAPS: MapDef[] = [
-  { id: "piscine", name: ["Piscine municipale", "City pool"], price: 0, v0: 12, v1: 28, ramp: 0.2, bend: 0.024, rock: 59, gap: 104, grip: 1.25 },
-  { id: "jungle", name: ["Jungle perdue", "Lost jungle"], price: 600, v0: 12.5, v1: 29, ramp: 0.21, bend: 0.0245, rock: 55, gap: 87, grip: 1.22 },
-  { id: "pirates", name: ["Île aux pirates", "Pirate island"], price: 1000, v0: 13, v1: 30, ramp: 0.22, bend: 0.025, rock: 53, gap: 71, grip: 1.2 },
-  { id: "banquise", name: ["Banquise", "Ice floe"], price: 1600, v0: 13, v1: 30, ramp: 0.22, bend: 0.0245, rock: 53, gap: 57, grip: 0.95 },
-  { id: "volcan", name: ["Volcan", "Volcano"], price: 2200, v0: 13.5, v1: 31, ramp: 0.23, bend: 0.026, rock: 48, gap: 53, grip: 1.15 },
-  { id: "neon", name: ["Ville néon", "Neon city"], price: 3000, v0: 14, v1: 32, ramp: 0.24, bend: 0.0265, rock: 45, gap: 45, grip: 1.12 },
-  { id: "espace", name: ["Espace", "Space"], price: 3800, v0: 14.5, v1: 33, ramp: 0.25, bend: 0.027, rock: 43, gap: 35, grip: 1.02 },
+  { id: "piscine", name: ["Piscine municipale", "City pool"], price: 0, v0: 12, v1: 28, ramp: 0.2, bend: 0.024, rock: 59, gap: 146, grip: 1.25 },
+  { id: "jungle", name: ["Jungle perdue", "Lost jungle"], price: 600, v0: 12.5, v1: 29, ramp: 0.21, bend: 0.0245, rock: 55, gap: 119, grip: 1.22 },
+  { id: "pirates", name: ["Île aux pirates", "Pirate island"], price: 1000, v0: 13, v1: 30, ramp: 0.22, bend: 0.025, rock: 53, gap: 96, grip: 1.2 },
+  { id: "banquise", name: ["Banquise", "Ice floe"], price: 1600, v0: 13, v1: 30, ramp: 0.22, bend: 0.0245, rock: 53, gap: 78, grip: 0.95 },
+  { id: "volcan", name: ["Volcan", "Volcano"], price: 2200, v0: 13.5, v1: 31, ramp: 0.23, bend: 0.026, rock: 48, gap: 71, grip: 1.15 },
+  { id: "neon", name: ["Ville néon", "Neon city"], price: 3000, v0: 14, v1: 32, ramp: 0.24, bend: 0.0265, rock: 45, gap: 63, grip: 1.12 },
+  { id: "espace", name: ["Espace", "Space"], price: 3800, v0: 14.5, v1: 33, ramp: 0.25, bend: 0.027, rock: 43, gap: 48, grip: 1.02 },
 ];
 export const mapOf = (id: unknown) => MAPS.find((m) => m.id === id);
 
@@ -59,6 +59,8 @@ export const WET = 0.75;
 export const SWIMMER = 2, ROCK = 1.6, FACE = 0.24, TOUCH = (SWIMMER * 0.46 + ROCK * 0.46) / (R - 0.4) * 0.8;
 /** hors de l'eau : part de l'élan qui reste, et rapidité du freinage */
 export const DRAG = { KEEP: 0.75, RATE: 1.1 };
+/** une pièce est ramassée à moins de GRAB (radians) : dès que les bras la touchent */
+export const GRAB = 0.5;
 /** pièces en plus quand on ramasse une rangée entière */
 export const LINE_BONUS = 1;
 export type Item = { n: number; s: number; a: number; kind: "coin" | "rock"; line: number; of: number };
@@ -171,6 +173,13 @@ export const INERTIA = { SWING: 0.45, HEAVY: 1.4, GLIDE: 0.45, STUCK: 0.3, MOST:
 export const rush = (v: number) => clamp((v - 12) / 20, 0, 1);
 /** poussée du virage vers l'extérieur */
 export const swing = (bend: number, v: number) => clamp(bend * v * PUSH * (1 + INERTIA.SWING * rush(v)), -INERTIA.MOST, INERTIA.MOST);
+/**
+ * Apprentissage : 0 au départ, 0,6 au bout de la première minute (`Track.calm`), 1 au double. Les virages attirent de plus en plus fort (PULL au départ),
+ * et le nageur, d'abord plus stable (STEADY), balance de plus en plus. OUT : au départ, un geste trop fort vers le bord compte moins ; revenir vers le milieu reste à pleine force.
+ */
+export const EASE = { PULL: 0.35, STEADY: 1.8, OUT: 0.55 };
+export const learn = (t: Track, s: number) => { const x = clamp(s / t.calm, 0, 2); return x < 1 ? 0.6 * x : 0.6 + 0.4 * (x - 1); };
+export const pull = (t: Track, s: number) => EASE.PULL + (1 - EASE.PULL) * learn(t, s);
 /** force du corps penché : réduite quand on veut revenir du bord à pleine vitesse, jamais quand on s'en approche */
 export const grab = (lean: number, a: number, v: number) => lean * LEAN * (lean * a < 0 ? 1 - INERTIA.STUCK * rush(v) * Math.min(1, Math.abs(a) / EDGE) : 1);
 
@@ -188,8 +197,9 @@ export function step(g: Game, want: number, dt: number) {
   g.v += (g.pace * (g.dry ? DRAG.KEEP : 1) - g.v) * Math.min(1, dt * (g.dry ? DRAG.RATE : 0.9));
   g.s += g.v * dt;
   g.track.ensure(g.s + 220);
-  const force = swing(g.track.bend(g.s), g.v) + grab(g.lean, g.a, g.v) * (g.stun ? 0.55 : 1) - GRAVITY * Math.sin(g.a);
-  g.w += (force - g.w * m.grip * (1 - INERTIA.GLIDE * rush(g.v))) * dt;
+  const easy = learn(g.track, g.s);
+  const force = swing(g.track.bend(g.s), g.v) * pull(g.track, g.s) + grab(g.lean, g.a, g.v) * (g.stun ? 0.55 : 1) * (g.lean * g.a > 0 ? EASE.OUT + (1 - EASE.OUT) * easy : 1) - GRAVITY * Math.sin(g.a);
+  g.w += (force - g.w * m.grip * (EASE.STEADY + (1 - EASE.STEADY) * easy) * (1 - INERTIA.GLIDE * rush(g.v))) * dt;
   g.a += g.w * dt;
   const items = g.track.items;
   while (g.from < items.length && items[g.from].s < g.s - 3) g.from++;
@@ -197,7 +207,7 @@ export function step(g: Game, want: number, dt: number) {
     const it = items[i], off = g.a - it.a;
     if (g.taken.has(it.n) || Math.abs(it.s - g.s) > 1.1) continue;
     if (it.kind === "coin") {
-      if (Math.abs(off) > 0.3) continue;
+      if (Math.abs(off) > GRAB) continue;
       g.taken.add(it.n);
       g.coins++;
       const n = (g.got.get(it.line) ?? 0) + 1;
