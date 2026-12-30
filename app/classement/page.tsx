@@ -4,11 +4,12 @@ import { useEffect, useMemo, useState } from "react";
 import AvatarView from "@/components/AvatarView";
 import StudentBar from "@/components/StudentBar";
 import { api, useSession } from "@/lib/client";
-import { PLAYED_GAMES as GAMES } from "@/lib/games";
+import { isSoon, PLAYED_GAMES as GAMES } from "@/lib/games";
 import { useLang } from "@/lib/i18n";
 import { Modal } from "@/components/common";
 import DogTimes from "@/components/dogshepherd/Times";
 import StreetRanking from "@/components/animalerie/Ranking";
+import SplashRanking from "@/components/toboggan/Ranking";
 import KartTimes from "@/components/kart/Times";
 import { ALL, avgPlace, CLASS_TOP, classRanking, placeOf, studentRanking, type Place, type Stats } from "@/lib/leaderView";
 import { GAME_COEF, coefOf } from "@/lib/gameCoef";
@@ -20,6 +21,9 @@ type View = "eleves" | "classes";
 /** une marche du podium : élève (avatar) ou classe */
 /** classes : `pts` est la moyenne par élève, `total` la somme de la classe */
 type Step = Stats & { id: string; name: string; rank: number; avatar?: LeaderRow["avatar"]; classe?: string; students?: number; total?: number };
+
+/** jeux solo avec leur propre classement, sans points */
+const APART = ["animalerie", "toboggan"].filter((slug) => !isSoon(slug));
 
 /**
  * Classement, tout sur un écran : sa place dans le classement regardé (tous les jeux ou le jeu choisi),
@@ -61,11 +65,11 @@ export default function Classement() {
   const current = placeOf(rankingFor(game), myId);
   const podium = rankingFor(game).slice(0, 3);
   // seulement les jeux où l'on est classé : les autres encombraient la page
-  const perGame = GAMES.filter((g) => g.slug !== "animalerie").flatMap((g) => {
+  const perGame = GAMES.filter((g) => !APART.includes(g.slug)).flatMap((g) => {
     const place = placeOf(rankingFor(g.slug), myId);
     return place ? [{ g, place }] : [];
   });
-  const street = game === "animalerie" && view === "eleves";
+  const street = APART.includes(game) && view === "eleves";
   const best = [...perGame].sort((a, b) => a.place.me.rank - b.place.me.rank || b.place.me.pts - a.place.me.pts)[0]?.g.slug;
 
   const gameName = (slug: string) => {
@@ -84,7 +88,7 @@ export default function Classement() {
           <h1>{t("Classement", "Leaderboard")}</h1>
           <div className="lbx-view" role="tablist">
             <button role="tab" aria-selected={view === "eleves"} className={view === "eleves" ? "active" : ""} onClick={() => setView("eleves")}>{t("Élèves", "Students")}</button>
-            <button role="tab" aria-selected={view === "classes"} className={view === "classes" ? "active" : ""} onClick={() => { setView("classes"); if (game === "animalerie") setGame(ALL); }}>{t("Classes", "Classes")}</button>
+            <button role="tab" aria-selected={view === "classes"} className={view === "classes" ? "active" : ""} onClick={() => { setView("classes"); if (APART.includes(game)) setGame(ALL); }}>{t("Classes", "Classes")}</button>
           </div>
         </header>
 
@@ -93,8 +97,8 @@ export default function Classement() {
 
         {data && (
           <>
-            {/* La rue des animaux : classement à part, aux pièces gagnées, sans points */}
-            {street && <StreetRanking />}
+            {/* La rue des animaux (pièces gagnées) et Splash Toboggan (distance) : classements à part, sans points */}
+            {street && (game === "toboggan" ? <SplashRanking /> : <StreetRanking />)}
             {/* sa place, tous les jeux */}
             {street ? null : !data.registered ? (
               <section className="lbx-me lbx-me-empty">
@@ -208,12 +212,12 @@ export default function Classement() {
                       <span><b>{place.me.rank}<sup>{ord(place.me.rank)}</sup></b> {place.me.pts} {unit}</span>
                     </button>
                   ))}
-                  {view === "eleves" && (
-                    <button className={`lbx-tile ${street ? "active" : ""}`} aria-pressed={street} onClick={() => setGame(street ? ALL : "animalerie")}>
-                      <span className="lbx-tile-name">{gameName("animalerie")}</span>
+                  {view === "eleves" && APART.map((slug) => (
+                    <button key={slug} className={`lbx-tile ${game === slug ? "active" : ""}`} aria-pressed={game === slug} onClick={() => setGame(game === slug ? ALL : slug)}>
+                      <span className="lbx-tile-name">{gameName(slug)}</span>
                       <span>{t("Voir le classement", "See the ranking")}</span>
                     </button>
-                  )}
+                  ))}
                 </div>
               </section>
             )}

@@ -154,7 +154,7 @@ export default function AdminHome() {
                     {dev ? (
                       <span className="muted">Pas encore jouable (« Bientôt » sur l'accueil des élèves).</span>
                     ) : g.solo ? (
-                      <span className="muted">{g.slug === "animalerie" ? "Jeu solo : chaque élève développe sa rue, avec sauvegarde et classement aux pièces gagnées." : "Jeu solo : chaque élève joue de son côté, classement par temps."}</span>
+                      <span className="muted">{g.slug === "animalerie" ? "Jeu solo : chaque élève développe sa rue, avec sauvegarde et classement aux pièces gagnées." : g.slug === "toboggan" ? "Jeu solo : chaque élève bat ses records et dépense ses pièces, classement à la distance." : "Jeu solo : chaque élève joue de son côté, classement par temps."}</span>
                     ) : isLive(g.slug) ? (
                       <span className="muted">Jeu en direct : les élèves créent leurs salles, tu suis les parties en écran de classe.</span>
                     ) : !s ? (

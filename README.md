@@ -40,6 +40,7 @@ Rural Empire : durée des étapes. L'Imposteur et Loup-Garou avancent avec l'hô
 | ♟️ Échecs | Stratégie | 2, ou seul contre un robot | 10 à 30 min |
 | 🐕 Dog Shepherd | Adresse | seul, ou 2 à 4 | 1 à 3 min par carte |
 | 🏁 Grand Prix de la ferme | Course | seul contre 5 robots | ~2 min 30 |
+| 🛝 Splash Toboggan | Adresse | seul | 30 s à 2 min 30 par descente (estimé) |
 | 🐈 Tag-Tag | Poursuite | 2 et plus, ou robots | ~4 min (3 manches de 60 s) |
 
 ### 🔊 Les sons (tous les jeux)
@@ -184,6 +185,14 @@ du temps, sauf si l'hôte la passe : ~9 min par année au tempo normal, ~6 min e
 - Jeu de gestion solo en 3D (three.js) : on nourrit, on porte, on vend, on débloque des variétés, des étages et des employés dans trois lieux : animalerie, salon de toilettage, élevage.
 - Règles sans affichage dans `lib/animalerie/game.ts` (testées avec un joueur automatique), affichage dans `components/animalerie/`.
 - 3 parties par élève, enregistrées toutes seules : dans le navigateur, et sur le serveur pour les inscrits (`lib/animalerie/saves.ts`). La plus récente gagne. Classement aux pièces gagnées dans sa meilleure partie, sans points ; le formateur y voit aussi l'avancement. Adresse et clés gardent l'ancien nom : `animalerie`.
+
+### 🛝 Splash Toboggan (« Bientôt disponible »)
+- Pas encore ouvert : il est dans `SOON_GAMES` (`lib/games.ts`), avec un tampon sur sa boîte ; en ligne, seul le formateur peut aller sur `/toboggan`. Pour l’ouvrir : remettre sa fiche dans `GAMES`.
+- Jeu solo en 3D (three.js) : on glisse le doigt (ou la souris, ou les flèches) pour pencher son nageur, sans passer par-dessus bord, et on ramasse des pièces.
+- Une seule cagnotte pour 24 nageurs (12 baigneurs, 12 animaux) et 7 cartes, de plus en plus dures. Prix calculés avec un joueur automatique : 40 min à 2 h de jeu par carte.
+- L'eau monte à l'extérieur des virages : il faut y rester, le tube sec freine. Sans choc, on accélère lentement jusqu'à une limite ; après 500 m, les obstacles se resserrent. Environ une rangée de pièces sur trois est hors de l'eau.
+- Règles sans affichage dans `lib/toboggan/game.ts`, vue 3D dans `components/toboggan/view.ts` (soleil, ciel HDR et étalonnage : `light.ts`, matière du tube : `surface.ts`, arches et pieds : `arch.ts`, sol qui descend avec la piste : `ground.ts`, eau et miroir : `water.ts`, gouttes et air : `particles.ts`, flou de mouvement et rayons : `lens.ts`). Seuls le toboggan, ses arches et l'eau sont éclairés : personnages, sol, décors, pièces et obstacles restent des autocollants. Un contact dépend de la taille des dessins (`SWIMMER`, `ROCK`, `TOUCH`, `FACE` dans `game.ts`) : de face, à gauche ou à droite, chacun avec ses 5 images (`choc-<nageur>.webp`). La qualité baisse toute seule sur un appareil lent. Cagnotte sur le serveur pour les inscrits (`lib/toboggan/saves.ts`, chaque descente vérifiée et comptée une fois), dans le navigateur pour les invités.
+- Classement à la plus longue descente, carte par carte, sans points. Images : `node scripts/toboggan-images.cjs` (sources hors git, dans `asets/splash-toboggan/`).
 
 ### 🐕 Dog Shepherd
 - Tu es un chien de berger : place-toi derrière les brebis pour les pousser dans l'enclos.

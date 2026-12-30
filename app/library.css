@@ -67,6 +67,12 @@ div.drawer { cursor: default; }
 .tile small, .tile .ic { display: none; }
 .box-cartes > i { background-image: var(--c-cartes); } .box-plateau > i { background-image: var(--c-plateau); } .box-ambiance > i { background-image: var(--c-ambiance); } .box-action > i { background-image: var(--c-action); } .box-seul > i { background-image: var(--c-seul); } .box-favoris > i { background-image: var(--c-favoris); }
 
+/* tampon « Bientôt disponible » (jeux pas encore ouverts) */
+.soon { position: absolute; z-index: 2; left: 50%; top: 36%; transform: translate(-50%, -50%) rotate(-12deg); width: max-content; max-width: 84%; box-sizing: border-box; padding: .4em .7em; border: 3px solid #b3121d; border-radius: 8px; outline: 2px solid #fff6e2; background: #fff6e2; color: #b3121d; font: 800 .82rem/1.05 var(--ui); letter-spacing: .04em; text-transform: uppercase; text-align: center; box-shadow: 0 3px 8px rgb(0 0 0 / .45); pointer-events: none; }
+.frame > .soon { top: 50%; font-size: 1.35rem; border-width: 4px; }
+/* jeux en liste : le tampon prend la place de la flèche */
+[data-theme="bibliotheque"] .tiles li .soon { left: auto; right: 4px; top: 50%; transform: translateY(-50%) rotate(-6deg); max-width: 8.2rem; font-size: .74rem; }
+
 /* ---------- formulaires dans les panneaux ---------- */
 .lib .pane-in, .login .pan { font-size: 1rem; }
 .lib .pan .card { background: none; border: 0; box-shadow: none; padding: 0; color: inherit; backdrop-filter: none; }
@@ -184,6 +190,8 @@ div.drawer { cursor: default; }
   [data-theme="repaire"] .tile[aria-pressed=true] { box-shadow: 0 0 0 3px #ff4fb6; }
   .tile b { font-size: .84rem; } .tile .cover { inset: 10px 10px 50px; } .tile span { left: 10px; right: 10px; bottom: 9px; height: 42px; padding: 0 2px; }
 
+  html:is([data-theme="boutique"], [data-theme="cabane"]) .tiles li .soon { left: auto; right: 4px; top: 50%; transform: translateY(-50%) rotate(-6deg); max-width: 8.2rem; font-size: .74rem; }
+  .tiles .soon { font-size: .62rem; border-width: 2px; }
   .lib-short { display: none; }
   .lib-play .lib-head { flex-wrap: nowrap; } .lib-tools { flex-wrap: nowrap; gap: 0 8px; }
   .lib-tools .btn { font-size: .85rem; }

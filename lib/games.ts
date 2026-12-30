@@ -34,7 +34,7 @@ export type GameInfo = {
 };
 
 /** Illustration de la boîte d'un jeu : public/games/boites/<slug>.webp (tous les jeux en ont une ; un nouveau jeu sans la sienne montre son médaillon). */
-const BOXED = ["affreux", "alerte", "alpage", "animalerie", "chess", "codes", "dog-shepherd", "gribouille", "imposter", "kart", "petitbac", "president", "rummy", "rural", "sillons", "tag-tag", "tarot", "train", "veilleurs", "werewolf"];
+const BOXED = ["affreux", "alerte", "alpage", "animalerie", "chess", "codes", "dog-shepherd", "gribouille", "imposter", "kart", "petitbac", "president", "rummy", "rural", "sillons", "tag-tag", "tarot", "toboggan", "train", "veilleurs", "werewolf"];
 export const coverOf = (g: GameInfo): { src: string; full: boolean } | null =>
   BOXED.includes(g.slug) ? { src: `/games/boites/${g.slug}.webp`, full: true } : g.image ? { src: g.image, full: false } : null;
 
@@ -342,7 +342,28 @@ export const GAMES: GameInfo[] = [
 ];
 
 /** Jeux en cours de développement : « Bientôt » sur l'accueil (bouton Jouer grisé), « En développement » dans l'espace formateur, pas de classement. */
-export const SOON_GAMES: GameInfo[] = [];
+export const SOON_GAMES: GameInfo[] = [
+  {
+    slug: "toboggan",
+    category: "action", players: [1, 1], alone: true,
+    name: "Splash Toboggan",
+    subject: "Adresse",
+    description:
+      "Dévale un toboggan aquatique sans fin : penche ton nageur à gauche ou à droite pour rester dans le tube, évite les obstacles et ramasse les pièces. Avec ta cagnotte, débloque 24 nageurs rigolos et 7 cartes, de la piscine municipale à l'espace.",
+    short: "Penche-toi, glisse… et reste dans le tube !",
+    emoji: "🛝",
+    image: "/games/toboggan.webp",
+    solo: true,
+    en: {
+      name: "Splash Slide",
+      subject: "Skill",
+      description: "Race down an endless water slide: lean your swimmer left or right to stay in the tube, avoid the obstacles and collect the coins. Spend them on 24 funny swimmers and 7 maps, from the city pool to outer space.",
+      short: "Lean, slide… and stay in the tube!",
+    },
+  },
+];
+/** Jeu pas encore ouvert aux élèves : sa page et son API ne répondent qu'au formateur (et à tous en développement). */
+export const isSoon = (slug: string) => SOON_GAMES.some((g) => g.slug === slug);
 
 /* Jeux en direct (serveur ds-live) : salles créées par les élèves, sans gestion des salles par le formateur. */
 export const LIVE_GAMES: GameInfo[] = [

@@ -13,7 +13,7 @@ import { Cover, Deco, Icon, LibHead, PlayersTag, Shelves } from "@/components/Li
 import { useTheme } from "@/components/theme";
 import { ordinal, useMyRank } from "@/components/useMyRank";
 import type { Session } from "@/lib/client";
-import { CATEGORIES, LAST_CAT, PLAYED_GAMES, SOON_GAMES, type GameInfo } from "@/lib/games";
+import { CATEGORIES, isSoon, LAST_CAT, PLAYED_GAMES, SOON_GAMES, type GameInfo } from "@/lib/games";
 import { useLang } from "@/lib/i18n";
 
 const ALL = [...PLAYED_GAMES, ...SOON_GAMES];
@@ -111,11 +111,13 @@ function Category({ group }: { group: Group }) {
   const pick = theme === "repaire";
   const big = (pick && games.find((g) => g.slug === slug)) || games[0];
   const txt = (g: GameInfo) => (lang === "fr" ? g : g.en);
-  const soon = (g: GameInfo) => SOON_GAMES.includes(g);
+  const soon = (g: GameInfo) => isSoon(g.slug);
   const who = (g: GameInfo) => {
     const [a, b] = g.players;
     return a === b ? t(`${a} joueur${a > 1 ? "s" : ""}`, `${a} player${a > 1 ? "s" : ""}`) : t(`${a} à ${b} joueurs`, `${a} to ${b} players`);
   };
+  /** tampon posé sur la boîte d'un jeu pas encore ouvert */
+  const stamp = <em className="soon" aria-hidden="true">{t("Bientôt disponible", "Coming soon")}</em>;
   let slot = 0;
 
   return (
@@ -139,12 +141,12 @@ function Category({ group }: { group: Group }) {
       ) : (
         <>
           <section className="feat pan" aria-live={pick ? "polite" : undefined}>
-            <span className="frame"><Cover game={big} /></span>
+            <span className="frame"><Cover game={big} />{soon(big) && stamp}</span>
             <div className="feat-text">
               <h2>{txt(big).name}</h2>
               <p>{txt(big).short}</p>
               <p className="feat-who">{who(big)}{big.alone && big.players[1] > 1 && t(", ou seul", ", or alone")}</p>
-              {soon(big) ? <button type="button" className="btn" disabled>{t("Bientôt", "Soon")}</button> : <Link href={`/${big.slug}`} className="btn" onClick={() => remember(big.slug)}>{t("Jouer", "Play")}</Link>}
+              {soon(big) ? <button type="button" className="btn" disabled>{t("Bientôt disponible", "Coming soon")}</button> : <Link href={`/${big.slug}`} className="btn" onClick={() => remember(big.slug)}>{t("Jouer", "Play")}</Link>}
             </div>
           </section>
           <ul className="tiles">
@@ -157,6 +159,7 @@ function Category({ group }: { group: Group }) {
                   ) : soon(g) ? <span className="tile">{inner}</span> : (
                     <Link href={`/${g.slug}`} className="tile" onClick={() => remember(g.slug)}>{inner}</Link>
                   )}
+                  {soon(g) && stamp}
                   <PlayersTag game={g} />
                 </li>
               );
