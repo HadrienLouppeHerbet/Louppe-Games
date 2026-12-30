@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { test } from "node:test";
-import { bank, cleanSave, EDGE, GRAB, pull, limits, mapOf, MAPS, newGame, newSave, nextMap, pick, SKINS, step, grab, GRAVITY, swing, TOUCH, FACE, Track, WET } from "../lib/toboggan/game.ts";
+import { bank, cleanSave, EDGE, GRAB, pull, reach, slack, limits, mapOf, MAPS, newGame, newSave, nextMap, pick, SKINS, step, grab, GRAVITY, swing, TOUCH, FACE, Track, WET } from "../lib/toboggan/game.ts";
 import { boards, choose, deleteToboggan, finishRun, getSave, startRun } from "../lib/toboggan/saves.ts";
 import { kv } from "../lib/store.ts";
 import { hourly, playBot } from "./tobogganBot.ts";
@@ -94,6 +94,22 @@ test("début facile : les virages attirent de plus en plus fort ; même très ma
     assert.ok(p[0] < 0.4 && p[2] < 0.8 && p[4] === 1 && p[5] === 1 && p.every((x, i) => !i || x >= p[i - 1]), m.id);
   }
   assert.ok(hourly(POOL, -1.2, 40).seconds > 30);
+});
+
+test("vitesse : on accélère fort au départ, puis de moins en moins, sans dépasser la limite", () => {
+  for (const m of MAPS) {
+    const v = (t: number) => (reach(m, t + 0.5) - reach(m, t - 0.5)), gain = [1, 11, 21, 31, 61].map((t) => v(t + 5) - v(t));
+    assert.ok(gain.every((x, i) => x > 0 && (!i || x < gain[i - 1])) && gain[0] > 2 && v(600) <= m.v1, m.id);
+    assert.ok(Math.abs(reach(m, limits(m, 1, 2000).seconds) - 2000) < 0.1, "le serveur suit la même courbe");
+  }
+});
+
+test("sans aucun geste, on finit vite par tomber ; un geste remet tout en ordre", () => {
+  for (const m of MAPS) for (let seed = 0; seed < 30; seed++) { const g = newGame(m, seed); while (!g.over && g.time < 60) step(g, 0, 1 / 60); assert.ok(g.over && g.time < 30 && g.time > 4, `${m.id} : ${g.time} s`); }
+  const g = newGame(POOL, 1);
+  for (let i = 0; i < 180; i++) step(g, 0, 1 / 60);
+  assert.ok(slack(g) > 0.1);
+  step(g, 0.3, 1 / 60); assert.equal(slack(g), 0);
 });
 
 test("pièces : ramassées dès que les bras les touchent", () => {

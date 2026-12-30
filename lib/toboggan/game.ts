@@ -4,7 +4,7 @@
  * Le nageur glisse dans un demi-tube. `a` est sa position sur la paroi (radians, 0 = au fond, + = à droite).
  * Un virage le pousse vers l'extérieur ; l'élève penche le corps (`lean`, de -1 à 1) pour compenser.
  * Passé le bord (EDGE), il tombe : la descente est finie.
- * L'eau part elle aussi à l'extérieur des virages (`Track.flow`). Dans l'eau et sans choc, l'élan (`pace`) monte lentement jusqu'à v1 ;
+ * L'eau part elle aussi à l'extérieur des virages (`Track.flow`). Dans l'eau et sans choc, l'élan (`pace`) monte vite au début, puis de moins en moins vite, jusqu'à v1 ;
  * hors de l'eau, le tube freine. La première minute, les obstacles sont rares et sur les côtés ; ensuite ils se resserrent peu à peu et arrivent parfois par deux.
  *
  * La piste est tirée d'une graine (`seed`) donnée par le serveur, qui peut donc recompter les pièces possibles (lib/toboggan/saves.ts).
@@ -12,7 +12,7 @@
 export type MapId = "piscine" | "jungle" | "pirates" | "banquise" | "volcan" | "neon" | "espace";
 export type MapDef = {
   id: MapId; name: [string, string]; price: number;
-  /** vitesse au départ, vitesse maximale (m/s), gain de vitesse (m/s par seconde) */
+  /** vitesse au départ, vitesse maximale (m/s), gain de vitesse moyen (m/s par seconde) : RISE fois plus au départ, presque rien à la fin */
   v0: number; v1: number; ramp: number;
   /** courbure des virages (1/m) */
   bend: number;
@@ -26,13 +26,13 @@ export type MapDef = {
  * `gap` est réglé avec le joueur automatique des tests (tests/tobogganBot.ts) ; à revoir avec de vraies parties.
  */
 export const MAPS: MapDef[] = [
-  { id: "piscine", name: ["Piscine municipale", "City pool"], price: 0, v0: 12, v1: 28, ramp: 0.2, bend: 0.024, rock: 59, gap: 146, grip: 1.25 },
-  { id: "jungle", name: ["Jungle perdue", "Lost jungle"], price: 600, v0: 12.5, v1: 29, ramp: 0.21, bend: 0.0245, rock: 55, gap: 119, grip: 1.22 },
-  { id: "pirates", name: ["Île aux pirates", "Pirate island"], price: 1000, v0: 13, v1: 30, ramp: 0.22, bend: 0.025, rock: 53, gap: 96, grip: 1.2 },
-  { id: "banquise", name: ["Banquise", "Ice floe"], price: 1600, v0: 13, v1: 30, ramp: 0.22, bend: 0.0245, rock: 53, gap: 78, grip: 0.95 },
-  { id: "volcan", name: ["Volcan", "Volcano"], price: 2200, v0: 13.5, v1: 31, ramp: 0.23, bend: 0.026, rock: 48, gap: 71, grip: 1.15 },
-  { id: "neon", name: ["Ville néon", "Neon city"], price: 3000, v0: 14, v1: 32, ramp: 0.24, bend: 0.0265, rock: 45, gap: 63, grip: 1.12 },
-  { id: "espace", name: ["Espace", "Space"], price: 3800, v0: 14.5, v1: 33, ramp: 0.25, bend: 0.027, rock: 43, gap: 48, grip: 1.02 },
+  { id: "piscine", name: ["Piscine municipale", "City pool"], price: 0, v0: 12, v1: 28, ramp: 0.2, bend: 0.024, rock: 59, gap: 177, grip: 1.25 },
+  { id: "jungle", name: ["Jungle perdue", "Lost jungle"], price: 600, v0: 12.5, v1: 29, ramp: 0.21, bend: 0.0245, rock: 55, gap: 139, grip: 1.22 },
+  { id: "pirates", name: ["Île aux pirates", "Pirate island"], price: 1000, v0: 13, v1: 30, ramp: 0.22, bend: 0.025, rock: 53, gap: 115, grip: 1.2 },
+  { id: "banquise", name: ["Banquise", "Ice floe"], price: 1600, v0: 13, v1: 30, ramp: 0.22, bend: 0.0245, rock: 53, gap: 87, grip: 0.95 },
+  { id: "volcan", name: ["Volcan", "Volcano"], price: 2200, v0: 13.5, v1: 31, ramp: 0.23, bend: 0.026, rock: 48, gap: 84, grip: 1.15 },
+  { id: "neon", name: ["Ville néon", "Neon city"], price: 3000, v0: 14, v1: 32, ramp: 0.24, bend: 0.0265, rock: 45, gap: 71, grip: 1.12 },
+  { id: "espace", name: ["Espace", "Space"], price: 3800, v0: 14.5, v1: 33, ramp: 0.25, bend: 0.027, rock: 43, gap: 54, grip: 1.02 },
 ];
 export const mapOf = (id: unknown) => MAPS.find((m) => m.id === id);
 
@@ -72,6 +72,13 @@ function rng(seed: number) {
 }
 const clamp = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x));
 
+/** L'élan gagne vite au départ, puis de moins en moins : RISE fois `ramp` au début, et il s'approche de v1 sans la dépasser. */
+export const RISE = 3.6;
+/** secondes pour gagner environ les deux tiers de la vitesse */
+const settle = (m: MapDef) => (m.v1 - m.v0) / (m.ramp * RISE);
+/** mètres parcourus en `t` secondes sans aucune faute */
+export const reach = (m: MapDef, t: number) => m.v1 * t - (m.v1 - m.v0) * settle(m) * (1 - Math.exp(-t / settle(m)));
+
 /** Piste sans fin, fabriquée au fur et à mesure ; la même graine donne toujours la même piste. */
 export class Track {
   readonly map: MapDef;
@@ -88,7 +95,7 @@ export class Track {
   /** déjà tirés, pas encore rangés dans `items` : une rangée de pièces peut chevaucher un obstacle */
   private wait: Omit<Item, "n">[] = [];
   private row = { from: -99, to: -99, a0: 0, a1: 0 };
-  constructor(map: MapDef, seed: number) { this.map = map; this.calm = map.v0 * 60 + map.ramp * 1800; this.rp = rng(seed); this.ri = rng(seed ^ 0x5bd1e995); }
+  constructor(map: MapDef, seed: number) { this.map = map; this.calm = reach(map, 60); this.rp = rng(seed); this.ri = rng(seed ^ 0x5bd1e995); }
 
   ensure(s: number) {
     this.lay(s);
@@ -157,10 +164,12 @@ export type Game = {
   stun: number; safe: number;
   /** hors de l'eau : le tube freine */
   dry: boolean;
+  /** dernier geste, et secondes depuis */
+  hand: number; idle: number;
   over: boolean; from: number; got: Map<number, number>; taken: Set<number>; events: GameEvent[];
 };
 export const newGame = (map: MapDef, seed: number): Game =>
-  ({ map, track: new Track(map, seed), time: 0, s: 0, v: map.v0, pace: map.v0, a: 0, w: 0, lean: 0, coins: 0, stun: 0, safe: 0, dry: false, over: false, from: 0, got: new Map(), taken: new Set(), events: [] });
+  ({ map, track: new Track(map, seed), time: 0, s: 0, v: map.v0, pace: map.v0, a: 0, w: 0, lean: 0, coins: 0, stun: 0, safe: 0, dry: false, hand: 0, idle: 0, over: false, from: 0, got: new Map(), taken: new Set(), events: [] });
 
 export const GRAVITY = 2.3, PUSH = 4.2, LEAN = 6;
 /**
@@ -180,6 +189,12 @@ export const swing = (bend: number, v: number) => clamp(bend * v * PUSH * (1 + I
 export const EASE = { PULL: 0.35, STEADY: 1.8, OUT: 0.55 };
 export const learn = (t: Track, s: number) => { const x = clamp(s / t.calm, 0, 2); return x < 1 ? 0.6 * x : 0.6 + 0.4 * (x - 1); };
 export const pull = (t: Track, s: number) => EASE.PULL + (1 - EASE.PULL) * learn(t, s);
+/**
+ * Sans geste (la même consigne, au doigt près) : après WAIT secondes (HOLD si on reste penché), la glissade s'emballe pendant GROW secondes,
+ * les virages attirent jusqu'à MORE fois plus et le fond du tube ne retient presque plus (LOOSE). Au premier geste, tout redevient normal.
+ */
+export const IDLE = { WAIT: 1.5, HOLD: 4, GROW: 6, MORE: 3, LOOSE: 0.85 };
+export const slack = (g: Pick<Game, "idle" | "hand">) => clamp((g.idle - (Math.abs(g.hand) > 0.1 ? IDLE.HOLD : IDLE.WAIT)) / IDLE.GROW, 0, 1);
 /** force du corps penché : réduite quand on veut revenir du bord à pleine vitesse, jamais quand on s'en approche */
 export const grab = (lean: number, a: number, v: number) => lean * LEAN * (lean * a < 0 ? 1 - INERTIA.STUCK * rush(v) * Math.min(1, Math.abs(a) / EDGE) : 1);
 
@@ -193,12 +208,13 @@ export function step(g: Game, want: number, dt: number) {
   g.safe = Math.max(0, g.safe - dt);
   g.lean += (clamp(want || 0, -1, 1) - g.lean) * Math.min(1, (dt * 11) / (1 + INERTIA.HEAVY * rush(g.v)));
   g.dry = Math.abs(g.a - g.track.flow(g.s)) > WET;
-  if (!g.dry && !g.stun) g.pace = Math.min(m.v1, g.pace + m.ramp * dt);
+  if (!g.dry && !g.stun) g.pace += (m.v1 - g.pace) * (dt / settle(m));
   g.v += (g.pace * (g.dry ? DRAG.KEEP : 1) - g.v) * Math.min(1, dt * (g.dry ? DRAG.RATE : 0.9));
   g.s += g.v * dt;
   g.track.ensure(g.s + 220);
-  const easy = learn(g.track, g.s);
-  const force = swing(g.track.bend(g.s), g.v) * pull(g.track, g.s) + grab(g.lean, g.a, g.v) * (g.stun ? 0.55 : 1) * (g.lean * g.a > 0 ? EASE.OUT + (1 - EASE.OUT) * easy : 1) - GRAVITY * Math.sin(g.a);
+  if (Math.abs((want || 0) - g.hand) > 0.02) { g.hand = want || 0; g.idle = 0; } else g.idle += dt;
+  const easy = learn(g.track, g.s), loose = slack(g);
+  const force = swing(g.track.bend(g.s), g.v) * pull(g.track, g.s) * (1 + (IDLE.MORE - 1) * loose) + grab(g.lean, g.a, g.v) * (g.stun ? 0.55 : 1) * (g.lean * g.a > 0 ? EASE.OUT + (1 - EASE.OUT) * easy : 1) - GRAVITY * (1 - IDLE.LOOSE * loose) * Math.sin(g.a);
   g.w += (force - g.w * m.grip * (EASE.STEADY + (1 - EASE.STEADY) * easy) * (1 - INERTIA.GLIDE * rush(g.v))) * dt;
   g.a += g.w * dt;
   const items = g.track.items;
@@ -240,8 +256,8 @@ export function limits(map: MapDef, seed: number, dist: number) {
     lines.set(it.line, n);
     coins += 1 + (n === it.of ? LINE_BONUS : 0);
   }
-  const up = (map.v1 - map.v0) / map.ramp, d = map.v0 * up + (map.ramp * up * up) / 2;
-  const seconds = dist <= d ? (Math.sqrt(map.v0 ** 2 + 2 * map.ramp * dist) - map.v0) / map.ramp : up + (dist - d) / map.v1;
+  let seconds = 0, hi = dist / map.v0;
+  for (let i = 0; i < 40; i++) { const mid = (seconds + hi) / 2; if (reach(map, mid) < dist) seconds = mid; else hi = mid; }
   return { coins, seconds };
 }
 
