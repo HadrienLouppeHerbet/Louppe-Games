@@ -11,7 +11,11 @@ import { useSession } from "@/lib/client";
 import { MIN_PLAYERS, type RoomView } from "@/lib/tarot/logic";
 import { useLang } from "@/lib/i18n";
 
-export default function TarotGame() {
+import LocalBoundary from "@/components/local/Boundary";
+export default function GamePage() {
+  return <LocalBoundary slug="tarot"><GameScreen /></LocalBoundary>;
+}
+function GameScreen() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const { session } = useSession();

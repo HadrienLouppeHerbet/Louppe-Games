@@ -9,3 +9,8 @@ export function withoutSurname(name: string) {
   while (n > 1 && /\p{L}.*\p{L}/u.test(words[n - 1]) && words[n - 1] === words[n - 1].toUpperCase() && words[n - 1] !== words[n - 1].toLowerCase()) n--;
   return words.slice(0, n).join(" ");
 }
+
+/** Conserver le numéro des places anonymes sur les plateaux compacts. */
+export function seatName(name: string) {
+  return /^(Joueur|Player) \d+$/.test(name) ? name : name.split(" ")[0];
+}

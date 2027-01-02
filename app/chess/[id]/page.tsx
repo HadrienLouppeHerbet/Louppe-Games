@@ -13,7 +13,11 @@ import type { RoomView } from "@/lib/chess/logic";
 import { useSession } from "@/lib/client";
 import { withoutSurname } from "@/lib/firstName";
 
-export default function ChessRoom() {
+import LocalBoundary from "@/components/local/Boundary";
+export default function GamePage() {
+  return <LocalBoundary slug="chess"><GameScreen /></LocalBoundary>;
+}
+function GameScreen() {
   const {id} = useParams<{id:string}>();
   const router = useRouter();
   const {session} = useSession();

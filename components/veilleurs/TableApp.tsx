@@ -1,5 +1,6 @@
 "use client";
 /** Les Veilleurs du Val : écran du joueur, plein écran sans défilement (styles : app/veilleurs/table.css). */
+import { seatName } from "@/lib/firstName";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import Confetti from "@/components/Confetti";
@@ -14,7 +15,7 @@ import { useLang } from "@/lib/i18n";
 type Act = (b: Record<string, unknown>) => Promise<void>;
 type Player = RoomView["players"][number];
 type Zoom = { card: string; from: "hand" | "market" | "fire" | "other"; price?: number } | { foe: number } | { player: string };
-const short = (p?: Player) => (!p ? "?" : p.bot ? p.name.replace(/^Robot /, "") : p.name.split(" ")[0]);
+const short = (p?: Player) => (!p ? "?" : p.bot ? p.name.replace(/^Robot /, "") : seatName(p.name));
 
 function useLeft(at: number | null, serverNow: number) {
   const [now, setNow] = useState(Date.now());

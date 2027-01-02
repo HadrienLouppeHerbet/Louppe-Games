@@ -1,5 +1,6 @@
 "use client";
 /** Alerte au Val : écran du joueur, plein écran sans défilement (styles : app/alerte/table.css). */
+import { seatName } from "@/lib/firstName";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import Confetti from "@/components/Confetti";
@@ -12,7 +13,7 @@ import { useLang } from "@/lib/i18n";
 type Act = (b: Record<string, unknown>) => Promise<void>;
 type Player = RoomView["players"][number];
 type Zoom = { card: string } | { place: string } | { player: string } | { build: true };
-const short = (p?: Player) => (!p ? "?" : p.bot ? p.name.replace(/^Robot /, "") : p.name.split(" ")[0]);
+const short = (p?: Player) => (!p ? "?" : p.bot ? p.name.replace(/^Robot /, "") : seatName(p.name));
 
 /** Chemins : du bord d'un rond au bord de l'autre (6,5 % du plateau), pour ne pas passer sur les lieux. */
 const LINES = ROADS.map(([a, b]) => {

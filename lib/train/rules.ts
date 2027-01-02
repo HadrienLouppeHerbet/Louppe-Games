@@ -1,0 +1,34 @@
+import type { GameDef } from "../gameApi.ts";
+import { advance, autoPlan, replaySolo, timerAdd, timerPause, timerResume, timerSkip, reveal, backToLobby, startWithBots, chooseAvatar, createRoom, join, kick, leave, program, startGame, summarize, viewFor, type Card, waits, type Room } from "./logic.ts";
+
+export const rules: Omit<GameDef<Room>, "repo"> = {
+  defaultName: "Train",
+  screenKey: (id) => `train:screen:${id}`,
+  create: (b, name) =>
+    createRoom({ name, maxPlayers: Number(b.maxPlayers), autoStart: b.autoStart !== false, reflex: b.reflex === true, horse: b.horse === true, level: String(b.level ?? "2nd"), speed: b.speed }),
+  summarize,
+  view: viewFor,
+  join: (r, name) => join(r, name),
+  leave,
+  playerActions: {
+    program: (r, pid, b) => program(r, pid, (Array.isArray(b.plan) ? b.plan : []) as Card[]),
+    reveal: (r, pid, b) => reveal(r, pid, Date.now(), String(b.answer ?? "")),
+    avatar: (r, pid, b) => chooseAvatar(r, pid, String(b.avatar ?? "")),
+    replay: (r, pid) => replaySolo(r, pid),
+  },
+  hostActions: ["start", "startBots", "lobby", "kick", "timerPause", "timerResume", "timerAdd", "timerSkip"],
+  adminActions: {
+    start: (r) => startGame(r),
+    startBots: (r) => startWithBots(r),
+    autoPlan: (r) => autoPlan(r),
+    reveal: (r) => reveal(r, null),
+    kick: (r, b) => kick(r, String(b.target ?? "")),
+    lobby: (r) => backToLobby(r),
+    timerPause: (r) => timerPause(r),
+    timerResume: (r) => timerResume(r),
+    timerAdd: (r) => timerAdd(r),
+    timerSkip: (r) => timerSkip(r),
+  },
+};
+
+export { waits, advance };

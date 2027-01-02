@@ -12,7 +12,11 @@ import { useSession } from "@/lib/client";
 import type { RoomView } from "@/lib/rummy/logic";
 import { useLang } from "@/lib/i18n";
 
-export default function RummyGame() {
+import LocalBoundary from "@/components/local/Boundary";
+export default function GamePage() {
+  return <LocalBoundary slug="rummy"><GameScreen /></LocalBoundary>;
+}
+function GameScreen() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const { session } = useSession();

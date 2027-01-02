@@ -6,6 +6,7 @@
  *  - Fin de partie : la cérémonie (confettis, podium des 3 premiers), la courbe des totaux manche après manche
  *    et le tableau des scores.
  */
+import { seatName } from "@/lib/firstName";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import AvatarView from "@/components/AvatarView";
@@ -21,7 +22,7 @@ type Player = RoomView["players"][number];
 
 const colorOf = (room: RoomView, id: string) => CLIMB_COLORS[Math.max(0, room.order.indexOf(id)) % CLIMB_COLORS.length];
 /** prénom (le nom complet pour les robots : « Robot Ada ») */
-const firstName = (p: Player) => (p.bot ? p.name : p.name.split(" ")[0]);
+const firstName = (p: Player) => (p.bot ? p.name : seatName(p.name));
 
 /** Tête d'un joueur : son avatar, le robot, ou son initiale. */
 function Head({ room, p, size, ring }: { room: RoomView; p: Player; size: number; ring?: string }) {

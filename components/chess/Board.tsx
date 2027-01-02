@@ -73,7 +73,7 @@ export default function Board({room, act, screen, replay, onReview, mark}: {room
   // niveau aux échecs des joueurs (parties à deux)
   const [ratings, setRatings] = useState<Record<string, number | null>>({});
   useEffect(() => {
-    if (room.solo || replay) return;
+    if (room.solo || room.id === "local" || replay) return;
     api<{ratings: Record<string, number | null>}>("/api/chess/rating?room=" + room.id).then(d => setRatings(d.ratings)).catch(() => {});
   }, [room.id, room.solo, replay, room.players.map(p => p.id).join(), room.phase]);
   // dernier coup : la pièce glisse de sa case de départ à sa case d'arrivée

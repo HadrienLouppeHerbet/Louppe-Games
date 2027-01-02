@@ -1,5 +1,6 @@
 "use client";
 /** Mille Sillons : écran du joueur, plein écran sans défilement (styles : app/sillons/table.css). */
+import { seatName } from "@/lib/firstName";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import AvatarView from "@/components/AvatarView";
@@ -13,7 +14,7 @@ import { useLang } from "@/lib/i18n";
 type Act = (b: Record<string, unknown>) => Promise<void>;
 type Player = RoomView["players"][number];
 const COLORS = ["#e8590c", "#1c7ed6", "#2b8a3e", "#c2255c", "#7048e8", "#0b7285"];
-const short = (p?: Player) => (!p ? "?" : p.bot ? p.name.replace(/^Robot /, "") : p.name.split(" ")[0]);
+const short = (p?: Player) => (!p ? "?" : p.bot ? p.name.replace(/^Robot /, "") : seatName(p.name));
 
 function useLeft(at: number | null, serverNow: number) {
   const [now, setNow] = useState(Date.now());

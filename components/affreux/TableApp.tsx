@@ -1,5 +1,6 @@
 "use client";
 /** Les Affreux : écran du joueur, plein écran sans défilement (styles : app/affreux/table.css). */
+import { seatName } from "@/lib/firstName";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import AvatarView from "@/components/AvatarView";
@@ -15,7 +16,7 @@ type Act = (b: Record<string, unknown>) => Promise<void>;
 type Player = RoomView["players"][number];
 /** action commencée : son numéro dans le lieu, et ce qui est déjà choisi */
 type Doing = { slot: number; k: string; card?: string; ally?: string; cards?: string[]; pest?: string };
-const short = (p?: Player) => (!p ? "?" : p.bot ? p.name.replace(/^Robot /, "") : p.name.split(" ")[0]);
+const short = (p?: Player) => (!p ? "?" : p.bot ? p.name.replace(/^Robot /, "") : seatName(p.name));
 
 function useLeft(at: number | null, serverNow: number) {
   const [now, setNow] = useState(Date.now());

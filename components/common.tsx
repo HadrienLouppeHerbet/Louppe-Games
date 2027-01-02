@@ -4,7 +4,9 @@ import type { Speed } from "@/lib/timer";
 import FavButton, { favsOf } from "@/components/FavButton";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import LocalSetup, { supportsLocal } from "./local/Setup";
+import { LocalContext } from "./local/Boundary";
+import { useContext, useEffect, useState } from "react";
 import Modal from "@/components/Modal";
 import { Cover, Deco, LibHead } from "@/components/Library";
 import StudentBar from "@/components/StudentBar";
@@ -99,9 +101,16 @@ export function PlayPage({ slug, session, rules, extra, tab, setTab, openCount, 
   const { t, lang } = useLang();
   const game = GAMES.find((g) => g.slug === slug)!;
   const txt = lang === "fr" ? game : game.en;
+  const [local,setLocal]=useState(false);
   const panes = [
     { id: "join" as const, short: t("Rejoindre", "Join"), title: t("Rejoindre", "Join"), node: join },
-    { id: "create" as const, short: t("Créer", "Create"), title: t("Créer une salle", "Create a room"), node: create },
+    { id: "create" as const, short: t("Créer", "Create"), title: t("Créer une salle", "Create a room"), node: supportsLocal(slug) ? <>
+      <div className="rl-duo rl-modes" role="tablist">
+        <button role="tab" aria-selected={!local} className={!local?"active":""} onClick={()=>setLocal(false)}>{t("En ligne","Online")}</button>
+        <button role="tab" aria-selected={local} className={local?"active":""} onClick={()=>setLocal(true)}>Local Multi</button>
+      </div>
+      {local ? <LocalSetup key={slug} slug={slug}/> : create}
+    </> : create },
     { id: "solo" as const, short: t("Robots", "Robots"), title: t("Avec des robots", "With robots"), node: solo },
   ].filter((p) => p.node);
   return (
@@ -288,12 +297,13 @@ export function RoomList({ slug, rules, extra, solo, hosting, create }: {
 
 /** Hook commun d'un écran de partie : identifiants, polling, actions. `quick` : moments à suivre de plus près. */
 export function useGameRoom<V extends { me: unknown }>(slug: string, id: string, quick?: (room: V) => boolean) {
+  const local=useContext(LocalContext);
   const [creds, setCreds] = useState<{ pid: string; token: string } | null | undefined>(undefined);
   useEffect(() => setCreds(loadCreds(slug, id)), [slug, id]);
   const url = `/api/${slug}/rooms/${id}` + (creds ? `?pid=${creds.pid}&token=${creds.token}` : "");
   const [ms, setMs] = useState(POLL.play);
-  const poll = usePoll(creds === undefined ? null : () => api<{ room: V }>(url).then((d) => d.room), ms);
-  useGameSounds(slug, poll.data);
+  const poll = usePoll(local || creds === undefined ? null : () => api<{ room: V }>(url).then((d) => d.room), ms);
+  useGameSounds(slug, local ? local.room as V : poll.data);
   const phase = (poll.data as { phase?: unknown } | null)?.phase;
   const hurry = !!poll.data && !!quick?.(poll.data);
   useEffect(() => setMs(hurry ? POLL.bot : roomPollMs(phase)), [phase, hurry]);
@@ -322,6 +332,7 @@ export function useGameRoom<V extends { me: unknown }>(slug: string, id: string,
     setCreds(c);
     if (res.room) poll.setData(res.room);
   }
+  if(local) return {room:local.room as V,error:null,act:local.act,join:async()=>{},forget:()=>{}};
   return { room: poll.data, error: poll.error, act, join, forget: () => saveCreds(slug, id, null) };
 }
 

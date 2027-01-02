@@ -3,6 +3,7 @@
  * Terres d'Alpage : écran du joueur pour toute la partie, plein écran sans défilement.
  * Téléphone : joueurs, plateau, ressources, boutons. Ordinateur : plateau à gauche, le reste à droite.
  */
+import { seatName } from "@/lib/firstName";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import AvatarView from "@/components/AvatarView";
@@ -18,7 +19,7 @@ import { useLang } from "@/lib/i18n";
 
 type Act = (b: Record<string, unknown>) => Promise<void>;
 type Player = RoomView["players"][number];
-const short = (p?: Player) => (!p ? "?" : p.bot ? p.name.replace(/^Robot /, "") : p.name.split(" ")[0]);
+const short = (p?: Player) => (!p ? "?" : p.bot ? p.name.replace(/^Robot /, "") : seatName(p.name));
 const zero = () => [0, 0, 0, 0, 0];
 const count = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`;
 

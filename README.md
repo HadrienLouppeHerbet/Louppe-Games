@@ -13,6 +13,17 @@ Jeux de classe en ligne, sur téléphone, tablette ou ordinateur : **https://lou
 Chaque partie rapporte des points au **classement** général (plus le jeu est long, plus il rapporte).
 Seules comptent les parties **entre inscrits** : avec un invité parmi les joueurs, personne ne gagne de points.
 
+## Local Multi
+
+Dans **Créer → Local Multi**, indique le nombre total de places, robots compris, puis les prénoms. Par exemple, pour quatre places dont deux robots, deux personnes se passent le téléphone. À chaque changement de joueur, le suivant confirme avant de voir son écran. Les parties se jouent dans l’onglet du navigateur, sans salle publique ni points au classement. Recharger la page relance la partie.
+
+- **Les Veilleurs du Val, Alerte au Val, Les Affreux, Terres d’Alpage, Le Dernier Wagon, Mille Sillons, Président, Tarot africain et Five Crowns** acceptent des robots en gardant au moins deux humains. Les tours et les ripostes humaines sont sans limite de temps.
+- **Échecs** se joue à deux humains. Le plateau suit la couleur du joueur actif.
+- **L’Imposteur** utilise des indices oraux et un vote secret sur le téléphone.
+- **Loup-Garou** compte le meneur dans le total. Après la découverte individuelle des rôles, le meneur garde le téléphone et saisit les décisions du groupe.
+- **Mission Codée** alterne une grille privée pour le chef et une grille commune pour son équipe. Les équipiers se concertent avant de toucher un mot.
+- **Gribouille** se joue à voix haute. Le dessinateur valide le premier joueur qui a trouvé.
+
 ## Les jeux
 
 Les durées sont des ordres de grandeur, au tempo « normal ».

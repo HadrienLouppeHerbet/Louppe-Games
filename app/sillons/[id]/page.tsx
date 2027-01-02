@@ -11,7 +11,11 @@ import { useSession } from "@/lib/client";
 import { MIN_PLAYERS, type RoomView } from "@/lib/sillons/logic";
 import { useLang } from "@/lib/i18n";
 
-export default function SillonsGame() {
+import LocalBoundary from "@/components/local/Boundary";
+export default function GamePage() {
+  return <LocalBoundary slug="sillons"><GameScreen /></LocalBoundary>;
+}
+function GameScreen() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const { session } = useSession();

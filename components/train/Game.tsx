@@ -267,7 +267,7 @@ function End({ room, act, me, boss, who, more }: { room: RoomView; act: Act; me?
       {node}
       <div className="tw-foot">
         {more}
-        {room.solo && me ? <button type="button" className="tw-go" disabled={busy} onClick={() => run({ action: "replay" })}>{t("Rejouer contre les robots", "Play the robots again")}</button>
+        {room.solo && me ? <button type="button" className="tw-go" disabled={busy} onClick={() => run({ action: "replay" })}>{t("Rejouer", "Play again")}</button>
           : boss ? <button type="button" className="tw-go" disabled={busy} onClick={() => run({ action: "start" })}>{t("Rejouer", "Play again")}</button>
             : room.restartAt ? <p className="tw-err soft">{t("Nouvelle partie dans quelques secondes.", "A new game starts in a few seconds.")}</p> : null}
       </div>

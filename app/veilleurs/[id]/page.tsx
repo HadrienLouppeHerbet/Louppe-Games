@@ -14,7 +14,11 @@ import { useLang } from "@/lib/i18n";
 /** Un robot joue : l'écran suit chacune de ses actions. */
 const robotTurn = (r: RoomView) => r.players.some((p) => p.bot && p.id === r.current);
 
-export default function VeilleursGame() {
+import LocalBoundary from "@/components/local/Boundary";
+export default function GamePage() {
+  return <LocalBoundary slug="veilleurs"><GameScreen /></LocalBoundary>;
+}
+function GameScreen() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const { session } = useSession();

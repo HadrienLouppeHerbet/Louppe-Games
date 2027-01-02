@@ -3,6 +3,7 @@
  * Tarot africain : écran du joueur, plein téléphone et sans défilement, pour toute la partie.
  * En haut les autres joueurs (vies, plis faits / annoncés) ; au centre le pli ou le bilan ; en bas sa main et ses boutons.
  */
+import { seatName } from "@/lib/firstName";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import AvatarView from "@/components/AvatarView";
@@ -19,7 +20,7 @@ type Player = RoomView["players"][number];
 const COLORS = ["#e8590c", "#1c7ed6", "#2b8a3e", "#c2255c", "#7048e8", "#0b7285", "#946200"];
 const colorOf = (room: RoomView, id: string) => COLORS[Math.max(0, room.players.findIndex((p) => p.id === id)) % COLORS.length];
 /** prénom (« Ada » pour « Robot Ada » : sa tête montre déjà que c'est un robot) */
-const short = (p: Player | undefined) => (!p ? "?" : p.bot ? p.name.replace(/^Robot /, "") : p.name.split(" ")[0]);
+const short = (p: Player | undefined) => (!p ? "?" : p.bot ? p.name.replace(/^Robot /, "") : seatName(p.name));
 
 function Head({ room, p }: { room: RoomView; p: Player }) {
   return (

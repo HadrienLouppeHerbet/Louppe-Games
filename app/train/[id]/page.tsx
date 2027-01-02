@@ -15,7 +15,11 @@ import { useSession } from "@/lib/client";
 import type { RoomView } from "@/lib/train/logic";
 import { useLang } from "@/lib/i18n";
 
-export default function TrainGame() {
+import LocalBoundary from "@/components/local/Boundary";
+export default function GamePage() {
+  return <LocalBoundary slug="train"><GameScreen /></LocalBoundary>;
+}
+function GameScreen() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const { session } = useSession();
